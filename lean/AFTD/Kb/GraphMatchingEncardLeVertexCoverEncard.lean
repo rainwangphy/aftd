@@ -1,4 +1,5 @@
 import AFTD.Prelude
+import AFTD.Kb.GraphMatchingNum
 
 /-!
 # graph_matching_encard_le_vertex_cover_encard
@@ -8,7 +9,6 @@ Topic: graphs   Node: 2b71fe52b2d1
 For any matching M and any vertex cover c of a simple graph G, the number of edges in M is at most the number of vertices in c.
 -/
 
-/-- The cardinality of edges in any matching is at most the cardinality of any vertex cover. -/
 lemma graph_matching_encard_le_vertex_cover_encard_exists {V : Type*} {G : SimpleGraph V}
     {M : SimpleGraph.Subgraph G} {c : Set V} (hc : G.IsVertexCover c) (e : M.edgeSet) :
     ∃ v ∈ c, v ∈ e.val := by
@@ -38,6 +38,7 @@ lemma graph_matching_encard_le_vertex_cover_encard_eq_of_mem {V : Type*} {G : Si
   · have h_eq := hM.eq_of_adj_left h₁.symm h₂.symm
     rw [h_eq]
 
+/-- The cardinality of edges in any matching is at most the cardinality of any vertex cover. -/
 theorem graph_matching_encard_le_vertex_cover_encard {V : Type*} (G : SimpleGraph V) (M : SimpleGraph.Subgraph G) (c : Set V) (hM : M.IsMatching) (hc : G.IsVertexCover c) : M.edgeSet.encard ≤ c.encard := by
   let f : M.edgeSet → c := fun e ↦
     ⟨Classical.choose (graph_matching_encard_le_vertex_cover_encard_exists hc e),

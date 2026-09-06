@@ -156,15 +156,23 @@ class Node:
         """
         body = self.proof.strip() or ":= by sorry"
         stmt = self.statement.strip()
-        if not self.doc:
-            return f"{stmt} {body}\n"
-        # `-/` inside the text would close the comment early and swallow the code.
-        doc = f"/-- {self.doc.replace('-/', '- /')} -/"
-        m = _DECL_KEYWORD.search(stmt)
-        if m and m.start(1) > 0:
-            head, tail = stmt[: m.start(1)].rstrip(), stmt[m.start(1) :]
-            return f"{head}\n{doc}\n{tail} {body}\n"
-        return f"{doc}\n{stmt} {body}\n"
+        if self.doc:
+            # `-/` inside the text would close the comment early and swallow the code.
+            doc = f"/-- {self.doc.replace('-/', '- /')} -/"
+            m = _DECL_KEYWORD.search(stmt)
+            if m and m.start(1) > 0:
+                head, tail = stmt[: m.start(1)].rstrip(), stmt[m.start(1) :]
+                decl = f"{head}\n{doc}\n{tail} {body}"
+            else:
+                decl = f"{doc}\n{stmt} {body}"
+        else:
+            decl = f"{stmt} {body}"
+        # Helper lemmas the prover supplied alongside the proof are part of what
+        # Lean verified, so they are part of the source. Leaving them out makes
+        # the proof reference names that do not exist -- which does not show up
+        # until the declaration is replayed into a REPL or built by `lake`.
+        helpers = (self.meta.get("helpers") or "").strip()
+        return f"{helpers}\n\n{decl}\n" if helpers else f"{decl}\n"
 
 
 class Store:

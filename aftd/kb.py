@@ -207,16 +207,10 @@ class KnowledgeBase:
     def _materialise(self, node: Node) -> None:
         """Write the node's Lean module and refresh the project root import list."""
         deps = [d.name for d in self.store.direct_deps(node.id)]
-        helpers = node.meta.get("helpers", "")
-        if helpers:
-            # Helper lemmas live in the same module, ahead of the main declaration.
-            path = self.env.write_node_file(node, deps)
-            text = path.read_text()
-            marker = node.statement.strip().splitlines()[0]
-            text = text.replace(marker, helpers.strip() + "\n\n" + marker, 1)
-            path.write_text(text)
-        else:
-            self.env.write_node_file(node, deps)
+        # `Node.source()` is the one composition -- helpers included -- so the
+        # module on disk, the REPL replay, and what Lean actually verified all
+        # agree. They used to be assembled three different ways.
+        self.env.write_node_file(node, deps)
         self.env.regenerate_root([n.name for n in self.store.nodes(status="proved")])
 
     # ------------------------------------------------------------- retiring
