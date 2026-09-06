@@ -10,7 +10,9 @@ import AFTD.Kb.GraphMatchingEncardLeVertexCoverEncard
 import AFTD.Kb.GraphMatchingNum
 import AFTD.Kb.GraphMatchingNumBot
 import AFTD.Kb.GraphMatchingNumLeVertexCoverNum
+import AFTD.Kb.IsRegularDiff
 import AFTD.Kb.IsRegularLeftQuotient
+import AFTD.Kb.IsRegularZero
 import AFTD.Kb.ManyOneReducibleCompl
 import AFTD.Kb.NotComputableOfManyOneReducible
 import AFTD.Kb.NotReComplOfReAndNotComputable
