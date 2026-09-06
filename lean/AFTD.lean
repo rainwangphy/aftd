@@ -8,6 +8,9 @@ import AFTD.Kb.DivideAndConquerEqualRootsRecurrence
 import AFTD.Kb.DivideAndConquerMergesortRecurrence
 import AFTD.Kb.GraphMatchingEncardLeVertexCoverEncard
 import AFTD.Kb.GraphMatchingNum
+import AFTD.Kb.GraphMatchingNumBot
+import AFTD.Kb.GraphMatchingNumLeVertexCoverNum
+import AFTD.Kb.IsRegularLeftQuotient
 import AFTD.Kb.ManyOneReducibleCompl
 import AFTD.Kb.NotComputableOfManyOneReducible
 import AFTD.Kb.NotReComplOfReAndNotComputable
