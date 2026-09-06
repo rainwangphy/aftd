@@ -1,0 +1,374 @@
+"""Command line interface."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+from .config import Config
+from .curriculum import DOMAIN_BY_NAME, DOMAIN_NAMES
+from .curriculum import install as install_curriculum
+from .kb import KnowledgeBase
+from .lean import LeanEnv, module_of
+from .orchestrator import Orchestrator
+from .retrieval import Retrieval
+from .store import Store
+
+
+def _p(*a):
+    print(*a, flush=True)
+
+
+def _domains(arg: str | None, cfg: Config) -> list[str] | None:
+    """Resolve a --domain flag: None -> config default, 'all' -> every domain."""
+    if arg is None:
+        return list(cfg.active_domains) or None
+    if arg.strip().lower() == "all":
+        return None
+    names = [d.strip() for d in arg.split(",") if d.strip()]
+    unknown = [d for d in names if d not in DOMAIN_NAMES]
+    if unknown:
+        raise SystemExit(
+            f"unknown domain(s) {unknown}; known: {', '.join(DOMAIN_NAMES)}"
+        )
+    return names
+
+
+# --------------------------------------------------------------------- init
+def cmd_init(args, cfg: Config) -> int:
+    store = Store(cfg.db_path)
+    install_curriculum(store)
+    _p(f"database: {cfg.db_path}")
+    _p(f"domains:  {len(store.domains())} ({', '.join(DOMAIN_NAMES)})")
+    _p(f"topics:   {len(store.topics())}")
+    _p(f"active:   {', '.join(cfg.active_domains) or 'all'}")
+    env = LeanEnv(cfg, committed_log=lambda: [])
+    try:
+        env.ensure_ready()
+    except Exception as e:
+        _p(f"lean:     NOT READY -- {e}")
+        return 1
+    _p(f"lean:     {cfg.lean_dir}")
+    if args.warm:
+        _p("warming the REPL (import Mathlib, ~90s)...")
+        t = time.time()
+        r = env.elaborate("example : True := trivial")
+        _p(f"          {'ok' if r.ok else 'FAILED'} in {time.time() - t:.0f}s")
+        env.shutdown()
+    return 0
+
+
+# ---------------------------------------------------------------------- run
+def cmd_run(args, cfg: Config) -> int:
+    if args.iterations is not None:
+        cfg.max_iterations = args.iterations
+    if args.workers is not None:
+        cfg.workers = args.workers
+    if args.cost is not None:
+        cfg.max_cost_usd = args.cost
+    if args.hours is not None:
+        cfg.time_budget_s = args.hours * 3600
+    if args.domain is not None:
+        cfg.active_domains = _domains(args.domain, cfg) or list(DOMAIN_NAMES)
+    orch = Orchestrator(cfg)
+    if args.topic:
+        orch.state.focus_topic = args.topic
+    orch.install_signal_handlers()
+    try:
+        orch.loop()
+    except KeyboardInterrupt:
+        _p("\naborted")
+        orch.env.shutdown()
+        return 130
+    return 0
+
+
+# ------------------------------------------------------------------- status
+def cmd_status(args, cfg: Config) -> int:
+    store = Store(cfg.db_path)
+    s = store.stats()
+    _p("counts:", json.dumps(s["counts"], sort_keys=True))
+    _p("edges: ", s["edges"])
+    t = s["tokens"]
+    _p(
+        f"tokens: in={t['input']:,} out={t['output']:,} "
+        f"cache_read={t['cache_read']:,} cache_write={t['cache_write']:,}"
+    )
+    doms = _domains(args.domain, cfg)
+    _p(f"shown:  {', '.join(doms) if doms else 'all domains'}")
+    rows = store.coverage(doms)
+    by_domain: dict[str, list] = {}
+    for r in rows:
+        by_domain.setdefault(r["domain"] or "(none)", []).append(r)
+    for dom in sorted(by_domain):
+        _p("")
+        _p(f"[{dom}]")
+        _p(
+            f"  {'topic':<24}{'proved':>7}{'stated':>7}{'stuck':>6}{'rej':>5}{'target':>7}"
+        )
+        for r in sorted(by_domain[dom], key=lambda x: x["name"]):
+            _p(
+                f"  {r['name']:<24}{r['proved']:>7}{r['stated']:>7}{r['stuck']:>6}"
+                f"{r['rejected']:>5}{r['target']:>7}"
+            )
+    return 0
+
+
+def cmd_domains(args, cfg: Config) -> int:
+    store = Store(cfg.db_path)
+    active = set(cfg.active_domains) or set(DOMAIN_NAMES)
+    _p(f"{'':2}{'domain':<24}{'topics':>7}{'proved':>7}{'open':>6}{'target':>7}")
+    for d in sorted(store.domains(), key=lambda x: x["domain"]):
+        mark = "* " if d["domain"] in active else "  "
+        _p(
+            f"{mark}{d['domain']:<24}{d['topics']:>7}{d['proved']:>7}"
+            f"{d['open']:>6}{d['target']:>7}"
+        )
+    _p(
+        "\n* = active in this configuration "
+        "(change with `--domain` on `run`, or `active_domains` in the config)"
+    )
+    if args.verbose:
+        for name in sorted(DOMAIN_BY_NAME):
+            d = DOMAIN_BY_NAME[name]
+            _p(f"\n[{d.name}] {d.title}\n  {d.description}")
+            for t in d.topics:
+                _p(f"    {t.name:<24} target {t.target:>3}  {t.title}")
+    return 0
+
+
+def cmd_nodes(args, cfg: Config) -> int:
+    store = Store(cfg.db_path)
+    nodes = store.nodes(
+        status=args.status.split(",") if args.status else None,
+        topic=args.topic,
+        limit=args.limit,
+        domains=_domains(args.domain, cfg),
+    )
+    for n in nodes:
+        deps = ", ".join(d.name for d in store.direct_deps(n.id))
+        _p(f"{n.status:<9} {n.topic:<18} {n.name}")
+        if args.verbose:
+            _p(f"          {n.informal.strip()[:160]}")
+            _p(f"          {n.statement.strip()[:200]}")
+            if deps:
+                _p(f"          deps: {deps}")
+    _p(f"\n{len(nodes)} node(s)")
+    return 0
+
+
+def cmd_show(args, cfg: Config) -> int:
+    store = Store(cfg.db_path)
+    env = LeanEnv(cfg, committed_log=lambda: [])
+    n = store.by_name(args.name)
+    if n is None:
+        _p(f"no node named {args.name}")
+        return 1
+    _p(Retrieval(env, store).kb_show(args.name, with_proof=True))
+    _p(f"\nmodule: {module_of(n.name)}   file: {env.node_path(n.name)}")
+    return 0
+
+
+def cmd_events(args, cfg: Config) -> int:
+    store = Store(cfg.db_path)
+    rows = store.conn.execute(
+        "SELECT ts, agent, kind, node_id, payload FROM events ORDER BY id DESC LIMIT ?",
+        (args.limit,),
+    ).fetchall()
+    for r in reversed(rows):
+        ts = time.strftime("%H:%M:%S", time.localtime(r["ts"]))
+        _p(f"{ts} {r['agent']:<10} {r['kind']:<16} {(r['payload'] or '')[:args.width]}")
+    return 0
+
+
+# ------------------------------------------------------------------- export
+def cmd_graph(args, cfg: Config) -> int:
+    store = Store(cfg.db_path)
+    nodes = {n.id: n for n in store.nodes(status=None)}
+    colors = {
+        "proved": "palegreen",
+        "stated": "lightyellow",
+        "stuck": "lightsalmon",
+        "proving": "lightskyblue",
+        "rejected": "lightgrey",
+        "split": "lightgrey",
+    }
+    lines = [
+        "digraph kb {",
+        "  rankdir=LR;",
+        "  node [shape=box, style=filled, fontsize=9];",
+    ]
+    for n in nodes.values():
+        if args.hide_rejected and n.status == "rejected":
+            continue
+        label = n.name.replace('"', "'")
+        lines.append(
+            f'  "{n.id}" [label="{label}\\n({n.topic})", '
+            f'fillcolor={colors.get(n.status, "white")}];'
+        )
+    for r in store.conn.execute("SELECT src, dst, kind FROM edges"):
+        if r["src"] in nodes and r["dst"] in nodes:
+            if args.hide_rejected and (
+                nodes[r["src"]].status == "rejected"
+                or nodes[r["dst"]].status == "rejected"
+            ):
+                continue
+            style = " [style=dashed]" if r["kind"] == "lemma_of" else ""
+            lines.append(f'  "{r["src"]}" -> "{r["dst"]}"{style};')
+    lines.append("}")
+    out = "\n".join(lines)
+    if args.out:
+        Path(args.out).write_text(out)
+        _p(f"wrote {args.out}  (render with: dot -Tsvg {args.out} -o kb.svg)")
+    else:
+        _p(out)
+    return 0
+
+
+def cmd_export(args, cfg: Config) -> int:
+    """Write a human-readable digest of everything proved."""
+    store = Store(cfg.db_path)
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    nodes = store.proved_in_order()
+    by_topic: dict[str, list] = {}
+    for n in nodes:
+        by_topic.setdefault(n.topic, []).append(n)
+    lines = [
+        "# AFTD knowledge base",
+        "",
+        f"{len(nodes)} verified declarations across {len(by_topic)} topics.",
+        "",
+        "Every declaration below was elaborated by Lean 4 against Mathlib and "
+        "passed `#print axioms` with only `propext`, `Classical.choice` and "
+        "`Quot.sound`.",
+        "",
+    ]
+    for topic in sorted(by_topic):
+        lines += [f"## {topic}", ""]
+        for n in by_topic[topic]:
+            deps = ", ".join(f"`{d.name}`" for d in store.direct_deps(n.id))
+            lines += [
+                f"### `{n.name}`",
+                "",
+                n.informal.strip(),
+                "",
+                "```lean",
+                n.source().strip(),
+                "```",
+                "",
+            ]
+            if deps:
+                lines += [f"Depends on: {deps}", ""]
+    out.write_text("\n".join(lines))
+    _p(f"wrote {out} ({len(nodes)} declarations)")
+    return 0
+
+
+def cmd_verify(args, cfg: Config) -> int:
+    """Independent re-verification: rebuild every proved node with `lake build`."""
+    store = Store(cfg.db_path)
+    kb = KnowledgeBase(cfg, store, LeanEnv(cfg, committed_log=lambda: []))
+    proved = store.proved_in_order()
+    if not proved:
+        _p("nothing to verify")
+        return 0
+    for n in proved:
+        kb._materialise(n)
+    targets = [module_of(n.name) for n in proved]
+    _p(
+        f"lake build over {len(targets)} module(s); this is slow but independent "
+        f"of the REPL..."
+    )
+    ok, output = kb.env.lake_build(targets)
+    _p(output[-4000:])
+    _p("VERIFIED" if ok else "BUILD FAILED")
+    return 0 if ok else 1
+
+
+# ---------------------------------------------------------------------- main
+def build_parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(
+        prog="aftd", description="Autonomous formalization of TCS in Lean 4"
+    )
+    ap.add_argument("--config", help="path to a JSON config file")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    p = sub.add_parser("init", help="create the database and check the Lean setup")
+    p.add_argument("--warm", action="store_true", help="also start the Lean REPL once")
+    p.set_defaults(fn=cmd_init)
+
+    p = sub.add_parser("run", help="run the three-agent loop")
+    p.add_argument("-n", "--iterations", type=int)
+    p.add_argument("-w", "--workers", type=int)
+    p.add_argument("--cost", type=float, help="stop after this many USD")
+    p.add_argument("--hours", type=float, help="stop after this many hours")
+    p.add_argument("--topic", help="force the starting focus topic")
+    p.add_argument(
+        "--domain",
+        help="comma-separated domains to work on, or 'all' "
+        "(default: active_domains from the config)",
+    )
+    p.set_defaults(fn=cmd_run)
+
+    p = sub.add_parser("status", help="counts and per-topic coverage")
+    p.add_argument("--domain", help="comma-separated domains, or 'all'")
+    p.set_defaults(fn=cmd_status)
+
+    p = sub.add_parser("domains", help="list the curriculum domains and their progress")
+    p.add_argument(
+        "-v",
+        "--verbose",
+        action="store_true",
+        help="also list every topic in every domain",
+    )
+    p.set_defaults(fn=cmd_domains)
+
+    p = sub.add_parser("nodes", help="list nodes")
+    p.add_argument("--status", help="comma-separated, e.g. stated,stuck")
+    p.add_argument("--topic")
+    p.add_argument("--domain", help="comma-separated domains, or 'all'")
+    p.add_argument("--limit", type=int, default=200)
+    p.add_argument("-v", "--verbose", action="store_true")
+    p.set_defaults(fn=cmd_nodes)
+
+    p = sub.add_parser("show", help="show one node in full")
+    p.add_argument("name")
+    p.set_defaults(fn=cmd_show)
+
+    p = sub.add_parser("events", help="recent agent activity")
+    p.add_argument("-n", "--limit", type=int, default=40)
+    p.add_argument("--width", type=int, default=160)
+    p.set_defaults(fn=cmd_events)
+
+    p = sub.add_parser("graph", help="export the DAG as Graphviz dot")
+    p.add_argument("--out")
+    p.add_argument("--hide-rejected", action="store_true")
+    p.set_defaults(fn=cmd_graph)
+
+    p = sub.add_parser("export", help="write a Markdown digest of proved results")
+    p.add_argument("--out", default="export/knowledge-base.md")
+    p.set_defaults(fn=cmd_export)
+
+    p = sub.add_parser("verify", help="re-verify everything offline with `lake build`")
+    p.set_defaults(fn=cmd_verify)
+    return ap
+
+
+def main(argv: list[str] | None = None) -> int:
+    try:  # so `aftd status | head` exits quietly instead of raising BrokenPipe
+        import signal as _signal
+
+        _signal.signal(_signal.SIGPIPE, _signal.SIG_DFL)
+    except (AttributeError, ValueError):
+        pass
+    args = build_parser().parse_args(argv)
+    cfg = Config.load(args.config)
+    return args.fn(args, cfg)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,216 @@
+"""Tools shared by more than one agent: retrieval and the Lean scratchpad."""
+
+from __future__ import annotations
+
+from typing import Sequence
+
+from ..lean import LeanEnv, banned_constructs, declared_names
+from ..retrieval import Retrieval
+from .base import Tool, ToolOutcome
+
+_STR = {"type": "string"}
+
+
+def retrieval_tools(r: Retrieval) -> list[Tool]:
+    return [
+        Tool(
+            "kb_search",
+            "Search the knowledge base (names, informal statements, Lean statements, "
+            "topics). Use this before proposing anything, to avoid duplicates.",
+            {
+                "type": "object",
+                "properties": {
+                    "query": {**_STR, "description": "substring or keyword"},
+                    "max_results": {"type": "integer", "default": 25},
+                },
+                "required": ["query"],
+            },
+            lambda a: ToolOutcome(
+                r.kb_search(a["query"], max_results=int(a.get("max_results", 25)))
+            ),
+        ),
+        Tool(
+            "kb_show",
+            "Show one knowledge-base node in full: status, dependencies, Lean "
+            "statement, and optionally its proof.",
+            {
+                "type": "object",
+                "properties": {
+                    "name": _STR,
+                    "with_proof": {"type": "boolean", "default": False},
+                },
+                "required": ["name"],
+            },
+            lambda a: ToolOutcome(
+                r.kb_show(a["name"], with_proof=bool(a.get("with_proof")))
+            ),
+        ),
+        Tool(
+            "mathlib_find_decl",
+            "Find Mathlib declarations whose NAME contains a fragment. This is how "
+            "you confirm a lemma actually exists before using it.",
+            {
+                "type": "object",
+                "properties": {
+                    "name_fragment": _STR,
+                    "max_results": {"type": "integer", "default": 40},
+                },
+                "required": ["name_fragment"],
+            },
+            lambda a: ToolOutcome(
+                r.mathlib_find_decl(
+                    a["name_fragment"], max_results=int(a.get("max_results", 40))
+                )
+            ),
+        ),
+        Tool(
+            "mathlib_grep",
+            "Regex search over the Mathlib source tree. Use it to find how a concept "
+            "is stated, or which file defines it.",
+            {
+                "type": "object",
+                "properties": {
+                    "pattern": {**_STR, "description": "a regular expression"},
+                    "path_glob": {
+                        **_STR,
+                        "description": "e.g. 'Computability/**' or '*Turing*'",
+                    },
+                    "max_results": {"type": "integer", "default": 30},
+                },
+                "required": ["pattern"],
+            },
+            lambda a: ToolOutcome(
+                r.mathlib_grep(
+                    a["pattern"],
+                    path_glob=a.get("path_glob"),
+                    max_results=int(a.get("max_results", 30)),
+                )
+            ),
+        ),
+        Tool(
+            "mathlib_ls",
+            "List a directory of the Mathlib source tree, e.g. 'Computability'. "
+            "Use it to find out what a subject area already contains.",
+            {
+                "type": "object",
+                "properties": {
+                    "subdir": {**_STR, "description": "relative to Mathlib/"}
+                },
+                "required": [],
+            },
+            lambda a: ToolOutcome(r.mathlib_ls(a.get("subdir", ""))),
+        ),
+        Tool(
+            "mathlib_file",
+            "Read a slice of a Mathlib source file, e.g. "
+            "'Mathlib/Computability/DFA.lean'.",
+            {
+                "type": "object",
+                "properties": {
+                    "path": _STR,
+                    "start": {"type": "integer", "default": 1},
+                    "count": {"type": "integer", "default": 120},
+                },
+                "required": ["path"],
+            },
+            lambda a: ToolOutcome(
+                r.mathlib_file(
+                    a["path"], int(a.get("start", 1)), int(a.get("count", 120))
+                )
+            ),
+        ),
+    ]
+
+
+def lean_check_tool(env: LeanEnv) -> Tool:
+    def run(a: dict) -> ToolOutcome:
+        code = a.get("code", "")
+        if not code.strip():
+            return ToolOutcome("Empty code.", is_error=True)
+        res = env.elaborate(code, allow_sorry=True)
+        head = (
+            f"elaborated in {res.elapsed:.2f}s -- "
+            f"{'no errors' if res.ok else 'ERRORS'}\n"
+        )
+        return ToolOutcome(head + res.report(include_info=True))
+
+    return Tool(
+        "lean_check",
+        "Elaborate arbitrary Lean 4 code against Mathlib plus everything already "
+        "proved here, and return Lean's messages. `sorry` is allowed. This is your "
+        "scratchpad: use it for `#check @foo`, `#print Foo`, `example ... := by "
+        "exact?`, `open X in ...`, and for testing a tactic block before you submit "
+        "it. It costs milliseconds -- use it freely.",
+        {
+            "type": "object",
+            "properties": {
+                "code": {**_STR, "description": "Lean 4 source, no `import` lines"}
+            },
+            "required": ["code"],
+        },
+        run,
+    )
+
+
+def compose_decl(statement: str, body: str = "") -> str:
+    """Assemble a full declaration from a signature and an optional body."""
+    statement = statement.strip().rstrip(":=").rstrip()
+    body = (body or "").strip()
+    if not body:
+        return f"{statement} := by sorry"
+    if body.startswith((":=", "where", "|")):
+        return f"{statement} {body}"
+    return f"{statement} := {body}"
+
+
+def check_statement_tool(env: LeanEnv, *, allow_sorry: bool = True) -> Tool:
+    def run(a: dict) -> ToolOutcome:
+        name = (a.get("name") or "").strip()
+        statement = a.get("statement", "")
+        body = a.get("body", "")
+        src = compose_decl(statement, body)
+        bad = banned_constructs(src)
+        if bad:
+            return ToolOutcome("Rejected: " + "; ".join(bad), is_error=True)
+        names = declared_names(src)
+        if name and name not in names:
+            return ToolOutcome(
+                f"The declaration you wrote defines {names or '(nothing)'}, but you "
+                f"said its name is '{name}'. They must match.",
+                is_error=True,
+            )
+        res = env.elaborate(src, allow_sorry=allow_sorry)
+        if not res.ok:
+            return ToolOutcome("Statement does NOT elaborate:\n" + res.report())
+        note = ""
+        if name and not env.name_is_free(name):
+            note = (
+                f"\nWARNING: '{name}' already exists (in Mathlib or in the "
+                f"knowledge base). Pick a different name or reuse the existing "
+                f"declaration."
+            )
+        return ToolOutcome(f"Statement elaborates cleanly in {res.elapsed:.2f}s.{note}")
+
+    return Tool(
+        "check_statement",
+        "Type-check a declaration's signature. For a theorem, give `statement` only "
+        "(everything up to but not including `:=`) and it is compiled with `sorry`. "
+        "For a definition, also give `body`. Returns Lean's errors. Every statement "
+        "you submit must pass this first.",
+        {
+            "type": "object",
+            "properties": {
+                "name": {**_STR, "description": "the declaration's name"},
+                "statement": {
+                    **_STR,
+                    "description": "e.g. `theorem foo (n : Nat) : n + 0 = n`",
+                },
+                "body": {
+                    **_STR,
+                    "description": "for definitions: `:= ...` or `where ...`",
+                },
+            },
+            "required": ["name", "statement"],
+        },
+        run,
+    )

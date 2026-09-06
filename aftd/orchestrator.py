@@ -1,0 +1,507 @@
+"""The scheduler that runs the three agents forever.
+
+The important design decision is that *the scheduler is not an LLM*. Which node
+to work on, when to propose, when to escalate and when to give up are decided by
+deterministic rules over the DAG. The agents supply judgment (what is worth
+stating, how to prove it, how to split it); the scheduler supplies control. That
+split is what keeps a long autonomous run from wandering.
+"""
+
+from __future__ import annotations
+
+import signal
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import dataclass, field
+from typing import Any
+
+from .agents.manager import Manager
+from .agents.proposer import Proposer
+from .agents.prover import Prover
+from .config import Config
+from .curriculum import DOMAIN_BY_NAME, DOMAIN_NAMES
+from .curriculum import install as install_curriculum
+from .kb import KnowledgeBase
+from .lean import LeanEnv
+from .llm import estimate_cost, make_llm
+from .retrieval import Retrieval
+from .store import Node, Store
+
+
+@dataclass
+class RunState:
+    iteration: int = 0
+    started: float = field(default_factory=time.time)
+    cost: float = 0.0
+    focus_topic: str | None = None
+    guidance: str = ""
+    last_topics: list[str] = field(default_factory=list)
+    idle_rounds: int = 0
+    stop: bool = False
+
+
+class Orchestrator:
+    def __init__(self, cfg: Config, log=None):
+        self.cfg = cfg
+        self.log = log or (lambda m: print(m, flush=True))
+        self.store = Store(cfg.db_path)
+        install_curriculum(self.store)
+        self.kb: KnowledgeBase
+        self.env = LeanEnv(
+            cfg, committed_log=lambda: self.kb.committed_log(), log=self.log
+        )
+        self.kb = KnowledgeBase(cfg, self.store, self.env, log=self.log)
+        self.retrieval = Retrieval(self.env, self.store)
+        self.llm = make_llm(cfg, log=self.log, on_usage=self._on_usage)
+        self.state = RunState()
+        unknown = [d for d in cfg.active_domains if d not in DOMAIN_NAMES]
+        if unknown:
+            raise ValueError(f"unknown domain(s) {unknown}; known: {DOMAIN_NAMES}")
+        self.domains: list[str] = list(cfg.active_domains) or list(DOMAIN_NAMES)
+        self._lock = threading.Lock()
+        self._claimed: set[str] = set()
+        self._recover_claims()
+
+    def _recover_claims(self) -> None:
+        """Hand back nodes a previous process died holding.
+
+        `proving` is a claim, and the claim set lives in memory -- so a crash or
+        a `kill -9` mid-attempt leaves the node marked `proving` forever, and
+        `ready_to_prove` only ever looks at `stated`/`stuck`. Nothing else would
+        notice: the node simply stops being worked on. At startup no worker can
+        legitimately hold a claim, so every one of them is stale.
+        """
+        stale = self.store.nodes(status=["proving"])
+        for n in stale:
+            self.store.update(n.id, status="stated")
+            self.store.log("orchestrator", "reclaimed", n.id, name=n.name)
+        if stale:
+            self.log(
+                f"recovered {len(stale)} node(s) left mid-proof by an earlier run: "
+                + ", ".join(n.name for n in stale)
+            )
+
+    # ------------------------------------------------------------ accounting
+    def _on_usage(self, agent: str, model: str, usage: Any) -> None:
+        self.store.record_usage(agent, model, usage)
+        with self._lock:
+            self.state.cost += estimate_cost(
+                model,
+                getattr(usage, "input_tokens", 0) or 0,
+                getattr(usage, "output_tokens", 0) or 0,
+                getattr(usage, "cache_read_input_tokens", 0) or 0,
+                getattr(usage, "cache_creation_input_tokens", 0) or 0,
+            )
+
+    # ---------------------------------------------------------------- agents
+    def _proposer(self) -> Proposer:
+        return Proposer(
+            self.cfg,
+            self.cfg.proposer,
+            self.llm,
+            self.store,
+            self.kb,
+            self.retrieval,
+            self.log,
+        )
+
+    def _prover(self) -> Prover:
+        return Prover(
+            self.cfg,
+            self.cfg.prover,
+            self.llm,
+            self.store,
+            self.kb,
+            self.retrieval,
+            self.log,
+        )
+
+    def _manager(self) -> Manager:
+        return Manager(
+            self.cfg,
+            self.cfg.manager,
+            self.llm,
+            self.store,
+            self.kb,
+            self.retrieval,
+            self.log,
+        )
+
+    # ----------------------------------------------------------- policy bits
+    def coverage_report(self, all_domains: bool = False) -> str:
+        rows = self.store.coverage(None if all_domains else self.domains)
+        by_domain: dict[str, list[dict]] = {}
+        for r in rows:
+            by_domain.setdefault(r["domain"] or "(none)", []).append(r)
+        lines = []
+        for dom in sorted(by_domain):
+            lines.append(f"[{dom}]")
+            for r in sorted(by_domain[dom], key=lambda x: x["name"]):
+                lines.append(
+                    f"  {r['name']:<24}{r['proved']:>7} proved"
+                    f"{r['open']:>6} open{r['target']:>7} target"
+                    f"{r['deficit']:>8} deficit"
+                )
+        return "\n".join(lines)
+
+    def pick_topic(self) -> str:
+        """Deterministic coverage steering: the thin areas win.
+
+        Weighting by open nodes stops the system from piling unproved statements
+        into one area, and the recent-topic penalty stops it from grinding on a
+        single topic for the whole run.
+        """
+        rows = [r for r in self.store.coverage(self.domains) if r["deficit"] > 0]
+        if not rows:
+            rows = self.store.coverage(self.domains)
+        recent = self.state.last_topics[-3:]
+
+        def score(r: dict) -> tuple:
+            penalty = 1 + recent.count(r["name"])
+            return (-(r["deficit"] / ((1 + r["open"]) * penalty)), r["name"])
+
+        if self.state.focus_topic:
+            for r in rows:
+                if (
+                    r["name"] == self.state.focus_topic
+                    and r["open"] < self.cfg.frontier_target
+                ):
+                    return r["name"]
+        return min(rows, key=score)["name"]
+
+    def topic_blurb(self, topic: str) -> dict[str, str]:
+        """Everything the proposer needs to know about where it is working."""
+        info = {
+            "topic": topic,
+            "topic_title": topic,
+            "topic_desc": "",
+            "domain": "",
+            "domain_title": "",
+            "domain_desc": "",
+            "mathlib_hint": "",
+        }
+        for t in self.store.topics():
+            if t["name"] == topic:
+                info.update(
+                    topic_title=t["title"],
+                    topic_desc=t["description"],
+                    domain=t["domain"],
+                )
+                break
+        d = DOMAIN_BY_NAME.get(info["domain"])
+        if d:
+            info.update(
+                domain_title=d.title,
+                domain_desc=d.description,
+                mathlib_hint=d.mathlib_hint,
+            )
+        return info
+
+    def _claim(self, node: Node) -> bool:
+        with self._lock:
+            if node.id in self._claimed:
+                return False
+            self._claimed.add(node.id)
+        self.store.update(node.id, status="proving")
+        return True
+
+    def _release(self, node: Node) -> None:
+        with self._lock:
+            self._claimed.discard(node.id)
+
+    # -------------------------------------------------------------- actions
+    def run_prover(self, node: Node) -> str:
+        """Prove one node. Returns a short outcome tag."""
+        self.log(
+            f"  prover -> {node.name}  (attempt {node.attempts + 1}, "
+            f"topic {node.topic}, depth {node.depth})"
+        )
+        self.store.bump_attempts(node.id)
+        run = self._prover().prove(node)
+        self.store.log(
+            "prover",
+            "attempt",
+            node.id,
+            ok=run.ok,
+            reason=run.reason,
+            turns=run.turns,
+            elapsed=run.elapsed,
+            kind=(run.result or {}).get("kind") if run.ok else None,
+        )
+        fresh = self.store.get(node.id) or node
+
+        if run.ok and (run.result or {}).get("kind") == "proved":
+            self.log(f"  PROVED {node.name}  ({run.turns} turns, {run.elapsed:.0f}s)")
+            return "proved"
+
+        if run.ok and (run.result or {}).get("kind") == "decompose":
+            self.store.update(node.id, status="stuck")
+            self.log(f"  {node.name}: prover escalated -> manager decompose")
+            self.run_manager_decompose(fresh, run.result)
+            return "decomposed"
+
+        if run.ok and (run.result or {}).get("kind") == "problem":
+            self.store.update(
+                node.id,
+                status="stuck",
+                last_error=f"prover reported {run.result.get('problem')}: "
+                f"{run.result.get('explanation','')[:2000]}",
+            )
+            self.log(
+                f"  {node.name}: prover reported a problem "
+                f"({run.result.get('problem')})"
+            )
+            self.run_manager_decompose(self.store.get(node.id) or fresh, run.result)
+            return "problem"
+
+        # Ran out of turns, or stopped without submitting.
+        attempts = (self.store.get(node.id) or node).attempts
+        if attempts >= self.cfg.prover_max_attempts:
+            self.store.update(node.id, status="stuck")
+            self.log(f"  {node.name}: {attempts} failed attempts -> manager decompose")
+            self.run_manager_decompose(self.store.get(node.id) or fresh, None)
+            return "stuck"
+        self.store.update(node.id, status="stated")
+        self.log(f"  {node.name}: attempt failed ({run.reason}); will retry")
+        return "retry"
+
+    def run_manager_decompose(self, node: Node, escalation: dict | None) -> None:
+        splits = int(node.meta.get("decompositions", 0))
+        if splits >= self.cfg.max_decompositions or node.depth >= self.cfg.max_depth:
+            self.kb.reject(
+                node,
+                f"retired after {splits} decompositions at depth "
+                f"{node.depth}; target out of reach for now",
+            )
+            self.log(f"  {node.name}: retired (decomposition budget exhausted)")
+            return
+        run = self._manager().decompose(node, escalation)
+        self.store.log(
+            "manager",
+            "decompose",
+            node.id,
+            ok=run.ok,
+            reason=run.reason,
+            result=run.result,
+            turns=run.turns,
+        )
+        meta = dict((self.store.get(node.id) or node).meta)
+        meta["decompositions"] = splits + 1
+        self.store.update(node.id, meta=meta)
+        fresh = self.store.get(node.id)
+        if fresh and fresh.status == "stuck":
+            # The manager added lemmas but left the node stuck: put it back in the
+            # queue -- `ready_to_prove` will hold it until the lemmas are proved.
+            self.store.update(node.id, status="stated", attempts=0)
+        added = (run.result or {}).get("added") or []
+        self.log(
+            f"  manager: {(run.result or {}).get('outcome','?')}; "
+            f"added {len(added)} lemma(s)"
+        )
+        self._absorb_direction(run.result)
+
+    def run_proposer(self) -> int:
+        topic = self.pick_topic()
+        blurb = self.topic_blurb(topic)
+        existing = self.retrieval.kb_index(topic=topic, status="proved", limit=120)
+        frontier = "\n".join(
+            f"- {n.name}: {n.informal.strip()[:120]}"
+            for n in self.store.nodes(
+                status=["stated", "proving", "stuck"], topic=topic
+            )
+        )
+        self.log(f"  proposer -> {blurb['domain']}/{topic}")
+        run = self._proposer().propose(
+            coverage=self.coverage_report(),
+            existing=existing,
+            frontier=frontier,
+            batch=self.cfg.propose_batch,
+            guidance=self.state.guidance,
+            **blurb,
+        )
+        self.store.log(
+            "proposer",
+            "batch",
+            None,
+            topic=topic,
+            domain=blurb["domain"],
+            ok=run.ok,
+            reason=run.reason,
+            result=run.result,
+            turns=run.turns,
+        )
+        self.state.last_topics.append(topic)
+        del self.state.last_topics[:-10]
+        n = len((run.result or {}).get("accepted", []))
+        self.log(f"  proposer: {n} new statement(s) in {topic} ({run.turns} turns)")
+        return n
+
+    def run_triage(self) -> None:
+        candidates = [
+            n
+            for n in self.store.nodes(status=["stated", "proved"], domains=self.domains)
+            if not n.meta.get("reviewed")
+        ][: self.cfg.triage_batch]
+        if not candidates:
+            return
+        self.log(f"  manager -> triage ({len(candidates)} node(s))")
+        run = self._manager().triage(candidates, self.coverage_report())
+        for n in candidates:
+            cur = self.store.get(n.id)
+            if cur and cur.status != "rejected":
+                meta = dict(cur.meta)
+                meta["reviewed"] = True
+                self.store.update(n.id, meta=meta)
+        self.store.log(
+            "manager",
+            "triage",
+            None,
+            ok=run.ok,
+            result=run.result,
+            reviewed=[n.name for n in candidates],
+        )
+        self._absorb_direction(run.result)
+
+    def run_direct(self) -> None:
+        recent = "\n".join(
+            f"- {r['kind']} {r['agent']} {r['payload'][:160]}"
+            for r in self.store.conn.execute(
+                "SELECT agent, kind, payload FROM events WHERE kind IN "
+                "('node_proved','node_rejected','decompose','batch') "
+                "ORDER BY id DESC LIMIT 25"
+            )
+        )
+        self.log("  manager -> direction")
+        run = self._manager().direct(self.coverage_report(), recent)
+        self.store.log("manager", "direct", None, ok=run.ok, result=run.result)
+        self._absorb_direction(run.result)
+
+    def _absorb_direction(self, result: dict | None) -> None:
+        if not result:
+            return
+        if result.get("focus_topic"):
+            valid = {t["name"] for t in self.store.topics(self.domains)}
+            if result["focus_topic"] in valid:
+                self.state.focus_topic = result["focus_topic"]
+        if result.get("guidance"):
+            self.state.guidance = result["guidance"][:2000]
+
+    # ------------------------------------------------------------- main loop
+    def _budget_exhausted(self) -> str | None:
+        c = self.cfg
+        if c.max_iterations and self.state.iteration >= c.max_iterations:
+            return f"iteration limit ({c.max_iterations})"
+        if c.max_cost_usd and self.state.cost >= c.max_cost_usd:
+            return f"cost limit (${c.max_cost_usd:.2f})"
+        if c.time_budget_s and time.time() - self.state.started >= c.time_budget_s:
+            return f"time limit ({c.time_budget_s:.0f}s)"
+        return None
+
+    def install_signal_handlers(self) -> None:
+        def handler(signum, frame):
+            if self.state.stop:
+                raise KeyboardInterrupt
+            self.state.stop = True
+            self.log(
+                "\n[stopping after the current step -- press Ctrl-C again to abort]"
+            )
+
+        try:
+            signal.signal(signal.SIGINT, handler)
+            signal.signal(signal.SIGTERM, handler)
+        except ValueError:
+            pass  # not on the main thread
+
+    def loop(self) -> None:
+        self.env.ensure_ready()
+        self.log("warming the Lean environment (import Mathlib takes ~90s once)...")
+        warm = self.env.elaborate("example : True := trivial")
+        if not warm.ok:
+            raise RuntimeError("Lean environment is not usable:\n" + warm.report())
+        self.log(f"Lean ready. domains: {', '.join(self.domains)}")
+        self.log(f"{self.store.stats()}")
+
+        while not self.state.stop:
+            reason = self._budget_exhausted()
+            if reason:
+                self.log(f"stopping: {reason}")
+                break
+            self.state.iteration += 1
+            it = self.state.iteration
+            stats = self.store.stats()["counts"]
+            self.log(
+                f"\n=== iteration {it} | proved {stats.get('proved',0)} "
+                f"stated {stats.get('stated',0)} stuck {stats.get('stuck',0)} "
+                f"rejected {stats.get('rejected',0)} | ${self.state.cost:.2f} ==="
+            )
+            try:
+                self.step()
+            except KeyboardInterrupt:
+                raise
+            except Exception as e:  # one bad iteration must not end the run
+                self.log(f"!! iteration {it} failed: {type(e).__name__}: {e}")
+                self.store.log("orchestrator", "iteration_error", None, error=str(e))
+                time.sleep(5)
+
+        self.log(
+            f"\nfinished after {self.state.iteration} iteration(s), "
+            f"${self.state.cost:.2f}. {self.store.stats()}"
+        )
+        self.env.shutdown()
+
+    def step(self) -> None:
+        cfg = self.cfg
+        it = self.state.iteration
+
+        if it % cfg.direct_every == 0:
+            self.run_direct()
+        if it % cfg.triage_every == 0:
+            self.run_triage()
+
+        ready = [
+            n
+            for n in self.store.ready_to_prove(domains=self.domains)
+            if n.id not in self._claimed
+        ]
+        if len(ready) < max(1, cfg.frontier_target // 3) or not ready:
+            self.run_proposer()
+            ready = [
+                n
+                for n in self.store.ready_to_prove(domains=self.domains)
+                if n.id not in self._claimed
+            ]
+
+        if not ready:
+            # Everything open is blocked behind unproved dependencies, or the
+            # proposer produced nothing. Ask the manager to unblock the graph
+            # rather than spinning on an empty queue.
+            self.state.idle_rounds += 1
+            self.log(f"  nothing provable (idle round {self.state.idle_rounds})")
+            if self.state.idle_rounds >= 3:
+                self.state.idle_rounds = 0
+                self.run_direct()
+            else:
+                time.sleep(5)
+            return
+        self.state.idle_rounds = 0
+
+        batch = ready[: max(1, cfg.workers)]
+        if len(batch) == 1 or cfg.workers == 1:
+            node = batch[0]
+            if self._claim(node):
+                try:
+                    self.run_prover(node)
+                finally:
+                    self._release(node)
+            return
+
+        claimed = [n for n in batch if self._claim(n)]
+        try:
+            with ThreadPoolExecutor(max_workers=cfg.workers) as pool:
+                futures = {pool.submit(self.run_prover, n): n for n in claimed}
+                for f in as_completed(futures):
+                    f.result()
+        finally:
+            for n in claimed:
+                self._release(n)

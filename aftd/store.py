@@ -1,0 +1,596 @@
+"""The knowledge base: a persistent DAG of Lean declarations.
+
+Every unit of work is one Lean declaration (a `def`, `theorem`, `instance`, ...).
+Edges point from a dependency to the declaration that uses it, so the graph is a
+DAG and a topological order is a legal Lean compilation order.
+
+Node lifecycle
+--------------
+    proposed  -> statement drafted, not yet elaborated by Lean
+    stated    -> statement type-checks (with `sorry`); ready to be proved
+    proving   -> claimed by a prover worker
+    proved    -> compiles and `#print axioms` shows only trusted axioms
+    stuck     -> exhausted its attempt budget; waiting for the manager
+    split     -> superseded by a decomposition into lemmas (kept for provenance)
+    rejected  -> withdrawn (ill-formed, duplicate, uninteresting)
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sqlite3
+import time
+import uuid
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Iterable, Iterator, Sequence
+
+OPEN_STATUSES = ("proposed", "stated", "proving", "stuck")
+LIVE_STATUSES = ("proposed", "stated", "proving", "stuck", "proved")
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS nodes (
+    id          TEXT PRIMARY KEY,
+    name        TEXT NOT NULL UNIQUE,      -- Lean declaration name inside namespace AFTD
+    kind        TEXT NOT NULL,             -- def | theorem | abbrev | instance | structure | class
+    topic       TEXT NOT NULL,
+    informal    TEXT NOT NULL DEFAULT '',  -- natural-language statement
+    doc         TEXT NOT NULL DEFAULT '',  -- Lean docstring
+    statement   TEXT NOT NULL,             -- Lean signature, no `:=` body
+    proof       TEXT NOT NULL DEFAULT '',  -- body: ':= by ...' / ':= ...'
+    status      TEXT NOT NULL DEFAULT 'proposed',
+    depth       INTEGER NOT NULL DEFAULT 0,
+    attempts    INTEGER NOT NULL DEFAULT 0,
+    interest    REAL    NOT NULL DEFAULT 0.0,
+    imports     TEXT    NOT NULL DEFAULT '[]',  -- extra Mathlib modules (JSON list)
+    last_error  TEXT    NOT NULL DEFAULT '',
+    axioms      TEXT    NOT NULL DEFAULT '',
+    origin      TEXT    NOT NULL DEFAULT '',   -- which agent/why
+    meta        TEXT    NOT NULL DEFAULT '{}',
+    created_at  REAL    NOT NULL,
+    updated_at  REAL    NOT NULL
+);
+
+-- src must be proved before dst can compile.
+CREATE TABLE IF NOT EXISTS edges (
+    src   TEXT NOT NULL REFERENCES nodes(id) ON DELETE CASCADE,
+    dst   TEXT NOT NULL REFERENCES nodes(id) ON DELETE CASCADE,
+    kind  TEXT NOT NULL DEFAULT 'dep',      -- dep | lemma_of
+    PRIMARY KEY (src, dst)
+);
+
+CREATE TABLE IF NOT EXISTS events (
+    id       INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts       REAL NOT NULL,
+    agent    TEXT NOT NULL,
+    node_id  TEXT,
+    kind     TEXT NOT NULL,
+    payload  TEXT NOT NULL DEFAULT '{}'
+);
+
+CREATE TABLE IF NOT EXISTS topics (
+    name        TEXT PRIMARY KEY,
+    domain      TEXT NOT NULL DEFAULT '',
+    title       TEXT NOT NULL DEFAULT '',
+    description TEXT NOT NULL DEFAULT '',
+    target      INTEGER NOT NULL DEFAULT 20,   -- desired number of proved theorems
+    notes       TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS usage (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts        REAL NOT NULL,
+    agent     TEXT NOT NULL,
+    model     TEXT NOT NULL,
+    input_tokens INTEGER NOT NULL DEFAULT 0,
+    output_tokens INTEGER NOT NULL DEFAULT 0,
+    cache_read INTEGER NOT NULL DEFAULT 0,
+    cache_write INTEGER NOT NULL DEFAULT 0
+);
+"""
+
+INDEXES = """
+CREATE INDEX IF NOT EXISTS nodes_status ON nodes(status);
+CREATE INDEX IF NOT EXISTS nodes_topic  ON nodes(topic);
+CREATE INDEX IF NOT EXISTS edges_dst ON edges(dst);
+CREATE INDEX IF NOT EXISTS events_node ON events(node_id);
+CREATE INDEX IF NOT EXISTS topics_domain ON topics(domain);
+"""
+
+
+# Where a declaration actually begins, once any `... in` prefix commands and
+# attributes are skipped. Prefix commands never contain these keywords.
+_DECL_KEYWORD = re.compile(
+    r"(?:\A|\n|\bin\s+)((?:@\[[^\]]*\]\s*)*"
+    r"(?:(?:private|protected|noncomputable|partial|unsafe|scoped|local)\s+)*"
+    r"(?:theorem|lemma|def|abbrev|instance|structure|class|inductive|opaque)\b)"
+)
+
+
+@dataclass
+class Node:
+    id: str
+    name: str
+    kind: str
+    topic: str
+    statement: str
+    informal: str = ""
+    doc: str = ""
+    proof: str = ""
+    status: str = "proposed"
+    depth: int = 0
+    attempts: int = 0
+    interest: float = 0.0
+    imports: list[str] = field(default_factory=list)
+    last_error: str = ""
+    axioms: str = ""
+    origin: str = ""
+    meta: dict[str, Any] = field(default_factory=dict)
+    created_at: float = 0.0
+    updated_at: float = 0.0
+
+    @classmethod
+    def from_row(cls, row: sqlite3.Row) -> "Node":
+        d = dict(row)
+        d["imports"] = json.loads(d["imports"])
+        d["meta"] = json.loads(d["meta"])
+        return cls(**d)
+
+    def signature(self) -> str:
+        """What a downstream agent needs to *use* this node: no proof body."""
+        head = f"/-- {self.doc} -/\n" if self.doc else ""
+        return f"{head}{self.statement}"
+
+    def source(self) -> str:
+        """Full Lean source for this declaration.
+
+        The doc comment has to land immediately before the declaration keyword.
+        A statement may open with prefix commands -- `universe u in`,
+        `open Foo in`, `set_option ... in` -- and a doc comment placed ahead of
+        those binds to nothing, which is a parse error. That error never shows
+        up when the proof is checked (`verify_proof` elaborates the statement
+        without the doc comment); it shows up later, when this source is
+        replayed into the REPL or built offline by `lake`.
+        """
+        body = self.proof.strip() or ":= by sorry"
+        stmt = self.statement.strip()
+        if not self.doc:
+            return f"{stmt} {body}\n"
+        # `-/` inside the text would close the comment early and swallow the code.
+        doc = f"/-- {self.doc.replace('-/', '- /')} -/"
+        m = _DECL_KEYWORD.search(stmt)
+        if m and m.start(1) > 0:
+            head, tail = stmt[: m.start(1)].rstrip(), stmt[m.start(1) :]
+            return f"{head}\n{doc}\n{tail} {body}\n"
+        return f"{doc}\n{stmt} {body}\n"
+
+
+class Store:
+    def __init__(self, path: str | Path):
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.conn = sqlite3.connect(self.path, timeout=60, check_same_thread=False)
+        self.conn.row_factory = sqlite3.Row
+        self.conn.execute("PRAGMA journal_mode=WAL")
+        self.conn.execute("PRAGMA foreign_keys=ON")
+        self.conn.executescript(SCHEMA)
+        self._migrate()
+        self.conn.executescript(INDEXES)
+        self.conn.commit()
+
+    def _migrate(self) -> None:
+        """Add columns introduced after a database was first created."""
+        for table, column, decl in (("topics", "domain", "TEXT NOT NULL DEFAULT ''"),):
+            cols = {r["name"] for r in self.conn.execute(f"PRAGMA table_info({table})")}
+            if cols and column not in cols:
+                self.conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {decl}")
+
+    # ------------------------------------------------------------------ misc
+    @contextmanager
+    def tx(self) -> Iterator[sqlite3.Connection]:
+        with self.conn:
+            yield self.conn
+
+    def close(self) -> None:
+        self.conn.close()
+
+    def log(
+        self, agent: str, event: str, node: str | None = None, **payload: Any
+    ) -> None:
+        """Append to the audit log. Parameters are named `event`/`node` so that
+        callers can put `kind=` and `node_id=` in the payload."""
+        with self.tx() as c:
+            c.execute(
+                "INSERT INTO events (ts, agent, node_id, kind, payload) VALUES (?,?,?,?,?)",
+                (time.time(), agent, node, event, json.dumps(payload, default=str)),
+            )
+
+    def record_usage(self, agent: str, model: str, usage: Any) -> None:
+        with self.tx() as c:
+            c.execute(
+                "INSERT INTO usage (ts, agent, model, input_tokens, output_tokens,"
+                " cache_read, cache_write) VALUES (?,?,?,?,?,?,?)",
+                (
+                    time.time(),
+                    agent,
+                    model,
+                    getattr(usage, "input_tokens", 0) or 0,
+                    getattr(usage, "output_tokens", 0) or 0,
+                    getattr(usage, "cache_read_input_tokens", 0) or 0,
+                    getattr(usage, "cache_creation_input_tokens", 0) or 0,
+                ),
+            )
+
+    # ----------------------------------------------------------------- nodes
+    def add_node(
+        self,
+        *,
+        name: str,
+        kind: str,
+        topic: str,
+        statement: str,
+        informal: str = "",
+        doc: str = "",
+        proof: str = "",
+        status: str = "proposed",
+        depth: int = 0,
+        interest: float = 0.0,
+        imports: Sequence[str] = (),
+        origin: str = "",
+        meta: dict[str, Any] | None = None,
+    ) -> Node:
+        now = time.time()
+        nid = uuid.uuid4().hex[:12]
+        with self.tx() as c:
+            c.execute(
+                "INSERT INTO nodes (id,name,kind,topic,informal,doc,statement,proof,status,"
+                "depth,attempts,interest,imports,last_error,axioms,origin,meta,created_at,updated_at)"
+                " VALUES (?,?,?,?,?,?,?,?,?,?,0,?,?,'','',?,?,?,?)",
+                (
+                    nid,
+                    name,
+                    kind,
+                    topic,
+                    informal,
+                    doc,
+                    statement,
+                    proof,
+                    status,
+                    depth,
+                    interest,
+                    json.dumps(list(imports)),
+                    origin,
+                    json.dumps(meta or {}),
+                    now,
+                    now,
+                ),
+            )
+        return self.get(nid)  # type: ignore[return-value]
+
+    def get(self, node_id: str) -> Node | None:
+        row = self.conn.execute("SELECT * FROM nodes WHERE id=?", (node_id,)).fetchone()
+        return Node.from_row(row) if row else None
+
+    def by_name(self, name: str) -> Node | None:
+        row = self.conn.execute("SELECT * FROM nodes WHERE name=?", (name,)).fetchone()
+        return Node.from_row(row) if row else None
+
+    def update(self, node_id: str, **fields: Any) -> None:
+        if not fields:
+            return
+        if "imports" in fields:
+            fields["imports"] = json.dumps(list(fields["imports"]))
+        if "meta" in fields:
+            fields["meta"] = json.dumps(fields["meta"])
+        fields["updated_at"] = time.time()
+        sets = ", ".join(f"{k}=?" for k in fields)
+        with self.tx() as c:
+            c.execute(
+                f"UPDATE nodes SET {sets} WHERE id=?", (*fields.values(), node_id)
+            )
+
+    def bump_attempts(self, node_id: str) -> int:
+        with self.tx() as c:
+            c.execute(
+                "UPDATE nodes SET attempts=attempts+1, updated_at=? WHERE id=?",
+                (time.time(), node_id),
+            )
+        n = self.get(node_id)
+        return n.attempts if n else 0
+
+    def nodes(
+        self,
+        status: str | Sequence[str] | None = None,
+        topic: str | None = None,
+        limit: int | None = None,
+        domains: Sequence[str] | None = None,
+    ) -> list[Node]:
+        q, args = "SELECT * FROM nodes WHERE 1=1", []
+        if status:
+            ss = [status] if isinstance(status, str) else list(status)
+            q += f" AND status IN ({','.join('?' * len(ss))})"
+            args += ss
+        if topic:
+            q += " AND topic=?"
+            args.append(topic)
+        if domains:
+            q += (
+                " AND topic IN (SELECT name FROM topics WHERE domain IN "
+                f"({','.join('?' * len(domains))}))"
+            )
+            args += list(domains)
+        q += " ORDER BY created_at"
+        if limit:
+            q += f" LIMIT {int(limit)}"
+        return [Node.from_row(r) for r in self.conn.execute(q, args)]
+
+    def search(self, query: str, limit: int = 25) -> list[Node]:
+        like = f"%{query}%"
+        rows = self.conn.execute(
+            "SELECT * FROM nodes WHERE status IN ('stated','proving','proved','stuck') AND ("
+            " name LIKE ? OR informal LIKE ? OR statement LIKE ? OR topic LIKE ? OR doc LIKE ?)"
+            " ORDER BY (status='proved') DESC, created_at LIMIT ?",
+            (like, like, like, like, like, limit),
+        )
+        return [Node.from_row(r) for r in rows]
+
+    # ----------------------------------------------------------------- edges
+    def add_edge(self, src_id: str, dst_id: str, kind: str = "dep") -> None:
+        """Add `src -> dst`. Refuses to create a cycle."""
+        if src_id == dst_id:
+            raise ValueError("self-dependency")
+        if dst_id in self.ancestors(src_id) or src_id == dst_id:
+            raise ValueError(f"edge {src_id}->{dst_id} would create a cycle")
+        with self.tx() as c:
+            c.execute(
+                "INSERT OR REPLACE INTO edges (src,dst,kind) VALUES (?,?,?)",
+                (src_id, dst_id, kind),
+            )
+
+    def remove_edge(self, src_id: str, dst_id: str) -> None:
+        with self.tx() as c:
+            c.execute("DELETE FROM edges WHERE src=? AND dst=?", (src_id, dst_id))
+
+    def direct_deps(self, node_id: str) -> list[Node]:
+        rows = self.conn.execute(
+            "SELECT n.* FROM edges e JOIN nodes n ON n.id=e.src WHERE e.dst=?",
+            (node_id,),
+        )
+        return [Node.from_row(r) for r in rows]
+
+    def dependents(self, node_id: str) -> list[Node]:
+        rows = self.conn.execute(
+            "SELECT n.* FROM edges e JOIN nodes n ON n.id=e.dst WHERE e.src=?",
+            (node_id,),
+        )
+        return [Node.from_row(r) for r in rows]
+
+    def ancestors(self, node_id: str) -> set[str]:
+        """All transitive dependencies of `node_id` (things it needs)."""
+        seen: set[str] = set()
+        stack = [node_id]
+        while stack:
+            cur = stack.pop()
+            for r in self.conn.execute("SELECT src FROM edges WHERE dst=?", (cur,)):
+                if r["src"] not in seen:
+                    seen.add(r["src"])
+                    stack.append(r["src"])
+        return seen
+
+    def transitive_deps(self, node_id: str) -> list[Node]:
+        """Transitive deps in topological (compile) order."""
+        ids = self.ancestors(node_id)
+        if not ids:
+            return []
+        sub = {i: self.get(i) for i in ids}
+        indeg = {
+            i: len(
+                {
+                    e["src"]
+                    for e in self.conn.execute(
+                        "SELECT src FROM edges WHERE dst=?", (i,)
+                    )
+                }
+                & ids
+            )
+            for i in ids
+        }
+        ready = sorted([i for i, d in indeg.items() if d == 0])
+        out: list[Node] = []
+        while ready:
+            cur = ready.pop(0)
+            node = sub[cur]
+            if node:
+                out.append(node)
+            for r in self.conn.execute("SELECT dst FROM edges WHERE src=?", (cur,)):
+                d = r["dst"]
+                if d in indeg:
+                    indeg[d] -= 1
+                    if indeg[d] == 0:
+                        ready.append(d)
+                        ready.sort()
+        return out
+
+    def proved_in_order(self) -> list[Node]:
+        """All proved nodes in a deterministic topological order.
+
+        This is the replay log for the Lean REPL, so the order must be stable
+        across runs: ties are broken by creation time, then by id.
+        """
+        nodes = {n.id: n for n in self.nodes(status="proved")}
+        if not nodes:
+            return []
+        preds: dict[str, set[str]] = {i: set() for i in nodes}
+        succs: dict[str, set[str]] = {i: set() for i in nodes}
+        for r in self.conn.execute("SELECT src, dst FROM edges"):
+            if r["src"] in nodes and r["dst"] in nodes:
+                preds[r["dst"]].add(r["src"])
+                succs[r["src"]].add(r["dst"])
+        key = lambda i: (nodes[i].created_at, i)
+        ready = sorted([i for i, p in preds.items() if not p], key=key)
+        out: list[Node] = []
+        while ready:
+            cur = ready.pop(0)
+            out.append(nodes[cur])
+            for d in sorted(succs[cur], key=key):
+                preds[d].discard(cur)
+                if not preds[d] and d not in [n.id for n in out]:
+                    ready.append(d)
+            ready = sorted(set(ready), key=key)
+        if len(out) != len(nodes):  # a cycle slipped in among proved nodes
+            missing = [nodes[i] for i in nodes if i not in {n.id for n in out}]
+            out.extend(sorted(missing, key=lambda n: (n.created_at, n.id)))
+        return out
+
+    def name_taken(self, name: str) -> bool:
+        row = self.conn.execute(
+            "SELECT 1 FROM nodes WHERE LOWER(name)=LOWER(?) AND status != 'rejected'",
+            (name,),
+        ).fetchone()
+        return row is not None
+
+    def unproved_deps(self, node_id: str) -> list[Node]:
+        return [d for d in self.direct_deps(node_id) if d.status != "proved"]
+
+    def ready_to_prove(
+        self, limit: int | None = None, domains: Sequence[str] | None = None
+    ) -> list[Node]:
+        """`stated`/`stuck` nodes whose direct dependencies are all proved."""
+        out = []
+        for n in self.nodes(status=["stated", "stuck"], domains=domains):
+            if not self.unproved_deps(n.id):
+                out.append(n)
+        out.sort(key=lambda n: (n.attempts, -n.interest, n.created_at))
+        return out[:limit] if limit else out
+
+    # ---------------------------------------------------------------- topics
+    def upsert_topic(
+        self,
+        name: str,
+        domain: str = "",
+        title: str = "",
+        description: str = "",
+        target: int = 20,
+        notes: str = "",
+    ) -> None:
+        with self.tx() as c:
+            c.execute(
+                "INSERT INTO topics (name,domain,title,description,target,notes)"
+                " VALUES (?,?,?,?,?,?)"
+                " ON CONFLICT(name) DO UPDATE SET domain=excluded.domain,"
+                " title=excluded.title, description=excluded.description,"
+                " target=excluded.target",
+                (name, domain, title, description, target, notes),
+            )
+
+    def topics(self, domains: Sequence[str] | None = None) -> list[dict[str, Any]]:
+        q, args = "SELECT * FROM topics", []
+        if domains:
+            q += f" WHERE domain IN ({','.join('?' * len(domains))})"
+            args += list(domains)
+        q += " ORDER BY domain, name"
+        return [dict(r) for r in self.conn.execute(q, args)]
+
+    def prune_topics(self, keep: Sequence[str]) -> list[str]:
+        """Drop topics that left the curriculum, unless nodes still reference them.
+
+        The curriculum is code, so it changes; a renamed topic would otherwise
+        linger in the database forever and skew the coverage report.
+        """
+        keep_set = set(keep)
+        stale = [t["name"] for t in self.topics() if t["name"] not in keep_set]
+        removed = []
+        for name in stale:
+            used = self.conn.execute(
+                "SELECT 1 FROM nodes WHERE topic=? LIMIT 1", (name,)
+            ).fetchone()
+            if used:
+                continue
+            with self.tx() as c:
+                c.execute("DELETE FROM topics WHERE name=?", (name,))
+            removed.append(name)
+        return removed
+
+    def topic_domain(self, topic: str) -> str:
+        row = self.conn.execute(
+            "SELECT domain FROM topics WHERE name=?", (topic,)
+        ).fetchone()
+        return row["domain"] if row else ""
+
+    def domains(self) -> list[dict[str, Any]]:
+        """Per-domain roll-up of the topic coverage."""
+        agg: dict[str, dict[str, Any]] = {}
+        for r in self.coverage():
+            d = agg.setdefault(
+                r["domain"] or "(none)",
+                {
+                    "domain": r["domain"] or "(none)",
+                    "topics": 0,
+                    "proved": 0,
+                    "open": 0,
+                    "target": 0,
+                    "deficit": 0,
+                },
+            )
+            d["topics"] += 1
+            for k in ("proved", "open", "target", "deficit"):
+                d[k] += r[k]
+        return sorted(agg.values(), key=lambda d: -d["deficit"])
+
+    def coverage(self, domains: Sequence[str] | None = None) -> list[dict[str, Any]]:
+        """Per-topic progress, used by the scheduler to steer the proposer."""
+        out = []
+        for t in self.topics(domains):
+            counts = {
+                s: 0
+                for s in (
+                    "proposed",
+                    "stated",
+                    "proving",
+                    "proved",
+                    "stuck",
+                    "split",
+                    "rejected",
+                )
+            }
+            for r in self.conn.execute(
+                "SELECT status, COUNT(*) c FROM nodes WHERE topic=? GROUP BY status",
+                (t["name"],),
+            ):
+                counts[r["status"]] = r["c"]
+            open_n = sum(counts[s] for s in OPEN_STATUSES)
+            out.append(
+                {
+                    **t,
+                    **counts,
+                    "open": open_n,
+                    "deficit": max(0, t["target"] - counts["proved"]),
+                }
+            )
+        out.sort(key=lambda d: (-d["deficit"], d["name"]))
+        return out
+
+    def stats(self) -> dict[str, Any]:
+        counts = {
+            r["status"]: r["c"]
+            for r in self.conn.execute(
+                "SELECT status, COUNT(*) c FROM nodes GROUP BY status"
+            )
+        }
+        u = self.conn.execute(
+            "SELECT COALESCE(SUM(input_tokens),0) i, COALESCE(SUM(output_tokens),0) o,"
+            " COALESCE(SUM(cache_read),0) cr, COALESCE(SUM(cache_write),0) cw FROM usage"
+        ).fetchone()
+        return {
+            "counts": counts,
+            "total": sum(counts.values()),
+            "edges": self.conn.execute("SELECT COUNT(*) c FROM edges").fetchone()["c"],
+            "tokens": {
+                "input": u["i"],
+                "output": u["o"],
+                "cache_read": u["cr"],
+                "cache_write": u["cw"],
+            },
+        }

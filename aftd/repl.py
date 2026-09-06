@@ -1,0 +1,294 @@
+"""A pool of persistent Lean 4 REPL processes.
+
+`import Mathlib` costs ~90s in a fresh `lake env lean` process, which would make
+an iterative prove-read-error-retry loop unusable. The REPL pays that once and
+then elaborates a declaration in ~10ms.
+
+Each session keeps two environment ids:
+
+    base_env  after `import Mathlib` (plus any configured extra imports)
+    kb_env    base_env with every *proved* knowledge-base declaration applied,
+              in topological order
+
+Checking a candidate proof runs it against `kb_env` and throws the resulting
+environment away. Proving something for real `commit`s it, advancing `kb_env` --
+so the knowledge base accumulates inside the live process and is never
+re-imported.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import queue
+import subprocess
+import threading
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Sequence
+
+REPL_REL = Path(".lake/repl/.lake/build/bin/repl")
+
+
+class ReplError(RuntimeError):
+    pass
+
+
+class ReplTimeout(ReplError):
+    pass
+
+
+@dataclass
+class ReplResponse:
+    messages: list[dict[str, Any]] = field(default_factory=list)
+    sorries: list[dict[str, Any]] = field(default_factory=list)
+    env: int | None = None
+    error: str | None = None
+
+    @property
+    def has_error(self) -> bool:
+        return self.error is not None or any(
+            m.get("severity") == "error" for m in self.messages
+        )
+
+
+class ReplSession:
+    """One `repl` subprocess. Not thread-safe; use one per worker."""
+
+    def __init__(
+        self,
+        lean_dir: Path,
+        *,
+        prelude_imports: Sequence[str] = ("Mathlib",),
+        startup_timeout: int = 900,
+        max_heartbeats: int = 1_000_000,
+        max_rec_depth: int = 4000,
+        lean_options: dict | None = None,
+        log=None,
+    ):
+        self.lean_dir = Path(lean_dir)
+        self.prelude_imports = list(prelude_imports)
+        self.startup_timeout = startup_timeout
+        self.max_heartbeats = max_heartbeats
+        self.max_rec_depth = max_rec_depth
+        self.lean_options = dict(lean_options or {})
+        self.log = log or (lambda *a, **k: None)
+
+        self.proc: subprocess.Popen | None = None
+        self._q: queue.Queue[str | None] = queue.Queue()
+        self._reader: threading.Thread | None = None
+        self._stderr: list[str] = []
+        self.base_env: int | None = None
+        self.kb_env: int | None = None
+        self.applied: list[str] = []  # node ids committed, in order
+        self.generation = 0  # bumped on every respawn
+
+    # ------------------------------------------------------------ lifecycle
+    @property
+    def alive(self) -> bool:
+        return self.proc is not None and self.proc.poll() is None
+
+    def start(self) -> None:
+        binary = self.lean_dir / REPL_REL
+        if not binary.exists():
+            raise ReplError(
+                f"Lean REPL not built at {binary}. Run scripts/setup_lean.sh."
+            )
+        env = dict(os.environ)
+        env.setdefault("LEAN_NUM_THREADS", "4")
+        self.proc = subprocess.Popen(
+            ["lake", "env", str(REPL_REL)],
+            cwd=self.lean_dir,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            bufsize=1,
+            env=env,
+        )
+        self._q = queue.Queue()
+        self._stderr = []
+        # Bind the queue and the process to the pump threads. A restarted
+        # session installs a new queue, but a pump thread left over from the
+        # killed process resolves `self._q` at put time -- so its trailing
+        # output would land in the *new* session's queue and be read as the
+        # answer to the new session's first command. That is how a fresh
+        # `import Mathlib` "completes" in 0.0s with someone else's env id,
+        # after which every declaration is committed onto the wrong
+        # environment chain.
+        self._reader = threading.Thread(
+            target=self._pump, args=(self.proc, self._q), daemon=True)
+        self._reader.start()
+        threading.Thread(
+            target=self._pump_err, args=(self.proc, self._stderr), daemon=True).start()
+
+        header = "\n".join(f"import {m}" for m in self.prelude_imports)
+        opts = {
+            "maxHeartbeats": str(self.max_heartbeats),
+            "maxRecDepth": str(self.max_rec_depth),
+            **self.lean_options,
+        }
+        header += "".join(f"\nset_option {k} {v}" for k, v in opts.items())
+        t0 = time.time()
+        r = self._send({"cmd": header, "env": None}, timeout=self.startup_timeout)
+        if r.env is None:
+            raise ReplError(f"REPL failed to import prelude: {r.error or r.messages}")
+        self.base_env = self.kb_env = r.env
+        self.applied = []
+        self.generation += 1
+        self.log(f"repl: prelude loaded in {time.time() - t0:.1f}s (env={r.env})")
+
+    def stop(self) -> None:
+        if self.proc and self.proc.poll() is None:
+            try:
+                self.proc.kill()
+            except Exception:
+                pass
+        self.proc = None
+        self.base_env = self.kb_env = None
+        self.applied = []
+
+    def restart(self) -> None:
+        self.stop()
+        self.start()
+
+    def _pump(self, proc: subprocess.Popen, q: "queue.Queue") -> None:
+        assert proc.stdout
+        try:
+            for line in proc.stdout:
+                q.put(line)
+        finally:
+            q.put(None)
+
+    def _pump_err(self, proc: subprocess.Popen, buf: list[str]) -> None:
+        assert proc.stderr
+        for line in proc.stderr:
+            buf.append(line)
+            del buf[:-200]
+
+    # ------------------------------------------------------------- protocol
+    def _send(self, payload: dict[str, Any], timeout: int) -> ReplResponse:
+        if not self.alive:
+            raise ReplError("REPL process is not running")
+        assert self.proc and self.proc.stdin
+        # Drain anything stale before writing.
+        while True:
+            try:
+                self._q.get_nowait()
+            except queue.Empty:
+                break
+        try:
+            self.proc.stdin.write(json.dumps(payload) + "\n\n")
+            self.proc.stdin.flush()
+        except (BrokenPipeError, ValueError) as e:
+            raise ReplError(f"REPL stdin closed: {e}") from e
+
+        deadline = time.time() + timeout
+        buf: list[str] = []
+        while True:
+            remaining = deadline - time.time()
+            if remaining <= 0:
+                raise ReplTimeout(f"REPL did not answer within {timeout}s")
+            try:
+                line = self._q.get(timeout=min(remaining, 1.0))
+            except queue.Empty:
+                if not self.alive:
+                    raise ReplError("REPL died: " + "".join(self._stderr[-20:]))
+                continue
+            if line is None:
+                raise ReplError("REPL closed stdout: " + "".join(self._stderr[-20:]))
+            if line.strip() == "":
+                if buf:
+                    break
+                continue
+            buf.append(line)
+        text = "".join(buf)
+        try:
+            obj = json.loads(text)
+        except json.JSONDecodeError:
+            return ReplResponse(error=f"unparseable REPL output: {text[:800]}")
+        if "message" in obj and "env" not in obj:
+            return ReplResponse(error=str(obj["message"]))
+        return ReplResponse(
+            messages=obj.get("messages", []) or [],
+            sorries=obj.get("sorries", []) or [],
+            env=obj.get("env"),
+        )
+
+    # ------------------------------------------------------------ interface
+    def run(
+        self, source: str, *, env: int | None = None, timeout: int = 180
+    ) -> ReplResponse:
+        """Elaborate `source`; returns the response with a fresh env id."""
+        if not self.alive:
+            self.start()
+        target = self.kb_env if env is None else env
+        return self._send({"cmd": source, "env": target}, timeout=timeout)
+
+    def commit(self, node_id: str, source: str, *, timeout: int = 600) -> ReplResponse:
+        """Apply a proved declaration so later checks can use it."""
+        r = self.run(source, timeout=timeout)
+        if r.has_error or r.env is None:
+            return r
+        self.kb_env = r.env
+        self.applied.append(node_id)
+        return r
+
+    def sync(self, committed: Sequence[tuple[str, str]], timeout: int = 600) -> int:
+        """Bring `kb_env` up to date with the ordered (node_id, source) log.
+
+        Returns the number of declarations applied. If the log diverges from what
+        this session already applied (e.g. a node was retracted), the session is
+        restarted and the whole log replayed.
+        """
+        ids = [c[0] for c in committed]
+        if ids[: len(self.applied)] != self.applied:
+            self.log("repl: committed log diverged; restarting session")
+            self.restart()
+        pending = committed[len(self.applied) :]
+        n = 0
+        for node_id, source in pending:
+            r = self.commit(node_id, source, timeout=timeout)
+            if r.has_error:
+                # A previously verified node no longer elaborates: refuse to
+                # silently continue on a broken environment.
+                raise ReplError(
+                    f"replaying proved node {node_id} failed: "
+                    f"{[m.get('data') for m in r.messages][:3]}"
+                )
+            n += 1
+        return n
+
+
+class ReplPool:
+    """A bounded pool of `ReplSession`s, one per concurrent worker."""
+
+    def __init__(self, lean_dir: Path, size: int = 1, log=None, **session_kwargs):
+        self.lean_dir = Path(lean_dir)
+        self.size = max(1, size)
+        self.log = log or (lambda *a, **k: None)
+        self._kwargs = session_kwargs
+        self._free: queue.LifoQueue[ReplSession] = queue.LifoQueue()
+        self._all: list[ReplSession] = []
+        self._lock = threading.Lock()
+
+    def _spawn(self) -> ReplSession:
+        s = ReplSession(self.lean_dir, log=self.log, **self._kwargs)
+        s.start()
+        self._all.append(s)
+        return s
+
+    def acquire(self, timeout: float | None = None) -> ReplSession:
+        with self._lock:
+            if len(self._all) < self.size and self._free.empty():
+                return self._spawn()
+        return self._free.get(timeout=timeout)
+
+    def release(self, session: ReplSession) -> None:
+        self._free.put(session)
+
+    def shutdown(self) -> None:
+        for s in self._all:
+            s.stop()
+        self._all.clear()

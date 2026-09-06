@@ -1,0 +1,29 @@
+{
+  "provider": "anthropic",
+  "gemini_key_file": "api_keys/gemini_api.txt",
+
+  "manager":  {"model": "claude-opus-5", "effort": "high",  "max_tokens": 32000},
+  "proposer": {"model": "claude-opus-5", "effort": "high",  "max_tokens": 32000},
+  "prover":   {"model": "claude-opus-5", "effort": "xhigh", "max_tokens": 48000},
+
+  "active_domains": ["tcs"],
+  "workers": 1,
+  "frontier_target": 12,
+  "propose_batch": 4,
+
+  "prover_max_turns": 60,
+  "prover_max_attempts": 3,
+  "max_depth": 4,
+  "max_decompositions": 2,
+
+  "triage_every": 6,
+  "direct_every": 20,
+
+  "max_iterations": 0,
+  "max_cost_usd": 0,
+  "time_budget_s": 0,
+
+  "prelude_imports": ["Mathlib"],
+  "check_timeout": 180,
+  "max_heartbeats": 1000000
+}

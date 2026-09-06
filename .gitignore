@@ -1,0 +1,20 @@
+__pycache__/
+*.pyc
+state/
+logs/
+export/
+aftd.config.json
+
+# Lean build products and vendored packages
+lean/.lake/
+lean/AFTD/Scratch/
+
+# Credentials -- never commit. The key file itself is local-only; see README
+# for GEMINI_API_KEY / gemini_key_file.
+api_keys/
+*.key
+.env
+
+# Generated artifacts
+dag.html
+*.dot

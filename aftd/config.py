@@ -1,0 +1,124 @@
+"""Configuration for the AFTD auto-formalization system."""
+
+from __future__ import annotations
+
+import json
+import os
+from dataclasses import dataclass, field, asdict
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parent.parent
+
+# Only these axioms may appear in `#print axioms` for a node to count as proved.
+# `sorryAx` (sorry), `Lean.ofReduceBool` (native_decide) and anything the agent
+# declares itself are therefore rejected automatically.
+TRUSTED_AXIOMS = frozenset({"propext", "Classical.choice", "Quot.sound"})
+
+
+@dataclass
+class ModelSpec:
+    model: str = "claude-opus-5"
+    effort: str = "high"  # low | medium | high | xhigh | max
+    max_tokens: int = 32000
+    thinking: bool = True
+
+
+@dataclass
+class Config:
+    # --- paths ---
+    root: Path = ROOT
+    lean_dir: Path = ROOT / "lean"
+    db_path: Path = ROOT / "state" / "kb.sqlite3"
+    log_dir: Path = ROOT / "logs"
+
+    # --- models (per agent; all default to Opus 5) ---
+    manager: ModelSpec = field(default_factory=lambda: ModelSpec(effort="high"))
+    proposer: ModelSpec = field(default_factory=lambda: ModelSpec(effort="high"))
+    prover: ModelSpec = field(
+        default_factory=lambda: ModelSpec(effort="xhigh", max_tokens=48000)
+    )
+
+    # Opt into server-side refusal fallbacks (harmless if the API rejects it:
+    # the client retries once without the beta and remembers).
+    refusal_fallback: bool = True
+
+    # --- provider ---
+    # "anthropic" (ANTHROPIC_API_KEY) or "gemini" (GEMINI_API_KEY, else the key
+    # file below). The agent loop is provider-agnostic; only `llm.make_llm`
+    # branches. Set the per-agent `model` names to match whichever you pick.
+    provider: str = "anthropic"
+    gemini_key_file: str = "api_keys/gemini_api.txt"
+
+    # --- Lean ---
+    # Everything the REPL imports once at startup. Narrowing this list makes
+    # startup much faster at the cost of hiding parts of Mathlib from the agents.
+    prelude_imports: list[str] = field(default_factory=lambda: ["Mathlib"])
+    repl_startup_timeout: int = 1200  # `import Mathlib` takes ~90s cold
+    check_timeout: int = 180  # one candidate proof elaboration
+    commit_timeout: int = 600  # replaying a proved node into the env
+    lake_build_timeout: int = 7200  # full offline `lake build` re-verification
+    max_heartbeats: int = 1000000  # Lean default is 200000; 0 = unlimited
+    max_rec_depth: int = 4000
+    # Applied at REPL startup. Must match `lean/lakefile.toml` [leanOptions], or
+    # the REPL could accept a proof that the offline `lake build` rejects.
+    lean_options: dict = field(
+        default_factory=lambda: {
+            "autoImplicit": "false",
+            "relaxedAutoImplicit": "false",
+            "maxSynthPendingDepth": "3",
+        }
+    )
+
+    # --- agent loop limits (the anti-chaos budget) ---
+    prover_max_turns: int = 60  # tool-calling turns inside one prove attempt
+    prover_max_attempts: int = 3  # attempts before the node is handed back
+    proposer_max_turns: int = 30
+    manager_max_turns: int = 40
+    max_depth: int = 4  # decomposition depth cap
+    max_lemmas_per_split: int = 8
+
+    # --- scheduler ---
+    # Which curriculum domains this run works on. Empty list means "all of them".
+    # Defaults to TCS alone: spreading a run across every domain dilutes it, so
+    # opting in is deliberate (`--domain optimization,tcs`, or edit this list).
+    active_domains: list[str] = field(default_factory=lambda: ["tcs"])
+    workers: int = 1  # parallel agent turns
+    frontier_target: int = 12  # keep at least this many provable open nodes
+    propose_batch: int = 4  # statements requested per proposer call
+    max_iterations: int = 0  # 0 = run forever
+    max_cost_usd: float = 0.0  # 0 = no cap
+    time_budget_s: float = 0.0  # 0 = no cap
+    triage_every: int = 6  # manager triage cadence, in iterations
+    direct_every: int = 20  # manager direction cadence
+    triage_batch: int = 12
+    max_decompositions: int = 2  # per node, before it is retired
+
+    # --- context bounds fed to the prover ---
+    max_dep_signatures: int = 40
+    max_retrieved_nodes: int = 25
+
+    @classmethod
+    def load(cls, path: str | os.PathLike | None = None) -> "Config":
+        cfg = cls()
+        p = Path(path) if path else ROOT / "aftd.config.json"
+        if p.exists():
+            raw: dict[str, Any] = json.loads(p.read_text())
+            for key, val in raw.items():
+                if key in {"manager", "proposer", "prover"}:
+                    setattr(cfg, key, ModelSpec(**val))
+                elif key in {"root", "lean_dir", "db_path", "log_dir"}:
+                    setattr(cfg, key, Path(val).expanduser())
+                elif hasattr(cfg, key):
+                    setattr(cfg, key, val)
+                else:
+                    raise ValueError(f"unknown config key: {key}")
+        cfg.db_path.parent.mkdir(parents=True, exist_ok=True)
+        cfg.log_dir.mkdir(parents=True, exist_ok=True)
+        return cfg
+
+    def to_json(self) -> str:
+        d = asdict(self)
+        for k in ("root", "lean_dir", "db_path", "log_dir"):
+            d[k] = str(d[k])
+        return json.dumps(d, indent=2)
