@@ -485,6 +485,57 @@ def main() -> int:
     )
     check("rejected", not bad.ok)
 
+    print("\n  a definition is formalized in full, body and all")
+    llm = ScriptedVerifier(
+        [
+            {"reading": "s is a pure Nash equilibrium.", "concerns": []},
+            {"verdict": "faithful", "issues": [], "agreed_informal": "equilibrium"},
+            {
+                "statement": "def is_pure_nash_rt (s : S) : Prop := \u2200 i, P i s",
+                "ambiguities": [],
+            },
+            {"verdict": "equivalent", "issues": []},
+        ]
+    )
+    rt_def = RoundTrip(fwd_cfg, llm, store)
+    defn = rt_def.check(
+        name="is_pure_nash",
+        kind="def",
+        lean="def is_pure_nash (s : S) : Prop := \u2200 i, P i s",
+        informal="No player can gain by deviating alone.",
+    )
+    fwd_prompt = next(p for a, p in llm.prompts if a == "formalize")
+    # Asking a definition for "the signature only" produced a bodiless answer,
+    # and the judge then rejected the definition for having no body -- every
+    # definition, on a ground the instructions had created.
+    check(
+        "the formalizer is asked for the body of a definition",
+        "body included" in fwd_prompt,
+        fwd_prompt[-300:],
+    )
+    check("signature-only is not demanded of it", "signature only" not in fwd_prompt)
+    judge_prompt = next(p for a, p in llm.prompts if a == "lean_judge")
+    check("the judge is asked about definitions", "define the same notion" in judge_prompt)
+    check("a definition can pass the forward direction", defn.ok)
+
+    print("\n  the theorem instruction is unchanged")
+    llm = ScriptedVerifier(
+        BACK_OK
+        + [
+            {"statement": "theorem t_rt (n : Nat) : n + 0 = n", "ambiguities": []},
+            {"verdict": "equivalent", "issues": []},
+        ]
+    )
+    RoundTrip(fwd_cfg, llm, store).check(
+        name="t",
+        kind="theorem",
+        lean="theorem t (n : Nat) : n + 0 = n",
+        informal="Adding zero on the right changes nothing.",
+    )
+    thm_prompt = next(p for a, p in llm.prompts if a == "formalize")
+    check("a theorem is still asked for its signature", "signature only" in thm_prompt)
+    check("and not for a body", "body included" not in thm_prompt)
+
     print("\n[11] the Lean probe short-circuits the model")
     probe_cfg = Config()
     probe_cfg.db_path = cfg.db_path

@@ -127,8 +127,10 @@ _FORMALIZE_SCHEMA = {
     "properties": {
         "statement": {
             **_STR,
-            "description": "the Lean 4 signature, up to but NOT including `:=`, "
-            "declared with the name you are given",
+            "description": "the Lean 4 declaration, under the name you are given: "
+            "a theorem as its signature, up to but NOT including `:=`; a "
+            "definition in full, `:=` and body included -- a definition's body "
+            "is what it says, and a bodiless one says nothing",
         },
         "ambiguities": {
             "type": "array",
@@ -383,6 +385,17 @@ the content, not the wording.
         Withholding it would only produce statements that name things that do not
         exist, which tests nothing.
         """
+        # A theorem's content is its signature, and appending a body would only
+        # be a proof nobody asked for. A definition is the other way round: the
+        # body *is* the content, and a signature-only answer is empty. Asking
+        # for the signature either way rejected every definition on the ground
+        # that the independent version had no body -- which it had been told not
+        # to write.
+        shape = (
+            "Give the whole declaration, `:=` and body included."
+            if kind in DEFINITION_KINDS
+            else "Give the signature only -- everything up to but not including `:=`."
+        )
         prompt = f"""\
 Formalize this statement in Lean 4, as a `{kind}` named `{name}`.
 
@@ -394,8 +407,7 @@ Formalize this statement in Lean 4, as a `{kind}` named `{name}`.
 {context}
 ```
 
-Give the signature only -- everything up to but not including `:=`. Record in
-`ambiguities` every choice the English left to you.
+{shape} Record in `ambiguities` every choice the English left to you.
 """
         return self._ask(
             FORMALIZER_SYSTEM,
@@ -419,7 +431,9 @@ Give the signature only -- everything up to but not including `:=`. Record in
         "    | aesop\n"
     )
 
-    def lean_probe(self, original: str, candidate: str) -> tuple[str, str]:
+    def lean_probe(
+        self, original: str, candidate: str, *, is_definition: bool = False
+    ) -> tuple[str, str]:
         """Ask Lean whether the two statements are the same proposition.
 
         Each side is assumed with `sorry` and the other is derived from it. The
@@ -442,6 +456,15 @@ Give the signature only -- everything up to but not including `:=`. Record in
             return "skipped", "no Lean environment attached"
         if not original.strip() or not candidate.strip():
             return "unknown", "one side is empty"
+        if is_definition:
+            # `have h := @rtAssume` gives a value, not a hypothesis, and no
+            # tactic here can turn one definition into a proof of another. Six
+            # elaborations that were always going to fail, and their failure
+            # read as evidence of a difference.
+            return "skipped", (
+                "the probe derives one proposition from another, which two "
+                "definitions are not -- the reading below is what settles this"
+            )
 
         def elaborates(src: str) -> bool:
             try:
@@ -506,18 +529,32 @@ Give the signature only -- everything up to but not including `:=`. Record in
         return "unknown", "no tactic settled it either way (this is the usual case)"
 
     def compare_lean(
-        self, *, informal: str, original: str, candidate: str, probe: str
+        self,
+        *,
+        informal: str,
+        original: str,
+        candidate: str,
+        probe: str,
+        is_definition: bool = False,
     ) -> dict:
+        noun = "Definition" if is_definition else "Statement"
+        question = (
+            "Do A and B define the same notion? Compare the bodies, not the "
+            "wording: two definitions can spell the same condition differently. "
+            "If either side gives no body, say so as the difference."
+            if is_definition
+            else "Does A assert the same proposition as B?"
+        )
         prompt = f"""\
 ### The English both were written from
 {informal.strip()}
 
-### Statement A -- the one under check
+### {noun} A -- the one under check
 ```lean
 {original.strip()}
 ```
 
-### Statement B -- written from the English alone, by someone who had not seen A
+### {noun} B -- written from the English alone, by someone who had not seen A
 ```lean
 {candidate.strip()}
 ```
@@ -525,8 +562,8 @@ Give the signature only -- everything up to but not including `:=`. Record in
 ### Lean's automated equivalence probe
 {probe}
 
-Does A assert the same proposition as B? If not, say how they differ and whether
-the English was ambiguous enough to license both.
+{question} If not, say how they differ and whether the English was ambiguous
+enough to license both.
 """
         return self._ask(
             LEAN_JUDGE_SYSTEM,
@@ -554,6 +591,7 @@ the English was ambiguous enough to license both.
                 fix_hint="write the English statement the way the literature states it",
             )
         res = RoundTripResult()
+        is_definition = kind in DEFINITION_KINDS
         try:
             context = self.symbol_context(lean)
             back = self.back_translate(lean=lean, context=context)
@@ -598,7 +636,7 @@ the English was ambiguous enough to license both.
             if not res.formalization:
                 raise ValueError("the formalizer returned nothing")
             probe_verdict, probe_detail = (
-                self.lean_probe(lean, res.formalization)
+                self.lean_probe(lean, res.formalization, is_definition=is_definition)
                 if self.cfg.roundtrip_lean_probe
                 else ("skipped", "the Lean equivalence probe is switched off")
             )
@@ -613,6 +651,7 @@ the English was ambiguous enough to license both.
                 original=lean,
                 candidate=res.formalization,
                 probe=probe_detail,
+                is_definition=is_definition,
             )
             res.lean_verdict = str(cmp2.get("verdict", "different"))
             res.lean_issues = [str(x) for x in (cmp2.get("issues") or [])]
