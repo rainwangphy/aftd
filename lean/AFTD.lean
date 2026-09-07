@@ -19,7 +19,10 @@ import AFTD.Kb.CoClass
 import AFTD.Kb.CoClassInvolutive
 import AFTD.Kb.CoClassMonotone
 import AFTD.Kb.ComparisonSortDecisionTreeHeightGe
+import AFTD.Kb.CondorcetWinner
+import AFTD.Kb.CondorcetWinnerUnique
 import AFTD.Kb.DeciderClassEqCo
+import AFTD.Kb.DirectMechanism
 import AFTD.Kb.DivideAndConquerEqualRootsRecurrence
 import AFTD.Kb.DivideAndConquerMergesortRecurrence
 import AFTD.Kb.DivideAndConquerRecursionTree
@@ -31,6 +34,9 @@ import AFTD.Kb.GraphMatchingNumBot
 import AFTD.Kb.GraphMatchingNumLeEncardEdgeSet
 import AFTD.Kb.GraphMatchingNumLeVertexCoverNum
 import AFTD.Kb.GraphMatchingNumMono
+import AFTD.Kb.IsBlockingPair
+import AFTD.Kb.IsDominantStrategyIncentiveCompatible
+import AFTD.Kb.IsPureNashEquilibrium
 import AFTD.Kb.IsRegularDiff
 import AFTD.Kb.IsRegularIffEnfa
 import AFTD.Kb.IsRegularIffNfa
@@ -39,11 +45,17 @@ import AFTD.Kb.IsRegularLeftQuotient
 import AFTD.Kb.IsRegularMul
 import AFTD.Kb.IsRegularSymmDiff
 import AFTD.Kb.IsRegularZero
+import AFTD.Kb.IsStableMatching
+import AFTD.Kb.IsStableMatchingOfNoStrictPreference
 import AFTD.Kb.ManyOneReducibleCompl
+import AFTD.Kb.MarriageMarket
 import AFTD.Kb.NfaAcceptsIsRegular
 import AFTD.Kb.NotComputableOfManyOneReducible
+import AFTD.Kb.NotIsStableMatchingOfUniversalPreference
+import AFTD.Kb.NotPureNashOfExistsBetterResponse
 import AFTD.Kb.NotReComplOfReAndNotComputable
 import AFTD.Kb.NotReOfManyOneReducibleAndNotRe
+import AFTD.Kb.PureNashOfCommonPayoffMaximizer
 import AFTD.Kb.REComplete
 import AFTD.Kb.ReCompleteOfLe
 import AFTD.Kb.ReOfManyOneReducible
@@ -52,4 +64,8 @@ import AFTD.Kb.RePredOr
 import AFTD.Kb.SelfHaltingComplNotRe
 import AFTD.Kb.SelfHaltingProblemRe
 import AFTD.Kb.SelfHaltingProblemUndecidable
+import AFTD.Kb.StableMatchingNotPrefOfPref
+import AFTD.Kb.StableMatchingOfAllMenTopChoice
+import AFTD.Kb.StableMatchingOfAllWomenTopChoice
+import AFTD.Kb.StrategicGame
 import AFTD.Kb.VertexCoverNumAddIndepNum
