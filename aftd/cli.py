@@ -12,7 +12,7 @@ from .config import Config
 from .curriculum import DOMAIN_BY_NAME, DOMAIN_NAMES
 from .curriculum import install as install_curriculum
 from .kb import KnowledgeBase
-from .lean import LeanEnv, module_of
+from .lean import DEFINITION_KINDS, LeanEnv, module_of
 from .literature import Corpus, fetch_arxiv
 from .llm import make_llm
 from .orchestrator import Orchestrator
@@ -231,43 +231,89 @@ def cmd_graph(args, cfg: Config) -> int:
     return 0
 
 
+def _anchor(text: str) -> str:
+    """The fragment GitHub gives a Markdown heading."""
+    keep = [c for c in text.lower() if c.isalnum() or c in " -_"]
+    return "".join(keep).strip().replace(" ", "-")
+
+
 def cmd_export(args, cfg: Config) -> int:
-    """Write a human-readable digest of everything proved."""
+    """Write a human-readable digest of everything proved, grouped by domain.
+
+    A flat list ordered by topic name put `equilibria` between `data_structures`
+    and `graphs`, so a reader had no way to see what a domain adds up to. The
+    curriculum is two levels, and so is this.
+    """
     store = Store(cfg.db_path)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     nodes = store.proved_in_order()
-    by_topic: dict[str, list] = {}
+    domain_of = {t["name"]: (t["domain"] or "(none)") for t in store.topics()}
+    title_of = {t["name"]: (t["title"] or t["name"]) for t in store.topics()}
+
+    # domain -> topic -> nodes, each in the order they were proved.
+    tree: dict[str, dict[str, list]] = {}
     for n in nodes:
-        by_topic.setdefault(n.topic, []).append(n)
+        dom = domain_of.get(n.topic, "(none)")
+        tree.setdefault(dom, {}).setdefault(n.topic, []).append(n)
+
+    def dom_title(name: str) -> str:
+        d = DOMAIN_BY_NAME.get(name)
+        return d.title if d else name
+
+    # Domains the curriculum lists come first, in curriculum order; anything
+    # left over (a topic whose domain has since been renamed) follows.
+    order = [d for d in DOMAIN_NAMES if d in tree]
+    order += sorted(d for d in tree if d not in DOMAIN_NAMES)
+
+    defs = sum(1 for n in nodes if n.kind in DEFINITION_KINDS)
     lines = [
         "# AFTD knowledge base",
         "",
-        f"{len(nodes)} verified declarations across {len(by_topic)} topics.",
+        f"{len(nodes)} machine-verified declarations -- {defs} definitions and "
+        f"{len(nodes) - defs} theorems -- across {len(order)} domain(s).",
         "",
         "Every declaration below was elaborated by Lean 4 against Mathlib and "
         "passed `#print axioms` with only `propext`, `Classical.choice` and "
-        "`Quot.sound`.",
+        "`Quot.sound`. Within a topic they appear in the order they were proved, "
+        "so a declaration's dependencies always precede it.",
         "",
+        "| Domain | Topics | Definitions | Theorems |",
+        "| --- | ---: | ---: | ---: |",
     ]
-    for topic in sorted(by_topic):
-        lines += [f"## {topic}", ""]
-        for n in by_topic[topic]:
-            deps = ", ".join(f"`{d.name}`" for d in store.direct_deps(n.id))
-            lines += [
-                f"### `{n.name}`",
-                "",
-                n.informal.strip(),
-                "",
-                "```lean",
-                n.source().strip(),
-                "```",
-                "",
-            ]
-            if deps:
-                lines += [f"Depends on: {deps}", ""]
+    for dom in order:
+        flat = [n for ns in tree[dom].values() for n in ns]
+        d_defs = sum(1 for n in flat if n.kind in DEFINITION_KINDS)
+        title = dom_title(dom)
+        lines.append(
+            f"| [{title}](#{_anchor(title)}) | {len(tree[dom])} | {d_defs} | "
+            f"{len(flat) - d_defs} |"
+        )
+    lines.append("")
+
+    for dom in order:
+        lines += [f"## {dom_title(dom)}", ""]
+        d = DOMAIN_BY_NAME.get(dom)
+        if d:
+            lines += [d.description, ""]
+        for topic in sorted(tree[dom]):
+            lines += [f"### {title_of.get(topic, topic)}", "", f"`{topic}`", ""]
+            for n in tree[dom][topic]:
+                deps = ", ".join(f"`{x.name}`" for x in store.direct_deps(n.id))
+                lines += [
+                    f"#### `{n.name}`",
+                    "",
+                    n.informal.strip(),
+                    "",
+                    "```lean",
+                    n.source().strip(),
+                    "```",
+                    "",
+                ]
+                if deps:
+                    lines += [f"Depends on: {deps}", ""]
     out.write_text("\n".join(lines))
-    _p(f"wrote {out} ({len(nodes)} declarations)")
+    _p(f"wrote {out} ({len(nodes)} declarations, {len(order)} domain(s))")
     return 0
 
 
