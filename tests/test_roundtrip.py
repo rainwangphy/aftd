@@ -944,6 +944,29 @@ def main() -> int:
     kb5._materialise(fresh)
     check("materialising writes the node", "main_thm" in env5.written)
 
+    print("\n[16] a docstring that arrives already wrapped in `/-- -/`")
+    env6 = FakeLean()
+    kb6, st6 = kb_with(env6, "doc")
+    res = kb6.add_declaration(
+        name="wrapped_doc_thm",
+        kind="theorem",
+        topic="t",
+        statement="theorem wrapped_doc_thm : True",
+        doc="/-- What it says. -/",
+        informal="True holds.",
+    )
+    check("the declaration is accepted", res.ok, res.reason)
+    stored = st6.by_name("wrapped_doc_thm")
+    check("the delimiters are stripped from the stored text",
+          stored.doc == "What it says.", repr(stored.doc))
+    # Unstripped, `source` wraps it again and escapes the inner `-/`, giving
+    # `/-- /-- ... - / -/`: two comments opened, one closed. Lean nests block
+    # comments, so everything after it is swallowed and the next REPL replay
+    # dies on `unterminated comment` -- naming a node id, not this one.
+    src = stored.source()
+    check("the source it generates opens one comment and closes it",
+          src.count("/--") == 1 and src.count("-/") == 1, src)
+
     print(f"\n{'ALL PASSED' if not FAILS else str(FAILS) + ' FAILED'}")
     return 1 if FAILS else 0
 

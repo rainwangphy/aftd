@@ -33,6 +33,23 @@ class AddResult:
     reason: str = ""
 
 
+def doc_text(doc: str) -> str:
+    """The text of a docstring, with any `/-- -/` the caller wrapped it in removed.
+
+    `Node.source` supplies the delimiters itself and escapes `-/` inside the
+    text, so a doc that arrives already wrapped becomes `/-- /-- ... - / -/`:
+    two opened comments, one closed. Lean nests block comments, so the whole
+    file is swallowed. Nothing catches it at insertion time either -- the proof
+    is elaborated from the statement without the doc -- and it surfaces later as
+    `replaying proved node <id> failed: unterminated comment`, with the node
+    that carries the bad doc nowhere in the message.
+    """
+    doc = doc.strip()
+    if doc.startswith("/--") and doc.endswith("-/"):
+        doc = doc[3:-2].strip()
+    return doc
+
+
 class KnowledgeBase:
     def __init__(self, cfg: Config, store: Store, env: LeanEnv, log=None):
         self.cfg = cfg
@@ -66,6 +83,7 @@ class KnowledgeBase:
         name = name.strip()
         statement = statement.strip().rstrip(":=").rstrip()
         body = (body or "").strip()
+        doc = doc_text(doc)
 
         if not name or not statement:
             return AddResult(False, reason="name and statement are required")
@@ -340,7 +358,7 @@ class KnowledgeBase:
             name=new_name,
             statement=new_statement,
             proof=new_proof,
-            doc=doc.strip() or node.doc,
+            doc=doc_text(doc) or node.doc,
         )
         was_proved = node.status == "proved"
         if was_proved:
@@ -370,7 +388,7 @@ class KnowledgeBase:
             statement=new_statement,
             proof=new_proof,
             informal=informal.strip() or node.informal,
-            doc=doc.strip() or node.doc,
+            doc=doc_text(doc) or node.doc,
             meta=meta,
         )
         # The old module has to go before the new one is written, or `lake build`
