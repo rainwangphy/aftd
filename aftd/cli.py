@@ -12,7 +12,7 @@ from .config import Config
 from .curriculum import DOMAIN_BY_NAME, DOMAIN_NAMES
 from .curriculum import install as install_curriculum
 from .kb import KnowledgeBase
-from .lean import DEFINITION_KINDS, LeanEnv, module_of
+from .lean import DEFINITION_KINDS, LeanEnv
 from .literature import Corpus, fetch_arxiv
 from .llm import make_llm
 from .orchestrator import Orchestrator
@@ -165,13 +165,13 @@ def cmd_nodes(args, cfg: Config) -> int:
 
 def cmd_show(args, cfg: Config) -> int:
     store = Store(cfg.db_path)
-    env = LeanEnv(cfg, committed_log=lambda: [])
+    env = LeanEnv(cfg, committed_log=lambda: [], domain_of=store.domain_of_node)
     n = store.by_name(args.name)
     if n is None:
         _p(f"no node named {args.name}")
         return 1
     _p(Retrieval(env, store).kb_show(args.name, with_proof=True))
-    _p(f"\nmodule: {module_of(n.name)}   file: {env.node_path(n.name)}")
+    _p(f"\nmodule: {env.node_module(n.name)}   file: {env.node_path(n.name)}")
     return 0
 
 
@@ -320,14 +320,18 @@ def cmd_export(args, cfg: Config) -> int:
 def cmd_verify(args, cfg: Config) -> int:
     """Independent re-verification: rebuild every proved node with `lake build`."""
     store = Store(cfg.db_path)
-    kb = KnowledgeBase(cfg, store, LeanEnv(cfg, committed_log=lambda: []))
+    kb = KnowledgeBase(
+        cfg,
+        store,
+        LeanEnv(cfg, committed_log=lambda: [], domain_of=store.domain_of_node),
+    )
     proved = store.proved_in_order()
     if not proved:
         _p("nothing to verify")
         return 0
     for n in proved:
         kb._materialise(n)
-    targets = [module_of(n.name) for n in proved]
+    targets = [kb.env.node_module(n.name) for n in proved]
     _p(
         f"lake build over {len(targets)} module(s); this is slow but independent "
         f"of the REPL..."
@@ -442,7 +446,11 @@ def cmd_audit(args, cfg: Config) -> int:
     env = None
     if args.lean:
         kb_holder: dict = {}
-        env = LeanEnv(cfg, committed_log=lambda: kb_holder["kb"].committed_log())
+        env = LeanEnv(
+            cfg,
+            committed_log=lambda: kb_holder["kb"].committed_log(),
+            domain_of=store.domain_of_node,
+        )
         kb_holder["kb"] = KnowledgeBase(cfg, store, env)
         _p("warming the Lean environment for the equivalence probe (~90s)...")
         env.ensure_ready()
@@ -516,7 +524,12 @@ def cmd_rename(args, cfg: Config) -> int:
     """Correct a node's name, re-verifying it in Lean under the new one."""
     store = Store(cfg.db_path)
     holder: dict = {}
-    env = LeanEnv(cfg, committed_log=lambda: holder["kb"].committed_log(), log=_p)
+    env = LeanEnv(
+        cfg,
+        committed_log=lambda: holder["kb"].committed_log(),
+        log=_p,
+        domain_of=store.domain_of_node,
+    )
     kb = KnowledgeBase(cfg, store, env, log=_p)
     holder["kb"] = kb
     node = store.by_name(args.old)

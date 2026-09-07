@@ -73,8 +73,15 @@ def module_suffix(name: str) -> str:
     return "".join(p[:1].upper() + p[1:] for p in parts) or "Anon"
 
 
-def module_of(name: str) -> str:
-    return f"AFTD.Kb.{module_suffix(name)}"
+def module_of(name: str, domain: str = "") -> str:
+    """`AFTD.Kb.Tcs.MyhillNerodeIff`, or `AFTD.Kb.MyhillNerodeIff` with no domain.
+
+    The knowledge base is browsed by people, and 68 modules in one directory,
+    ordered by nothing but the alphabet, put `Equilibria` between
+    `DataStructures` and `Graphs`. The curriculum has two levels; so does this.
+    """
+    seg = f"{module_suffix(domain)}." if domain else ""
+    return f"AFTD.Kb.{seg}{module_suffix(name)}"
 
 
 def declared_names(source: str) -> list[str]:
@@ -238,12 +245,17 @@ class LeanEnv:
         cfg: Config,
         committed_log: Callable[[], list[tuple[str, str]]] | None = None,
         log: Callable[[str], None] | None = None,
+        domain_of: Callable[[str], str] | None = None,
     ):
         self.cfg = cfg
         self.root = Path(cfg.lean_dir)
         self.kb_dir = self.root / "AFTD" / "Kb"
         self.log = log or (lambda m: None)
         self._committed_log = committed_log or (lambda: [])
+        # Which domain a node belongs to, by name. Only the store knows, and
+        # `LeanEnv` is built in places that have no store, so it is a callback
+        # and its absence means the flat layout.
+        self._domain_of = domain_of or (lambda name: "")
         self._build_lock = threading.Lock()
         self.pool = ReplPool(
             self.root,
@@ -419,13 +431,23 @@ class LeanEnv:
         return not r.ok
 
     # --------------------------------------------------------- materialising
+    def node_module(self, name: str) -> str:
+        """The module a node lives in, domain segment included."""
+        return module_of(name, self._domain_of(name))
+
     def node_path(self, name: str) -> Path:
-        return self.kb_dir / f"{module_suffix(name)}.lean"
+        domain = self._domain_of(name)
+        d = self.kb_dir / module_suffix(domain) if domain else self.kb_dir
+        return d / f"{module_suffix(name)}.lean"
 
     def write_node_file(self, node, dep_names: Sequence[str]) -> Path:
         """Persist a node as its own Lean module (for `lake build` reproducibility)."""
         self.ensure_ready()
-        mods = ["AFTD.Prelude", *[module_of(d) for d in dep_names], *node.imports]
+        mods = [
+            "AFTD.Prelude",
+            *[self.node_module(d) for d in dep_names],
+            *node.imports,
+        ]
         header = "\n".join(f"import {m}" for m in dict.fromkeys(mods))
         text = (
             f"{header}\n\n"
@@ -439,12 +461,26 @@ class LeanEnv:
         return p
 
     def remove_node_file(self, name: str) -> None:
-        self.node_path(name).unlink(missing_ok=True)
+        # A rename removes the file under the *old* name, which the store can no
+        # longer resolve to a domain, so every domain directory is swept rather
+        # than trusting the lookup to answer for a name that is already gone.
+        stem = f"{module_suffix(name)}.lean"
+        (self.kb_dir / stem).unlink(missing_ok=True)
+        for d in self.kb_dir.glob("*/"):
+            (d / stem).unlink(missing_ok=True)
 
     def regenerate_root(self, names: Sequence[str]) -> Path:
-        mods = ["AFTD.Prelude"] + sorted({module_of(n) for n in names})
+        by_domain: dict[str, list[str]] = {}
+        for n in names:
+            by_domain.setdefault(self._domain_of(n) or "", []).append(
+                self.node_module(n)
+            )
+        lines = ["import AFTD.Prelude"]
+        for domain in sorted(by_domain, key=lambda d: (d == "", d)):
+            lines += ["", f"-- {domain or 'unclassified'}"]
+            lines += [f"import {m}" for m in sorted(set(by_domain[domain]))]
         p = self.root / "AFTD.lean"
-        p.write_text("\n".join(f"import {m}" for m in mods) + "\n")
+        p.write_text("\n".join(lines) + "\n")
         return p
 
     def lake_build(

@@ -508,6 +508,19 @@ class Store:
             out.extend(sorted(missing, key=lambda n: (n.proved_seq, n.created_at, n.id)))
         return out
 
+    def domain_of_node(self, name: str) -> str:
+        """Which curriculum domain a node belongs to, via its topic.
+
+        The Lean module layout mirrors the curriculum, and this is the only
+        place that mapping exists.
+        """
+        row = self.conn.execute(
+            "SELECT t.domain d FROM nodes n JOIN topics t ON t.name = n.topic"
+            " WHERE n.name = ?",
+            (name,),
+        ).fetchone()
+        return (row["d"] or "") if row else ""
+
     def name_taken(self, name: str) -> bool:
         row = self.conn.execute(
             "SELECT 1 FROM nodes WHERE LOWER(name)=LOWER(?) AND status != 'rejected'",

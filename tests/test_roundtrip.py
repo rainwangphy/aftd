@@ -967,6 +967,37 @@ def main() -> int:
     check("the source it generates opens one comment and closes it",
           src.count("/--") == 1 and src.count("-/") == 1, src)
 
+    print("\n[17] the module layout mirrors the curriculum")
+    from aftd.lean import LeanEnv, module_of
+
+    check("a domain becomes a path segment",
+          module_of("myhill_nerode_iff", "tcs") == "AFTD.Kb.Tcs.MyhillNerodeIff",
+          module_of("myhill_nerode_iff", "tcs"))
+    check("no domain keeps the flat name",
+          module_of("myhill_nerode_iff") == "AFTD.Kb.MyhillNerodeIff")
+
+    lean_cfg = Config()
+    lean_cfg.lean_dir = tmp / "lean"
+    (lean_cfg.lean_dir / "AFTD" / "Kb").mkdir(parents=True, exist_ok=True)
+    domains = {"nash": "game_theory_economics", "pumping": "tcs"}
+    env7 = LeanEnv(lean_cfg, domain_of=lambda n: domains.get(n, ""))
+    check("the file goes into its domain's directory",
+          env7.node_path("nash").parent.name == "GameTheoryEconomics",
+          str(env7.node_path("nash")))
+    root = env7.regenerate_root(["nash", "pumping"]).read_text()
+    check("the root imports the domain modules",
+          "import AFTD.Kb.GameTheoryEconomics.Nash" in root
+          and "import AFTD.Kb.Tcs.Pumping" in root, root)
+    check("and groups them under a heading each",
+          "-- game_theory_economics" in root and "-- tcs" in root, root)
+    # A rename deletes by a name the store can no longer place in a domain.
+    d = lean_cfg.lean_dir / "AFTD" / "Kb" / "GameTheoryEconomics"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "Gone.lean").write_text("-- x")
+    env7.remove_node_file("gone")
+    check("removal sweeps the domain directories",
+          not (d / "Gone.lean").exists())
+
     print(f"\n{'ALL PASSED' if not FAILS else str(FAILS) + ' FAILED'}")
     return 1 if FAILS else 0
 

@@ -51,7 +51,10 @@ class Orchestrator:
         install_curriculum(self.store)
         self.kb: KnowledgeBase
         self.env = LeanEnv(
-            cfg, committed_log=lambda: self.kb.committed_log(), log=self.log
+            cfg,
+            committed_log=lambda: self.kb.committed_log(),
+            log=self.log,
+            domain_of=self.store.domain_of_node,
         )
         self.kb = KnowledgeBase(cfg, self.store, self.env, log=self.log)
         self.retrieval = Retrieval(self.env, self.store)
