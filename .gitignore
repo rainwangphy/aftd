@@ -18,3 +18,5 @@ api_keys/
 # Generated artifacts
 dag.html
 *.dot
+papers/*
+!papers/README.md

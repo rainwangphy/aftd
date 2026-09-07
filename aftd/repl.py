@@ -118,10 +118,12 @@ class ReplSession:
         # after which every declaration is committed onto the wrong
         # environment chain.
         self._reader = threading.Thread(
-            target=self._pump, args=(self.proc, self._q), daemon=True)
+            target=self._pump, args=(self.proc, self._q), daemon=True
+        )
         self._reader.start()
         threading.Thread(
-            target=self._pump_err, args=(self.proc, self._stderr), daemon=True).start()
+            target=self._pump_err, args=(self.proc, self._stderr), daemon=True
+        ).start()
 
         header = "\n".join(f"import {m}" for m in self.prelude_imports)
         opts = {

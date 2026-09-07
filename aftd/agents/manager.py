@@ -10,24 +10,78 @@ from __future__ import annotations
 from typing import Any, Sequence
 
 from ..kb import KnowledgeBase
+from ..literature import Corpus
 from ..prompts import MANAGER_SYSTEM
 from ..retrieval import Retrieval
 from ..store import Node
 from .base import Agent, AgentRun, Tool, ToolOutcome
-from .common import check_statement_tool, lean_check_tool, retrieval_tools
+from .common import (
+    check_statement_tool,
+    lean_check_tool,
+    literature_tools,
+    retrieval_tools,
+)
 
 _STR = {"type": "string"}
+
+
+def _triage_entry(n: Node) -> str:
+    """One node as the Manager sees it, round-trip evidence included.
+
+    The blind read-back is the most informative line here: it is what the Lean
+    says to someone who was not told what it was meant to say. A `mismatch` node
+    should not exist -- the gate drops those -- so anything other than
+    `faithful` is a flag, and `error` means the check never ran at all.
+    """
+    rt = n.meta.get("roundtrip") or {}
+    lines = [
+        f"- `{n.name}` [{n.kind}, {n.topic}, interest {n.interest}, "
+        f"difficulty {n.meta.get('difficulty','?')}]",
+        f"  {n.informal.strip()}",
+        f"  source: {n.meta.get('source') or '(none cited)'}",
+    ]
+    if rt:
+        lines.append(
+            f"  round-trip: English {rt.get('verdict','?')}"
+            + (" VACUOUS" if rt.get("vacuous") else "")
+            + f", Lean {rt.get('lean_verdict','?')}"
+            + (" (the English is ambiguous)" if rt.get("english_ambiguous") else "")
+        )
+        if rt.get("reading"):
+            lines.append(f"  read back from the Lean: {str(rt['reading']).strip()}")
+        for issue in rt.get("issues") or []:
+            lines.append(f"    - {issue}")
+        if rt.get("formalization"):
+            lines.append(
+                "  formalized independently from the English: "
+                + str(rt["formalization"]).strip().replace("\n", " ")
+            )
+        for issue in rt.get("lean_issues") or []:
+            lines.append(f"    - {issue}")
+        if rt.get("lean_probe"):
+            lines.append(f"    Lean's probe: {rt['lean_probe']}")
+    lines.append(f"  ```lean\n  {n.statement.strip()}\n  ```")
+    return "\n".join(lines)
 
 
 class Manager(Agent):
     name = "manager"
 
     def __init__(
-        self, cfg, spec, llm, store, kb: KnowledgeBase, retrieval: Retrieval, log=None
+        self,
+        cfg,
+        spec,
+        llm,
+        store,
+        kb: KnowledgeBase,
+        retrieval: Retrieval,
+        log=None,
+        corpus: Corpus | None = None,
     ):
         super().__init__(cfg, spec, llm, store, log)
         self.kb = kb
         self.retrieval = retrieval
+        self.corpus = corpus or Corpus(cfg.papers_dir)
         self._parent: Node | None = None
         self._default_topic: str = ""
         self._added: list[str] = []
@@ -38,6 +92,10 @@ class Manager(Agent):
     def tools(self) -> list[Tool]:
         return [
             *retrieval_tools(self.retrieval),
+            # Read-only: triage is where a statement's fidelity to the field is
+            # judged, and that needs the sources. Filling the corpus is the
+            # Proposer's job, not a side effect of reviewing.
+            *literature_tools(self.corpus, allow_fetch=False),
             lean_check_tool(self.kb.env),
             check_statement_tool(self.kb.env),
             Tool(
@@ -279,13 +337,7 @@ Then call `submit_decision`.
         self._parent = None
         self._default_topic = nodes[0].topic if nodes else ""
         self._added = []
-        listing = "\n\n".join(
-            f"- `{n.name}` [{n.kind}, {n.topic}, interest {n.interest}, "
-            f"difficulty {n.meta.get('difficulty','?')}]\n"
-            f"  {n.informal.strip()}\n"
-            f"  ```lean\n  {n.statement.strip()}\n  ```"
-            for n in nodes
-        )
+        listing = "\n\n".join(_triage_entry(n) for n in nodes)
         prompt = f"""\
 Task: **triage newly proposed statements**.
 
@@ -295,6 +347,11 @@ duplicate of an existing node or of Mathlib, is vacuous or trivially true, is
 unfaithful to the mathematics it claims to capture, or is not worth proving. Use
 `kb_search` and `mathlib_find_decl` -- do not judge from memory.
 
+Where a statement cites a source, check it says what the source says --
+`paper_search` and `paper_read` are for exactly this. A statement that is true
+but stated in an idiom no textbook uses is not worth keeping: it cannot be cited
+and nobody can match it against what they know.
+
 Pay particular attention to new **definitions**: they are already marked proved
 (they only had to elaborate), so a bad definition silently poisons everything
 built on it. If a definition looks wrong or lacks sanity lemmas, reject it or add
@@ -302,6 +359,16 @@ the missing sanity lemmas with `add_lemma`.
 
 If a statement is fine but its dependency edges are missing, add them with
 `link_dependency`.
+
+Each entry carries what the round-trip check found, in both directions: an
+independent reading of the Lean by a model that was not shown the English, and an
+independent formalization of the English by one that was not shown the Lean.
+Where the reading and the informal statement pull apart, or the statement is
+flagged vacuous, trust the reading -- it describes what will actually be proved.
+Where the two Lean statements pull apart, or the check reports the English as
+ambiguous, the informal text is usually what needs rewriting: a caption that
+admits two formalizations cannot be checked against either. A node whose check
+reports `error` was never verified at all; read that one yourself.
 
 {listing}
 

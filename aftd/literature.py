@@ -1,0 +1,356 @@
+"""The literature corpus: the papers and lecture notes the Proposer reads.
+
+Why this exists
+---------------
+A statement the Proposer invents from memory tends to be *a* true statement
+rather than *the* statement a researcher in the field would recognise: the
+hypotheses drift, the constant is different, the definition is a private variant
+that no textbook uses. A knowledge base full of those is technically correct and
+practically useless, because nobody can map it onto what they already know.
+
+So the Proposer works from sources. Each topic in the curriculum carries a list
+of canonical references, and this module gives the agents a small, offline,
+greppable corpus of those references to read before they write Lean.
+
+The corpus is plain text under `papers/<topic-or-domain>/<slug>.md`, each file
+opening with a `---` header block:
+
+    ---
+    title: The Complexity of Theorem-Proving Procedures
+    authors: Stephen A. Cook
+    source: STOC 1971
+    url: https://doi.org/10.1145/800157.805047
+    topics: np_completeness, complexity_basics
+    ---
+
+Anything with a `.md`, `.txt` or `.tex` suffix is indexed; the header is
+optional. `aftd papers add` populates it from arXiv or from local files, and
+dropping a hand-written summary in by hand works just as well.
+"""
+
+from __future__ import annotations
+
+import html
+import re
+import time
+import urllib.error
+import urllib.request
+from dataclasses import dataclass
+from pathlib import Path
+
+from .retrieval import scan
+
+_SUFFIXES = (".md", ".txt", ".tex")
+_HEADER = re.compile(r"\A---\s*\n(.*?)\n---\s*\n", re.DOTALL)
+_ARXIV_ID = re.compile(
+    r"(\d{4}\.\d{4,5}(?:v\d+)?|[a-z-]+(?:\.[A-Z]{2})?/\d{7}(?:v\d+)?)"
+)
+_USER_AGENT = "aftd/0.1 (autoformalization corpus builder)"
+
+
+@dataclass
+class Paper:
+    path: str  # relative to the corpus root, e.g. "tcs/cook-1971.md"
+    title: str = ""
+    authors: str = ""
+    source: str = ""
+    url: str = ""
+    topics: tuple[str, ...] = ()
+    lines: int = 0
+
+    def cite(self) -> str:
+        bits = [b for b in (self.authors, self.title, self.source) if b]
+        return ", ".join(bits) or self.path
+
+    def summary(self) -> str:
+        head = f"{self.path}  ({self.lines} lines)"
+        body = f"    {self.title or '(untitled)'}"
+        if self.authors:
+            body += f" -- {self.authors}"
+        tail = "    " + " ".join(
+            x for x in (self.source, self.url, ",".join(self.topics)) if x
+        )
+        return "\n".join(p for p in (head, body, tail.rstrip()) if p.strip())
+
+
+def _parse_header(text: str) -> dict[str, str]:
+    m = _HEADER.match(text)
+    if not m:
+        return {}
+    out: dict[str, str] = {}
+    for line in m.group(1).splitlines():
+        if ":" in line:
+            k, _, v = line.partition(":")
+            out[k.strip().lower()] = v.strip()
+    return out
+
+
+class Corpus:
+    """A read-only view of `papers/`, plus the ingest side used by the CLI."""
+
+    def __init__(self, root: Path):
+        self.root = Path(root)
+
+    # ------------------------------------------------------------- indexing
+    def papers(self, topic: str | None = None) -> list[Paper]:
+        if not self.root.exists():
+            return []
+        out: list[Paper] = []
+        for p in sorted(self.root.rglob("*")):
+            if not p.is_file() or p.suffix not in _SUFFIXES:
+                continue
+            try:
+                text = p.read_text(errors="replace")
+            except OSError:
+                continue
+            h = _parse_header(text)
+            topics = tuple(
+                t.strip() for t in h.get("topics", "").split(",") if t.strip()
+            )
+            paper = Paper(
+                path=str(p.relative_to(self.root)),
+                title=h.get("title", "") or p.stem.replace("-", " "),
+                authors=h.get("authors", ""),
+                source=h.get("source", ""),
+                url=h.get("url", ""),
+                topics=topics,
+                lines=text.count("\n") + 1,
+            )
+            if topic and topic not in paper.topics and topic not in paper.path:
+                continue
+            out.append(paper)
+        return out
+
+    def is_empty(self) -> bool:
+        return not self.papers()
+
+    # ------------------------------------------------------------ agent API
+    def index(self, topic: str | None = None) -> str:
+        papers = self.papers(topic)
+        if not papers:
+            return (
+                f"The paper corpus at {self.root} holds nothing"
+                + (f" for topic '{topic}'" if topic else "")
+                + ". Work from the reference list in the task prompt instead, and "
+                "say in `source` which reference each statement comes from. "
+                "(A human can add papers with `python3 -m aftd papers add`.)"
+            )
+        return "\n".join(p.summary() for p in papers)
+
+    def search(
+        self, pattern: str, *, path_glob: str | None = None, max_results: int = 25
+    ) -> str:
+        try:
+            hits = scan(
+                self.root,
+                pattern,
+                max_results=max_results,
+                path_glob=path_glob,
+                suffixes=_SUFFIXES,
+                prefix="",
+                flags=re.MULTILINE | re.IGNORECASE,
+                one_hit_per_line=True,
+            )
+        except ValueError as e:
+            return str(e)
+        if not hits:
+            return (
+                f"No match for /{pattern}/ in the paper corpus"
+                + (f" (paths matching {path_glob})" if path_glob else "")
+                + ". Try a looser pattern, or `paper_index` to see what is there."
+            )
+        return "\n".join(h.format() for h in hits)
+
+    def read(self, rel_path: str, start: int = 1, count: int = 150) -> str:
+        p = (self.root / rel_path).resolve()
+        try:
+            p.relative_to(self.root.resolve())
+        except ValueError:
+            return "Refused: path escapes the paper corpus."
+        if not p.is_file():
+            return f"No such paper: {rel_path}. Use `paper_index` to list them."
+        lines = p.read_text(errors="replace").splitlines()
+        start = max(1, start)
+        chunk = lines[start - 1 : start - 1 + max(1, min(count, 500))]
+        if not chunk:
+            return f"{rel_path} has {len(lines)} lines; nothing at line {start}."
+        body = "\n".join(f"{start + i:5d}| {l}" for i, l in enumerate(chunk))
+        return (
+            f"{rel_path} (lines {start}-{start + len(chunk) - 1} of {len(lines)})\n"
+            f"{body}"
+        )
+
+    # --------------------------------------------------------------- ingest
+    def add_text(
+        self,
+        text: str,
+        *,
+        slug: str,
+        subdir: str = "",
+        title: str = "",
+        authors: str = "",
+        source: str = "",
+        url: str = "",
+        topics: str = "",
+    ) -> Path:
+        dest = self.root / (subdir or "") / f"{_slugify(slug)}.md"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        header = "\n".join(
+            f"{k}: {v}"
+            for k, v in (
+                ("title", title),
+                ("authors", authors),
+                ("source", source),
+                ("url", url),
+                ("topics", topics),
+                ("added", time.strftime("%Y-%m-%d")),
+            )
+            if v
+        )
+        dest.write_text(f"---\n{header}\n---\n\n{text.strip()}\n")
+        return dest
+
+
+def _slugify(s: str, limit: int = 70) -> str:
+    s = re.sub(r"[^A-Za-z0-9]+", "-", s.strip().lower()).strip("-")
+    return (s or "paper")[:limit].rstrip("-")
+
+
+# ------------------------------------------------------------------- arXiv
+@dataclass
+class ArxivPaper:
+    arxiv_id: str
+    title: str
+    authors: str
+    abstract: str
+    body: str = ""
+
+    @property
+    def text(self) -> str:
+        parts = ["## Abstract", self.abstract]
+        if self.body:
+            parts += ["", "## Full text (extracted from the arXiv HTML)", self.body]
+        return "\n".join(parts)
+
+
+def _get(url: str, timeout: float = 30.0, retries: int = 3) -> str:
+    """Fetch a URL, backing off on the rate limit.
+
+    arXiv throttles per IP and answers a burst with 429 rather than a queue, so
+    a shared machine hits it easily. Backing off and saying so beats a bare
+    timeout, which reads like the network is down.
+    """
+    last = ""
+    for attempt in range(retries):
+        req = urllib.request.Request(url, headers={"User-Agent": _USER_AGENT})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                body = r.read().decode("utf-8", errors="replace")
+            if "Rate exceeded" in body[:200]:
+                raise urllib.error.HTTPError(url, 429, "Rate exceeded", None, None)
+            return body
+        except urllib.error.HTTPError as e:
+            last = f"HTTP {e.code} {e.reason}"
+            if e.code not in (429, 503):
+                raise
+        except (urllib.error.URLError, TimeoutError, OSError) as e:
+            last = f"{type(e).__name__}: {e}"
+        if attempt < retries - 1:
+            time.sleep(5 * (attempt + 1))
+    raise RuntimeError(
+        f"could not fetch {url} ({last}). arXiv rate-limits by IP -- wait a "
+        f"minute and try again, or add the paper with `aftd papers add-file`."
+    )
+
+
+def _detag(markup: str) -> str:
+    """HTML/XML to readable text. Crude on purpose -- the agents grep this."""
+    markup = re.sub(r"(?is)<(script|style|math)\b.*?</\1>", " ", markup)
+    markup = re.sub(r"(?i)</(p|div|section|h[1-6]|li|tr)>", "\n", markup)
+    markup = re.sub(r"(?i)<(br|hr)\s*/?>", "\n", markup)
+    markup = re.sub(r"(?i)<h([1-6])[^>]*>", r"\n\n### ", markup)
+    text = re.sub(r"<[^>]+>", " ", markup)
+    text = html.unescape(text)
+    text = re.sub(r"[ \t\xa0]+", " ", text)
+    return re.sub(r"\n\s*\n\s*\n+", "\n\n", text).strip()
+
+
+def _clean(s: str) -> str:
+    return re.sub(r"\s+", " ", html.unescape(s)).strip()
+
+
+def _meta_from_api(aid: str) -> tuple[str, str, str]:
+    feed = _get(
+        f"https://export.arxiv.org/api/query?id_list={aid}&max_results=1",
+        timeout=20.0,
+        retries=2,
+    )
+    entry = re.search(r"(?s)<entry>(.*?)</entry>", feed)
+    if not entry:
+        raise ValueError(f"arXiv has no record for {aid}")
+    e = entry.group(1)
+
+    def field_of(tag: str) -> str:
+        mm = re.search(rf"(?s)<{tag}>(.*?)</{tag}>", e)
+        return _clean(mm.group(1)) if mm else ""
+
+    authors = ", ".join(
+        _clean(a) for a in re.findall(r"(?s)<author>\s*<name>(.*?)</name>", e)
+    )
+    return field_of("title"), authors, field_of("summary")
+
+
+def _meta_from_abs(aid: str) -> tuple[str, str, str]:
+    """The abstract page as a fallback: it carries the same citation metadata.
+
+    `export.arxiv.org/api` throttles hard per IP, and on a shared machine it is
+    often the only part of arXiv that is unreachable. The abs page is served
+    from the main site and usually still answers.
+    """
+    page = _get(f"https://arxiv.org/abs/{aid}", timeout=30.0, retries=2)
+
+    def meta(name: str) -> list[str]:
+        return [
+            _clean(v)
+            for v in re.findall(rf'<meta[^>]+name="{name}"[^>]+content="([^"]*)"', page)
+        ]
+
+    title = (meta("citation_title") or [""])[0]
+    if not title:
+        raise ValueError(f"arXiv has no record for {aid}")
+    return (
+        title,
+        ", ".join(meta("citation_author")),
+        (meta("citation_abstract") or [""])[0],
+    )
+
+
+def fetch_arxiv(ident: str, *, full_text: bool = True) -> ArxivPaper:
+    """Metadata (always) and HTML full text (when arXiv has it) for one paper."""
+    m = _ARXIV_ID.search(ident)
+    if not m:
+        raise ValueError(f"not an arXiv id or URL: {ident!r}")
+    aid = m.group(1)
+    try:
+        title, authors, abstract = _meta_from_api(aid)
+    except Exception as api_error:
+        try:
+            title, authors, abstract = _meta_from_abs(aid)
+        except Exception:
+            raise api_error from None
+    body = ""
+    if full_text:
+        for url in (
+            f"https://arxiv.org/html/{aid}",
+            f"https://ar5iv.labs.arxiv.org/html/{aid}",
+        ):
+            try:
+                body = _detag(_get(url, timeout=60.0, retries=1))
+                if len(body) > 4000:
+                    break
+                body = ""
+            except Exception:
+                continue  # metadata alone is still worth having
+    return ArxivPaper(
+        arxiv_id=aid, title=title, authors=authors, abstract=abstract, body=body
+    )

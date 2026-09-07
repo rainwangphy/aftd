@@ -35,9 +35,12 @@ class Hit:
         return f"{self.file}:{self.line}: {self.text.strip()[:300]}"
 
 
-@lru_cache(maxsize=4)
-def _file_list(root: str) -> tuple[Path, ...]:
-    return tuple(sorted(Path(root).rglob("*.lean")))
+@lru_cache(maxsize=8)
+def _file_list(root: str, suffixes: tuple[str, ...] = (".lean",)) -> tuple[Path, ...]:
+    base = Path(root)
+    return tuple(
+        sorted(p for p in base.rglob("*") if p.is_file() and p.suffix in suffixes)
+    )
 
 
 def _prefilter(pattern: str) -> str | None:
@@ -47,14 +50,23 @@ def _prefilter(pattern: str) -> str | None:
     return max(words, key=len) if words else None
 
 
-def _scan(
+def scan(
     root: Path,
     pattern: str,
     *,
     max_results: int,
     path_glob: str | None = None,
     flags: int = re.MULTILINE,
+    suffixes: tuple[str, ...] = (".lean",),
+    prefix: str = "Mathlib/",
+    one_hit_per_line: bool = False,
 ) -> list[Hit]:
+    """Regex-scan a source tree. Shared by the Mathlib index and the paper corpus.
+
+    `one_hit_per_line` matters for prose, where a "line" is a whole paragraph and
+    several matches inside it would otherwise be reported as several hits with
+    identical text.
+    """
     if not root.exists():
         return []
     try:
@@ -62,8 +74,11 @@ def _scan(
     except re.error as e:
         raise ValueError(f"bad regular expression: {e}") from e
     lit = _prefilter(pattern)
+    if lit and flags & re.IGNORECASE:
+        lit = lit.lower()
     hits: list[Hit] = []
-    for path in _file_list(str(root)):
+    seen: set[tuple[str, int]] = set()
+    for path in _file_list(str(root), suffixes):
         if path_glob:
             rel = str(path.relative_to(root))
             if not (
@@ -76,18 +91,26 @@ def _scan(
             text = path.read_text(errors="replace")
         except OSError:
             continue
-        if lit and lit not in text:
+        # The prefilter is an optimisation and must not change what matches: a
+        # case-insensitive scan needs a case-insensitive prefilter, or a query
+        # like `PUMPING` silently finds nothing.
+        if lit and lit not in (text.lower() if flags & re.IGNORECASE else text):
             continue
         for m in rx.finditer(text):
             # Report the line the match *ends* on: a declaration regex that also
             # swallows a preceding `@[simp]` line should point at the declaration.
             anchor = max(m.start(), m.end() - 1)
             line = text.count("\n", 0, anchor) + 1
+            if one_hit_per_line:
+                key = (str(path), line)
+                if key in seen:
+                    continue
+                seen.add(key)
             start = text.rfind("\n", 0, anchor) + 1
             end = text.find("\n", anchor)
             hits.append(
                 Hit(
-                    f"Mathlib/{path.relative_to(root)}",
+                    f"{prefix}{path.relative_to(root)}",
                     line,
                     text[start : end if end != -1 else len(text)],
                 )
@@ -111,7 +134,7 @@ class Retrieval:
         self, pattern: str, *, path_glob: str | None = None, max_results: int = 30
     ) -> str:
         try:
-            hits = _scan(
+            hits = scan(
                 self._root, pattern, max_results=max_results, path_glob=path_glob
             )
         except ValueError as e:
@@ -129,7 +152,7 @@ class Retrieval:
             rf"(?:private\s+|protected\s+|noncomputable\s+|partial\s+|unsafe\s+)*"
             rf"(?:{_DECL_KINDS})\s+[A-Za-z0-9_.']*{frag}[A-Za-z0-9_.']*"
         )
-        hits = _scan(self._root, pat, max_results=max_results)
+        hits = scan(self._root, pat, max_results=max_results)
         if not hits:
             return (
                 f"No Mathlib declaration whose name contains '{name_fragment}'. "

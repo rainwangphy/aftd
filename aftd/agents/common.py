@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Sequence
 
 from ..lean import LeanEnv, banned_constructs, declared_names
+from ..literature import Corpus, fetch_arxiv
 from ..retrieval import Retrieval
 from .base import Tool, ToolOutcome
 
@@ -120,6 +121,127 @@ def retrieval_tools(r: Retrieval) -> list[Tool]:
             ),
         ),
     ]
+
+
+def literature_tools(corpus: Corpus, *, allow_fetch: bool = True) -> list[Tool]:
+    """Read the papers the field actually uses, before formalizing anything.
+
+    Statements written from the model's memory of a field drift: the hypotheses
+    soften, the constants change, the names stop matching any textbook index.
+    These tools are how a proposal gets anchored to a source a researcher would
+    recognise.
+    """
+
+    def fetch(a: dict) -> ToolOutcome:
+        ident = (a.get("arxiv_id") or "").strip()
+        try:
+            paper = fetch_arxiv(ident)
+        except Exception as e:
+            return ToolOutcome(
+                f"Could not fetch {ident!r}: {type(e).__name__}: {e}. Work from the "
+                f"references in the task prompt instead.",
+                is_error=True,
+            )
+        dest = corpus.add_text(
+            paper.text,
+            slug=f"{paper.arxiv_id}-{paper.title}",
+            subdir=(a.get("subdir") or "").strip(),
+            title=paper.title,
+            authors=paper.authors,
+            source=f"arXiv:{paper.arxiv_id}",
+            url=f"https://arxiv.org/abs/{paper.arxiv_id}",
+            topics=(a.get("topics") or "").strip(),
+        )
+        rel = dest.relative_to(corpus.root)
+        return ToolOutcome(
+            f"Saved as {rel} -- {paper.title}\n"
+            f"{'full text' if paper.body else 'ABSTRACT ONLY (no HTML on arXiv)'}, "
+            f"{paper.text.count(chr(10)) + 1} lines. Read it with `paper_read`."
+        )
+
+    tools = [
+        Tool(
+            "paper_index",
+            "List the papers and notes in the local corpus, with their titles and "
+            "citations. Start here: it tells you what you can actually read.",
+            {
+                "type": "object",
+                "properties": {
+                    "topic": {
+                        **_STR,
+                        "description": "restrict to papers tagged with this topic",
+                    }
+                },
+                "required": [],
+            },
+            lambda a: ToolOutcome(corpus.index(a.get("topic") or None)),
+        ),
+        Tool(
+            "paper_search",
+            "Case-insensitive regex search across the paper corpus. Use it to find "
+            "how a source states a definition or a theorem, before you formalize it.",
+            {
+                "type": "object",
+                "properties": {
+                    "pattern": {**_STR, "description": "a regular expression"},
+                    "path_glob": {**_STR, "description": "e.g. 'tcs/*'"},
+                    "max_results": {"type": "integer", "default": 25},
+                },
+                "required": ["pattern"],
+            },
+            lambda a: ToolOutcome(
+                corpus.search(
+                    a["pattern"],
+                    path_glob=a.get("path_glob"),
+                    max_results=int(a.get("max_results", 25)),
+                )
+            ),
+        ),
+        Tool(
+            "paper_read",
+            "Read a slice of a paper in the corpus, by the path `paper_index` or "
+            "`paper_search` gave you. Read around a hit before you rely on it: the "
+            "hypotheses of a theorem are usually a few lines above its statement.",
+            {
+                "type": "object",
+                "properties": {
+                    "path": _STR,
+                    "start": {"type": "integer", "default": 1},
+                    "count": {"type": "integer", "default": 150},
+                },
+                "required": ["path"],
+            },
+            lambda a: ToolOutcome(
+                corpus.read(a["path"], int(a.get("start", 1)), int(a.get("count", 150)))
+            ),
+        ),
+    ]
+    if allow_fetch:
+        tools.append(
+            Tool(
+                "paper_fetch",
+                "Pull a paper from arXiv into the corpus by id (e.g. '2301.04246') "
+                "when the reference you need is not there yet. Metadata and abstract "
+                "always; full text when arXiv has an HTML version.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "arxiv_id": {**_STR, "description": "arXiv id or abs URL"},
+                        "subdir": {
+                            **_STR,
+                            "description": "corpus subdirectory, e.g. the domain name",
+                        },
+                        "topics": {
+                            **_STR,
+                            "description": "comma-separated topic names to tag it with",
+                        },
+                    },
+                    "required": ["arxiv_id"],
+                },
+                fetch,
+            )
+        )
+    return tools
 
 
 def lean_check_tool(env: LeanEnv) -> Tool:

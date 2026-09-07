@@ -31,12 +31,21 @@ class Config:
     lean_dir: Path = ROOT / "lean"
     db_path: Path = ROOT / "state" / "kb.sqlite3"
     log_dir: Path = ROOT / "logs"
+    # The literature corpus the Proposer reads before it formalizes anything.
+    papers_dir: Path = ROOT / "papers"
 
     # --- models (per agent; all default to Opus 5) ---
     manager: ModelSpec = field(default_factory=lambda: ModelSpec(effort="high"))
     proposer: ModelSpec = field(default_factory=lambda: ModelSpec(effort="high"))
     prover: ModelSpec = field(
         default_factory=lambda: ModelSpec(effort="xhigh", max_tokens=48000)
+    )
+    # Back-translation and the faithfulness judgement. Two short structured calls
+    # per candidate statement, so this can be a cheaper model than the others --
+    # but not a *worse reader*, since it is the only thing standing between a
+    # mis-formalized statement and a machine-checked proof of the wrong theorem.
+    verifier: ModelSpec = field(
+        default_factory=lambda: ModelSpec(effort="high", max_tokens=8000)
     )
 
     # Opt into server-side refusal fallbacks (harmless if the API rejects it:
@@ -69,6 +78,30 @@ class Config:
             "maxSynthPendingDepth": "3",
         }
     )
+
+    # --- round-trip verification (both directions must agree) ---
+    # Off means statements are inserted on Lean elaboration alone, which catches
+    # nothing about whether the Lean says what the English says.
+    roundtrip: bool = True
+    # Also re-formalize the English blind and compare the two Lean statements.
+    # The backward pass asks "does the Lean say what the caption says"; this asks
+    # "does the caption determine the Lean", which is what catches a caption
+    # written loosely enough to fit any formalization. Costs two more calls per
+    # statement per round.
+    roundtrip_forward: bool = True
+    # Before asking a model to compare the two signatures, let Lean try to derive
+    # each from the other. When a tactic settles it the answer is machine-checked
+    # and the model is not consulted at all.
+    roundtrip_lean_probe: bool = True
+    # Seconds per probe elaboration. Up to six run per statement, and a tactic
+    # that needs longer than this is not the quick machine-checked verdict the
+    # probe is for.
+    roundtrip_probe_timeout: int = 30
+    # How many times one declaration may fail the check and be resubmitted within
+    # a single proposer call before it is dropped.
+    roundtrip_max_rounds: int = 3
+    # Let the Proposer pull a paper it has not got locally (arXiv, read-only).
+    papers_fetch: bool = True
 
     # --- agent loop limits (the anti-chaos budget) ---
     prover_max_turns: int = 60  # tool-calling turns inside one prove attempt
@@ -105,9 +138,9 @@ class Config:
         if p.exists():
             raw: dict[str, Any] = json.loads(p.read_text())
             for key, val in raw.items():
-                if key in {"manager", "proposer", "prover"}:
+                if key in {"manager", "proposer", "prover", "verifier"}:
                     setattr(cfg, key, ModelSpec(**val))
-                elif key in {"root", "lean_dir", "db_path", "log_dir"}:
+                elif key in {"root", "lean_dir", "db_path", "log_dir", "papers_dir"}:
                     setattr(cfg, key, Path(val).expanduser())
                 elif hasattr(cfg, key):
                     setattr(cfg, key, val)
@@ -119,6 +152,6 @@ class Config:
 
     def to_json(self) -> str:
         d = asdict(self)
-        for k in ("root", "lean_dir", "db_path", "log_dir"):
+        for k in ("root", "lean_dir", "db_path", "log_dir", "papers_dir"):
             d[k] = str(d[k])
         return json.dumps(d, indent=2)

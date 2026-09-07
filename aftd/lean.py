@@ -73,6 +73,19 @@ def declared_names(source: str) -> list[str]:
     return [m.group(2) for m in _DECL_RE.finditer(source) if m.group(1) != "example"]
 
 
+def rename_declaration(source: str, new_name: str) -> str:
+    """Rewrite the name of the first declaration in `source`.
+
+    Used to elaborate two versions of the same statement side by side without a
+    name collision. Textual, but it edits exactly the span `_DECL_RE` matched as
+    the name, so binders and the conclusion are untouched.
+    """
+    m = _DECL_RE.search(source)
+    if not m:
+        return source
+    return source[: m.start(2)] + new_name + source[m.end(2) :]
+
+
 def banned_constructs(source: str) -> list[str]:
     return [msg for rx, msg in BANNED if rx.search(source)]
 

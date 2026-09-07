@@ -23,6 +23,12 @@ class Topic:
     title: str
     description: str
     target: int = 20
+    # The canonical references for this topic: the textbooks and papers whose
+    # phrasing the formalization should match. The Proposer is shown these and
+    # is asked to cite one for every statement it submits -- that is what keeps
+    # the knowledge base legible to someone who knows the field but not this
+    # system. `aftd papers add` pulls them into the local corpus.
+    sources: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -61,6 +67,12 @@ TCS = Domain(
             "reducibility, r.e. sets, the arithmetical hierarchy, Post's problem, "
             "oracle machines, Kolmogorov complexity and incompressibility.",
             30,
+            sources=(
+                "Sipser, Introduction to the Theory of Computation, ch. 3-5",
+                "Soare, Recursively Enumerable Sets and Degrees",
+                "Rogers, Theory of Recursive Functions and Effective Computability",
+                "Li & Vitanyi, An Introduction to Kolmogorov Complexity and Its Applications",
+            ),
         ),
         Topic(
             "automata",
@@ -70,6 +82,12 @@ TCS = Domain(
             "context-free grammars, Chomsky normal form, pushdown automata, the CFL "
             "pumping lemma, Ogden's lemma, deterministic CFLs, the Chomsky hierarchy.",
             30,
+            sources=(
+                "Hopcroft, Motwani & Ullman, Introduction to Automata Theory, Languages, and Computation",
+                "Sipser, ch. 1-2",
+                "Kozen, Automata and Computability",
+                "Nerode 1958, Linear automaton transformations",
+            ),
         ),
         Topic(
             "complexity_basics",
@@ -78,6 +96,12 @@ TCS = Domain(
             "definitions via TMs and via verifiers, linear speedup, tape reduction, "
             "closure of classes under complement/union, padding arguments.",
             30,
+            sources=(
+                "Arora & Barak, Computational Complexity: A Modern Approach, ch. 1-4",
+                "Sipser, ch. 7-8",
+                "Papadimitriou, Computational Complexity",
+                "Hartmanis & Stearns 1965, On the computational complexity of algorithms",
+            ),
         ),
         Topic(
             "hierarchy",
@@ -86,6 +110,13 @@ TCS = Domain(
             "theorem, Ladner's theorem on NP-intermediate problems, relativisation "
             "and the Baker-Gill-Solovay theorem.",
             15,
+            sources=(
+                "Hartmanis & Stearns 1965",
+                "Arora & Barak, ch. 3",
+                "Ladner 1975, On the structure of polynomial time reducibility",
+                "Baker, Gill & Solovay 1975, Relativizations of the P =? NP question",
+                "Blum 1967, A machine-independent theory of the complexity of recursive functions",
+            ),
         ),
         Topic(
             "np_completeness",
@@ -94,6 +125,13 @@ TCS = Domain(
             "HAMPATH and their reductions, completeness under composition of "
             "reductions, self-reducibility, NP-hardness of optimisation problems.",
             30,
+            sources=(
+                "Cook 1971, The complexity of theorem-proving procedures",
+                "Levin 1973, Universal sequential search problems",
+                "Karp 1972, Reducibility among combinatorial problems",
+                "Garey & Johnson, Computers and Intractability",
+                "Arora & Barak, ch. 2",
+            ),
         ),
         Topic(
             "space_complexity",
@@ -102,6 +140,12 @@ TCS = Domain(
             "of PATH, Immerman-Szelepcsenyi, L vs NL, configuration graphs, "
             "logspace reductions and their composability.",
             20,
+            sources=(
+                "Savitch 1970, Relationships between nondeterministic and deterministic tape complexities",
+                "Immerman 1988 / Szelepcsenyi 1987, Nondeterministic space is closed under complementation",
+                "Arora & Barak, ch. 4",
+                "Sipser, ch. 8",
+            ),
         ),
         Topic(
             "circuits",
@@ -110,6 +154,13 @@ TCS = Domain(
             "argument for hard functions, AC0 and the parity lower bound, monotone "
             "circuits, decision trees, certificate/sensitivity/degree measures.",
             20,
+            sources=(
+                "Arora & Barak, ch. 6 and 14",
+                "Jukna, Boolean Function Complexity",
+                "Hastad 1986, Almost optimal lower bounds for small depth circuits",
+                "Razborov 1985, Lower bounds on the monotone complexity of some Boolean functions",
+                "Karp & Lipton 1980, Some connections between nonuniform and uniform complexity classes",
+            ),
         ),
         Topic(
             "randomness",
@@ -119,6 +170,13 @@ TCS = Domain(
             "testing and Schwartz-Zippel, the probabilistic method, derandomisation "
             "via pairwise independence and expanders.",
             25,
+            sources=(
+                "Arora & Barak, ch. 7",
+                "Motwani & Raghavan, Randomized Algorithms",
+                "Adleman 1978, Two theorems on random polynomial time",
+                "Schwartz 1980 / Zippel 1979, probabilistic polynomial identity testing",
+                "Alon & Spencer, The Probabilistic Method",
+            ),
         ),
         Topic(
             "interactive",
@@ -127,6 +185,13 @@ TCS = Domain(
             "the PCP theorem statement, hardness of approximation via gap-preserving "
             "reductions, MIP, zero knowledge.",
             15,
+            sources=(
+                "Goldwasser, Micali & Rackoff 1985, The knowledge complexity of interactive proof systems",
+                "Lund, Fortnow, Karloff & Nisan 1992, Algebraic methods for interactive proof systems",
+                "Shamir 1992, IP = PSPACE",
+                "Arora, Lund, Motwani, Sudan & Szegedy 1998, Proof verification and the hardness of approximation problems",
+                "Arora & Barak, ch. 8 and 11",
+            ),
         ),
         Topic(
             "approximation",
@@ -135,6 +200,12 @@ TCS = Domain(
             "primal-dual, PTAS/FPTAS, APX-hardness, the unique games conjecture, "
             "the Goemans-Williamson bound.",
             20,
+            sources=(
+                "Vazirani, Approximation Algorithms",
+                "Williamson & Shmoys, The Design of Approximation Algorithms",
+                "Goemans & Williamson 1995, Improved approximation algorithms for maximum cut and satisfiability",
+                "Hastad 2001, Some optimal inapproximability results",
+            ),
         ),
         Topic(
             "algorithms",
@@ -144,6 +215,11 @@ TCS = Domain(
             "via exchange arguments and matroids, dynamic programming optimality, "
             "amortised analysis, union-find, hashing.",
             30,
+            sources=(
+                "Cormen, Leiserson, Rivest & Stein, Introduction to Algorithms",
+                "Kleinberg & Tardos, Algorithm Design",
+                "Knuth, The Art of Computer Programming, vol. 1 and 3",
+            ),
         ),
         Topic(
             "data_structures",
@@ -152,6 +228,12 @@ TCS = Domain(
             "perfect hashing, Bloom filters, van Emde Boas, succinct structures, "
             "cell-probe lower bounds.",
             15,
+            sources=(
+                "Cormen et al., ch. 6 and 17-21",
+                "Tarjan, Data Structures and Network Algorithms",
+                "Fredman & Tarjan 1987, Fibonacci heaps and their uses",
+                "Fredman & Saks 1989, The cell probe complexity of dynamic data structures",
+            ),
         ),
         Topic(
             "graphs",
@@ -161,6 +243,12 @@ TCS = Domain(
             "planarity and Euler's formula, colouring, expander basics, "
             "matroid intersection.",
             30,
+            sources=(
+                "Diestel, Graph Theory",
+                "Bondy & Murty, Graph Theory",
+                "Bollobas, Modern Graph Theory",
+                "Menger 1927 / Hall 1935 / Konig 1931, the classical min-max theorems",
+            ),
         ),
         Topic(
             "combinatorics",
@@ -169,6 +257,12 @@ TCS = Domain(
             "the Lovasz local lemma, entropy and the entropy method, "
             "extremal set theory, the probabilistic method in combinatorics.",
             25,
+            sources=(
+                "Alon & Spencer, The Probabilistic Method",
+                "van Lint & Wilson, A Course in Combinatorics",
+                "Stanley, Enumerative Combinatorics",
+                "Bollobas, Combinatorics",
+            ),
         ),
         Topic(
             "information",
@@ -177,6 +271,11 @@ TCS = Domain(
             "source coding, channel capacity, Hamming and Singleton bounds, "
             "linear codes, Reed-Solomon, list decoding.",
             20,
+            sources=(
+                "Cover & Thomas, Elements of Information Theory",
+                "Shannon 1948, A mathematical theory of communication",
+                "Csiszar & Korner, Information Theory: Coding Theorems for Discrete Memoryless Systems",
+            ),
         ),
         Topic(
             "cryptography",
@@ -186,6 +285,12 @@ TCS = Domain(
             "semantic security, commitment schemes, secret sharing, "
             "reductions between primitives.",
             20,
+            sources=(
+                "Goldreich, Foundations of Cryptography, vol. 1-2",
+                "Katz & Lindell, Introduction to Modern Cryptography",
+                "Goldwasser & Micali 1984, Probabilistic encryption",
+                "Diffie & Hellman 1976, New directions in cryptography",
+            ),
         ),
         Topic(
             "learning",
@@ -194,6 +299,12 @@ TCS = Domain(
             "Sauer-Shelah lemma, uniform convergence, Occam's razor, "
             "boosting, online learning and regret, mistake bounds.",
             20,
+            sources=(
+                "Shalev-Shwartz & Ben-David, Understanding Machine Learning",
+                "Kearns & Vazirani, An Introduction to Computational Learning Theory",
+                "Valiant 1984, A theory of the learnable",
+                "Blumer, Ehrenfeucht, Haussler & Warmuth 1989, Learnability and the Vapnik-Chervonenkis dimension",
+            ),
         ),
         Topic(
             "proof_complexity",
@@ -203,6 +314,12 @@ TCS = Domain(
             "extended Frege, the relation to NP vs coNP, "
             "descriptive complexity and Fagin's theorem.",
             20,
+            sources=(
+                "Krajicek, Proof Complexity",
+                "Cook & Reckhow 1979, The relative efficiency of propositional proof systems",
+                "Haken 1985, The intractability of resolution",
+                "Beame & Pitassi 1998, Propositional proof complexity: past, present and future",
+            ),
         ),
         Topic(
             "distributed",
@@ -211,6 +328,13 @@ TCS = Domain(
             "indistinguishability, consensus, the FLP impossibility result, "
             "Byzantine agreement, PRAM models, NC and parallel speedup.",
             15,
+            sources=(
+                "Lynch, Distributed Algorithms",
+                "Attiya & Welch, Distributed Computing",
+                "Fischer, Lynch & Paterson 1985, Impossibility of distributed consensus with one faulty process",
+                "Lamport 1978, Time, clocks, and the ordering of events in a distributed system",
+                "Peleg, Distributed Computing: A Locality-Sensitive Approach",
+            ),
         ),
         Topic(
             "streaming",
@@ -219,6 +343,12 @@ TCS = Domain(
             "frequency moments, heavy hitters (Misra-Gries, CountSketch), "
             "property testing, the Johnson-Lindenstrauss lemma.",
             15,
+            sources=(
+                "Alon, Matias & Szegedy 1996, The space complexity of approximating the frequency moments",
+                "Muthukrishnan, Data Streams: Algorithms and Applications",
+                "Flajolet & Martin 1985, Probabilistic counting algorithms for data base applications",
+                "Indyk 2006, Stable distributions, pseudorandom generators, embeddings and data stream computation",
+            ),
         ),
         Topic(
             "communication",
@@ -227,6 +357,11 @@ TCS = Domain(
             "randomised and nondeterministic communication, disjointness, "
             "applications to streaming/circuit/data-structure lower bounds.",
             15,
+            sources=(
+                "Kushilevitz & Nisan, Communication Complexity",
+                "Yao 1979, Some complexity questions related to distributive computing",
+                "Rao & Yehudayoff, Communication Complexity and Applications",
+            ),
         ),
         Topic(
             "online_algorithms",
@@ -235,6 +370,11 @@ TCS = Domain(
             "adversary models, randomised online algorithms and the "
             "Yao principle, online matching.",
             15,
+            sources=(
+                "Borodin & El-Yaniv, Online Computation and Competitive Analysis",
+                "Sleator & Tarjan 1985, Amortized efficiency of list update and paging rules",
+                "Fiat & Woeginger (eds.), Online Algorithms: The State of the Art",
+            ),
         ),
         Topic(
             "quantum",
@@ -243,6 +383,13 @@ TCS = Domain(
             "Simon's problem, Grover's algorithm and its optimality, "
             "the quantum Fourier transform, BQP and its basic relations.",
             15,
+            sources=(
+                "Nielsen & Chuang, Quantum Computation and Quantum Information",
+                "Watrous, The Theory of Quantum Information",
+                "Shor 1997, Polynomial-time algorithms for prime factorization and discrete logarithms",
+                "Grover 1996, A fast quantum mechanical algorithm for database search",
+                "Bennett, Bernstein, Brassard & Vazirani 1997, Strengths and weaknesses of quantum computing",
+            ),
         ),
         Topic(
             "algebraic_complexity",
@@ -251,6 +398,12 @@ TCS = Domain(
             "polynomial identity testing, lattices and SVP/CVP, LLL, "
             "worst-case to average-case reductions.",
             15,
+            sources=(
+                "Burgisser, Clausen & Shokrollahi, Algebraic Complexity Theory",
+                "Shpilka & Yehudayoff 2010, Arithmetic circuits: a survey of recent results and open questions",
+                "Valiant 1979, Completeness classes in algebra",
+                "Strassen 1969, Gaussian elimination is not optimal",
+            ),
         ),
     ),
 )
@@ -275,6 +428,11 @@ OPTIMIZATION = Domain(
             "biconjugation, Fenchel-Rockafellar duality, strong convexity and "
             "smoothness and their duality, projections onto convex sets.",
             25,
+            sources=(
+                "Rockafellar, Convex Analysis",
+                "Boyd & Vandenberghe, Convex Optimization",
+                "Hiriart-Urruty & Lemarechal, Fundamentals of Convex Analysis",
+            ),
         ),
         Topic(
             "lp_duality",
@@ -284,6 +442,12 @@ OPTIMIZATION = Domain(
             "correctness of a pivot rule, total unimodularity and integrality, "
             "LP formulations of flow and matching.",
             25,
+            sources=(
+                "Schrijver, Theory of Linear and Integer Programming",
+                "Chvatal, Linear Programming",
+                "Bertsimas & Tsitsiklis, Introduction to Linear Optimization",
+                "Farkas 1902, Theorie der einfachen Ungleichungen",
+            ),
         ),
         Topic(
             "first_order_methods",
@@ -293,6 +457,12 @@ OPTIMIZATION = Domain(
             "Bregman divergences, Nesterov acceleration, stochastic gradient "
             "convergence in expectation, lower bounds for first-order methods.",
             25,
+            sources=(
+                "Nesterov, Lectures on Convex Optimization",
+                "Beck, First-Order Methods in Optimization",
+                "Nemirovski & Yudin, Problem Complexity and Method Efficiency in Optimization",
+                "Beck & Teboulle 2009, A fast iterative shrinkage-thresholding algorithm",
+            ),
         ),
         Topic(
             "submodular",
@@ -302,6 +472,12 @@ OPTIMIZATION = Domain(
             "constraint, matroids and the greedy algorithm, matroid intersection, "
             "polymatroids, symmetric submodular minimisation.",
             20,
+            sources=(
+                "Fujishige, Submodular Functions and Optimization",
+                "Nemhauser, Wolsey & Fisher 1978, An analysis of approximations for maximizing submodular set functions",
+                "Lovasz 1983, Submodular functions and convexity",
+                "Schrijver, Combinatorial Optimization, ch. 44-49",
+            ),
         ),
         Topic(
             "integer_programming",
@@ -310,6 +486,12 @@ OPTIMIZATION = Domain(
             "hulls, cutting planes and Chvatal-Gomory closure, branch-and-bound "
             "correctness, LP relaxations and integrality gaps, TDI systems.",
             20,
+            sources=(
+                "Schrijver, Theory of Linear and Integer Programming",
+                "Nemhauser & Wolsey, Integer and Combinatorial Optimization",
+                "Conforti, Cornuejols & Zambelli, Integer Programming",
+                "Gomory 1958, Outline of an algorithm for integer solutions to linear programs",
+            ),
         ),
     ),
 )
@@ -335,6 +517,11 @@ PROBSTAT = Domain(
             "conditional expectation as a projection, filtrations, martingales, "
             "optional stopping, Doob's inequalities and convergence theorems.",
             25,
+            sources=(
+                "Durrett, Probability: Theory and Examples",
+                "Billingsley, Probability and Measure",
+                "Kallenberg, Foundations of Modern Probability",
+            ),
         ),
         Topic(
             "limit_theorems",
@@ -344,6 +531,11 @@ PROBSTAT = Domain(
             "continuity, the central limit theorem, Berry-Esseen, "
             "Cramer's large-deviation theorem and the rate function.",
             25,
+            sources=(
+                "Durrett, ch. 2-3",
+                "Billingsley, Convergence of Probability Measures",
+                "Petrov, Limit Theorems of Probability Theory",
+            ),
         ),
         Topic(
             "concentration",
@@ -353,6 +545,12 @@ PROBSTAT = Domain(
             "Azuma-Hoeffding for martingales, the entropy method and "
             "log-Sobolev-style bounds, Talagrand's inequality.",
             25,
+            sources=(
+                "Boucheron, Lugosi & Massart, Concentration Inequalities",
+                "Vershynin, High-Dimensional Probability",
+                "Ledoux, The Concentration of Measure Phenomenon",
+                "Hoeffding 1963, Probability inequalities for sums of bounded random variables",
+            ),
         ),
         Topic(
             "estimation",
@@ -362,6 +560,11 @@ PROBSTAT = Domain(
             "consistency and asymptotic normality of the MLE, Fisher information, "
             "the Bayes estimator and admissibility.",
             20,
+            sources=(
+                "Lehmann & Casella, Theory of Point Estimation",
+                "van der Vaart, Asymptotic Statistics",
+                "Le Cam, Asymptotic Methods in Statistical Decision Theory",
+            ),
         ),
         Topic(
             "hypothesis_testing",
@@ -371,6 +574,11 @@ PROBSTAT = Domain(
             "asymptotic chi-squared behaviour, multiple testing, "
             "familywise error and false discovery rate control.",
             20,
+            sources=(
+                "Lehmann & Romano, Testing Statistical Hypotheses",
+                "Neyman & Pearson 1933, On the problem of the most efficient tests of statistical hypotheses",
+                "van der Vaart, ch. 15-16",
+            ),
         ),
         Topic(
             "minimax",
@@ -379,6 +587,12 @@ PROBSTAT = Domain(
             "method, Fano's inequality and its statistical form, Assouad's lemma, "
             "packing and metric entropy, minimax rates for estimation.",
             20,
+            sources=(
+                "Tsybakov, Introduction to Nonparametric Estimation",
+                "Wainwright, High-Dimensional Statistics",
+                "Yu 1997, Assouad, Fano, and Le Cam",
+                "Ibragimov & Has'minskii, Statistical Estimation: Asymptotic Theory",
+            ),
         ),
     ),
 )
@@ -404,6 +618,11 @@ LOGIC = Domain(
             "equivalents (Zorn, well-ordering, Tychonoff), the cumulative hierarchy, "
             "clubs and stationary sets.",
             20,
+            sources=(
+                "Jech, Set Theory",
+                "Kunen, Set Theory: An Introduction to Independence Proofs",
+                "Godel 1940, The Consistency of the Continuum Hypothesis",
+            ),
         ),
         Topic(
             "model_theory",
@@ -413,6 +632,12 @@ LOGIC = Domain(
             "and Los's theorem, types and saturation, quantifier elimination, "
             "categoricity, o-minimality.",
             20,
+            sources=(
+                "Hodges, Model Theory",
+                "Marker, Model Theory: An Introduction",
+                "Chang & Keisler, Model Theory",
+                "Tent & Ziegler, A Course in Model Theory",
+            ),
         ),
         Topic(
             "proof_theory",
@@ -422,6 +647,12 @@ LOGIC = Domain(
             "normalisation for typed lambda calculus, Curry-Howard, "
             "intuitionistic logic and Kripke semantics, ordinal analysis basics.",
             20,
+            sources=(
+                "Troelstra & Schwichtenberg, Basic Proof Theory",
+                "Takeuti, Proof Theory",
+                "Gentzen 1935, Untersuchungen uber das logische Schliessen",
+                "Girard, Lafont & Taylor, Proofs and Types",
+            ),
         ),
         Topic(
             "incompleteness",
@@ -431,6 +662,12 @@ LOGIC = Domain(
             "Tarski's undefinability of truth, Lob's theorem and provability logic, "
             "Rosser's improvement.",
             15,
+            sources=(
+                "Godel 1931, Uber formal unentscheidbare Satze der Principia Mathematica",
+                "Smullyan, Godel's Incompleteness Theorems",
+                "Boolos, The Logic of Provability",
+                "Hajek & Pudlak, Metamathematics of First-Order Arithmetic",
+            ),
         ),
     ),
 )
@@ -455,6 +692,12 @@ GAME_ECON = Domain(
             "the zero-sum minimax theorem and its LP duality proof, correlated "
             "equilibrium, potential games, evolutionary stability.",
             20,
+            sources=(
+                "Nash 1951, Non-cooperative games",
+                "Osborne & Rubinstein, A Course in Game Theory",
+                "Fudenberg & Tirole, Game Theory",
+                "Nisan, Roughgarden, Tardos & Vazirani, Algorithmic Game Theory",
+            ),
         ),
         Topic(
             "social_choice",
@@ -464,6 +707,12 @@ GAME_ECON = Domain(
             "preferences and the median voter theorem, the Condorcet paradox, "
             "judgment aggregation.",
             20,
+            sources=(
+                "Arrow 1951, Social Choice and Individual Values",
+                "Gibbard 1973, Manipulation of voting schemes",
+                "Satterthwaite 1975, Strategy-proofness and Arrow's conditions",
+                "Moulin, Axioms of Cooperative Decision Making",
+            ),
         ),
         Topic(
             "mechanism_design",
@@ -473,6 +722,12 @@ GAME_ECON = Domain(
             "auction and virtual values, revenue equivalence, "
             "budget balance impossibility (Myerson-Satterthwaite).",
             20,
+            sources=(
+                "Myerson 1981, Optimal auction design",
+                "Vickrey 1961, Counterspeculation, auctions, and competitive sealed tenders",
+                "Clarke 1971 and Groves 1973, the pivotal mechanism",
+                "Borgers, An Introduction to the Theory of Mechanism Design",
+            ),
         ),
         Topic(
             "matching_markets",
@@ -482,6 +737,11 @@ GAME_ECON = Domain(
             "side, the rural hospitals theorem, top trading cycles and core "
             "stability in housing markets.",
             20,
+            sources=(
+                "Gale & Shapley 1962, College admissions and the stability of marriage",
+                "Roth & Sotomayor, Two-Sided Matching",
+                "Shapley & Shubik 1971, The assignment game I: the core",
+            ),
         ),
         Topic(
             "general_equilibrium",
@@ -491,6 +751,11 @@ GAME_ECON = Domain(
             "cooperative games, the Shapley value and its axiomatisation, "
             "convex games and the core of a submodular game.",
             15,
+            sources=(
+                "Arrow & Debreu 1954, Existence of an equilibrium for a competitive economy",
+                "Debreu, Theory of Value",
+                "Mas-Colell, Whinston & Green, Microeconomic Theory, ch. 15-17",
+            ),
         ),
     ),
 )

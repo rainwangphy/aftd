@@ -20,12 +20,14 @@ from .agents.manager import Manager
 from .agents.proposer import Proposer
 from .agents.prover import Prover
 from .config import Config
-from .curriculum import DOMAIN_BY_NAME, DOMAIN_NAMES
+from .curriculum import DOMAIN_BY_NAME, DOMAIN_NAMES, all_topics
 from .curriculum import install as install_curriculum
 from .kb import KnowledgeBase
 from .lean import LeanEnv
+from .literature import Corpus
 from .llm import estimate_cost, make_llm
 from .retrieval import Retrieval
+from .roundtrip import RoundTrip
 from .store import Node, Store
 
 
@@ -53,7 +55,16 @@ class Orchestrator:
         )
         self.kb = KnowledgeBase(cfg, self.store, self.env, log=self.log)
         self.retrieval = Retrieval(self.env, self.store)
+        self.corpus = Corpus(cfg.papers_dir)
         self.llm = make_llm(cfg, log=self.log, on_usage=self._on_usage)
+        # The round trip runs on the same client but is deliberately not an
+        # agent: it holds no tools and no conversation, so nothing it reads can
+        # steer the run.
+        self.roundtrip = (
+            RoundTrip(cfg, self.llm, self.store, log=self.log, env=self.env)
+            if cfg.roundtrip
+            else None
+        )
         self.state = RunState()
         unknown = [d for d in cfg.active_domains if d not in DOMAIN_NAMES]
         if unknown:
@@ -104,6 +115,8 @@ class Orchestrator:
             self.kb,
             self.retrieval,
             self.log,
+            corpus=self.corpus,
+            roundtrip=self.roundtrip,
         )
 
     def _prover(self) -> Prover:
@@ -126,6 +139,7 @@ class Orchestrator:
             self.kb,
             self.retrieval,
             self.log,
+            corpus=self.corpus,
         )
 
     # ----------------------------------------------------------- policy bits
@@ -170,9 +184,9 @@ class Orchestrator:
                     return r["name"]
         return min(rows, key=score)["name"]
 
-    def topic_blurb(self, topic: str) -> dict[str, str]:
+    def topic_blurb(self, topic: str) -> dict[str, Any]:
         """Everything the proposer needs to know about where it is working."""
-        info = {
+        info: dict[str, Any] = {
             "topic": topic,
             "topic_title": topic,
             "topic_desc": "",
@@ -196,6 +210,13 @@ class Orchestrator:
                 domain_desc=d.description,
                 mathlib_hint=d.mathlib_hint,
             )
+        # The reference list lives in the curriculum, not in the topics table:
+        # it is code, it changes with the code, and the database should not hold
+        # a stale copy of it.
+        for _, t in all_topics():
+            if t.name == topic:
+                info["sources"] = t.sources
+                break
         return info
 
     def _claim(self, node: Node) -> bool:
