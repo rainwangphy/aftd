@@ -50,7 +50,10 @@ CREATE TABLE IF NOT EXISTS nodes (
     origin      TEXT    NOT NULL DEFAULT '',   -- which agent/why
     meta        TEXT    NOT NULL DEFAULT '{}',
     created_at  REAL    NOT NULL,
-    updated_at  REAL    NOT NULL
+    updated_at  REAL    NOT NULL,
+    -- Order in which nodes reached `proved`. Append-only, so the REPL replay
+    -- log only ever grows at the tail. 0 until a node is proved.
+    proved_seq  INTEGER NOT NULL DEFAULT 0
 );
 
 -- src must be proved before dst can compile.
@@ -130,6 +133,7 @@ class Node:
     meta: dict[str, Any] = field(default_factory=dict)
     created_at: float = 0.0
     updated_at: float = 0.0
+    proved_seq: int = 0
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> "Node":
@@ -190,10 +194,37 @@ class Store:
 
     def _migrate(self) -> None:
         """Add columns introduced after a database was first created."""
-        for table, column, decl in (("topics", "domain", "TEXT NOT NULL DEFAULT ''"),):
+        for table, column, decl in (
+            ("topics", "domain", "TEXT NOT NULL DEFAULT ''"),
+            ("nodes", "proved_seq", "INTEGER NOT NULL DEFAULT 0"),
+        ):
             cols = {r["name"] for r in self.conn.execute(f"PRAGMA table_info({table})")}
             if cols and column not in cols:
                 self.conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {decl}")
+        self._backfill_proved_seq()
+
+    def _backfill_proved_seq(self) -> None:
+        """Give pre-existing proved nodes a sequence, best-effort by proof time.
+
+        `updated_at` is the closest record of when a node was proved in a
+        database written before this column existed. The exact order among
+        already-proved nodes does not matter -- only that it is fixed from now
+        on, so the replay log stops reshuffling underneath the REPL session.
+        """
+        rows = self.conn.execute(
+            "SELECT id FROM nodes WHERE status='proved' AND proved_seq=0"
+            " ORDER BY updated_at, id"
+        ).fetchall()
+        if not rows:
+            return
+        nxt = self.conn.execute(
+            "SELECT COALESCE(MAX(proved_seq), 0) FROM nodes"
+        ).fetchone()[0]
+        for r in rows:
+            nxt += 1
+            self.conn.execute(
+                "UPDATE nodes SET proved_seq=? WHERE id=?", (nxt, r["id"])
+            )
 
     # ------------------------------------------------------------------ misc
     @contextmanager
@@ -293,8 +324,16 @@ class Store:
         if "meta" in fields:
             fields["meta"] = json.dumps(fields["meta"])
         fields["updated_at"] = time.time()
-        sets = ", ".join(f"{k}=?" for k in fields)
         with self.tx() as c:
+            if fields.get("status") == "proved":
+                cur = c.execute(
+                    "SELECT proved_seq FROM nodes WHERE id=?", (node_id,)
+                ).fetchone()
+                if cur is not None and not cur["proved_seq"]:
+                    fields["proved_seq"] = c.execute(
+                        "SELECT COALESCE(MAX(proved_seq), 0) + 1 FROM nodes"
+                    ).fetchone()[0]
+            sets = ", ".join(f"{k}=?" for k in fields)
             c.execute(
                 f"UPDATE nodes SET {sets} WHERE id=?", (*fields.values(), node_id)
             )
@@ -425,7 +464,16 @@ class Store:
         """All proved nodes in a deterministic topological order.
 
         This is the replay log for the Lean REPL, so the order must be stable
-        across runs: ties are broken by creation time, then by id.
+        *and* append-only: a session that has already applied the first k
+        declarations replays only what comes after them, and any reshuffling of
+        that prefix forces a restart (~2 minutes of `import Mathlib`).
+
+        Ties are therefore broken by `proved_seq` -- the order in which nodes
+        were proved -- not by creation time. Proving a node that was proposed
+        long ago used to slot it into the middle of the log and invalidate the
+        live session. Proof order is itself a topological order (a node cannot
+        be proved before its dependencies), so this costs nothing in
+        correctness; the sort below still enforces that independently.
         """
         nodes = {n.id: n for n in self.nodes(status="proved")}
         if not nodes:
@@ -436,7 +484,7 @@ class Store:
             if r["src"] in nodes and r["dst"] in nodes:
                 preds[r["dst"]].add(r["src"])
                 succs[r["src"]].add(r["dst"])
-        key = lambda i: (nodes[i].created_at, i)
+        key = lambda i: (nodes[i].proved_seq, nodes[i].created_at, i)
         ready = sorted([i for i, p in preds.items() if not p], key=key)
         out: list[Node] = []
         while ready:
@@ -449,7 +497,7 @@ class Store:
             ready = sorted(set(ready), key=key)
         if len(out) != len(nodes):  # a cycle slipped in among proved nodes
             missing = [nodes[i] for i in nodes if i not in {n.id for n in out}]
-            out.extend(sorted(missing, key=lambda n: (n.created_at, n.id)))
+            out.extend(sorted(missing, key=lambda n: (n.proved_seq, n.created_at, n.id)))
         return out
 
     def name_taken(self, name: str) -> bool:
