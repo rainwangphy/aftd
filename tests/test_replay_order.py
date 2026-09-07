@@ -75,10 +75,26 @@ def main() -> int:
             "dependent_proved_first"
         ), log
 
+        # A definition that type-checks is inserted with status='proved'
+        # directly and never goes through `update` -- it still has to land at
+        # the tail, not at the head.
+        before = _log(store)
+        store.add_node(
+            name="definition_inserted_already_proved",
+            kind="def",
+            topic="algorithms",
+            statement="def definition_inserted_already_proved : Prop",
+            proof=":= True",
+            status="proved",
+        )
+        after = _log(store)
+        assert _is_prefix(before, after), f"log reshuffled: {before} -> {after}"
+        assert after[-1] == "definition_inserted_already_proved", after
+
         # Reopening the database must not renumber anything.
         store.close()
         again = Store(Path(d) / "kb.sqlite3")
-        assert _log(again) == log, (_log(again), log)
+        assert _log(again) == after, (_log(again), after)
         again.close()
 
     print("replay order: ok")

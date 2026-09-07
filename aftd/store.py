@@ -263,6 +263,11 @@ class Store:
             )
 
     # ----------------------------------------------------------------- nodes
+    @staticmethod
+    def _next_proved_seq(c: sqlite3.Connection) -> int:
+        """The next slot in the append-only replay order. See `proved_in_order`."""
+        return c.execute("SELECT COALESCE(MAX(proved_seq), 0) + 1 FROM nodes").fetchone()[0]
+
     def add_node(
         self,
         *,
@@ -283,10 +288,14 @@ class Store:
         now = time.time()
         nid = uuid.uuid4().hex[:12]
         with self.tx() as c:
+            # A definition that type-checks is inserted already `proved`, so it
+            # never reaches `update` -- it has to claim its replay slot here.
+            seq = self._next_proved_seq(c) if status == "proved" else 0
             c.execute(
                 "INSERT INTO nodes (id,name,kind,topic,informal,doc,statement,proof,status,"
-                "depth,attempts,interest,imports,last_error,axioms,origin,meta,created_at,updated_at)"
-                " VALUES (?,?,?,?,?,?,?,?,?,?,0,?,?,'','',?,?,?,?)",
+                "depth,attempts,interest,imports,last_error,axioms,origin,meta,created_at,updated_at,"
+                "proved_seq)"
+                " VALUES (?,?,?,?,?,?,?,?,?,?,0,?,?,'','',?,?,?,?,?)",
                 (
                     nid,
                     name,
@@ -304,6 +313,7 @@ class Store:
                     json.dumps(meta or {}),
                     now,
                     now,
+                    seq,
                 ),
             )
         return self.get(nid)  # type: ignore[return-value]
@@ -330,9 +340,7 @@ class Store:
                     "SELECT proved_seq FROM nodes WHERE id=?", (node_id,)
                 ).fetchone()
                 if cur is not None and not cur["proved_seq"]:
-                    fields["proved_seq"] = c.execute(
-                        "SELECT COALESCE(MAX(proved_seq), 0) + 1 FROM nodes"
-                    ).fetchone()[0]
+                    fields["proved_seq"] = self._next_proved_seq(c)
             sets = ", ".join(f"{k}=?" for k in fields)
             c.execute(
                 f"UPDATE nodes SET {sets} WHERE id=?", (*fields.values(), node_id)
