@@ -106,7 +106,12 @@ class Config:
     # --- agent loop limits (the anti-chaos budget) ---
     prover_max_turns: int = 60  # tool-calling turns inside one prove attempt
     prover_max_attempts: int = 3  # attempts before the node is handed back
-    proposer_max_turns: int = 30
+    # The proposer's loop is: survey Mathlib and the knowledge base, read the
+    # sources, type-check every candidate, submit, then work through whatever the
+    # round-trip check sends back. That last phase is not optional and it is what
+    # a budget sized for "survey then submit" leaves no room for -- a proposer
+    # that runs out mid-exchange discards everything it worked out.
+    proposer_max_turns: int = 55
     manager_max_turns: int = 40
     max_depth: int = 4  # decomposition depth cap
     max_lemmas_per_split: int = 8

@@ -81,7 +81,11 @@ class ReplSession:
         self._stderr: list[str] = []
         self.base_env: int | None = None
         self.kb_env: int | None = None
-        self.applied: list[str] = []  # node ids committed, in order
+        # (node id, source) for every declaration committed, in order. The
+        # source is kept, not just the id: a node edited in place -- renamed,
+        # restated -- keeps its id, and comparing ids alone would leave this
+        # session holding the declaration as it used to read.
+        self.applied: list[tuple[str, str]] = []
         self.generation = 0  # bumped on every respawn
 
     # ------------------------------------------------------------ lifecycle
@@ -234,7 +238,7 @@ class ReplSession:
         if r.has_error or r.env is None:
             return r
         self.kb_env = r.env
-        self.applied.append(node_id)
+        self.applied.append((node_id, source))
         return r
 
     def sync(self, committed: Sequence[tuple[str, str]], timeout: int = 600) -> int:
@@ -244,8 +248,7 @@ class ReplSession:
         this session already applied (e.g. a node was retracted), the session is
         restarted and the whole log replayed.
         """
-        ids = [c[0] for c in committed]
-        if ids[: len(self.applied)] != self.applied:
+        if list(committed[: len(self.applied)]) != self.applied:
             self.log("repl: committed log diverged; restarting session")
             self.restart()
         pending = committed[len(self.applied) :]

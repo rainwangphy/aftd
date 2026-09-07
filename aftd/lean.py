@@ -30,6 +30,14 @@ from .repl import ReplError, ReplPool, ReplResponse, ReplSession, ReplTimeout
 
 _IDENT_SPLIT = re.compile(r"[^A-Za-z0-9']+")
 
+# Declaration kinds that introduce a *concept* rather than assert something about
+# one. They are treated differently everywhere: they are `proved` as soon as they
+# elaborate (there is nothing to prove), their bodies are what a back-translation
+# has to unfold, and they are the one thing the Proposer may not originate.
+DEFINITION_KINDS = frozenset(
+    {"def", "abbrev", "instance", "structure", "class", "inductive"}
+)
+
 _DECL_RE = re.compile(
     r"^[ \t]*(?:@\[[^\]]*\][ \t]*\n?[ \t]*)*"
     r"(?:private\s+|protected\s+|noncomputable\s+|unsafe\s+|partial\s+)*"
@@ -71,6 +79,64 @@ def module_of(name: str) -> str:
 
 def declared_names(source: str) -> list[str]:
     return [m.group(2) for m in _DECL_RE.finditer(source) if m.group(1) != "example"]
+
+
+_NAME_TOKEN = re.compile(r"[A-Za-z][A-Za-z0-9]*")
+_QUANTIFIED = re.compile(r"[∀∃]\s*([^,:()\[\]{}⦃⦄]+)")
+_BINDER_GROUP = re.compile(r"[({\[⦃]\s*([^:()\[\]{}⦃⦄]+?)\s*:")
+_OPENERS, _CLOSERS = "([{⦃", ")]}⦄"
+
+
+def _binder_region(statement: str) -> str:
+    """The part of a signature before the conclusion's colon.
+
+    Found by depth, because types are full of colons and only the one at
+    paren-depth zero separates the binders from what is being claimed.
+    """
+    depth = 0
+    for i, ch in enumerate(statement):
+        if ch in _OPENERS:
+            depth += 1
+        elif ch in _CLOSERS:
+            depth -= 1
+        elif ch == ":" and depth == 0:
+            return statement[:i] if statement[i : i + 2] != ":=" else statement
+    return statement
+
+
+def binder_names(statement: str) -> set[str]:
+    """Every variable the declaration binds, lowercased.
+
+    Both the declaration's own binders and anything a `∀`/`∃` introduces in the
+    conclusion -- a name can overreach either way.
+    """
+    names: set[str] = set()
+    for m in _BINDER_GROUP.finditer(_binder_region(statement)):
+        names.update(w.lower() for w in m.group(1).split() if w[:1].isalpha())
+    for m in _QUANTIFIED.finditer(statement):
+        names.update(w.lower() for w in m.group(1).split() if w[:1].isalpha())
+    return names
+
+
+def name_overreach(name: str, statement: str) -> list[str]:
+    """Words in the declaration's name that are really just bound variables.
+
+    `p_subset_np_inter_conp` over `(P NP : Language α → Prop)` reads, to anyone
+    scanning an index, as a theorem about P and NP. It is not: it holds of any
+    two predicates, and `NP` is a variable the statement quantifies away. The
+    Lean is right and the informal text can be honest about it while the *name*
+    still promises a specificity the statement does not have -- which the
+    round-trip cannot see, since it compares the Lean with the English and both
+    agree.
+
+    One-letter words are ignored: `p` in a name is too generic to be a claim.
+    """
+    bound = binder_names(statement)
+    return [
+        t
+        for t in _NAME_TOKEN.findall(name)
+        if len(t) >= 2 and t.lower() in bound
+    ]
 
 
 def rename_declaration(source: str, new_name: str) -> str:

@@ -72,6 +72,7 @@ class Agent:
         self.llm = llm
         self.store = store
         self.log = log or (lambda m: None)
+        self.tool_calls: list[tuple[str, dict]] = []
 
     # ----------------------------------------------------------- to override
     def system_prompt(self) -> str:
@@ -98,6 +99,10 @@ class Agent:
 
         t0 = time.time()
         calls: list[tuple[str, dict]] = []
+        # Visible to the tools themselves, not just to the caller: a terminal
+        # tool that has to know whether the agent really looked something up
+        # cannot find out any other way.
+        self.tool_calls = calls
         nudges = 0
         last_text = ""
         # The turn budget is a hard cap, so it has to be *visible*: a model that

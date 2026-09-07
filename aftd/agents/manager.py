@@ -38,8 +38,13 @@ def _triage_entry(n: Node) -> str:
         f"- `{n.name}` [{n.kind}, {n.topic}, interest {n.interest}, "
         f"difficulty {n.meta.get('difficulty','?')}]",
         f"  {n.informal.strip()}",
-        f"  source: {n.meta.get('source') or '(none cited)'}",
+        f"  {n.meta.get('provenance') or 'unstated'}"
+        f" -- source: {n.meta.get('source') or '(none cited)'}",
     ]
+    if n.meta.get("rationale"):
+        lines.append(f"  why it was proposed: {n.meta['rationale']}")
+    if n.meta.get("prior_art"):
+        lines.append(f"  claims no prior art, having searched: {n.meta['prior_art']}")
     if rt:
         lines.append(
             f"  round-trip: English {rt.get('verdict','?')}"
@@ -140,6 +145,38 @@ class Manager(Agent):
                 self._add_lemma,
             ),
             Tool(
+                "rename_node",
+                "Correct a node's name when it promises more than the statement "
+                "delivers. The declaration is re-verified in Lean under the new "
+                "name before anything is committed; supply `statement` and "
+                "`proof` as well to rename misleading binders at the same time. "
+                "Refused for nodes something else depends on.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "name": _STR,
+                        "new_name": _STR,
+                        "statement": {
+                            **_STR,
+                            "description": "optional replacement signature",
+                        },
+                        "proof": {**_STR, "description": "optional replacement proof"},
+                        "informal": {
+                            **_STR,
+                            "description": "optional replacement English statement",
+                        },
+                        "doc": {
+                            **_STR,
+                            "description": "optional replacement docstring -- rewrite "
+                            "it whenever it repeats the claim the name was making",
+                        },
+                        "reason": {**_STR, "description": "why the old name was wrong"},
+                    },
+                    "required": ["name", "new_name", "reason"],
+                },
+                self._rename,
+            ),
+            Tool(
                 "link_dependency",
                 "Add a dependency edge: `dependency` must be proved before `dependent`.",
                 {
@@ -237,6 +274,26 @@ class Manager(Agent):
         return ToolOutcome(
             f"Added `{res.node.name}` [{res.node.status}, depth {depth}]; "
             f"now blocks: {', '.join(linked) or '(nothing)'}"
+        )
+
+    def _rename(self, a: dict) -> ToolOutcome:
+        node = self.store.by_name(a.get("name", ""))
+        if node is None:
+            return ToolOutcome("Unknown node name.", is_error=True)
+        res = self.kb.rename(
+            node,
+            a.get("new_name", ""),
+            statement=a.get("statement", ""),
+            proof=a.get("proof", ""),
+            informal=a.get("informal", ""),
+            doc=a.get("doc", ""),
+            reason=a.get("reason", ""),
+        )
+        if not res.ok or res.node is None:
+            return ToolOutcome(f"Refused: {res.reason}", is_error=True)
+        return ToolOutcome(
+            f"`{node.name}` renamed to `{res.node.name}`; re-verified in Lean "
+            f"[{res.node.status}]."
         )
 
     def _link(self, a: dict) -> ToolOutcome:
@@ -347,10 +404,45 @@ duplicate of an existing node or of Mathlib, is vacuous or trivially true, is
 unfaithful to the mathematics it claims to capture, or is not worth proving. Use
 `kb_search` and `mathlib_find_decl` -- do not judge from memory.
 
-Where a statement cites a source, check it says what the source says --
-`paper_search` and `paper_read` are for exactly this. A statement that is true
-but stated in an idiom no textbook uses is not worth keeping: it cannot be cited
-and nobody can match it against what they know.
+**Is the name worth what it promises?** A knowledge base is browsed by name, so
+a name is a claim. Two ways it can overpromise, and you have to catch the second:
+
+* it names something the statement merely quantifies over -- `p_subset_np_inter_conp`
+  about arbitrary predicates `P NP`. The Proposer is refused this mechanically,
+  so you should rarely see it;
+* it invokes a *named result* the statement does not prove -- `konig_...` on
+  something weaker than Konig's theorem, `..._pumping_lemma` on a statement with
+  no decomposition in it, `CoNP` on a definition that is not the class coNP.
+  No check catches this but you. When a name points at a theorem of the field,
+  read the statement and ask whether that is what it proves. If it is a step
+  toward it, the name should say so; if it is a schematic skeleton awaiting real
+  definitions, the name should be the schematic one. Rename it with the reason,
+  or reject it.
+
+Judge each statement by the provenance it claims:
+
+* `literature` -- check it against the source. `paper_search` and `paper_read`
+  are for exactly this. A citation to a theorem number that says something else
+  is worse than no citation. Definitions arrive only under this provenance, so a
+  definition whose source does not define that concept is the single most
+  damaging thing that can enter the graph.
+* `lemma` -- check it is genuinely a step toward the target it names, and is not
+  a duplicate of something already proved.
+* `original` -- there is no source to check it against, so judge it on the
+  `rationale`: is it worth proving? Originating a statement is the Proposer's
+  job and you should accept the good ones.
+* an `original` **definition** is the one case worth real work. Proposing a
+  concept nobody has studied is legitimate, and the Proposer had to record its
+  search in `prior_art` before it could submit -- but that search only proves the
+  question was asked, not that the answer was right. **You** decide whether the
+  concept is really new. Run the search yourself: `mathlib_find_decl` and
+  `mathlib_grep` for the notion under every name it might carry, `kb_search` for
+  it here. If it already exists, reject the node and say which existing concept
+  it duplicates, so the Proposer can rebuild on that one -- a private restatement
+  is cut off from every lemma the library proves about the real thing, and
+  everything built on it inherits the problem silently. If it genuinely does not
+  exist, accept it, and check it has the sanity lemmas that show something
+  satisfies it.
 
 Pay particular attention to new **definitions**: they are already marked proved
 (they only had to elaborate), so a bad definition silently poisons everything

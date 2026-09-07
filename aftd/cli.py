@@ -465,6 +465,50 @@ def cmd_audit(args, cfg: Config) -> int:
     return 1 if flagged else 0
 
 
+# ------------------------------------------------------------------- rename
+def cmd_rename(args, cfg: Config) -> int:
+    """Correct a node's name, re-verifying it in Lean under the new one."""
+    store = Store(cfg.db_path)
+    holder: dict = {}
+    env = LeanEnv(cfg, committed_log=lambda: holder["kb"].committed_log(), log=_p)
+    kb = KnowledgeBase(cfg, store, env, log=_p)
+    holder["kb"] = kb
+    node = store.by_name(args.old)
+    if node is None:
+        _p(f"no node named {args.old}")
+        return 1
+    _p("warming the Lean environment (the rename is re-verified, ~90s)...")
+    env.ensure_ready()
+    res = kb.rename(
+        node,
+        args.new,
+        statement=_read_arg(args.statement),
+        proof=_read_arg(args.proof),
+        informal=args.informal or "",
+        doc=args.doc or "",
+        reason=args.reason or "",
+        agent="cli",
+    )
+    if not res.ok:
+        _p(f"REFUSED: {res.reason}")
+        env.shutdown()
+        return 1
+    _p(f"{args.old} -> {res.node.name}  [{res.node.status}, re-verified]")
+    env.shutdown()
+    return 0
+
+
+def _read_arg(value: str | None) -> str:
+    """Take the text literally, or from a file when prefixed with `@`.
+
+    Lean signatures are multi-line and full of characters a shell will eat, so
+    passing one as an argument is a good way to corrupt it silently.
+    """
+    if not value:
+        return ""
+    return Path(value[1:]).read_text() if value.startswith("@") else value
+
+
 # ---------------------------------------------------------------------- main
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
@@ -571,6 +615,20 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("-v", "--verbose", action="store_true")
     p.set_defaults(fn=cmd_audit)
+
+    p = sub.add_parser(
+        "rename", help="correct a node's name, re-verifying it in Lean"
+    )
+    p.add_argument("old")
+    p.add_argument("new")
+    p.add_argument(
+        "--statement", help="replacement signature; `@path` reads it from a file"
+    )
+    p.add_argument("--proof", help="replacement proof; `@path` reads it from a file")
+    p.add_argument("--informal", help="replacement English statement")
+    p.add_argument("--doc", help="replacement Lean docstring")
+    p.add_argument("--reason", help="why the old name was wrong")
+    p.set_defaults(fn=cmd_rename)
 
     p = sub.add_parser("verify", help="re-verify everything offline with `lake build`")
     p.set_defaults(fn=cmd_verify)

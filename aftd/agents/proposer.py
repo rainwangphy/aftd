@@ -9,6 +9,7 @@ from ..literature import Corpus
 from ..prompts import PROPOSER_SYSTEM
 from ..retrieval import Retrieval
 from ..roundtrip import RoundTrip, RoundTripResult
+from ..lean import DEFINITION_KINDS, name_overreach
 from .base import Agent, AgentRun, Tool, ToolOutcome
 from .common import (
     check_statement_tool,
@@ -45,11 +46,35 @@ STATEMENT_SCHEMA = {
             "terminology the literature uses. This is compared against a blind "
             "back-translation of your Lean, so state it precisely.",
         },
+        "provenance": {
+            "type": "string",
+            "enum": ["literature", "lemma", "original"],
+            "description": "literature: a result or concept a source states, "
+            "transcribed faithfully. lemma: a supporting step on the way to one. "
+            "original: something you are originating -- a statement nobody wrote "
+            "down, or a concept nobody has studied. An original DEFINITION also "
+            "needs `prior_art`.",
+        },
         "source": {
             **_STR,
             "description": "where this comes from: a corpus path, a reference from "
             "the task prompt (`Sipser, Thm 4.11`), an arXiv id, a Mathlib module, "
-            "or `folklore` for a routine lemma. Do not invent one.",
+            "or `folklore` for a routine lemma. For `lemma` and `original`, cite "
+            "what anchors the concepts and the target it serves. Do not invent one.",
+        },
+        "prior_art": {
+            **_STR,
+            "description": "required for an `original` definition: what you "
+            "searched for before concluding this concept does not already exist "
+            "-- the Mathlib names and knowledge-base queries you tried, and why "
+            "what you found does not fit. Reinventing a concept under a new name "
+            "is the failure this prevents.",
+        },
+        "rationale": {
+            **_STR,
+            "description": "for `original` statements: why this is worth proving "
+            "and what it connects. This is what it is reviewed on, since there is "
+            "no source to check it against.",
         },
         "doc": {**_STR, "description": "one-line Lean docstring"},
         "statement": {
@@ -76,6 +101,7 @@ STATEMENT_SCHEMA = {
         "name",
         "kind",
         "informal",
+        "provenance",
         "source",
         "statement",
         "difficulty",
@@ -181,11 +207,18 @@ class Proposer(Agent):
             "roundtrip",
             None,
             name=name,
+            # Both directions, or the log says `faithful` next to a node the
+            # check rejected -- the English can agree while the Lean does not.
             verdict=result.verdict,
+            lean_verdict=result.lean_verdict,
+            accepted=result.ok,
             vacuous=result.vacuous,
+            english_ambiguous=result.english_ambiguous,
             round=result.rounds,
             reading=result.reading[:800],
+            formalization=result.formalization[:800],
             issues=result.issues,
+            lean_issues=result.lean_issues,
         )
         if result.verdict == "error":
             return result, ""  # inserted, flagged for triage
@@ -201,11 +234,122 @@ class Proposer(Agent):
         )
         return result, result.report() + tail
 
+    # Searching Mathlib and searching the knowledge base answer different
+    # questions -- "does the library already have this?" and "did we already
+    # define it last week?" -- and a new concept needs both answered.
+    _MATHLIB_SEARCH = ("mathlib_find_decl", "mathlib_grep", "mathlib_ls")
+    _KB_SEARCH = ("kb_search", "kb_show")
+
+    def _unsearched(self) -> list[str]:
+        """Which kinds of prior-art search this call has not actually run."""
+        used = {name for name, _ in self.tool_calls}
+        missing = []
+        if not used & set(self._MATHLIB_SEARCH):
+            missing.append("mathlib_find_decl / mathlib_grep")
+        if not used & set(self._KB_SEARCH):
+            missing.append("kb_search")
+        return missing
+
+    def _vocabulary_refusal(self, it: dict) -> str:
+        """Do not *reinvent* a concept. Inventing a genuinely new one is fine.
+
+        A field grows by naming things nobody had named, so a system that may
+        never introduce a concept is a system that can only transcribe. What it
+        must never do is introduce a concept that already exists under another
+        name: that cuts the statement off from every lemma the library proves
+        about the real one, and leaves a reader unable to connect it to anything
+        they know.
+
+        The two cases are told apart by looking, so looking is what is enforced.
+        A cited concept is accepted on the citation. An original one is accepted
+        on evidence that the search was actually made -- both the library and
+        this knowledge base -- and on the account of what that search turned up.
+        Whether the concept is *really* new is a judgement, and it is the
+        Manager's at triage; what can be checked here is that the question was
+        asked at all.
+        """
+        if it.get("kind") not in DEFINITION_KINDS:
+            return ""
+        prov = (it.get("provenance") or "").strip()
+        kind = it.get("kind")
+
+        if prov == "literature":
+            if (it.get("source") or "").strip():
+                return ""
+            return (
+                f"this {kind} claims provenance 'literature' but cites no source. "
+                f"Name the reference that defines the concept, or mark it "
+                f"'original' and say in `prior_art` what you searched for."
+            )
+
+        if prov == "original":
+            if not (it.get("prior_art") or "").strip():
+                return (
+                    f"a new concept is allowed, but this {kind} has no `prior_art`. "
+                    f"Say what you searched for before concluding it does not "
+                    f"already exist -- which Mathlib names, which knowledge-base "
+                    f"queries -- and why what you found does not fit. A concept "
+                    f"reinvented under a new name is cut off from every lemma the "
+                    f"library proves about the real one."
+                )
+            missing = self._unsearched()
+            if missing:
+                return (
+                    f"this {kind} introduces a new concept, but you have not "
+                    f"searched for an existing one in this call: no "
+                    f"{' or '.join(missing)} call was made. Search first. If it "
+                    f"turns out Mathlib or this knowledge base already has the "
+                    f"concept, use theirs and cite it; if it genuinely does not, "
+                    f"resubmit with `prior_art` recording what you looked for."
+                )
+            return ""
+
+        return (
+            f"a {kind} introduces a concept, so its provenance must be "
+            f"'literature' (a source defines it -- cite the source) or 'original' "
+            f"(nobody has studied it -- record the search in `prior_art`). "
+            f"'{prov or '(none)'}' says neither."
+        )
+
+    @staticmethod
+    def _name_refusal(it: dict) -> str:
+        """The name has to be worth what it promises.
+
+        Researchers browse a knowledge base by name, so a name is a claim about
+        content. `p_subset_np_inter_conp` over `(P NP : Language α → Prop)` reads
+        as a theorem about P and NP; it is really a schematic fact about any two
+        predicates, with `NP` quantified away. Nothing else catches this: the
+        Lean is correct, the informal text can be perfectly honest about the
+        hypotheses, and the round trip compares those two and finds them
+        agreeing. The mismatch is between the name and both of them.
+        """
+        name = (it.get("name") or "").strip()
+        over = name_overreach(name, it.get("statement", ""))
+        if not over:
+            return ""
+        shadowed = ", ".join(sorted(set(over)))
+        return (
+            f"`{name}` names {shadowed}, but {shadowed} is a variable this "
+            f"statement quantifies over, not a fixed object it is about -- so the "
+            f"name promises a specificity the statement does not have, and anyone "
+            f"reading the index would be misled. Either name it for what it "
+            f"actually says (the schematic form: what property of an arbitrary "
+            f"class or object is being proved?), or state it about the real "
+            f"{shadowed}, once something here defines it."
+        )
+
     def _submit(self, a: dict) -> ToolOutcome:
         items = a.get("statements") or []
         topic = self._topic
         accepted, rejected = [], []
         for it in items:
+            # Both are structural, cost nothing, and are checked before any
+            # model call: there is no point round-tripping a statement that is
+            # going to be sent back anyway.
+            structural = self._vocabulary_refusal(it) or self._name_refusal(it)
+            if structural:
+                rejected.append((it.get("name", "?"), structural))
+                continue
             rt, refusal = self._round_trip(it)
             if refusal:
                 rejected.append((it.get("name", "?"), refusal))
@@ -213,8 +357,13 @@ class Proposer(Agent):
             meta = {
                 "difficulty": it.get("difficulty", "medium"),
                 "proposer_notes": a.get("notes", ""),
+                "provenance": (it.get("provenance") or "").strip(),
                 "source": (it.get("source") or "").strip(),
             }
+            if it.get("rationale"):
+                meta["rationale"] = it["rationale"].strip()
+            if it.get("prior_art"):
+                meta["prior_art"] = it["prior_art"].strip()
             if it.get("plan"):
                 meta["plan"] = it["plan"]
             informal = (it.get("informal") or "").strip()

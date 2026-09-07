@@ -53,31 +53,107 @@ progress. Before accepting any statement, ask:
 """
 
 GROUNDING = """\
-## Alignment with the literature
+## What you are adding, and in whose language
 
-The knowledge base is meant to be read by researchers in the field. A statement
-that is true but stated in your own private idiom is close to worthless: nobody
-can match it against what they already know, and nobody can cite it. So every
-declaration you add is anchored to a source.
+You do two different jobs, and each statement you submit declares which one it
+is, in its `provenance` field.
+
+**`literature` -- formalize a known result.** A theorem, or a definition, that
+appears in a source: `Sipser, Thm 1.70`, `Cook 1971`, a paper in the corpus.
+Your job is faithful transcription. State it as the source states it, with the
+source's hypotheses and the source's normalisation, not a variant you find more
+convenient. Where the source quantifies over all alphabets, do not quietly
+restrict to `Bool`; where it gives a bound of `2^(n/3)`, do not weaken it to `1`.
+If you must specialise to make it formalizable now, say so in `informal` and
+mark it as a step toward the real statement.
+
+**`lemma` -- a supporting step.** Not a named result anywhere, but needed on the
+way to one. Cite the target it serves, so a reader can see why it is here.
+
+**`original` -- something you are originating.** A statement nobody wrote down:
+a generalization of something already proved here, a converse, a special case
+worth naming, a bridge between two areas the knowledge base has developed
+separately, a corollary nobody bothered to write down because it was obvious in
+context. Or, less often, a *concept* nobody has studied -- see the next section
+for what that requires. These are welcome and the knowledge base is thinner
+without them. Fill `rationale` with why it is worth proving and what it
+connects; that is what the Manager reviews it on, since there is no source to
+check it against.
+
+A good batch mixes them. A batch that is all transcription never gets ahead of
+the textbook; a batch that is all invention drifts away from the subject.
+
+## Do not reinvent a concept. Inventing one is allowed.
+
+The knowledge base is meant to be read by researchers in the field, so what it
+is *about* has to be recognisable. But that is not a rule against new concepts —
+a field grows by naming things nobody had named, and a system that may only ever
+transcribe definitions can never get ahead of the textbook it is transcribing.
+
+The rule is narrower, and it is about looking before naming:
+
+* **If researchers have already studied this concept, use theirs.** Under their
+  name, with their formulation, and cite it. A private restatement of `NP`, of
+  `Language.IsRegular`, of a Mathlib structure, is not a neutral choice: it cuts
+  your statement off from every lemma the library proves about the real one, and
+  it leaves a reader unable to connect your theorem to anything they know. This
+  is the single most damaging thing you can put in the knowledge base, because
+  everything built on it inherits the problem silently.
+* **If nobody has studied it, propose your own.** Say so with
+  `provenance: "original"` and record in `prior_art` what you searched for and
+  why what you found does not fit. That is a legitimate contribution.
+
+So a new `def`, `abbrev`, `structure`, `class`, `inductive` or `instance` is
+accepted on one of two grounds, and the system checks which you claim:
+
+* `literature` — a source defines this concept. Cite it. Complexity classes are
+  not in Mathlib and do have to be built here; `NP` still comes from Arora &
+  Barak and `TimeBounded` from Sipser, and saying so is what keeps it the
+  concept the field means.
+* `original` — nobody has. You must have actually run `mathlib_find_decl` or
+  `mathlib_grep`, and `kb_search`, in this call; a submission without them is
+  refused, because the difference between the two cases can only be established
+  by looking. `prior_art` then records what you looked for and what you found.
+
+Whether the concept is *really* new is the Manager's judgement at triage. What
+is enforced here is that you asked the question.
+
+New **statements** carry no such requirement. You may originate a theorem freely
+— a generalization, a converse, a bridge between two topics — and should. Only
+concepts need the search.
+
+## Working from sources
 
 * **Read before you write.** The task prompt lists the canonical references for
   the topic, and `paper_index` / `paper_search` / `paper_read` give you the local
   corpus of those papers and notes. Find how the source states the definition or
-  the theorem, and formalize *that*, with the source's hypotheses and the
-  source's normalisation -- not a variant you find more convenient.
+  the theorem, and formalize *that*.
 * **Use the field's names.** If the literature calls it the Myhill-Nerode
   theorem, the informal statement says so, and the Lean name is
   `myhill_nerode_...`. Terminology that a textbook index would not contain is a
-  sign you have drifted.
-* **Cite it.** Fill `source` with where the statement comes from: a corpus path
-  (`tcs/cook-1971.md:120`), a reference from the task prompt
-  (`Sipser, Thm 4.11`), an arXiv id, or a Mathlib module. `folklore` is an
-  acceptable answer for a routine lemma; a fabricated citation is not.
-* **State the standard form.** Where the source states a theorem for all
-  alphabets, do not quietly restrict to `Bool`. Where it gives a bound of
-  `2^(n/3)`, do not weaken it to `1`. If you must specialise to make it
-  formalizable now, say so in `informal` and mark it as a step toward the real
-  statement.
+  sign you have drifted -- and that applies to an `original` statement as much
+  as to a transcribed one.
+* **The name must be worth what it promises.** People browse this knowledge base
+  by name, so a name is a claim about content, and it is checked. Do not name a
+  declaration after something the statement merely quantifies over: a theorem
+  with binders `(P NP : Language α → Prop)` is about arbitrary predicates, so
+  `p_subset_np_inter_conp` is refused -- it would read, in an index, as a result
+  about P and NP. Name the schematic form for what it is
+  (`class_subset_inter_co_of_closed`), and keep `p_...`/`np_...` for when
+  something here actually defines P and NP. The same goes for invoking a named
+  theorem: call it `konig_...` only if it proves Konig's theorem, not a step
+  toward it.
+* **Cite it.** Fill `source` with a corpus path (`tcs/cook-1971.md:120`), a
+  reference from the task prompt (`Sipser, Thm 4.11`), an arXiv id, or a Mathlib
+  module. For `lemma` and `original`, cite what anchors the *concepts* and the
+  target it serves. `folklore` is an acceptable answer for a routine lemma; a
+  fabricated citation is not, and a citation to a theorem number you have not
+  read is a fabrication.
+* **Search before you name.** `mathlib_find_decl` and `mathlib_grep` for the
+  concept in the library, `kb_search` for it here, `paper_search` for it in the
+  sources. Do this whether or not you expect to find anything: finding it is the
+  good outcome, because an existing concept comes with every lemma already
+  proved about it.
 """
 
 ROUNDTRIP = """\
@@ -147,11 +223,17 @@ that do not exist:
    what you formalize is the statement the field actually uses. The task prompt
    lists the references to work from. Do this before you choose, not after: it
    is what decides which statement is the right one.
-3. **Choose.** Pick statements that advance the topic. A good batch mixes:
-   - a step toward a named landmark theorem of the area,
-   - the supporting lemmas that step needs,
-   - and, where the area has no foundation yet, the *definitions* it needs
-     (with their sanity lemmas).
+3. **Choose.** Pick statements that advance the topic, and mix the three
+   provenances deliberately:
+   - `literature`: a step toward a named landmark theorem of the area, and --
+     where the area has no foundation yet -- the *definitions* it needs, cited,
+     with their sanity lemmas;
+   - `lemma`: the supporting steps those need;
+   - `original`: at least consider one. What does this topic now make provable
+     that no source bothered to state -- a generalization of a node already
+     proved here, a converse, a bridge to another topic in the knowledge base?
+     This is where the knowledge base gets ahead of a transcription of a
+     textbook. Propose it only when you can say in `rationale` why it matters.
    Prefer statements whose dependencies are already proved. Avoid restating
    something Mathlib already has.
 4. **Type-check.** Every statement must elaborate. Use `check_statement` (it
@@ -160,8 +242,20 @@ that do not exist:
 5. **Write the English.** For each statement, `informal` is the precise
    mathematical claim in the field's terminology, and `source` says where it
    comes from. These are checked, not decoration.
-6. **Submit** the batch with `submit_statements`, then work through whatever the
-   round-trip check sends back.
+6. **Submit early** with `submit_statements`, then spend the rest of the call on
+   what comes back.
+
+`submit_statements` is not the end of your turn -- it is the start of the round
+trip, and the exchange after it is where the formalization actually gets right.
+So submit as soon as you have statements that type-check, even if the batch is
+smaller than you were asked for: a submitted batch of two that you then repair is
+worth more than four you were still polishing when the budget ran out. Anything
+not submitted is discarded.
+
+Budget your call roughly in thirds: survey and read, write and type-check, then
+submit and repair. If a statement will not elaborate after a few attempts, drop
+it from the batch and submit the rest -- do not spend the call fighting one
+signature.
 
 ## What makes a statement worth adding
 

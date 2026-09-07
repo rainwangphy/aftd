@@ -7,12 +7,23 @@ one place: names are unique, the graph stays acyclic, and nothing reaches status
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, replace
 from typing import Iterable, Sequence
 
 from .config import Config
-from .lean import CheckResult, LeanEnv, banned_constructs, declared_names
+from .lean import (
+    DEFINITION_KINDS,
+    CheckResult,
+    LeanEnv,
+    banned_constructs,
+    declared_names,
+    name_overreach,
+    rename_declaration,
+)
 from .store import Node, Store
+
+_IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_']*")
 
 
 @dataclass
@@ -87,14 +98,7 @@ class KnowledgeBase:
                 return AddResult(False, reason=f"dependency '{d}' was rejected")
             dep_nodes.append(n)
 
-        is_definition = kind in (
-            "def",
-            "abbrev",
-            "instance",
-            "structure",
-            "class",
-            "inductive",
-        )
+        is_definition = kind in DEFINITION_KINDS
         if verify:
             check = self.env.elaborate(
                 src_probe,
@@ -139,7 +143,8 @@ class KnowledgeBase:
                 )
                 return AddResult(False, reason=str(e))
         if status == "proved":
-            self._materialise(node)
+            self._record_used_nodes(node, node.source())
+            self._materialise(self.store.get(node.id) or node)
         self.store.log(
             origin or "kb",
             "node_added",
@@ -151,6 +156,46 @@ class KnowledgeBase:
             deps=[d.name for d in dep_nodes],
         )
         return AddResult(True, node=self.store.get(node.id))
+
+
+    # ------------------------------------------------------- dependency edges
+    def _record_used_nodes(self, node: Node, source: str) -> list[str]:
+        """Add edges for knowledge-base declarations the source actually uses.
+
+        The REPL holds *every* proved declaration in one environment, so a proof
+        can name any of them whether or not the DAG records the dependency. The
+        offline module, though, imports only what the DAG records -- so a proof
+        that reaches for an unrecorded lemma passes the REPL and then fails
+        `lake build` with "unknown identifier". That breaks the one guarantee the
+        generated modules exist to provide, and it breaks it silently, long after
+        the node was marked proved.
+
+        Nothing about this is a judgement call: what a proof references is a
+        fact about its text. So the edges are recorded from the text rather than
+        from what the agent remembered to declare.
+        """
+        used: dict[str, Node] = {}
+        for ident in dict.fromkeys(_IDENT.findall(source)):
+            if ident == node.name:
+                continue
+            dep = self.store.by_name(ident)
+            if dep is not None and dep.status == "proved":
+                used[dep.id] = dep
+        known = {d.id for d in self.store.direct_deps(node.id)}
+        added = []
+        for dep in used.values():
+            if dep.id in known or dep.id == node.id:
+                continue
+            try:
+                self.store.add_edge(dep.id, node.id)
+                added.append(dep.name)
+            except ValueError:
+                # A cycle here would mean the dependency is not really proved
+                # ahead of this node; leave the graph alone and say nothing was
+                # added, so the offline build surfaces it rather than the DAG
+                # quietly acquiring a bad edge.
+                self.log(f"kb: refused cycle-forming edge {dep.name} -> {node.name}")
+        return added
 
     # -------------------------------------------------------------- proving
     def verify_proof(self, node: Node, proof: str, helpers: str = "") -> CheckResult:
@@ -193,6 +238,14 @@ class KnowledgeBase:
         )
         fresh = self.store.get(node.id)
         assert fresh is not None
+        # Before materialising: the module's imports are generated from the
+        # edges, so they have to be right first.
+        added = self._record_used_nodes(fresh, fresh.source())
+        if added:
+            fresh = self.store.get(node.id) or fresh
+            self.log(
+                f"kb: {node.name} also uses {', '.join(added)}; recorded the edge(s)"
+            )
         self._materialise(fresh)
         self.store.log(
             "kb",
@@ -212,6 +265,127 @@ class KnowledgeBase:
         # agree. They used to be assembled three different ways.
         self.env.write_node_file(node, deps)
         self.env.regenerate_root([n.name for n in self.store.nodes(status="proved")])
+
+
+    # -------------------------------------------------------------- renaming
+    def rename(
+        self,
+        node: Node,
+        new_name: str,
+        *,
+        statement: str = "",
+        proof: str = "",
+        informal: str = "",
+        doc: str = "",
+        reason: str = "",
+        agent: str = "manager",
+    ) -> AddResult:
+        """Rename a node, re-verifying that it still holds under the new name.
+
+        A name is a claim about content, so correcting one is a real edit, not a
+        string substitution: the declaration inside the Lean source, the module
+        on disk, the project's import list and the live REPL environment all
+        carry the old name. `statement` and `proof` may be supplied to rewrite
+        the binders too -- a schematic theorem whose binders are called `P` and
+        `NP` misleads much as its name did -- and whatever comes out is put back
+        through Lean before anything is committed. A rename that does not
+        re-verify is refused.
+
+        Nodes that something else depends on are refused outright: their proofs
+        may name this one, and rewriting someone else's proof is not a rename.
+        """
+        new_name = new_name.strip()
+        if not new_name or new_name == node.name:
+            return AddResult(False, reason="a different, non-empty name is required")
+        if self.store.name_taken(new_name):
+            return AddResult(False, reason=f"'{new_name}' is already a node")
+        if self.env.name_is_free(new_name) is False:
+            return AddResult(False, reason=f"'{new_name}' already exists in Mathlib")
+        users = self.store.dependents(node.id)
+        if users:
+            return AddResult(
+                False,
+                reason=(
+                    f"'{node.name}' is used by "
+                    f"{', '.join(u.name for u in users)}; their proofs may name it, "
+                    f"so renaming it here would break them. Retire it instead, or "
+                    f"rename them first."
+                ),
+            )
+
+        new_statement = (
+            statement.strip() or rename_declaration(node.statement, new_name)
+        )
+        new_statement = new_statement.rstrip(":=").rstrip()
+        new_proof = proof.strip() or node.proof.strip()
+        if declared_names(f"{new_statement} := by sorry")[:1] != [new_name]:
+            return AddResult(
+                False,
+                reason=f"the statement given declares "
+                f"{declared_names(f'{new_statement} := by sorry') or '(nothing)'}, "
+                f"not '{new_name}'",
+            )
+        over = name_overreach(new_name, new_statement)
+        if over:
+            return AddResult(
+                False,
+                reason=(
+                    f"'{new_name}' still names {', '.join(sorted(set(over)))}, which "
+                    f"the statement quantifies over -- that is the problem being fixed"
+                ),
+            )
+
+        probe = replace(
+            node,
+            name=new_name,
+            statement=new_statement,
+            proof=new_proof,
+            doc=doc.strip() or node.doc,
+        )
+        was_proved = node.status == "proved"
+        if was_proved:
+            check = self.env.elaborate(probe.source(), check_axioms=[new_name])
+            if not check.verified:
+                return AddResult(
+                    False,
+                    reason="renamed declaration is not axiom-clean:\n" + check.report(),
+                )
+        else:
+            check = self.env.elaborate(f"{new_statement} := by sorry", allow_sorry=True)
+            if not check.ok:
+                return AddResult(
+                    False, reason="renamed statement does not elaborate:\n" + check.report()
+                )
+
+        old_name = node.name
+        meta = dict(node.meta)
+        # Kept so the old name stays findable: anyone who cited it, or who reads
+        # a log mentioning it, needs to be able to follow it here.
+        meta["renamed_from"] = list(meta.get("renamed_from") or []) + [
+            {"name": old_name, "reason": reason}
+        ]
+        self.store.update(
+            node.id,
+            name=new_name,
+            statement=new_statement,
+            proof=new_proof,
+            informal=informal.strip() or node.informal,
+            doc=doc.strip() or node.doc,
+            meta=meta,
+        )
+        # The old module has to go before the new one is written, or `lake build`
+        # compiles both and the root import list keeps a file nothing produces.
+        self.env.remove_node_file(old_name)
+        fresh = self.store.get(node.id)
+        assert fresh is not None
+        if fresh.status == "proved":
+            self._materialise(fresh)
+        else:
+            self.env.regenerate_root([n.name for n in self.store.nodes(status="proved")])
+        self.store.log(
+            agent, "node_renamed", node.id, old=old_name, new=new_name, reason=reason
+        )
+        return AddResult(True, node=fresh)
 
     # ------------------------------------------------------------- retiring
     def reject(self, node: Node, reason: str, agent: str = "manager") -> None:

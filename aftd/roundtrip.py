@@ -52,7 +52,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .config import Config, ModelSpec
-from .lean import LeanEnv, rename_declaration
+from .lean import DEFINITION_KINDS, LeanEnv, rename_declaration
 from .prompts import (
     BACKTRANSLATOR_SYSTEM,
     FORMALIZER_SYSTEM,
@@ -62,10 +62,6 @@ from .prompts import (
 from .store import Store
 
 _IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_']*")
-_DEFINITION_KINDS = frozenset(
-    {"def", "abbrev", "instance", "structure", "class", "inductive"}
-)
-
 _STR = {"type": "string"}
 
 _BACK_SCHEMA = {
@@ -312,7 +308,7 @@ class RoundTrip:
                 if node is None or node.status == "rejected":
                     continue
                 seen.add(ident)
-                is_def = node.kind in _DEFINITION_KINDS
+                is_def = node.kind in DEFINITION_KINDS
                 body = f" {node.proof.strip()}" if (is_def and node.proof) else ""
                 blocks.append(
                     f"-- {node.kind} defined in this knowledge base"

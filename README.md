@@ -9,8 +9,10 @@ game theory & economics。加一个新 domain 就是在 `aftd/curriculum.py` 里
 
 * **Manager** 拥有这张 DAG：审查新命题、把卡住的难定理拆成引理阶梯、维护无环性、
   按覆盖度决定下一轮方向。
-* **Proposer** 在指定 domain/topic 下提出新的、有意思的命题——**先读文献再形式化**，
-  每条命题都要引用出处，并且必须通过 Lean 类型检查和**往返验证**。
+* **Proposer** 在指定 domain/topic 下工作：既**转录文献里的已知结果**，也**自己提出
+  新命题**（推广、逆命题、跨 topic 的桥），必要时还可以提出**新概念**——但概念在命名前
+  必须先搜过 Mathlib 和知识库，已有的就用人家的。每条都要通过 Lean 类型检查和**双向
+  往返验证**。
 * **Prover** 一次只证**一个**节点；证不出来时以结构化的方式上报（`request_decomposition`），
   而不是硬扛或偷偷证一个更弱的东西。
 
@@ -26,7 +28,8 @@ game theory & economics。加一个新 domain 就是在 `aftd/curriculum.py` 里
 |---|---|
 | **一个节点 = 一条 Lean 声明** | 没有会无限膨胀的大文件；每个工作单元大小可控。 |
 | **Prover 的上下文有界** | Prover 只看到目标命题 + 直接依赖的**签名**（不含证明）+ 检索到的 Mathlib 引理。知识库从 10 条长到 1000 条，prompt 大小基本不变。 |
-| **命题从文献里来，不是从记忆里来** | 每个 topic 在 `curriculum.py` 里带一份 canonical references；Proposer 先 `paper_search` / `paper_read` 本地语料，再决定形式化什么，并在 `source` 字段里写明出处。凭记忆写出来的命题往往是**某个**真命题，而不是研究者会认的**那个**命题。 |
+| **名字必须名副其实** | 研究者是按名字浏览知识库的，所以名字是一种关于内容的声明。`p_subset_np_inter_conp` 而绑定变量是 `(P NP : Language α → Prop)`——它其实对任意两个谓词成立，`NP` 被量化掉了，但在索引里读起来像一条关于 P 和 NP 的结果。这类**机械拒**（名字里的词是被量化掉的绑定变量），在任何模型调用之前。往返验证对此是盲的：Lean 与 informal 一致，不一致的是名字与两者。名字冒用**已命名定理**（`konig_...` 却不是 König）则交给 Manager triage 判。 |
+| **不许重新发明概念** | Proposer 既转录文献里的已知结果，也提出自己的新命题和（少数时候）新概念。但新定义要么引用文献，要么**证明自己搜过**——`original` 的 `def` 必须在本次调用里真的跑过 `mathlib_find_decl`/`mathlib_grep` **且** `kb_search`，否则在任何模型调用之前被拒。私自重述一遍 `NP` 会把命题从库里关于真 `NP` 的所有引理上切断，而且下游一切静默继承。 |
 | **双向往返验证** | 每条命题往两个方向各翻译一次，两边都得一致才收。**Lean → 自然语言**：一个看不到 informal 文本的模型只读 Lean（及展开后的定义），写出它到底在断言什么，再比对 Proposer 的声明。**自然语言 → Lean**：另一个看不到 Proposer 的 Lean 的模型，只按 informal 文本重写一份签名；先让 **Lean 自己**尝试互推（能推出来就是机器验证过的判定），推不动再交给模型比对两份签名。不一致就打回，Proposer 修改后重提，最多 `roundtrip_max_rounds` 轮。 |
 | **`#print axioms` 是唯一裁判** | 只接受 `propext` / `Classical.choice` / `Quot.sound`。这一条同时封死了 `sorry`（`sorryAx`）、`native_decide`（`Lean.ofReduceBool`）和 agent 自己声明的 `axiom`。LLM 说"我证出来了"不算数。 |
 | **结构化升级路径** | 卡住不是失败。Prover 调 `request_decomposition` 交出它需要的引理（且已类型检查过）+ 装配计划，Manager 审查后加进 DAG，父节点自动回到队列等子引理证完。 |
@@ -210,7 +213,49 @@ Lean 只能保证"这个证明证的是这个签名"。它对"这个签名是不
 
 所以命题进入知识库要过两道与 Lean 无关的关。
 
-### 一、Proposer 读文献，不写自己的方言
+### 一、Proposer 转录已知结果，也提出新结果
+
+Proposer 不只是誊抄教材。它有三种 provenance，每条提交都要声明是哪一种：
+
+| provenance | 是什么 | `source` 填什么 |
+|---|---|---|
+| `literature` | 文献里写着的定理或**定义**，忠实转录 | 具体出处：`Sipser, Thm 1.70`、`Cook 1971`、语料库路径 |
+| `lemma` | 通往某个已知结果的中间引理，文献里没有单独命名 | 它服务的那个目标 |
+| `original` | **它自己提出的**：一条没人写下来过的命题（推广、逆命题、值得命名的特例、跨 topic 的桥），或者少数情况下一个没人研究过的**概念** | 锚定概念的出处；必须填 `rationale`；如果是新概念还必须填 `prior_art` |
+
+prompt 里明确要求一个 batch 要**有意识地混合**这三种：全是转录就永远追不上教材，
+全是自创就会飘离这个学科。`original` 是知识库超出"教材形式化"的地方。
+
+#### 不许重新发明概念，但允许提出新概念
+
+这条规则不是"禁止新概念"——领域就是靠给没人命名过的东西命名长出来的，一个只能
+转录定义的系统永远追不上它在转录的那本教材。规则更窄，而且是关于**命名之前先去看**：
+
+* **人类研究者已经研究过这个概念** → 用他们的：他们的名字、他们的表述，并引用。
+  私自重述一遍 `NP`、`Language.IsRegular`、某个 Mathlib structure，不是一个中性
+  选择——它把你的命题从库里关于真正那个概念的**所有引理**上切断了，读者也没法把
+  你的定理接到他已知的任何东西上。这是能进知识库的最有害的东西，因为建在它上面的
+  一切都会静默地继承这个问题。
+* **没人研究过** → 那就提你自己的。标 `provenance: "original"`，并在 `prior_art`
+  里写清你搜了什么、搜到的为什么不合用。这是正当贡献。
+
+新定义（`def`/`abbrev`/`structure`/`class`/`inductive`/`instance`）因此站在两种
+理由之一上，系统**机械检查你声称的是哪一种**：
+
+| provenance | 接受条件 |
+|---|---|
+| `literature` | 必须有真实 `source` 引用。复杂度类 Mathlib 没有、确实要在这里建，但 `NP` 出自 Arora & Barak、`TimeBounded` 出自 Sipser。 |
+| `original` | 必须**在本次调用里真的搜过**：`mathlib_find_decl` 或 `mathlib_grep`，**并且** `kb_search`。没搜过直接拒——两种情况的区别只能靠去看才能确立。再加 `prior_art` 记录搜到了什么。 |
+
+拒绝发生在**任何模型调用之前**，不花钱。
+
+系统能检查的只是"这个问题被问过了"。**概念到底是不是真的新，是 Manager 在 triage
+时的判断**——它会自己重搜一遍，重复了就拒掉并指出重复的是哪个已有概念，真的没有
+就收下，并检查有没有配 sanity 引理。
+
+新**命题**没有这个要求：推广、逆命题、跨 topic 的桥，随便提，该提。只有概念需要先搜。
+
+#### 文献从哪来
 
 `curriculum.py` 里每个 topic 都带一份 canonical references——这个领域的研究者
 真正在读的教材和论文：
@@ -235,12 +280,12 @@ python3 -m aftd papers add-file ~/refs/sipser-ch4.pdf --subdir tcs \
 python3 -m aftd papers list
 ```
 
-每条提交的命题必须填 `source`：语料库路径、prompt 里的某条 reference、arXiv id，
-或者 `folklore`。语料库空着也能跑（退化成只用 prompt 里的 reference 清单），
-但弱很多。细节见 [papers/README.md](papers/README.md)。
+语料库空着也能跑（退化成只用 prompt 里的 reference 清单），但弱很多。
+细节见 [papers/README.md](papers/README.md)。
 
-这一步解决的是**对齐**问题：形式化出来的东西要用领域里通行的定义、假设和名字，
-否则研究者没法把它映射到自己已经知道的东西上，也就没法引用。
+Manager triage 时按 provenance 分别审：`literature` 对着 source 查，
+`lemma` 查它是不是真的通向它声称的目标，`original` 没有 source 可查，
+就按 `rationale` 判——该收的要收，但用了没人认得的概念的一律拒。
 
 ### 二、双向往返验证：Lean 一致 **且** 自然语言一致
 

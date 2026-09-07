@@ -12,6 +12,7 @@
   "frontier_target": 12,
   "propose_batch": 4,
 
+  "proposer_max_turns": 55,
   "prover_max_turns": 60,
   "prover_max_attempts": 3,
   "max_depth": 4,
