@@ -53,11 +53,13 @@ class Config:
     refusal_fallback: bool = True
 
     # --- provider ---
-    # "anthropic" (ANTHROPIC_API_KEY) or "gemini" (GEMINI_API_KEY, else the key
-    # file below). The agent loop is provider-agnostic; only `llm.make_llm`
-    # branches. Set the per-agent `model` names to match whichever you pick.
+    # "anthropic" (ANTHROPIC_API_KEY), "gemini" (GEMINI_API_KEY, else the key
+    # file below) or "deepseek" (DEEPSEEK_API_KEY, else its key file). The agent
+    # loop is provider-agnostic; only `llm.make_llm` branches. Set the per-agent
+    # `model` names to match whichever you pick.
     provider: str = "anthropic"
     gemini_key_file: str = "api_keys/gemini_api.txt"
+    deepseek_key_file: str = "api_keys/deepseek_api.txt"
 
     # --- Lean ---
     # Everything the REPL imports once at startup. Narrowing this list makes

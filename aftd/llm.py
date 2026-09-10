@@ -52,6 +52,12 @@ def estimate_cost(
         from .llm_gemini import estimate_cost as gemini_cost
 
         return gemini_cost(model, input_tokens, output_tokens, cache_read, cache_write)
+    if model.startswith("deepseek"):
+        from .llm_deepseek import estimate_cost as deepseek_cost
+
+        return deepseek_cost(
+            model, input_tokens, output_tokens, cache_read, cache_write
+        )
     inp, out = PRICES.get(model, (5.0, 25.0))
     return (
         input_tokens * inp
@@ -73,9 +79,14 @@ def make_llm(cfg, *, log=None, on_usage=None):
         from .llm_gemini import GeminiLLM
 
         return GeminiLLM(cfg=cfg, log=log, on_usage=on_usage)
+    if provider == "deepseek":
+        from .llm_deepseek import DeepSeekLLM
+
+        return DeepSeekLLM(cfg=cfg, log=log, on_usage=on_usage)
     if provider != "anthropic":
         raise ValueError(
-            f"unknown provider: {provider!r} (use 'anthropic' or 'gemini')"
+            f"unknown provider: {provider!r} "
+            "(use 'anthropic', 'gemini' or 'deepseek')"
         )
     return LLM(refusal_fallback=cfg.refusal_fallback, log=log, on_usage=on_usage)
 
