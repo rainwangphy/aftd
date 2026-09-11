@@ -5,7 +5,7 @@
 
 课程表分两层：**domain → topic**。TCS 是其中一个 domain（24 个 topic），
 另外还有 optimization、probability & statistics、logic & foundations、
-game theory & economics。加一个新 domain 就是在 `aftd/curriculum.py` 里追加一段数据。
+game theory & economics、physics。加一个新 domain 就是在 `aftd/curriculum.py` 里追加一段数据。
 
 * **Manager** 拥有这张 DAG：审查新命题、把卡住的难定理拆成引理阶梯、维护无环性、
   按覆盖度决定下一轮方向。
@@ -152,7 +152,7 @@ python3 -m aftd verify                    # 用 lake build 完整离线复验（
 
 复制 `aftd.config.example.json` 成 `aftd.config.json` 即可覆盖默认值。
 
-`active_domains` 默认是 `["tcs"]`——一次跑摊到全部 44 个 topic 上会太散，
+`active_domains` 默认是 `["tcs"]`——一次跑摊到全部 49 个 topic 上会太散，
 所以开别的 domain 是显式动作（改配置，或 `--domain`）。设成 `[]` 表示全开。
 
 三个 agent 默认都用 `claude-opus-5`（prover 用 `effort: xhigh`，因为长链 agentic 推理
@@ -443,6 +443,7 @@ papers/            论文语料库（内容不入 git，见 papers/README.md）
 | `probability_statistics` | 测度论概率、极限定理、集中不等式、估计理论、假设检验、minimax 下界 | 135 |
 | `logic_foundations` | 集合论、模型论、证明论、不完备性与可定义性 | 75 |
 | `game_theory_economics` | 均衡、社会选择、机制设计与拍卖、匹配市场、一般均衡与合作博弈 | 95 |
+| `physics` | 拉格朗日与哈密顿力学、量子力学、统计力学与热力学、狭义相对论与闵氏几何、经典场论与电磁学 | 110 |
 
 ---
 
@@ -450,7 +451,9 @@ papers/            论文语料库（内容不入 git，见 papers/README.md）
 
 * **Mathlib 各 domain 的地基厚度差别很大。** 概率统计和逻辑的基础很扎实（`Mathlib/Probability/`、
   `Mathlib/MeasureTheory/`、`Mathlib/ModelTheory/`、`Mathlib/SetTheory/`）；
-  TCS 的可计算性部分不错但复杂度类几乎空白；博弈论的解概念基本没有。
+  TCS 的可计算性部分不错但复杂度类几乎空白；博弈论的解概念基本没有；
+  物理有分析地基（内积空间、谱定理、ODE、测度论、遍历论）但没有物理本身——
+  拉格朗日/哈密顿力学、闵氏时空、Maxwell 方程、系综全都要自己建。
   地基薄的地方系统会先自己造定义——所以 Manager 对**定义**的审查是全流程最要紧的一环。
 * **形式化的忠实性仍然不是定理。** Lean 能保证"这个证明证的是这个签名"，不能保证
   "这个签名就是你想说的那个定理"。系统用五重防线缓解：文献锚定与 `source` 引用、

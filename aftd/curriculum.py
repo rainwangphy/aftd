@@ -761,7 +761,144 @@ GAME_ECON = Domain(
 )
 
 
-DOMAINS: tuple[Domain, ...] = (TCS, OPTIMIZATION, PROBSTAT, LOGIC, GAME_ECON)
+# ---------------------------------------------------------------- physics
+PHYSICS = Domain(
+    "physics",
+    "Theoretical Physics",
+    "The mathematical structure of physical theory: the variational principles "
+    "that generate the equations of motion, the symmetries that constrain them, "
+    "the conserved quantities that follow, and the operator and ensemble "
+    "formalisms of quantum and statistical mechanics.",
+    "Mathlib has most of the analysis this needs but almost none of the physics. "
+    "Available: `Mathlib/Analysis/InnerProductSpace/` (adjoints, "
+    "`IsSelfAdjoint`, the finite-dimensional spectral theorem in `Spectrum`, "
+    "`Mathlib/Analysis/InnerProductSpace/Basic` for the Cauchy-Schwarz "
+    "machinery an uncertainty relation rests on), `Mathlib/Analysis/Calculus/` "
+    "(`fderiv`, mean value, `Mathlib/Analysis/Calculus/LagrangeMultipliers`), "
+    "`Mathlib/Analysis/ODE/` (Gronwall, Picard-Lindelof), "
+    "`Mathlib/Analysis/Fourier/` and `Mathlib/Analysis/Distribution/`, "
+    "`Mathlib/MeasureTheory/` with the divergence theorem in "
+    "`MeasureTheory/Integral/DivergenceTheorem`, `Mathlib/Probability/` plus "
+    "`Analysis/SpecialFunctions/Log/NegMulLog` for entropy, "
+    "`Mathlib/Dynamics/Ergodic/` (Birkhoff), `Mathlib/Geometry/Manifold/`, "
+    "and `Mathlib/LinearAlgebra/` for quadratic and bilinear forms, matrix "
+    "groups, `SymplecticGroup`, `CliffordAlgebra` and `TensorProduct`. Absent: "
+    "Lagrangian and Hamiltonian mechanics, symplectic manifolds and Poisson "
+    "brackets, Noether's theorem, the Lorentz group and Minkowski spacetime, "
+    "Maxwell's equations, quantum states and observables as such, and the "
+    "thermodynamic ensembles. Build those here, on top of the analysis above -- "
+    "a state is a vector in an existing `InnerProductSpace`, an observable a "
+    "`ContinuousLinearMap` with `IsSelfAdjoint`, never a fresh structure that "
+    "re-founds Hilbert space badly.",
+    (
+        Topic(
+            "classical_mechanics",
+            "Lagrangian & Hamiltonian Mechanics",
+            "Stationary action and the Euler-Lagrange equations, cyclic coordinates "
+            "and conserved momenta, Noether's theorem for one-parameter symmetry "
+            "groups, the Legendre transform and Hamilton's equations, Poisson "
+            "brackets and their algebra, conservation of the Hamiltonian, "
+            "Liouville's theorem on phase-space volume, canonical transformations, "
+            "central-force motion and Kepler's laws, small oscillations and normal "
+            "modes, the inertia tensor and rigid-body motion.",
+            25,
+            sources=(
+                "Landau & Lifshitz, Mechanics",
+                "Arnold, Mathematical Methods of Classical Mechanics",
+                "Goldstein, Poole & Safko, Classical Mechanics",
+                "Noether 1918, Invariante Variationsprobleme",
+                "Abraham & Marsden, Foundations of Mechanics",
+            ),
+        ),
+        Topic(
+            "quantum_mechanics",
+            "Quantum Mechanics",
+            "States as unit vectors and observables as self-adjoint operators, the "
+            "spectral theorem and the Born rule, expectation values, the canonical "
+            "commutation relations, the Robertson-Schrodinger uncertainty relation, "
+            "unitary time evolution and Stone's theorem, the Ehrenfest theorem, "
+            "ladder operators and the harmonic oscillator spectrum, spin-1/2 and the "
+            "Pauli algebra, composite systems via tensor products, density matrices "
+            "and the partial trace, entanglement, no-cloning, the CHSH bound, the "
+            "variational characterisation of the ground-state energy.",
+            25,
+            sources=(
+                "von Neumann, Mathematical Foundations of Quantum Mechanics",
+                "Hall, Quantum Theory for Mathematicians",
+                "Reed & Simon, Methods of Modern Mathematical Physics I: Functional Analysis",
+                "Bell 1964, On the Einstein Podolsky Rosen paradox",
+                "Nielsen & Chuang, Quantum Computation and Quantum Information, ch. 2",
+            ),
+        ),
+        Topic(
+            "statistical_mechanics",
+            "Statistical Mechanics & Thermodynamics",
+            "The microcanonical, canonical and grand-canonical ensembles, the "
+            "partition function and the free energy, the Boltzmann distribution as "
+            "the maximum-entropy state at fixed mean energy, Gibbs' variational "
+            "principle and the non-negativity of relative entropy, convexity of the "
+            "free energy and thermodynamic identities, fluctuation-response "
+            "identities (variance as a susceptibility), Liouville's theorem and the "
+            "ergodic hypothesis, the H-theorem, the one-dimensional Ising model by "
+            "transfer matrix and the absence of a phase transition in it.",
+            20,
+            sources=(
+                "Ruelle, Statistical Mechanics: Rigorous Results",
+                "Friedli & Velenik, Statistical Mechanics of Lattice Systems",
+                "Landau & Lifshitz, Statistical Physics, Part 1",
+                "Jaynes 1957, Information theory and statistical mechanics",
+                "Ellis, Entropy, Large Deviations, and Statistical Mechanics",
+            ),
+        ),
+        Topic(
+            "special_relativity",
+            "Special Relativity & Minkowski Geometry",
+            "The Minkowski bilinear form and the classification of vectors into "
+            "timelike, null and spacelike, invariance of the interval, the Lorentz "
+            "group and boosts as hyperbolic rotations, composition of velocities, "
+            "proper time and the reversed triangle inequality (the twin paradox), "
+            "the causal order and its invariance, four-momentum, the mass shell and "
+            "invariant mass, relativistic energy and its Newtonian limit, the "
+            "Doppler shift, Thomas precession.",
+            20,
+            sources=(
+                "Einstein 1905, Zur Elektrodynamik bewegter Korper",
+                "Minkowski 1908, Raum und Zeit",
+                "Naber, The Geometry of Minkowski Spacetime",
+                "Misner, Thorne & Wheeler, Gravitation, ch. 1-6",
+                "Wald, General Relativity, ch. 1-4",
+            ),
+        ),
+        Topic(
+            "classical_fields",
+            "Classical Field Theory & Electromagnetism",
+            "Maxwell's equations, charge conservation and the continuity equation, "
+            "scalar and vector potentials and gauge invariance, the wave equation in "
+            "vacuum and its finite propagation speed, the Poynting theorem and field "
+            "energy, Lorentz covariance of the field equations, field Lagrangians "
+            "and the Euler-Lagrange equations of a field, Noether currents for "
+            "internal and spacetime symmetries, the Klein-Gordon equation and its "
+            "conserved energy-momentum tensor.",
+            20,
+            sources=(
+                "Jackson, Classical Electrodynamics",
+                "Landau & Lifshitz, The Classical Theory of Fields",
+                "Maxwell 1865, A dynamical theory of the electromagnetic field",
+                "Frankel, The Geometry of Physics",
+                "Peskin & Schroeder, An Introduction to Quantum Field Theory, ch. 2",
+            ),
+        ),
+    ),
+)
+
+DOMAINS: tuple[Domain, ...] = (
+    TCS,
+    OPTIMIZATION,
+    PROBSTAT,
+    LOGIC,
+    GAME_ECON,
+    PHYSICS,
+)
 DOMAIN_BY_NAME = {d.name: d for d in DOMAINS}
 DOMAIN_NAMES = [d.name for d in DOMAINS]
 
