@@ -18,6 +18,24 @@ import AFTD.Kb.GameTheoryEconomics.StableMatchingOfAllMenTopChoice
 import AFTD.Kb.GameTheoryEconomics.StableMatchingOfAllWomenTopChoice
 import AFTD.Kb.GameTheoryEconomics.StrategicGame
 
+-- physics
+import AFTD.Kb.Physics.BoltzmannDistribution
+import AFTD.Kb.Physics.CanonicalPartitionFunction
+import AFTD.Kb.Physics.IsHamiltonianTrajectory
+import AFTD.Kb.Physics.IsHamiltonianTrajectoryZero
+import AFTD.Kb.Physics.IsLorentzMatrix
+import AFTD.Kb.Physics.IsLorentzMatrixMul
+import AFTD.Kb.Physics.IsLorentzMatrixOne
+import AFTD.Kb.Physics.KleinGordonEquation1D
+import AFTD.Kb.Physics.KleinGordonZeroMassIffWaveEquation
+import AFTD.Kb.Physics.MinkowskiMatrix
+import AFTD.Kb.Physics.PoissonBracket
+import AFTD.Kb.Physics.PoissonBracketAnticomm
+import AFTD.Kb.Physics.QuantumCommutatorSelfAdjointSkew
+import AFTD.Kb.Physics.QuantumProjectionExpectationNormSq
+import AFTD.Kb.Physics.QuantumUnitaryPreservesInner
+import AFTD.Kb.Physics.WaveEquation1D
+
 -- tcs
 import AFTD.Kb.Tcs.BinaryTreeNumLeavesLePowHeight
 import AFTD.Kb.Tcs.BooleanCircuit
