@@ -144,9 +144,40 @@ python3 -m aftd audit --name halting_undecidable -v --lean
 
 # 导出
 python3 -m aftd export --out export/kb.md
+python3 scripts/board.py --out board.html # 成果展示板（含致谢），见下一节
+python3 scripts/dag_page.py --out dag.html
 python3 -m aftd graph --out kb.dot && dot -Tsvg kb.dot -o kb.svg
 python3 -m aftd verify                    # 用 lake build 完整离线复验（慢）
 ```
+
+## 展示板与致谢
+
+`scripts/board.py` 把所有**已机器验证**的声明渲染成一张自包含的 HTML 页面：按
+domain → topic 分组，可搜索、可按 theorem/definition/资助人筛选，每条都能展开看
+Lean 源码和 `#print axioms` 的结果。这是给"不会逐行读 Lean 的人"看的那一版
+（`aftd export` 是同样内容的 Markdown，`scripts/dag_page.py` 是依赖图）。
+
+```bash
+python3 scripts/board.py --out board.html
+```
+
+谁出的钱写在 `funding.json` 里（照着 `funding.example.json` 抄，`at` 是到账日期）：
+
+```json
+{"currency": "USD",
+ "grants": [{"funder": "Ada Lovelace", "amount_usd": 120,
+             "at": "2026-09-05", "url": "", "note": "seed grant"}]}
+```
+
+归属不是拍脑袋，是**按时间顺序的提取（drawdown）**：每一次 API 调用都记在"当时
+已经到账、且还有余额的最早那笔 grant"上；发生在第一笔 grant 之前、或所有 grant
+都花光之后的调用算作无人资助。一条声明归给**为它那一段窗口买单的人**——窗口在
+Lean 接受它的那一刻结束，所以提案、失败的尝试、往返验证的开销都算在里面，而不
+只是最后那次成功的证明。页面上每条结果因此会带上资助人的名字，底部的**致谢**
+列出每位资助人、金额、他们的钱实际付掉了多少、以及有多少条结果署了他们的名字。
+`funding.json` 为空时整个致谢区块不出现，页面照常可用。
+
+核对这套账的单元测试在 `tests/test_board.py`（秒级，不需要 Lean / API key）。
 
 ## 配置
 
@@ -431,6 +462,7 @@ tests/
   test_curriculum.py  domain 层（秒级，不需要 Lean / API key）
   test_pipeline.py    端到端连通性（脚本化 LLM + 真实 Lean，不需要 API key）
   test_roundtrip.py   往返验证关卡与论文语料库（秒级，不需要 Lean / API key）
+  test_board.py       展示板的资助归属账（秒级，不需要 Lean / API key）
 papers/            论文语料库（内容不入 git，见 papers/README.md）
 ```
 
