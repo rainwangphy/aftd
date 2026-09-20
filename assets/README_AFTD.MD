@@ -1,5 +1,7 @@
 # AFTD: An Open Programme for Auto-formalizing Theoretical Domains
 
+**Open proof to the community. Open verdict by the community.**
+
 Prove the theoretical results, and open source them to everyone.
 
 AFTD is a machine that reads a curriculum of theoretical subjects, states
@@ -143,6 +145,17 @@ base that anyone can `import` is worth more than a paper that cites it.
 So: take the Lean, use it, build on it, teach from it. You do not owe us a
 citation.
 
+The second half of that — **open verdict by the community** — is about the
+judgements Lean does not make. Whether a proof is correct is mechanical, public
+and not up for discussion: it elaborates and `#print axioms` comes back clean,
+or it is not here. Every other verdict is open. Whether a statement was worth
+making, whether its name is honest about what it asserts, whether a definition
+is the one the subject actually uses, whether a topic's target is the right
+shape — none of that is settled by two anonymous referees behind a journal. The
+Manager's triage is a first pass, not a last word; the graph page shows what
+was rejected alongside what was kept; and disagreeing with either is an issue
+on the repository, in public, against a knowledge base you can rebuild yourself.
+
 ## Funding, and the board
 
 The only real cost is tokens.
@@ -191,4 +204,4 @@ verified, open and cumulative, not in any single line of it.
 
 ---
 
-Running it, configuring it, and adding a domain: see [README.md](README.md).
+Running it, configuring it, and adding a domain: see [README.md](../README.md).
