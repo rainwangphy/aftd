@@ -139,11 +139,7 @@ def name_overreach(name: str, statement: str) -> list[str]:
     One-letter words are ignored: `p` in a name is too generic to be a claim.
     """
     bound = binder_names(statement)
-    return [
-        t
-        for t in _NAME_TOKEN.findall(name)
-        if len(t) >= 2 and t.lower() in bound
-    ]
+    return [t for t in _NAME_TOKEN.findall(name) if len(t) >= 2 and t.lower() in bound]
 
 
 def rename_declaration(source: str, new_name: str) -> str:

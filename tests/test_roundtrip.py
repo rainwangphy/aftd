@@ -515,7 +515,9 @@ def main() -> int:
     )
     check("signature-only is not demanded of it", "signature only" not in fwd_prompt)
     judge_prompt = next(p for a, p in llm.prompts if a == "lean_judge")
-    check("the judge is asked about definitions", "define the same notion" in judge_prompt)
+    check(
+        "the judge is asked about definitions", "define the same notion" in judge_prompt
+    )
     check("a definition can pass the forward direction", defn.ok)
 
     print("\n  the theorem instruction is unchanged")
@@ -658,14 +660,18 @@ def main() -> int:
         "no tactic settled it" in unsettled.lean_probe,
     )
 
-
     print("\n[12] concepts: do not reinvent, but inventing is allowed")
 
     def submit_one(**over):
         base = {
-            "name": "v_thm", "kind": "theorem", "informal": "x", "source": "Sipser",
-            "provenance": "literature", "statement": "theorem v_thm : True",
-            "difficulty": "easy", "interest": 1,
+            "name": "v_thm",
+            "kind": "theorem",
+            "informal": "x",
+            "source": "Sipser",
+            "provenance": "literature",
+            "statement": "theorem v_thm : True",
+            "difficulty": "easy",
+            "interest": 1,
         }
         base.update(over)
         return base
@@ -673,7 +679,12 @@ def main() -> int:
     def fresh_proposer(searched=("mathlib_find_decl", "kb_search")):
         llm = ScriptedVerifier([])
         p = Proposer(
-            cfg, cfg.proposer, llm, store, FakeKB(), None,
+            cfg,
+            cfg.proposer,
+            llm,
+            store,
+            FakeKB(),
+            None,
             corpus=Corpus(cfg.papers_dir),
             roundtrip=RoundTrip(cfg, llm, store),
         )
@@ -683,21 +694,36 @@ def main() -> int:
         return p, llm
 
     p0, _ = fresh_proposer()
-    check("an originated theorem needs no search", not p0._vocabulary_refusal(
-        submit_one(provenance="original", rationale="generalises re_pred_or")))
-    check("a cited definition is accepted on its citation", not p0._vocabulary_refusal(
-        submit_one(kind="def", provenance="literature", source="Arora & Barak, ch. 2")))
-    why = p0._vocabulary_refusal(submit_one(kind="def", provenance="literature", source=""))
+    check(
+        "an originated theorem needs no search",
+        not p0._vocabulary_refusal(
+            submit_one(provenance="original", rationale="generalises re_pred_or")
+        ),
+    )
+    check(
+        "a cited definition is accepted on its citation",
+        not p0._vocabulary_refusal(
+            submit_one(
+                kind="def", provenance="literature", source="Arora & Barak, ch. 2"
+            )
+        ),
+    )
+    why = p0._vocabulary_refusal(
+        submit_one(kind="def", provenance="literature", source="")
+    )
     check("a `literature` definition with no citation is refused", bool(why), why)
 
     print("\n  a genuinely new concept is allowed, once the search is on record")
     check(
         "an originated definition passes when it searched and recorded prior art",
-        not p0._vocabulary_refusal(submit_one(
-            kind="def", provenance="original",
-            prior_art="mathlib_find_decl 'Sensitivity' and kb_search 'sensitivity' "
-                      "find only Mathlib's Sensitivity conjecture file, not the measure",
-        )),
+        not p0._vocabulary_refusal(
+            submit_one(
+                kind="def",
+                provenance="original",
+                prior_art="mathlib_find_decl 'Sensitivity' and kb_search 'sensitivity' "
+                "find only Mathlib's Sensitivity conjecture file, not the measure",
+            )
+        ),
     )
     why = p0._vocabulary_refusal(submit_one(kind="def", provenance="original"))
     check("but not without `prior_art`", "no `prior_art`" in why, why)
@@ -710,14 +736,20 @@ def main() -> int:
         (("mathlib_grep",), "only Mathlib"),
     ):
         p1, _ = fresh_proposer(searched)
-        why = p1._vocabulary_refusal(submit_one(
-            kind="def", provenance="original", prior_art="I thought about it"))
+        why = p1._vocabulary_refusal(
+            submit_one(
+                kind="def", provenance="original", prior_art="I thought about it"
+            )
+        )
         check(f"refused when the call searched {label}", "not searched" in why, why)
     p2, _ = fresh_proposer(("mathlib_grep", "kb_show"))
     check(
         "either Mathlib tool and either kb tool satisfy it",
-        not p2._vocabulary_refusal(submit_one(
-            kind="def", provenance="original", prior_art="searched, found nothing")),
+        not p2._vocabulary_refusal(
+            submit_one(
+                kind="def", provenance="original", prior_art="searched, found nothing"
+            )
+        ),
     )
 
     print("\n  a definition must say which of the two grounds it stands on")
@@ -729,9 +761,19 @@ def main() -> int:
 
     print("\n  enforced in submit, before any model call")
     p3, llm3 = fresh_proposer(searched=())
-    out = p3._submit({"statements": [submit_one(
-        name="MyNotion", kind="def", provenance="original",
-        statement="def MyNotion : Prop", body=":= True")]})
+    out = p3._submit(
+        {
+            "statements": [
+                submit_one(
+                    name="MyNotion",
+                    kind="def",
+                    provenance="original",
+                    statement="def MyNotion : Prop",
+                    body=":= True",
+                )
+            ]
+        }
+    )
     check("refused", p3.kb.added == [] and not out.done)
     check("and cost nothing", not llm3.prompts)
 
@@ -743,10 +785,17 @@ def main() -> int:
         ]
     )
     prop5.tool_calls = [("mathlib_find_decl", {}), ("kb_search", {})]
-    prop5._submit({"statements": [submit_one(
-        provenance="original",
-        rationale="generalises re_pred_or to countable families",
-        prior_art="searched Mathlib for countable unions of RE predicates")]})
+    prop5._submit(
+        {
+            "statements": [
+                submit_one(
+                    provenance="original",
+                    rationale="generalises re_pred_or to countable families",
+                    prior_art="searched Mathlib for countable unions of RE predicates",
+                )
+            ]
+        }
+    )
     check("stored", len(kb5.added) == 1)
     check("provenance recorded", kb5.added[0]["meta"]["provenance"] == "original")
     check(
@@ -757,7 +806,6 @@ def main() -> int:
         "prior art recorded, so the Manager can redo the search",
         kb5.added[0]["meta"]["prior_art"].startswith("searched Mathlib"),
     )
-
 
     print("\n[13] a name has to be worth what it promises")
 
@@ -779,19 +827,33 @@ def main() -> int:
     )
 
     honest = [
-        ("co_class_monotone",
-         "theorem co_class_monotone {α : Type*} (C₁ C₂ : Language α → Prop)\n"
-         "    (h : ∀ L, C₁ L → C₂ L) (L : Language α) (hL : CoClass C₁ L) : CoClass C₂ L"),
-        ("konig_matching_vertex_cover",
-         "theorem konig_matching_vertex_cover {V : Type*} [Finite V] (G : SimpleGraph V)\n"
-         "    (hG : G.IsBipartite) : graph_matching_num G = G.vertexCoverNum"),
-        ("list_length_append", "theorem list_length_append (a b : List Bool) :\n"
-         "    (a ++ b).length = a.length + b.length"),
-        ("is_regular_one", "theorem is_regular_one {α : Type*} : (1 : Language α).IsRegular"),
+        (
+            "co_class_monotone",
+            "theorem co_class_monotone {α : Type*} (C₁ C₂ : Language α → Prop)\n"
+            "    (h : ∀ L, C₁ L → C₂ L) (L : Language α) (hL : CoClass C₁ L) : CoClass C₂ L",
+        ),
+        (
+            "konig_matching_vertex_cover",
+            "theorem konig_matching_vertex_cover {V : Type*} [Finite V] (G : SimpleGraph V)\n"
+            "    (hG : G.IsBipartite) : graph_matching_num G = G.vertexCoverNum",
+        ),
+        (
+            "list_length_append",
+            "theorem list_length_append (a b : List Bool) :\n"
+            "    (a ++ b).length = a.length + b.length",
+        ),
+        (
+            "is_regular_one",
+            "theorem is_regular_one {α : Type*} : (1 : Language α).IsRegular",
+        ),
         ("nat_add_zero", "theorem nat_add_zero (n : Nat) : n + 0 = n"),
     ]
     for nm, st in honest:
-        check(f"`{nm}` is not flagged", name_overreach(nm, st) == [], str(name_overreach(nm, st)))
+        check(
+            f"`{nm}` is not flagged",
+            name_overreach(nm, st) == [],
+            str(name_overreach(nm, st)),
+        )
 
     check(
         "binders are read from the signature, not the conclusion's ascriptions",
@@ -802,18 +864,34 @@ def main() -> int:
         "instance binders carry no name to shadow",
         binder_names("theorem foo {V : Type*} [Finite V] (G : SimpleGraph V) : True")
         == {"v", "g"},
-        str(binder_names("theorem foo {V : Type*} [Finite V] (G : SimpleGraph V) : True")),
+        str(
+            binder_names(
+                "theorem foo {V : Type*} [Finite V] (G : SimpleGraph V) : True"
+            )
+        ),
     )
 
     print("\n  refused in submit, before any model call")
     p6, llm6 = fresh_proposer()
-    out = p6._submit({"statements": [submit_one(
-        name="np_eq_conp_iff_subset", provenance="original", rationale="r",
-        statement="theorem np_eq_conp_iff_subset (NP : Nat → Prop) : True")]})
+    out = p6._submit(
+        {
+            "statements": [
+                submit_one(
+                    name="np_eq_conp_iff_subset",
+                    provenance="original",
+                    rationale="r",
+                    statement="theorem np_eq_conp_iff_subset (NP : Nat → Prop) : True",
+                )
+            ]
+        }
+    )
     check("refused", p6.kb.added == [] and not out.done)
     check("and cost nothing", not llm6.prompts)
-    check("the message says what to rename it to", "schematic form" in out.content, out.content[:200])
-
+    check(
+        "the message says what to rename it to",
+        "schematic form" in out.content,
+        out.content[:200],
+    )
 
     print("\n[14] renaming a node re-verifies it")
 
@@ -850,94 +928,192 @@ def main() -> int:
 
     env0 = FakeLean()
     kb0, st0 = kb_with(env0, "rn")
-    n0 = st0.add_node(name="np_thm", kind="theorem", topic="t", status="proved",
-                      statement="theorem np_thm (NP : Nat → Prop) : True",
-                      proof=":= trivial", informal="old wording")
+    n0 = st0.add_node(
+        name="np_thm",
+        kind="theorem",
+        topic="t",
+        status="proved",
+        statement="theorem np_thm (NP : Nat → Prop) : True",
+        proof=":= trivial",
+        informal="old wording",
+    )
 
-    check("a rename with no new name is refused",
-          not kb0.rename(n0, "  ").ok)
-    check("renaming to the same name is refused",
-          not kb0.rename(n0, "np_thm").ok)
+    check("a rename with no new name is refused", not kb0.rename(n0, "  ").ok)
+    check("renaming to the same name is refused", not kb0.rename(n0, "np_thm").ok)
     res = kb0.rename(n0, "class_thm", reason="overreach")
     check("a straightforward rename succeeds", res.ok, res.reason)
     check("the store has the new name", st0.by_name("class_thm") is not None)
     check("and no longer the old one", st0.by_name("np_thm") is None)
-    check("the Lean declaration was renamed too",
-          res.node.statement.startswith("theorem class_thm"), res.node.statement)
+    check(
+        "the Lean declaration was renamed too",
+        res.node.statement.startswith("theorem class_thm"),
+        res.node.statement,
+    )
     check("it was re-verified before committing", env0.elaborated)
     check("the old module file was removed", "np_thm" in env0.removed)
     check("the new module was written", "class_thm" in env0.written)
-    check("the old name stays findable",
-          res.node.meta["renamed_from"][0]["name"] == "np_thm")
-    check("the reason is kept", res.node.meta["renamed_from"][0]["reason"] == "overreach")
+    check(
+        "the old name stays findable",
+        res.node.meta["renamed_from"][0]["name"] == "np_thm",
+    )
+    check(
+        "the reason is kept", res.node.meta["renamed_from"][0]["reason"] == "overreach"
+    )
 
     print("\n  refusals that protect the graph")
     env1 = FakeLean()
     kb1, st1 = kb_with(env1, "rn2")
-    a = st1.add_node(name="lemma_a", kind="theorem", topic="t", status="proved",
-                     statement="theorem lemma_a : True", proof=":= trivial")
-    b = st1.add_node(name="thm_b", kind="theorem", topic="t", status="proved",
-                     statement="theorem thm_b : True", proof=":= by exact lemma_a")
+    a = st1.add_node(
+        name="lemma_a",
+        kind="theorem",
+        topic="t",
+        status="proved",
+        statement="theorem lemma_a : True",
+        proof=":= trivial",
+    )
+    b = st1.add_node(
+        name="thm_b",
+        kind="theorem",
+        topic="t",
+        status="proved",
+        statement="theorem thm_b : True",
+        proof=":= by exact lemma_a",
+    )
     st1.add_edge(a.id, b.id)
     r = kb1.rename(a, "lemma_a2", reason="x")
-    check("a node others depend on is refused", not r.ok and "used by" in r.reason, r.reason)
+    check(
+        "a node others depend on is refused",
+        not r.ok and "used by" in r.reason,
+        r.reason,
+    )
     check("and nothing was touched", not env1.removed and st1.by_name("lemma_a"))
 
     taken = kb1.rename(b, "lemma_a", reason="x")
-    check("an already-taken name is refused", not taken.ok and "already a node" in taken.reason)
+    check(
+        "an already-taken name is refused",
+        not taken.ok and "already a node" in taken.reason,
+    )
 
     env2 = FakeLean(free=False)
     kb2, st2 = kb_with(env2, "rn3")
-    n2 = st2.add_node(name="foo_thm", kind="theorem", topic="t", status="proved",
-                      statement="theorem foo_thm : True", proof=":= trivial")
+    n2 = st2.add_node(
+        name="foo_thm",
+        kind="theorem",
+        topic="t",
+        status="proved",
+        statement="theorem foo_thm : True",
+        proof=":= trivial",
+    )
     r = kb2.rename(n2, "Nat", reason="x")
     check("a name Mathlib already uses is refused", not r.ok and "Mathlib" in r.reason)
 
     env3 = FakeLean()
     kb3, st3 = kb_with(env3, "rn4")
-    n3 = st3.add_node(name="ok_thm", kind="theorem", topic="t", status="proved",
-                      statement="theorem ok_thm (NP : Nat → Prop) : True", proof=":= trivial")
+    n3 = st3.add_node(
+        name="ok_thm",
+        kind="theorem",
+        topic="t",
+        status="proved",
+        statement="theorem ok_thm (NP : Nat → Prop) : True",
+        proof=":= trivial",
+    )
     r = kb3.rename(n3, "np_other", reason="x")
-    check("a replacement name that still overreaches is refused",
-          not r.ok and "still names" in r.reason, r.reason)
-    r = kb3.rename(n3, "good_thm", statement="theorem different_name : True", reason="x")
-    check("a statement declaring a different name is refused",
-          not r.ok and "not 'good_thm'" in r.reason, r.reason)
+    check(
+        "a replacement name that still overreaches is refused",
+        not r.ok and "still names" in r.reason,
+        r.reason,
+    )
+    r = kb3.rename(
+        n3, "good_thm", statement="theorem different_name : True", reason="x"
+    )
+    check(
+        "a statement declaring a different name is refused",
+        not r.ok and "not 'good_thm'" in r.reason,
+        r.reason,
+    )
 
     env4 = FakeLean(verified=False)
     kb4, st4 = kb_with(env4, "rn5")
-    n4 = st4.add_node(name="bad_thm", kind="theorem", topic="t", status="proved",
-                      statement="theorem bad_thm : True", proof=":= trivial")
+    n4 = st4.add_node(
+        name="bad_thm",
+        kind="theorem",
+        topic="t",
+        status="proved",
+        statement="theorem bad_thm : True",
+        proof=":= trivial",
+    )
     r = kb4.rename(n4, "fine_thm", reason="x")
-    check("a rename Lean will not verify is refused",
-          not r.ok and "axiom-clean" in r.reason, r.reason)
+    check(
+        "a rename Lean will not verify is refused",
+        not r.ok and "axiom-clean" in r.reason,
+        r.reason,
+    )
     check("and the store is untouched", st4.by_name("bad_thm") is not None)
 
     print("\n[15] dependency edges come from the proof text")
     env5 = FakeLean()
     kb5, st5 = kb_with(env5, "ed")
-    dep = st5.add_node(name="helper_lemma", kind="theorem", topic="t", status="proved",
-                       statement="theorem helper_lemma : True", proof=":= trivial")
-    unproved = st5.add_node(name="future_lemma", kind="theorem", topic="t", status="stated",
-                            statement="theorem future_lemma : True")
-    user = st5.add_node(name="main_thm", kind="theorem", topic="t", status="proved",
-                        statement="theorem main_thm : True",
-                        proof=":= by exact helper_lemma")
+    dep = st5.add_node(
+        name="helper_lemma",
+        kind="theorem",
+        topic="t",
+        status="proved",
+        statement="theorem helper_lemma : True",
+        proof=":= trivial",
+    )
+    unproved = st5.add_node(
+        name="future_lemma",
+        kind="theorem",
+        topic="t",
+        status="stated",
+        statement="theorem future_lemma : True",
+    )
+    user = st5.add_node(
+        name="main_thm",
+        kind="theorem",
+        topic="t",
+        status="proved",
+        statement="theorem main_thm : True",
+        proof=":= by exact helper_lemma",
+    )
     added = kb5._record_used_nodes(user, user.source())
-    check("an edge is recorded for a lemma the proof names", added == ["helper_lemma"], str(added))
-    check("the edge is in the graph",
-          [d.name for d in st5.direct_deps(user.id)] == ["helper_lemma"])
-    check("running again adds nothing", kb5._record_used_nodes(user, user.source()) == [])
+    check(
+        "an edge is recorded for a lemma the proof names",
+        added == ["helper_lemma"],
+        str(added),
+    )
+    check(
+        "the edge is in the graph",
+        [d.name for d in st5.direct_deps(user.id)] == ["helper_lemma"],
+    )
+    check(
+        "running again adds nothing", kb5._record_used_nodes(user, user.source()) == []
+    )
 
-    solo = st5.add_node(name="self_thm", kind="theorem", topic="t", status="proved",
-                        statement="theorem self_thm : True", proof=":= by exact self_thm")
-    check("a node is not made to depend on itself",
-          kb5._record_used_nodes(solo, solo.source()) == [])
-    ref_unproved = st5.add_node(name="early_thm", kind="theorem", topic="t", status="proved",
-                                statement="theorem early_thm : True",
-                                proof=":= by have := future_lemma; trivial")
-    check("only proved nodes become dependencies",
-          kb5._record_used_nodes(ref_unproved, ref_unproved.source()) == [])
+    solo = st5.add_node(
+        name="self_thm",
+        kind="theorem",
+        topic="t",
+        status="proved",
+        statement="theorem self_thm : True",
+        proof=":= by exact self_thm",
+    )
+    check(
+        "a node is not made to depend on itself",
+        kb5._record_used_nodes(solo, solo.source()) == [],
+    )
+    ref_unproved = st5.add_node(
+        name="early_thm",
+        kind="theorem",
+        topic="t",
+        status="proved",
+        statement="theorem early_thm : True",
+        proof=":= by have := future_lemma; trivial",
+    )
+    check(
+        "only proved nodes become dependencies",
+        kb5._record_used_nodes(ref_unproved, ref_unproved.source()) == [],
+    )
 
     print("\n  the module's imports follow the recorded edges")
     fresh = st5.get(user.id)
@@ -957,46 +1133,63 @@ def main() -> int:
     )
     check("the declaration is accepted", res.ok, res.reason)
     stored = st6.by_name("wrapped_doc_thm")
-    check("the delimiters are stripped from the stored text",
-          stored.doc == "What it says.", repr(stored.doc))
+    check(
+        "the delimiters are stripped from the stored text",
+        stored.doc == "What it says.",
+        repr(stored.doc),
+    )
     # Unstripped, `source` wraps it again and escapes the inner `-/`, giving
     # `/-- /-- ... - / -/`: two comments opened, one closed. Lean nests block
     # comments, so everything after it is swallowed and the next REPL replay
     # dies on `unterminated comment` -- naming a node id, not this one.
     src = stored.source()
-    check("the source it generates opens one comment and closes it",
-          src.count("/--") == 1 and src.count("-/") == 1, src)
+    check(
+        "the source it generates opens one comment and closes it",
+        src.count("/--") == 1 and src.count("-/") == 1,
+        src,
+    )
 
     print("\n[17] the module layout mirrors the curriculum")
     from aftd.lean import LeanEnv, module_of
 
-    check("a domain becomes a path segment",
-          module_of("myhill_nerode_iff", "tcs") == "AFTD.Kb.Tcs.MyhillNerodeIff",
-          module_of("myhill_nerode_iff", "tcs"))
-    check("no domain keeps the flat name",
-          module_of("myhill_nerode_iff") == "AFTD.Kb.MyhillNerodeIff")
+    check(
+        "a domain becomes a path segment",
+        module_of("myhill_nerode_iff", "tcs") == "AFTD.Kb.Tcs.MyhillNerodeIff",
+        module_of("myhill_nerode_iff", "tcs"),
+    )
+    check(
+        "no domain keeps the flat name",
+        module_of("myhill_nerode_iff") == "AFTD.Kb.MyhillNerodeIff",
+    )
 
     lean_cfg = Config()
     lean_cfg.lean_dir = tmp / "lean"
     (lean_cfg.lean_dir / "AFTD" / "Kb").mkdir(parents=True, exist_ok=True)
     domains = {"nash": "game_theory_economics", "pumping": "tcs"}
     env7 = LeanEnv(lean_cfg, domain_of=lambda n: domains.get(n, ""))
-    check("the file goes into its domain's directory",
-          env7.node_path("nash").parent.name == "GameTheoryEconomics",
-          str(env7.node_path("nash")))
+    check(
+        "the file goes into its domain's directory",
+        env7.node_path("nash").parent.name == "GameTheoryEconomics",
+        str(env7.node_path("nash")),
+    )
     root = env7.regenerate_root(["nash", "pumping"]).read_text()
-    check("the root imports the domain modules",
-          "import AFTD.Kb.GameTheoryEconomics.Nash" in root
-          and "import AFTD.Kb.Tcs.Pumping" in root, root)
-    check("and groups them under a heading each",
-          "-- game_theory_economics" in root and "-- tcs" in root, root)
+    check(
+        "the root imports the domain modules",
+        "import AFTD.Kb.GameTheoryEconomics.Nash" in root
+        and "import AFTD.Kb.Tcs.Pumping" in root,
+        root,
+    )
+    check(
+        "and groups them under a heading each",
+        "-- game_theory_economics" in root and "-- tcs" in root,
+        root,
+    )
     # A rename deletes by a name the store can no longer place in a domain.
     d = lean_cfg.lean_dir / "AFTD" / "Kb" / "GameTheoryEconomics"
     d.mkdir(parents=True, exist_ok=True)
     (d / "Gone.lean").write_text("-- x")
     env7.remove_node_file("gone")
-    check("removal sweeps the domain directories",
-          not (d / "Gone.lean").exists())
+    check("removal sweeps the domain directories", not (d / "Gone.lean").exists())
 
     print(f"\n{'ALL PASSED' if not FAILS else str(FAILS) + ' FAILED'}")
     return 1 if FAILS else 0

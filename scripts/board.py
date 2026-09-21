@@ -106,7 +106,9 @@ def charge_usage(db_path: Path, grants: list[dict]) -> list[dict]:
     con.close()
     charges = []
     for r in rows:
-        cost = estimate_cost(r["model"], r["i"] or 0, r["o"] or 0, r["cr"] or 0, r["cw"] or 0)
+        cost = estimate_cost(
+            r["model"], r["i"] or 0, r["o"] or 0, r["cr"] or 0, r["cw"] or 0
+        )
         left, parts = cost, []
         for g in grants:
             if left <= 1e-12:
@@ -242,9 +244,14 @@ def render_entry(d: dict, n, seq: int) -> str:
     is_def = n.kind in DEFINITION_KINDS
     hay = " ".join([n.name, n.informal, n.topic, n.statement]).lower()
 
-    left = [f'<span class="seq">#{seq}</span>', f'<span class="kind">{e(n.kind)}</span>']
+    left = [
+        f'<span class="seq">#{seq}</span>',
+        f'<span class="kind">{e(n.kind)}</span>',
+    ]
     if clean:
-        left.append('<span class="ok" title="#print axioms returned only the trusted set">verified</span>')
+        left.append(
+            '<span class="ok" title="#print axioms returned only the trusted set">verified</span>'
+        )
     if grant:
         left.append(
             f'<span class="grant" title="paid for out of the grant from '
@@ -257,8 +264,8 @@ def render_entry(d: dict, n, seq: int) -> str:
         body.append(f'<p class="prose">{e(n.informal.strip())}</p>')
     body.append(f'<pre class="sig">{e(n.statement.strip())}</pre>')
     body.append(
-        '<details><summary>Lean source</summary>'
-        f'<pre>{e(n.source().strip())}</pre></details>'
+        "<details><summary>Lean source</summary>"
+        f"<pre>{e(n.source().strip())}</pre></details>"
     )
     tail = []
     if axioms:
@@ -316,7 +323,7 @@ def render_results(d: dict) -> tuple[str, str]:
             topics.append(
                 f'<section class="topic" id="t-{e(tname)}">'
                 f'<header class="thead"><h3>{e(title)}</h3>'
-                f'<code>{e(tname)}</code>{bar}</header>{entries}</section>'
+                f"<code>{e(tname)}</code>{bar}</header>{entries}</section>"
             )
             rail_topics.append(
                 f'<li><a href="#t-{e(tname)}"><span class="t">{e(title)}</span>'
@@ -351,13 +358,13 @@ def render_ack(d: dict) -> str:
         if g["spent"] <= 0.005:
             paid = (
                 f'Not drawn on yet \u2014 the full {money(g["amount"], cur)} is '
-                f'waiting for the next stretch of the run'
+                f"waiting for the next stretch of the run"
             )
         else:
             paid = (
                 f'{money(g["spent"], cur)} of API calls charged to this grant, and '
                 f'{g["results"]} declaration{"s" if g["results"] != 1 else ""} '
-                f'carry its name'
+                f"carry its name"
             )
             if g["remaining"] > 0.005:
                 paid += f'; {money(g["remaining"], cur)} is still open'
@@ -365,7 +372,9 @@ def render_ack(d: dict) -> str:
         if g["note"]:
             line.append(f'<p class="note">{e(g["note"])}</p>')
         if g["url"]:
-            line.append(f'<p class="note"><a href="{e(g["url"])}">{e(g["url"])}</a></p>')
+            line.append(
+                f'<p class="note"><a href="{e(g["url"])}">{e(g["url"])}</a></p>'
+            )
         rows.append(f'<li class="grant-row">{"".join(line)}</li>')
 
     given = sum(g["amount"] for g in grants)
@@ -374,7 +383,7 @@ def render_ack(d: dict) -> str:
         unfunded = (
             f'<p class="small">{money(d["unfunded"], cur)} of the '
             f'{money(d["spend"], cur)} spent so far fell outside any grant '
-            f'&mdash; before the first one arrived, or after the last one ran dry.</p>'
+            f"&mdash; before the first one arrived, or after the last one ran dry.</p>"
         )
     return f"""
 <section class="ack" id="acknowledgements">
@@ -419,8 +428,10 @@ def render(d: dict) -> str:
         "</div>",
     ]
     if d["grants"]:
-        fc = ['<div class="chips" role="group" aria-label="Funder">',
-              '<button class="chip on" data-filter="funder" data-value="all">Any funder</button>']
+        fc = [
+            '<div class="chips" role="group" aria-label="Funder">',
+            '<button class="chip on" data-filter="funder" data-value="all">Any funder</button>',
+        ]
         for g in d["grants"]:
             fc.append(
                 f'<button class="chip gr" data-filter="funder" data-value="{e(g["id"])}">'
@@ -436,12 +447,12 @@ def render(d: dict) -> str:
         )
     foot = (
         f'<div>Trusted axioms: <code>{e(" · ".join(sorted(TRUSTED_AXIOMS)))}</code>. '
-        f'Anything else fails the check.</div>'
+        f"Anything else fails the check.</div>"
         f'<div>Models: <code>{e(", ".join(d["models"]) or "--")}</code> · '
         f'{d["tokens"]["input"]:,} input / {d["tokens"]["output"]:,} output tokens '
-        f'· proved {e(span)}</div>'
+        f"· proved {e(span)}</div>"
         f'<div>Snapshot {e(d["generated"])} · regenerate with '
-        f'<code>python3 scripts/board.py</code>'
+        f"<code>python3 scripts/board.py</code>"
         + ("" if d["grants"] else " · no funding recorded in <code>funding.json</code>")
         + "</div>"
     )

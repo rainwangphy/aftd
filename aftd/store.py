@@ -266,7 +266,9 @@ class Store:
     @staticmethod
     def _next_proved_seq(c: sqlite3.Connection) -> int:
         """The next slot in the append-only replay order. See `proved_in_order`."""
-        return c.execute("SELECT COALESCE(MAX(proved_seq), 0) + 1 FROM nodes").fetchone()[0]
+        return c.execute(
+            "SELECT COALESCE(MAX(proved_seq), 0) + 1 FROM nodes"
+        ).fetchone()[0]
 
     def add_node(
         self,
@@ -505,7 +507,9 @@ class Store:
             ready = sorted(set(ready), key=key)
         if len(out) != len(nodes):  # a cycle slipped in among proved nodes
             missing = [nodes[i] for i in nodes if i not in {n.id for n in out}]
-            out.extend(sorted(missing, key=lambda n: (n.proved_seq, n.created_at, n.id)))
+            out.extend(
+                sorted(missing, key=lambda n: (n.proved_seq, n.created_at, n.id))
+            )
         return out
 
     def domain_of_node(self, name: str) -> str:

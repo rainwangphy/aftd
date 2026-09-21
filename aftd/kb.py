@@ -175,7 +175,6 @@ class KnowledgeBase:
         )
         return AddResult(True, node=self.store.get(node.id))
 
-
     # ------------------------------------------------------- dependency edges
     def _record_used_nodes(self, node: Node, source: str) -> list[str]:
         """Add edges for knowledge-base declarations the source actually uses.
@@ -284,7 +283,6 @@ class KnowledgeBase:
         self.env.write_node_file(node, deps)
         self.env.regenerate_root([n.name for n in self.store.nodes(status="proved")])
 
-
     # -------------------------------------------------------------- renaming
     def rename(
         self,
@@ -331,8 +329,8 @@ class KnowledgeBase:
                 ),
             )
 
-        new_statement = (
-            statement.strip() or rename_declaration(node.statement, new_name)
+        new_statement = statement.strip() or rename_declaration(
+            node.statement, new_name
         )
         new_statement = new_statement.rstrip(":=").rstrip()
         new_proof = proof.strip() or node.proof.strip()
@@ -372,7 +370,8 @@ class KnowledgeBase:
             check = self.env.elaborate(f"{new_statement} := by sorry", allow_sorry=True)
             if not check.ok:
                 return AddResult(
-                    False, reason="renamed statement does not elaborate:\n" + check.report()
+                    False,
+                    reason="renamed statement does not elaborate:\n" + check.report(),
                 )
 
         old_name = node.name
@@ -399,7 +398,9 @@ class KnowledgeBase:
         if fresh.status == "proved":
             self._materialise(fresh)
         else:
-            self.env.regenerate_root([n.name for n in self.store.nodes(status="proved")])
+            self.env.regenerate_root(
+                [n.name for n in self.store.nodes(status="proved")]
+            )
         self.store.log(
             agent, "node_renamed", node.id, old=old_name, new=new_name, reason=reason
         )

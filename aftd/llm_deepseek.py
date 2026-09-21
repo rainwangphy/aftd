@@ -70,9 +70,7 @@ def estimate_cost(
     inp, out = price(model)
     # DeepSeek populates its context cache server-side; there is no write charge.
     return (
-        input_tokens * inp
-        + cache_read * inp * CACHE_HIT_DISCOUNT
-        + output_tokens * out
+        input_tokens * inp + cache_read * inp * CACHE_HIT_DISCOUNT + output_tokens * out
     ) / 1_000_000
 
 
@@ -165,7 +163,9 @@ def _assistant_message(content: Any) -> dict:
         kind = b.get("type") if isinstance(b, dict) else getattr(b, "type", "")
         if kind != "text":  # thinking is not replayed; tool_use is handled below
             continue
-        texts.append(b.get("text", "") if isinstance(b, dict) else getattr(b, "text", ""))
+        texts.append(
+            b.get("text", "") if isinstance(b, dict) else getattr(b, "text", "")
+        )
     msg: dict[str, Any] = {"role": "assistant", "content": "".join(texts)}
     calls = _tool_calls_of(content or [])
     if calls:
@@ -366,9 +366,7 @@ class DeepSeekLLM:
             ),
         }
         body["reasoning_effort"] = (
-            REASONING_EFFORT.get(spec.effort, "high")
-            if spec.thinking
-            else NO_REASONING
+            REASONING_EFFORT.get(spec.effort, "high") if spec.thinking else NO_REASONING
         )
         if tools:
             body["tools"] = _to_tools(tools)

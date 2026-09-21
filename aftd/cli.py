@@ -675,9 +675,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-v", "--verbose", action="store_true")
     p.set_defaults(fn=cmd_audit)
 
-    p = sub.add_parser(
-        "rename", help="correct a node's name, re-verifying it in Lean"
-    )
+    p = sub.add_parser("rename", help="correct a node's name, re-verifying it in Lean")
     p.add_argument("old")
     p.add_argument("new")
     p.add_argument(
