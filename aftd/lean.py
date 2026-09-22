@@ -178,6 +178,8 @@ class CheckResult:
     axioms: dict[str, list[str]] = field(default_factory=dict)
     untrusted: dict[str, list[str]] = field(default_factory=dict)
     sorries: list[dict] = field(default_factory=list)
+    # Per-tactic goal states, only when `elaborate(..., all_tactics=True)`.
+    tactics: list[dict] = field(default_factory=list)
     timed_out: bool = False
     elapsed: float = 0.0
     info: str = ""
@@ -294,9 +296,13 @@ class LeanEnv:
         out = []
         for m in resp.messages:
             pos = m.get("pos") or {}
+            # The REPL says "info"; everything here was written against Lean's
+            # own spelling, "information", and silently matched nothing --
+            # `#check` and `exact?` answers never reached the prover.
+            sev = m.get("severity", "information")
             out.append(
                 Diagnostic(
-                    m.get("severity", "information"),
+                    "information" if sev == "info" else sev,
                     pos.get("line", 0),
                     pos.get("column", 0),
                     (m.get("data") or "").strip(),
@@ -371,6 +377,7 @@ class LeanEnv:
             axioms=axioms,
             untrusted=untrusted,
             sorries=resp.sorries,
+            tactics=resp.tactics,
             elapsed=elapsed,
             info=info,
         )
@@ -384,6 +391,7 @@ class LeanEnv:
         allow_sorry: bool = False,
         timeout: int | None = None,
         extra_imports: Sequence[str] = (),
+        all_tactics: bool = False,
     ) -> CheckResult:
         """Elaborate a snippet against the current knowledge-base environment."""
         self.ensure_ready()
@@ -403,7 +411,11 @@ class LeanEnv:
         session = self.pool.acquire()
         try:
             session.sync(self._committed_log(), timeout=self.cfg.commit_timeout)
-            resp = session.run(cmd, timeout=timeout or self.cfg.check_timeout)
+            resp = session.run(
+                cmd,
+                timeout=timeout or self.cfg.check_timeout,
+                all_tactics=all_tactics,
+            )
         except ReplTimeout:
             session.restart()
             return CheckResult(ok=False, timed_out=True, elapsed=time.time() - t0)

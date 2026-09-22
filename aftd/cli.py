@@ -11,6 +11,7 @@ from pathlib import Path
 from .config import Config
 from .curriculum import DOMAIN_BY_NAME, DOMAIN_NAMES
 from .curriculum import install as install_curriculum
+from .agents.interpreter import Interpretation, Interpreter, interpretable
 from .kb import KnowledgeBase
 from .lean import DEFINITION_KINDS, LeanEnv
 from .literature import Corpus, fetch_arxiv
@@ -310,6 +311,15 @@ def cmd_export(args, cfg: Config) -> int:
                     "```",
                     "",
                 ]
+                it = Interpretation.of(n)
+                if it is not None:
+                    lines += [
+                        "<details><summary>The proof, explained</summary>",
+                        "",
+                        it.to_markdown(n.source(), heading="#####"),
+                        "</details>",
+                        "",
+                    ]
                 if deps:
                     lines += [f"Depends on: {deps}", ""]
     out.write_text("\n".join(lines))
@@ -519,6 +529,100 @@ def cmd_audit(args, cfg: Config) -> int:
     return 1 if flagged else 0
 
 
+# ---------------------------------------------------------------- interpret
+def cmd_interpret(args, cfg: Config) -> int:
+    """Explain proved theorems in words, grounded in what Lean saw.
+
+    Lean verified the proofs; this writes the reading aid that lets someone who
+    does not read Lean follow them. Stored explanations are keyed to the source
+    they explain, so one is regenerated only when asked (`--all`) or when the
+    proof has changed underneath it.
+    """
+    store = Store(cfg.db_path)
+    if args.name:
+        nodes = [n for n in (store.by_name(args.name),) if n]
+        if not nodes:
+            _p(f"no node named {args.name}")
+            return 1
+    else:
+        nodes = store.nodes(
+            status=["proved"],
+            topic=args.topic,
+            domains=_domains(args.domain, cfg),
+            limit=args.limit,
+        )
+    nodes = [n for n in nodes if interpretable(n)]
+    if not nodes:
+        _p("nothing to explain: only proved theorems have an argument to explain")
+        return 0
+    todo = [n for n in nodes if args.all or Interpretation.of(n) is None]
+    todo_ids = {n.id for n in todo}
+
+    env = None
+    if todo and not args.no_lean:
+        holder: dict = {}
+        env = LeanEnv(
+            cfg,
+            committed_log=lambda: holder["kb"].committed_log(),
+            domain_of=store.domain_of_node,
+        )
+        holder["kb"] = KnowledgeBase(cfg, store, env)
+        _p(
+            "warming the Lean environment, so the explanation can be grounded in "
+            "Lean's goal states (~90s; --no-lean skips this)..."
+        )
+        env.ensure_ready()
+    interp = (
+        Interpreter(cfg, make_llm(cfg, log=_p), store, env=env, language=args.lang, log=_p)
+        if todo
+        else None
+    )
+
+    docs: list[str] = []
+    flagged = 0
+    for n in nodes:
+        if n.id in todo_ids:
+            it = interp.explain(n)
+            fresh = True
+        else:
+            it = Interpretation.of(n)
+            fresh = False
+        if not it.ok:
+            flagged += 1
+        mark = "ok  " if it.ok else "FLAG"
+        how = "fresh" if fresh else "stored"
+        _p(f"{mark} {n.name}  [{how}, grounded in {it.grounding}, {len(it.steps)} step(s)]")
+        for issue in it.issues:
+            _p(f"       - {issue}")
+        doc = "\n".join(
+            [f"## `{n.name}`", "", n.informal.strip(), "", it.to_markdown(n.source())]
+        )
+        docs.append(doc)
+        if args.verbose or args.name:
+            _p("")
+            _p(doc)
+        if fresh and args.write:
+            meta = dict(n.meta)
+            meta["interpretation"] = it.to_meta()
+            store.update(n.id, meta=meta)
+        if fresh:
+            store.log(
+                "interpret", "interpretation", n.id, name=n.name, ok=it.ok,
+                grounding=it.grounding,
+            )
+    if env is not None:
+        env.shutdown()
+    if args.out:
+        out = Path(args.out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text("# Proofs, explained\n\n" + "\n\n".join(docs))
+        _p(f"wrote {out}")
+    if todo and not args.write:
+        _p("(not stored: pass --write to keep these explanations)")
+    _p(f"\n{len(nodes)} explained, {flagged} flagged")
+    return 1 if flagged else 0
+
+
 # ------------------------------------------------------------------- rename
 def cmd_rename(args, cfg: Config) -> int:
     """Correct a node's name, re-verifying it in Lean under the new one."""
@@ -674,6 +778,32 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("-v", "--verbose", action="store_true")
     p.set_defaults(fn=cmd_audit)
+
+    p = sub.add_parser(
+        "interpret",
+        help="explain proved theorems in words, next to the Lean that proves them",
+    )
+    p.add_argument("--name", help="one node, by name")
+    p.add_argument("--topic")
+    p.add_argument("--domain")
+    p.add_argument("--limit", type=int, default=50)
+    p.add_argument(
+        "--all", action="store_true", help="regenerate explanations already stored"
+    )
+    p.add_argument("--write", action="store_true", help="store the explanations")
+    p.add_argument(
+        "--lang",
+        help="language to write in (default: interpreter_language in the config)",
+    )
+    p.add_argument("--out", help="also write every explanation to this Markdown file")
+    p.add_argument(
+        "--no-lean",
+        action="store_true",
+        help="explain from the source alone, without Lean's goal states "
+        "(starts instantly, but the model has to imagine each intermediate goal)",
+    )
+    p.add_argument("-v", "--verbose", action="store_true")
+    p.set_defaults(fn=cmd_interpret)
 
     p = sub.add_parser("rename", help="correct a node's name, re-verifying it in Lean")
     p.add_argument("old")

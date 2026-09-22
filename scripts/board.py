@@ -40,6 +40,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from aftd.config import Config, TRUSTED_AXIOMS  # noqa: E402
+from aftd.agents.interpreter import Interpretation  # noqa: E402
 from aftd.curriculum import DOMAIN_BY_NAME, DOMAIN_NAMES  # noqa: E402
 from aftd.lean import DEFINITION_KINDS  # noqa: E402
 from aftd.llm import estimate_cost  # noqa: E402
@@ -233,6 +234,52 @@ def fact(k: str, v: str, cls: str = "") -> str:
     )
 
 
+def render_explanation(n) -> str:
+    """The proof in words, each step beside the Lean lines it covers.
+
+    Only an explanation that still matches the source is shown: one written
+    for an earlier version of the proof would describe lines that are gone.
+    """
+    it = Interpretation.of(n)
+    if it is None:
+        return ""
+    src = n.source().rstrip("\n").split("\n")
+    steps = []
+    for s in it.steps:
+        code = "\n".join(src[max(0, s.start_line - 1) : s.end_line])
+        lemmas = (
+            '<p class="uses">uses '
+            + ", ".join(f"<code>{e(x)}</code>" for x in s.lemmas)
+            + "</p>"
+            if s.lemmas
+            else ""
+        )
+        auto = ' <span class="auto">automation</span>' if s.automation else ""
+        steps.append(
+            f"<li><p class=\"claim\">{e(s.claim)}{auto}</p>"
+            f'<p class="why">{e(s.explanation)}</p>{lemmas}'
+            f"<pre>{e(code)}</pre></li>"
+        )
+    gloss = ""
+    if it.glossary:
+        gloss = '<dl class="gloss">' + "".join(
+            f"<dt><code>{e(k)}</code></dt><dd>{e(v)}</dd>"
+            for k, v in it.glossary.items()
+        ) + "</dl>"
+    notes = list(it.caveats) + [f"Unresolved check: {x}" for x in it.issues]
+    caveats = (
+        '<ul class="caveats">' + "".join(f"<li>{e(x)}</li>" for x in notes) + "</ul>"
+        if notes
+        else ""
+    )
+    return (
+        '<details class="explain"><summary>The proof, explained</summary>'
+        f'<p class="prose">{e(it.summary)}</p>'
+        f'<ol class="steps">{"".join(steps)}</ol>{gloss}{caveats}'
+        f'<p class="disclaim">{e(it.disclaimer())}</p></details>'
+    )
+
+
 def render_entry(d: dict, n, seq: int) -> str:
     store, credit = d["store"], d["credit"]
     cr = credit.get(n.id, {})
@@ -263,6 +310,13 @@ def render_entry(d: dict, n, seq: int) -> str:
     if n.informal:
         body.append(f'<p class="prose">{e(n.informal.strip())}</p>')
     body.append(f'<pre class="sig">{e(n.statement.strip())}</pre>')
+    explained = render_explanation(n)
+    if explained:
+        body.append(explained)
+        left.append(
+            '<span class="explained" title="the proof is explained in words below">'
+            "explained</span>"
+        )
     body.append(
         "<details><summary>Lean source</summary>"
         f"<pre>{e(n.source().strip())}</pre></details>"
@@ -594,6 +648,27 @@ details summary::before{content:"\\25b8 ";display:inline-block;transition:transf
 details[open] summary::before{content:"\\25be "}
 details summary:hover{color:var(--accent)}
 details>pre{margin-top:7px}
+.explain[open]{display:flex;flex-direction:column;gap:10px}
+.explain>.prose{margin-top:7px}
+.steps{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:12px}
+.steps li{padding-left:2px}
+.steps .claim{margin:0;font-family:var(--prose);font-size:15px;font-weight:600;
+              line-height:1.45;max-width:68ch}
+.steps .why{margin:3px 0 6px;font-family:var(--prose);font-size:14.5px;
+            line-height:1.55;max-width:68ch;color:var(--ink-2)}
+.steps .uses{margin:0 0 6px;font-size:11.5px;color:var(--ink-3)}
+.steps code,.gloss code{font-family:var(--mono);font-size:11px}
+.steps .auto{font-size:10px;text-transform:uppercase;letter-spacing:.07em;
+             font-weight:600;color:var(--ink-3);margin-left:6px}
+.gloss{margin:0;display:grid;grid-template-columns:max-content minmax(0,1fr);
+       gap:4px 12px;font-size:13px;line-height:1.5}
+.gloss dt{color:var(--ink-2);word-break:break-word}
+.gloss dd{margin:0;font-family:var(--prose);color:var(--ink)}
+@media (max-width:640px){.gloss{grid-template-columns:minmax(0,1fr)}
+  .gloss dd{margin-bottom:6px}}
+.caveats{margin:0;padding-left:18px;font-size:13px;line-height:1.5;color:var(--ink-2)}
+.disclaim{margin:0;font-size:11.5px;font-style:italic;color:var(--ink-3);max-width:72ch}
+.entry .meta .explained{color:var(--accent)}
 .foot{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:11.5px;
       color:var(--ink-3)}
 .ax{display:flex;flex-wrap:wrap;gap:4px}

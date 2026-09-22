@@ -45,6 +45,8 @@ class ReplResponse:
     sorries: list[dict[str, Any]] = field(default_factory=list)
     env: int | None = None
     error: str | None = None
+    # Every tactic with the goals it faced, when asked for with `allTactics`.
+    tactics: list[dict[str, Any]] = field(default_factory=list)
 
     @property
     def has_error(self) -> bool:
@@ -220,17 +222,30 @@ class ReplSession:
             messages=obj.get("messages", []) or [],
             sorries=obj.get("sorries", []) or [],
             env=obj.get("env"),
+            tactics=obj.get("tactics", []) or [],
         )
 
     # ------------------------------------------------------------ interface
     def run(
-        self, source: str, *, env: int | None = None, timeout: int = 180
+        self,
+        source: str,
+        *,
+        env: int | None = None,
+        timeout: int = 180,
+        all_tactics: bool = False,
     ) -> ReplResponse:
-        """Elaborate `source`; returns the response with a fresh env id."""
+        """Elaborate `source`; returns the response with a fresh env id.
+
+        `all_tactics` also returns every tactic with the goal state it ran
+        against -- what Lean itself saw at each step of the proof.
+        """
         if not self.alive:
             self.start()
         target = self.kb_env if env is None else env
-        return self._send({"cmd": source, "env": target}, timeout=timeout)
+        payload: dict[str, Any] = {"cmd": source, "env": target}
+        if all_tactics:
+            payload["allTactics"] = True
+        return self._send(payload, timeout=timeout)
 
     def commit(self, node_id: str, source: str, *, timeout: int = 600) -> ReplResponse:
         """Apply a proved declaration so later checks can use it."""

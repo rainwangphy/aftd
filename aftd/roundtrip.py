@@ -174,6 +174,41 @@ _LEAN_JUDGE_SCHEMA = {
 }
 
 
+def symbol_context(store: Store, source: str, max_depth: int = 2) -> str:
+    """Lean sources of the knowledge-base symbols this declaration mentions.
+
+    Definitions are included with their bodies and expanded transitively: a
+    back-translation of `P_eq_NP` is worthless unless the reader can see
+    what this knowledge base means by `P` and by `NP`.
+    """
+    seen: set[str] = set()
+    blocks: list[str] = []
+    frontier = [(source, 0)]
+    while frontier:
+        text, depth = frontier.pop(0)
+        if depth > max_depth:
+            continue
+        for ident in dict.fromkeys(_IDENT.findall(text)):
+            if ident in seen:
+                continue
+            node = store.by_name(ident)
+            if node is None or node.status == "rejected":
+                continue
+            seen.add(ident)
+            is_def = node.kind in DEFINITION_KINDS
+            body = f" {node.proof.strip()}" if (is_def and node.proof) else ""
+            blocks.append(
+                f"-- {node.kind} defined in this knowledge base"
+                f"{' (a DEFINITION: read it, do not trust its name)' if is_def else ''}\n"
+                f"{node.statement.strip()}{body}"
+            )
+            if is_def:
+                frontier.append((f"{node.statement} {node.proof}", depth + 1))
+    if not blocks:
+        return "(the statement uses only Mathlib and Lean core symbols)"
+    return "\n\n".join(blocks)
+
+
 @dataclass
 class RoundTripResult:
     """What both directions found, and the single verdict they combine to."""
@@ -290,38 +325,7 @@ class RoundTrip:
 
     # ------------------------------------------------------------- context
     def symbol_context(self, source: str, max_depth: int = 2) -> str:
-        """Lean sources of the knowledge-base symbols this declaration mentions.
-
-        Definitions are included with their bodies and expanded transitively: a
-        back-translation of `P_eq_NP` is worthless unless the reader can see
-        what this knowledge base means by `P` and by `NP`.
-        """
-        seen: set[str] = set()
-        blocks: list[str] = []
-        frontier = [(source, 0)]
-        while frontier:
-            text, depth = frontier.pop(0)
-            if depth > max_depth:
-                continue
-            for ident in dict.fromkeys(_IDENT.findall(text)):
-                if ident in seen:
-                    continue
-                node = self.store.by_name(ident)
-                if node is None or node.status == "rejected":
-                    continue
-                seen.add(ident)
-                is_def = node.kind in DEFINITION_KINDS
-                body = f" {node.proof.strip()}" if (is_def and node.proof) else ""
-                blocks.append(
-                    f"-- {node.kind} defined in this knowledge base"
-                    f"{' (a DEFINITION: read it, do not trust its name)' if is_def else ''}\n"
-                    f"{node.statement.strip()}{body}"
-                )
-                if is_def:
-                    frontier.append((f"{node.statement} {node.proof}", depth + 1))
-        if not blocks:
-            return "(the statement uses only Mathlib and Lean core symbols)"
-        return "\n\n".join(blocks)
+        return symbol_context(self.store, source, max_depth)
 
     # --------------------------------------------------------------- steps
     def back_translate(self, *, lean: str, context: str) -> dict:

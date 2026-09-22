@@ -142,6 +142,10 @@ python3 -m aftd papers list
 python3 -m aftd audit --domain tcs --write
 python3 -m aftd audit --name halting_undecidable -v --lean
 
+# 把证明讲成人话（见"解释器"一节）
+python3 -m aftd interpret --name self_halting_problem_undecidable
+python3 -m aftd interpret --domain tcs --write --lang 简体中文
+
 # 导出
 python3 -m aftd export --out export/kb.md
 python3 scripts/board.py --out board.html # 成果展示板（含致谢），见下一节
@@ -178,6 +182,56 @@ Lean 接受它的那一刻结束，所以提案、失败的尝试、往返验证
 `funding.json` 为空时整个致谢区块不出现，页面照常可用。
 
 核对这套账的单元测试在 `tests/test_board.py`（秒级，不需要 Lean / API key）。
+
+## 解释器：把 Lean 证明讲成人话
+
+Lean 让结果可验证，但 Lean 证明是写给 Lean 看的。`obtain ⟨c, e⟩ :=
+Nat.Partrec.Code.fixed_point₂ hf` 对懂的人是一次对角线论证，对其他人只是一串符号。
+往返验证已经用自然语言说清了每条定理**断言什么**；解释器说的是**为什么成立**：
+先给一段"证明思路"，再逐步讲，每一步都紧挨着它对应的那几行 Lean。
+
+```bash
+python3 -m aftd interpret --name self_halting_problem_undecidable   # 看一条
+python3 -m aftd interpret --domain tcs --write                      # 一批，写回 meta
+python3 -m aftd interpret --topic automata --write --lang 简体中文  # 换语言
+python3 -m aftd interpret --all --write --out export/proofs.md      # 全部重写并导出
+```
+
+写回之后，`aftd export` 和 `scripts/board.py` 会在每条定理下面多出一个
+"The proof, explained" 折叠块。
+
+**它不是验证器。** 证明是 Lean 验证的，解释只是阅读辅助，每处展示都会写明这一点。
+正因为它是整个系统里唯一不被机器检查的输出，所以做了三件事让它尽量不出错、出错
+也能被发现：
+
+* **以 Lean 实际看到的东西为依据。** 默认会热身 REPL（约 90s），用 REPL 的
+  `allTactics` 重新 elaborate 一遍证明，拿到**每一个 tactic 执行前的假设和目标**；
+  证明里用到的每个库引理都 `#check` 一次，模型读到的是引理的**真实类型**，而不是
+  凭名字猜。`--no-lean` 跳过这一步，秒开，但模型只能想象中间状态——输出里会注明。
+* **机械检查，不靠模型。** 解释是结构化的（思路 + 若干步，每步引用行号区间和所用
+  引理），所以可以直接检查：引用的行必须存在、步骤必须按源码顺序、**每个 tactic
+  都得被某一步覆盖**、**提到的每个引理都必须真的出现在源码里**（证明里没有的引理，
+  就是编造论证的信号）。这道检查就在它的终止工具 `submit_interpretation` 里，和
+  Prover 的 `submit_proof` 跑 Lean 一样：不通过就拒收，问题作为工具结果打回，agent
+  改了再交，最多 `interpreter_max_rounds` 次；仍不通过的会带着问题清单存下并标记
+  FLAG，不会悄悄放过。接了 Lean 时它还有 `lean_check`，给的目标状态和引理类型不够
+  用时可以自己查，而不是猜。
+* **和源码绑定。** 存下的解释带着 Lean 源码的哈希；节点被改名或重证之后解释即失效，
+  不会被当成当前证明的解释展示出来。
+
+配置项（`interpreter` 不写时沿用 `verifier` 的模型，所以旧配置不用改）：
+
+```json
+{
+  "interpreter": {"model": "claude-opus-5", "effort": "medium", "max_tokens": 16000},
+  "interpreter_language": "English",
+  "interpreter_max_rounds": 2,
+  "interpreter_max_turns": 8
+}
+```
+
+只解释定理：定义没有论证可讲，它的含义就是往返验证读回来的那段话。单元测试在
+`tests/test_interpreter.py`（秒级，不需要 Lean / API key）。
 
 ## 配置
 
@@ -454,7 +508,7 @@ aftd/
   llm.py           Anthropic API 封装（streaming、adaptive thinking、prompt caching）+ provider 工厂
   llm_gemini.py    Gemini 后端（同一个 Reply 契约，保留 thoughtSignature 往返）
   prompts.py       三个 agent 的 system prompt
-  agents/          base（工具循环）/ proposer / prover / manager
+  agents/          base（工具循环）/ proposer / prover / manager / interpreter（把证明讲成人话）
   orchestrator.py  确定性调度器
   cli.py           命令行
 lean/              Lean 4 项目（Mathlib + 生成的 AFTD/Kb/*.lean）
@@ -463,6 +517,7 @@ tests/
   test_pipeline.py    端到端连通性（脚本化 LLM + 真实 Lean，不需要 API key）
   test_roundtrip.py   往返验证关卡与论文语料库（秒级，不需要 Lean / API key）
   test_board.py       展示板的资助归属账（秒级，不需要 Lean / API key）
+  test_interpreter.py 解释器的接地检查、反馈回合与失效判定（秒级，不需要 Lean / API key）
 papers/            论文语料库（内容不入 git，见 papers/README.md）
 ```
 

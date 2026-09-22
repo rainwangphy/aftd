@@ -6,6 +6,7 @@
   "proposer": {"model": "claude-opus-5", "effort": "high",  "max_tokens": 32000},
   "prover":   {"model": "claude-opus-5", "effort": "xhigh", "max_tokens": 48000},
   "verifier": {"model": "claude-opus-5", "effort": "high",  "max_tokens": 8000},
+  "interpreter": {"model": "claude-opus-5", "effort": "medium", "max_tokens": 16000},
 
   "active_domains": ["tcs"],
   "workers": 1,

@@ -47,6 +47,10 @@ class Config:
     verifier: ModelSpec = field(
         default_factory=lambda: ModelSpec(effort="high", max_tokens=8000)
     )
+    # Explains proved theorems in words (`aftd interpret`). Unset means the
+    # verifier's model with room for a longer answer -- the same provider, so a
+    # config written before the interpreter existed keeps working.
+    interpreter: ModelSpec | None = None
 
     # Opt into server-side refusal fallbacks (harmless if the API rejects it:
     # the client retries once without the beta and remembers).
@@ -105,6 +109,18 @@ class Config:
     # Let the Proposer pull a paper it has not got locally (arXiv, read-only).
     papers_fetch: bool = True
 
+    # --- interpreter (proofs explained in words; not a verification step) ---
+    # The language explanations are written in, as a name the model understands
+    # ("English", "Chinese", "简体中文"). `aftd interpret --lang` overrides it.
+    interpreter_language: str = "English"
+    # How many times an explanation that fails the mechanical grounding check
+    # (a cited line that does not exist, a tactic no step covers, a lemma the
+    # proof never mentions) is sent back before it is kept with its failures.
+    interpreter_max_rounds: int = 2
+    # Tool-calling turns per theorem: the submissions above plus a few
+    # `lean_check` look-ups when the goal states leave something unclear.
+    interpreter_max_turns: int = 8
+
     # --- agent loop limits (the anti-chaos budget) ---
     prover_max_turns: int = 60  # tool-calling turns inside one prove attempt
     prover_max_attempts: int = 3  # attempts before the node is handed back
@@ -145,7 +161,7 @@ class Config:
         if p.exists():
             raw: dict[str, Any] = json.loads(p.read_text())
             for key, val in raw.items():
-                if key in {"manager", "proposer", "prover", "verifier"}:
+                if key in {"manager", "proposer", "prover", "verifier", "interpreter"}:
                     setattr(cfg, key, ModelSpec(**val))
                 elif key in {"root", "lean_dir", "db_path", "log_dir", "papers_dir"}:
                     setattr(cfg, key, Path(val).expanduser())
