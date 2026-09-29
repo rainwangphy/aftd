@@ -46,6 +46,22 @@
   apply();
 })();
 
+(function proofWindow() {
+  // The home page's featured results: one tab per theorem.
+  const tabs = [...document.querySelectorAll('.pw-tab')];
+  const panels = [...document.querySelectorAll('.pw-panel')];
+  for (const tab of tabs) {
+    tab.addEventListener('click', () => {
+      for (const t of tabs) {
+        const on = t === tab;
+        t.classList.toggle('on', on);
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+      }
+      for (const p of panels) p.classList.toggle('hidden', p.dataset.pw !== tab.dataset.pw);
+    });
+  }
+})();
+
 window.addEventListener('DOMContentLoaded', () => {
   // KaTeX is loaded only on pages that show submitted statements, and only
   // elements marked .math are rendered, so a "$21" elsewhere stays a price.

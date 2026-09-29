@@ -141,7 +141,55 @@ def money(x: float, currency: str) -> str:
     return f"{sym}{x:,.2f}" if sym else f"{x:,.2f} {currency}"
 
 
+# ------------------------------------------------------------ lean syntax
+# Enough highlighting to make a proof scannable, not a Lean parser: comments,
+# declaration and term keywords, common tactics, sorts. Anything unrecognised
+# is left plain, which is always a safe failure.
+_LEAN_DECL = (
+    "theorem lemma def abbrev structure class instance inductive where namespace "
+    "section end open variable universe noncomputable private protected example"
+).split()
+_LEAN_TERM = "fun let have show by if then else match with from at in calc do return".split()
+_LEAN_TACTIC = (
+    "intro intros obtain exact exacts apply refine rw rwa simp simpa dsimp simp_all "
+    "omega linarith nlinarith norm_num ring ring_nf field_simp positivity gcongr "
+    "constructor use cases rcases induction by_contra by_cases unfold aesop tauto "
+    "decide trivial contradiction exfalso left right ext funext congr specialize "
+    "push_neg subst rfl split_ifs split infer_instance assumption filter_upwards "
+    "calc conv norm_cast push_cast exact_mod_cast change set generalize"
+).split()
+_LEAN_TOKEN = re.compile(
+    r"(?P<c>/-.*?-/|--[^\n]*)"
+    r"|(?P<w>[A-Za-z_][A-Za-z0-9_'!?.]*)"
+    r"|(?P<o>[^A-Za-z_/-]+|.)",
+    re.S,
+)
+
+
+def highlight_lean(src: str) -> str:
+    """Lean source as escaped HTML with <span> classes for the stylesheet."""
+    out = []
+    for m in _LEAN_TOKEN.finditer(src):
+        text = m.group(0)
+        if m.group("c"):
+            out.append(f'<span class="lc">{e(text)}</span>')
+        elif m.group("w"):
+            cls = (
+                "lk" if text in _LEAN_DECL
+                else "lt" if text in _LEAN_TERM
+                else "lx" if text in _LEAN_TACTIC
+                else "ls" if text in ("Type", "Prop", "Sort", "Type*")
+                else ""
+            )
+            out.append(f'<span class="{cls}">{e(text)}</span>' if cls else e(text))
+        else:
+            out.append(e(text))
+    return "".join(out)
+
+
 # ------------------------------------------------------------------- layout
+NAME = "AFTD"
+FULL_NAME = "Auto-Formalizing Theoretical Domains"
 NAV = [("results/", "Results"), ("problems/", "Problems"), ("submit/", "Submit")]
 
 
@@ -155,6 +203,7 @@ def page(
     description: str = "",
     math: bool = False,
     script: bool = False,
+    wide: bool = False,
 ) -> str:
     current = ' aria-current="page"'
     links = "".join(
@@ -168,9 +217,12 @@ def page(
         if math
         else ""
     )
-    tail = f'<script src="{root}static/app.js"></script>' if (script or math) else ""
-    full = f"{title} · AFTD" if title != "AFTD" else "AFTD · Open proof, open verdict"
+    tail = (
+        f'<script src="{root}static/app.js"></script>' if (script or math or wide) else ""
+    )
+    full = f"{title} · {NAME}" if title != NAME else f"{NAME} · {FULL_NAME}"
     t = s.kb["totals"]
+    main = f'<main class="home">{body}</main>' if wide else f'<main class="wrap">{body}</main>'
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -178,6 +230,8 @@ def page(
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{e(full)}</title>
 <meta name="description" content="{e(description or s.cfg.get('description', ''))}">
+<meta property="og:title" content="{e(full)}">
+<meta property="og:description" content="{e(description or s.cfg.get('description', ''))}">
 <link rel="icon" href="{root}static/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -188,27 +242,47 @@ def page(
 <body>
 <header class="site">
   <div class="bar-in">
-    <a class="brand" href="{root}index.html">AFTD</a>
+    <a class="brand" href="{root}index.html" aria-label="{NAME}, {FULL_NAME}: home">
+      <img src="{root}static/icon.svg" alt="" width="26" height="26">
+      <span class="brand-name">{NAME}</span>
+      <span class="brand-full">{FULL_NAME}</span>
+    </a>
     <nav aria-label="Site">{links}
       <a class="ext" href="{e(s.discussions())}">Discuss</a>
       <a class="ext" href="{e(s.gh)}">GitHub</a>
     </nav>
   </div>
 </header>
-<main class="wrap">
-{body}
-</main>
+{main}
 <footer class="site">
-  <div class="wrap foot-in">
-    <p>A declaration is listed only when Lean&nbsp;4 elaborated it against Mathlib
-    and <code>#print axioms</code> returned nothing outside
-    <code>{e(" · ".join(s.kb["trusted_axioms"]))}</code>. Every one of them
-    rebuilds offline from <a href="{e(s.blob("lean/AFTD"))}">the Lean sources</a>
-    with <code>lake build</code>.</p>
-    <p>Snapshot of {t["declarations"]} declarations taken {e(s.kb["generated"][:10])} ·
-    <a href="{e(s.blob("assets/README_AFTD.MD"))}">The programme</a> ·
-    <a href="{e(s.gh)}">Source</a> · Take the Lean, use it, build on it.</p>
+  <div class="wrap foot-grid">
+    <div class="foot-id">
+      <p class="foot-name"><img src="{root}static/icon.svg" alt="" width="22" height="22">
+      <strong>{NAME}</strong> &middot; {FULL_NAME}</p>
+      <p class="foot-motto">Open proof to the community. Open verdict by the community.</p>
+      <p>A declaration is listed only when Lean&nbsp;4 elaborated it against Mathlib
+      and <code>#print axioms</code> returned nothing outside
+      <code>{e(" · ".join(s.kb["trusted_axioms"]))}</code>. Every one of them
+      rebuilds offline from <a href="{e(s.blob("lean/AFTD"))}">the Lean sources</a>
+      with <code>lake build</code>.</p>
+    </div>
+    <div class="foot-col">
+      <h2>Explore</h2>
+      <a href="{root}results/">Verified results</a>
+      <a href="{root}problems/">Community problems</a>
+      <a href="{root}submit/">Submit a problem</a>
+    </div>
+    <div class="foot-col">
+      <h2>Take part</h2>
+      <a href="{e(s.discussions())}">Discussions</a>
+      <a href="{e(s.new_verdict())}">Challenge a result</a>
+      <a href="{e(s.blob("assets/README_AFTD.MD"))}">The programme</a>
+      <a href="{e(s.gh)}">Source on GitHub</a>
+    </div>
   </div>
+  <div class="wrap foot-base">Snapshot of {t["declarations"]} declarations, taken
+  {e(s.kb["generated"][:10])}. Take the Lean, use it, build on it &mdash; you do not
+  owe us a citation.</div>
 </footer>
 {tail}
 </body>
@@ -249,7 +323,7 @@ def decl_card(s: Site, d: dict, root: str, *, sig: bool = True) -> str:
     if d["informal"]:
         parts.append(f'<p class="prose">{e(d["informal"])}</p>')
     if sig:
-        parts.append(f'<pre class="sig">{e(d["statement"])}</pre>')
+        parts.append(f'<pre class="sig lean">{highlight_lean(d["statement"])}</pre>')
     return (
         f'<article class="card entry" data-q="{e(hay)}" data-domain="{e(d["domain"])}" '
         f'data-kind="{"def" if d["is_def"] else "theorem"}" '
@@ -302,62 +376,222 @@ def problem_card(s: Site, p: dict, root: str) -> str:
 
 
 # ------------------------------------------------------------------- pages
+def featured(s: Site) -> list[dict]:
+    """Declarations to show in the hero: configured in site.json, else a few
+    short theorems -- long enough to look like a proof, short enough to read."""
+    names = [n for n in s.cfg.get("featured") or [] if n in s.by_name]
+    if names:
+        return [s.by_name[n] for n in names]
+    pool = [d for d in s.decls if not d["is_def"] and 250 <= len(d["source"]) <= 700]
+    return sorted(pool, key=lambda d: d["seq"])[:3]
+
+
+def proof_window(s: Site, items: list[dict], root: str) -> str:
+    """The hero's code window: a verified theorem, in words and in Lean."""
+    if not items:
+        return ""
+    tabs, panels = [], []
+    for i, d in enumerate(items):
+        on = i == 0
+        tabs.append(
+            f'<button class="pw-tab{" on" if on else ""}" role="tab" '
+            f'aria-selected="{"true" if on else "false"}" data-pw="{i}">'
+            f'{e(s.topic_title(d["topic"]))}'
+            "</button>"
+        )
+        file = (d.get("lean_path") or "").rsplit("/", 1)[-1] or f'{d["name"]}.lean'
+        axioms = " · ".join(d["axioms"])
+        panels.append(
+            f'<div class="pw-panel{"" if on else " hidden"}" role="tabpanel" data-pw="{i}">'
+            f'<div class="pw-bar"><span class="dots"><i></i><i></i><i></i></span>'
+            f'<span class="pw-file">{e(file)}</span></div>'
+            f'<p class="pw-says">{e(clip(d["informal"], 190))}</p>'
+            f'<pre class="lean pw-code">{highlight_lean(d["source"])}</pre>'
+            f'<div class="pw-status"><span class="pw-ok">'
+            f'<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">'
+            f'<path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2.2" '
+            f'stroke-linecap="round" stroke-linejoin="round"/></svg> Lean accepted</span>'
+            f'<span class="pw-ax">axioms: {e(axioms)}</span>'
+            f'<a href="{root}d/{slug(d["name"])}/">Open &rarr;</a></div></div>'
+        )
+    tablist = (
+        f'<div class="pw-tabs" role="tablist" aria-label="Featured results">{"".join(tabs)}</div>'
+        if len(items) > 1
+        else ""
+    )
+    return f'<div class="pw">{tablist}{"".join(panels)}</div>'
+
+
+def stat(value: str, label: str, sub: str = "") -> str:
+    return (
+        f'<div class="stat"><span class="stat-v">{value}</span>'
+        f'<span class="stat-k">{e(label)}</span>'
+        + (f'<span class="stat-s">{e(sub)}</span>' if sub else "")
+        + "</div>"
+    )
+
+
 def render_home(s: Site) -> str:
     root = ""
-    recent = sorted(s.decls, key=lambda d: (-d["proved_at"], -d["seq"]))[:6]
+    t = s.kb["totals"]
+    doms = s.kb["domains"]
+    n_topics = sum(len(d["topics"]) for d in doms)
+    target = sum(tp["target"] for d in doms for tp in d["topics"])
+    opened = sum(1 for d in doms if any(tp["proved"] for tp in d["topics"]))
+    per = t["spend"] / t["declarations"] if t["declarations"] else 0.0
+
+    recent = sorted(s.decls, key=lambda d: (-d["proved_at"], -d["seq"]))[:5]
     shown = [p for p in s.problems if p["status"] not in ("pending", "declined")]
     shown.sort(key=lambda p: (list(STATUSES).index(p["status"]), -p["number"]))
     pending = sum(1 for p in s.problems if p["status"] == "pending")
     if shown:
-        probs = "".join(problem_card(s, p, root) for p in shown[:4])
+        probs = "".join(problem_card(s, p, root) for p in shown[:3])
     else:
         probs = (
-            '<p class="empty">No community problems yet. '
-            f'<a href="{e(s.new_problem())}">Be the first to submit one.</a></p>'
+            '<div class="card empty-card"><p class="prose">No community problems '
+            "yet. Pose the first one: a statement from any of the six domains, "
+            "with a reference if you have one.</p>"
+            f'<a class="btn primary" href="{e(s.new_problem())}">Submit a problem</a></div>'
         )
     if pending:
         probs += (
             f'<p class="small">{pending} more submission{"s" if pending != 1 else ""} '
             f'<a href="{e(s.pending_url())}">awaiting review</a>.</p>'
         )
+
+    steps = [
+        ("Propose", "The Proposer works one topic at a time: it transcribes known "
+         "results from the literature and proposes its own &mdash; generalizations, "
+         "converses, bridges between topics."),
+        ("Round-trip", "One model reads only the Lean and says what it asserts; another "
+         "reads only the English and formalizes it blind. Lean is asked first "
+         "whether the two agree."),
+        ("Prove", "The Prover takes one statement at a time. When it is stuck it files "
+         "the lemmas it needs and the graph grows a rung &mdash; it never quietly "
+         "proves something weaker."),
+        ("Publish", "Lean elaborates it, <code>#print axioms</code> is clean, and it "
+         "goes public with its full source, rebuildable by anyone with "
+         "<code>lake build</code>."),
+    ]
+    flow = "".join(
+        f'<li><span class="step-n">{i}</span><h3>{name}</h3><p>{text}</p></li>'
+        for i, (name, text) in enumerate(steps, start=1)
+    )
+
+    dom_cards = []
+    for d in doms:
+        proved = sum(tp["proved"] for tp in d["topics"])
+        tgt = sum(tp["target"] for tp in d["topics"]) or 1
+        pct = min(100, 100 * proved / tgt)
+        live = proved > 0
+        tag = (
+            '<span class="badge ok">open</span>'
+            if live
+            else '<span class="badge">waiting on compute</span>'
+        )
+        head = (
+            f'<a href="results/#d-{e(d["name"])}">{e(d["title"])}</a>'
+            if live
+            else e(d["title"])
+        )
+        dom_cards.append(
+            f'<article class="dom{" live" if live else ""}">'
+            f'<div class="dom-top">{tag}</div><h3>{head}</h3>'
+            f'<p>{e(clip(d["description"], 150))}</p>'
+            f'<div class="dom-meter"><span style="width:{max(pct, 0.8 if live else 0):.1f}%"></span></div>'
+            f'<p class="dom-n"><strong>{proved}</strong> of {tgt:,} targeted &middot; '
+            f'{len(d["topics"])} topics</p></article>'
+        )
+
     body = f"""
-<section class="hero">
-  <h1>Open proof to the community.<br>Open verdict by the community.</h1>
-  <p class="lead">AFTD states theorems of the theoretical sciences in Lean&nbsp;4,
-  proves them against Mathlib, and publishes whatever Lean accepts &mdash;
-  immediately, to everyone, with no paper and no author line. Nothing is here
-  because a language model said it was true.</p>
-  <div class="cta">
-    <a class="btn primary" href="submit/">Submit a problem</a>
-    <a class="btn" href="results/">Browse the results</a>
-    <a class="btn" href="{e(s.discussions())}">Join the discussion</a>
+<section class="hero-band">
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <p class="eyebrow"><span class="acr">{NAME}</span> An open research programme</p>
+      <h1>{FULL_NAME}</h1>
+      <p class="motto">Open proof to the community.<br>Open verdict by the community.</p>
+      <p class="lead">A machine that reads a curriculum of the theoretical sciences,
+      states their theorems in Lean&nbsp;4, proves them against Mathlib, and
+      publishes whatever Lean accepts &mdash; immediately, to everyone, with no
+      paper and no author line. Nothing is here because a language model said it
+      was true.</p>
+      <div class="cta">
+        <a class="btn primary" href="submit/">Submit a problem</a>
+        <a class="btn" href="results/">Browse {t["declarations"]} results</a>
+      </div>
+    </div>
+    <div class="hero-card">{proof_window(s, featured(s), root)}</div>
   </div>
 </section>
-{facts(s)}
-<section class="three">
-  <div class="panel">
-    <h2>Pose</h2>
-    <p>Send a statement from one of the six domains through a GitHub issue. Once
-    it is reviewed, the machine formalizes it, checks the formalization says
-    what you said, and tries to prove it.</p>
-    <a href="submit/">How submitting works &rarr;</a>
-  </div>
-  <div class="panel">
-    <h2>Read</h2>
-    <p>Every verified declaration has its own page: the statement in words and
-    in Lean, the full proof, what it depends on, what depends on it, and the
-    <code>#print axioms</code> verdict.</p>
-    <a href="results/">All results &rarr;</a>
-  </div>
-  <div class="panel">
-    <h2>Judge</h2>
-    <p>Correctness is settled by Lean. Everything else is yours to dispute: a
-    name that claims too much, a statement that is trivial, a definition the
-    subject would not recognise.</p>
-    <a href="{e(s.new_verdict())}">Challenge a result &rarr;</a>
+
+<section class="stats-band">
+  <div class="wrap stats">
+    {stat(f'{t["declarations"]:,}', "machine-verified declarations",
+          f'{t["theorems"]} theorems · {t["definitions"]} definitions')}
+    {stat(str(t["topics"]), "topics with results", f"across {opened} of {len(doms)} domains")}
+    {stat(f"{target:,}", "declarations in the curriculum", f"{n_topics} topics, {len(doms)} domains")}
+    {stat(money(t["spend"], t["currency"]).split(".")[0], "API spend to date",
+          f"about {round(per * 100)}¢ per verified declaration" if per else "")}
   </div>
 </section>
-<section class="split">
+
+<section class="wrap band manifesto">
+  <blockquote>Point a loop at a curriculum of theoretical domains. Let it state and
+  prove, forever. Keep only what Lean accepts. Publish all of it, immediately, to
+  everyone.</blockquote>
+  <div class="manifesto-text">
+    <p>Theory is written to be read by people, and it is checked by people. That
+    checking is the bottleneck: it does not scale, it is unevenly spread across
+    subjects, and most of it is never written down in a form another person or
+    machine can reuse.</p>
+    <p>Lean&nbsp;4 and Mathlib remove the bottleneck for the <em>checking</em>.
+    {NAME} automates the other half &mdash; deciding what is worth stating,
+    writing the statement, attempting the proof &mdash; a subject at a time, not
+    a paper at a time. The unit of progress is one Lean declaration that anyone
+    can <code>import</code> tomorrow.</p>
+    <a href="{e(s.blob("assets/README_AFTD.MD"))}">Read the programme &rarr;</a>
+  </div>
+</section>
+
+<section class="wrap band">
+  <header class="band-head"><p class="eyebrow">How it works</p>
+  <h2>Three agents, one dependency graph, and Lean as the only judge</h2></header>
+  <ol class="flow">{flow}</ol>
+  <p class="band-note">The scheduler is not a language model. What to work on, when
+  to give up and when to split a hard theorem into lemmas are deterministic rules
+  over the graph; the models supply judgement, never control flow.</p>
+</section>
+
+<section class="wrap band">
+  <header class="band-head"><p class="eyebrow">The curriculum</p>
+  <h2>Six theoretical domains</h2>
+  <p class="lead">{opened} are open so far; the rest are waiting on compute, not on
+  code.</p></header>
+  <div class="doms">{"".join(dom_cards)}</div>
+</section>
+
+<section class="wrap band">
+  <header class="band-head"><p class="eyebrow">Take part</p>
+  <h2>Pose, read, judge</h2></header>
+  <div class="three">
+    <div class="panel"><span class="panel-n">01</span><h3>Pose a problem</h3>
+    <p>Send a statement through a GitHub issue. Once reviewed, the machine
+    formalizes it, checks the formalization says what you said, and tries to
+    prove it. Your handle stays on it.</p>
+    <a href="submit/">How submitting works &rarr;</a></div>
+    <div class="panel"><span class="panel-n">02</span><h3>Read the proofs</h3>
+    <p>Every verified declaration has its own page: the statement in words and in
+    Lean, the full proof, what it builds on and what builds on it.</p>
+    <a href="results/">All results &rarr;</a></div>
+    <div class="panel"><span class="panel-n">03</span><h3>Judge the verdicts</h3>
+    <p>Correctness is settled by Lean. Everything else is yours to dispute: a name
+    that claims too much, a trivial statement, a definition the subject would not
+    recognise.</p>
+    <a href="{e(s.new_verdict())}">Challenge a result &rarr;</a></div>
+  </div>
+</section>
+
+<section class="wrap band split">
   <div>
     <header class="shead"><h2>Community problems</h2><a href="problems/">All problems &rarr;</a></header>
     {probs}
@@ -367,24 +601,50 @@ def render_home(s: Site) -> str:
     {"".join(decl_card(s, d, root, sig=False) for d in recent)}
   </div>
 </section>
-<section class="rules">
-  <h2>What &ldquo;proved&rdquo; means here</h2>
-  <ol>
-    <li><strong>Lean elaborates it</strong> against Mathlib, with zero errors.</li>
-    <li><strong><code>#print axioms</code> is clean</strong> &mdash; nothing beyond
-    <code>propext</code>, <code>Classical.choice</code>, <code>Quot.sound</code>.
-    That rules out <code>sorry</code>, <code>native_decide</code> and any axiom an
-    agent declared for itself.</li>
-    <li><strong>It survives a two-way round trip</strong>: one model reads only the
-    Lean and says what it asserts, another reads only the English and formalizes
-    it blind; Lean is asked first whether the two agree.</li>
-    <li><strong>Its name does not claim more than it proves</strong>, and it does
-    not privately re-invent a concept Mathlib already has.</li>
-  </ol>
-  <p><a href="{e(s.blob("assets/README_AFTD.MD"))}">Read the full programme &rarr;</a></p>
+
+<section class="wrap band rules-grid">
+  <div class="rules">
+    <h2>What &ldquo;proved&rdquo; means here</h2>
+    <ul class="checks">
+      <li><strong>Lean elaborates it</strong> against Mathlib, with zero errors.</li>
+      <li><strong><code>#print axioms</code> is clean</strong>: nothing beyond
+      <code>propext</code>, <code>Classical.choice</code>, <code>Quot.sound</code>
+      &mdash; which rules out <code>sorry</code>, <code>native_decide</code> and any
+      axiom an agent declared for itself.</li>
+      <li><strong>It survives the round trip</strong>: the Lean and the English are
+      each read blind and must agree.</li>
+      <li><strong>Its name claims no more than it proves</strong>, and it does not
+      privately re-invent a concept Mathlib already has.</li>
+    </ul>
+  </div>
+  <div class="rules not">
+    <h2>What this is not</h2>
+    <p>It is not an attempt on open problems, and not a claim that mathematicians
+    are replaceable. Most of the knowledge base is known mathematics, carefully
+    transcribed and machine-checked, plus a growing minority of modest original
+    statements. The value is in the aggregate &mdash; verified, open and
+    cumulative &mdash; not in any single line of it.</p>
+    <p>No one on this side takes an author line, and there will be no paper.</p>
+  </div>
+</section>
+
+<section class="support-band">
+  <div class="wrap support">
+    <div>
+      <h2>The only real cost is tokens.</h2>
+      <p>Fund the run with API credits and you are acknowledged on the results
+      &mdash; specifically: what you gave, what was spent, and which verified
+      results your money paid for. Money buys attempts, not results; a name on the
+      board is support, not authorship.</p>
+    </div>
+    <div class="cta">
+      <a class="btn primary" href="{e(s.gh)}/issues/new?title=Funding">Support the research</a>
+      <a class="btn ghost" href="{e(s.discussions())}">Join the discussion</a>
+    </div>
+  </div>
 </section>
 """
-    return page(s, title="AFTD", root=root, active="", body=body, math=bool(shown))
+    return page(s, title=NAME, root=root, active="", body=body, math=bool(shown), wide=True)
 
 
 def render_results(s: Site) -> str:
@@ -431,6 +691,7 @@ def render_results(s: Site) -> str:
         )
     body = f"""
 <header class="phead">
+  <p class="eyebrow">The knowledge base</p>
   <h1>Verified results</h1>
   <p class="lead">Everything that has got past Lean&nbsp;4 and Mathlib, grouped
   by domain and topic. Within a topic, declarations are listed in the order
@@ -506,7 +767,7 @@ def render_decl(s: Site, d: dict) -> str:
         )
     if d["informal"]:
         parts.append(f'<p class="prose big">{e(d["informal"])}</p>')
-    parts.append(f'<h2>Statement</h2><pre class="sig">{e(d["statement"])}</pre>')
+    parts.append(f'<h2>Statement</h2><pre class="sig lean">{highlight_lean(d["statement"])}</pre>')
     if d.get("reading"):
         parts.append(
             '<div class="reading"><h3>Read back from the Lean</h3>'
@@ -527,7 +788,7 @@ def render_decl(s: Site, d: dict) -> str:
                 if st["lemmas"]
                 else ""
             )
-            + f'<pre>{e(st["code"])}</pre></li>'
+            + f'<pre class="lean">{highlight_lean(st["code"])}</pre></li>'
             for st in x["steps"]
         )
         gloss = (
@@ -556,7 +817,7 @@ def render_decl(s: Site, d: dict) -> str:
         else ""
     )
     parts.append(
-        f'<h2>Lean source{src_link}</h2><pre class="src">{e(d["source"])}</pre>'
+        f'<h2>Lean source{src_link}</h2><pre class="src lean">{highlight_lean(d["source"])}</pre>'
     )
     chips = "".join(
         f'<code class="{"ok" if a in s.kb["trusted_axioms"] else "bad"}">{e(a)}</code>'
@@ -661,7 +922,7 @@ def render_problems(s: Site) -> str:
             f'<span class="badges">{status_badge("stuck" if n["status"] == "stuck" else "formalized")}'
             f'{badge(s.topic_title(n["topic"]), "dom")}</span></div>'
             + (f'<p class="prose">{e(n["informal"])}</p>' if n["informal"] else "")
-            + f'<pre class="sig">{e(n["statement"])}</pre></article>'
+            + f'<pre class="sig lean">{highlight_lean(n["statement"])}</pre></article>'
             for n in loose
         )
         secs.append(
@@ -673,6 +934,7 @@ def render_problems(s: Site) -> str:
         )
     body = f"""
 <header class="phead">
+  <p class="eyebrow">Open verdict by the community</p>
   <h1>Community problems</h1>
   <p class="lead">Statements submitted by people, attempted by the machine. A
   problem counts as proved when every declaration answering it has passed Lean
@@ -723,7 +985,7 @@ def render_problem(s: Site, p: dict) -> str:
                 cards.append(
                     f'<article class="card"><div class="card-top"><code class="decl">{e(n["name"])}</code>'
                     f'<span class="badges">{status_badge("stuck" if n.get("status") == "stuck" else "formalized")}</span></div>'
-                    f'<pre class="sig">{e(n["statement"])}</pre></article>'
+                    f'<pre class="sig lean">{highlight_lean(n["statement"])}</pre></article>'
                 )
         parts.append("<h2>In the knowledge base</h2>" + "".join(cards))
     parts.append(
@@ -748,6 +1010,7 @@ def render_submit(s: Site) -> str:
     )
     body = f"""
 <header class="phead">
+  <p class="eyebrow">Take part</p>
   <h1>Submit a problem</h1>
   <p class="lead">Give the machine a statement to prove. Submissions go through a
   GitHub issue, so you need a GitHub account, and the discussion of your problem
