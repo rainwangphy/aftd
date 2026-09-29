@@ -17,7 +17,8 @@ api_keys/
 
 # Generated artifacts
 _site/
-web/data/problems.json
+# The snapshot and the issues are generated; the public repo holds the record.
+platform/web/data/
 dag.html
 board.html
 *.dot

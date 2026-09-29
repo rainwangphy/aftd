@@ -4,7 +4,7 @@
 Runs in CI before `build.py`, with the workflow's GITHUB_TOKEN; runs locally
 too, without a token, against a public repository (60 requests an hour).
 
-    python3 web/fetch_problems.py --repo rainwangphy/aftd --out web/data/problems.json
+    python3 web/fetch_problems.py --repo rainwangphy/aftd-platform --out web/data/problems.json
 
 The output is a build input, not a record: it is regenerated on every build
 and never committed. The record is the issues themselves.

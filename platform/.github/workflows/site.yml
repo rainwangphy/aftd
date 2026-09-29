@@ -11,7 +11,7 @@ name: site
 
 on:
   push:
-    branches: [master]
+    branches: [main]
     paths:
       - "web/**"
       - ".github/workflows/site.yml"

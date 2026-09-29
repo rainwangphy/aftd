@@ -1,0 +1,218 @@
+"""Publishing to the public repository: what is mirrored, what is refused.
+
+No Lean, no API key, no database: a fake source tree, a snapshot dict and a
+throwaway git repository stand in for the real ones. The things checked are
+the ones a reader of the public repository would be misled by -- a renamed
+declaration's old module left behind, a module `lake build` never checks, a
+file someone added there by hand deleted, a commit made on top of edits nobody
+reviewed.
+"""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+
+from publish import (  # noqa: E402
+    Changes,
+    PublishError,
+    check_lean,
+    message,
+    mirror_dir,
+    publish,
+)
+
+FAILS = 0
+
+
+def check(label: str, cond: bool, detail: str = "") -> None:
+    global FAILS
+    print(
+        ("  PASS  " if cond else "  FAIL  ")
+        + label
+        + (f"   {detail}" if detail and not cond else "")
+    )
+    if not cond:
+        FAILS += 1
+
+
+def put(root: Path, rel: str, text: str = "x") -> None:
+    p = root / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(text, encoding="utf-8")
+
+
+def decl(name: str, domain: str = "tcs", **kw) -> dict:
+    d = {"name": name, "domain": domain, "informal": f"about {name}",
+         "lean_path": f"lean/AFTD/Kb/Tcs/{name.title().replace('_', '')}.lean"}
+    d.update(kw)
+    return d
+
+
+def snap(*decls: dict, generated: str = "2026-09-29T00:00:00Z") -> dict:
+    return {
+        "schema": 1, "generated": generated,
+        "totals": {"declarations": len(decls), "theorems": len(decls), "definitions": 0},
+        "domains": [{"name": "tcs", "title": "Theoretical Computer Science"}],
+        "declarations": list(decls),
+    }
+
+
+def source_tree(root: Path, names: list[str]) -> None:
+    """A private repository with platform/ and a Lean project holding `names`."""
+    put(root, "platform/README.md", "# public\n")
+    put(root, "platform/web/build.py", "print('build')\n")
+    put(root, "platform/web/__pycache__/build.cpython-310.pyc", "cache")
+    put(root, "platform/web/data/kb.json", "{}")  # a local preview, never mirrored
+    put(root, "platform/.github/workflows/site.yml", "name: site\n")
+    put(root, "lean/lakefile.toml", "name = \"AFTD\"\n")
+    put(root, "lean/lean-toolchain", "leanprover/lean4:v4.33.1\n")
+    put(root, "lean/AFTD/Prelude.lean", "import Mathlib\n")
+    put(root, "lean/AFTD/Scratch/Tmp.lean", "scratch")  # never published
+    put(root, "lean/.lake/build/x", "build")
+    mods = []
+    for n in names:
+        mod = n.title().replace("_", "")
+        put(root, f"lean/AFTD/Kb/Tcs/{mod}.lean", f"theorem {n} : True := trivial\n")
+        mods.append(f"import AFTD.Kb.Tcs.{mod}")
+    put(root, "lean/AFTD.lean", "import AFTD.Prelude\n" + "\n".join(mods) + "\n")
+
+
+def git(repo: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
+        cwd=repo, capture_output=True, text=True, check=True,
+    ).stdout
+
+
+def main() -> int:
+    print("mirror")
+    with tempfile.TemporaryDirectory() as tmp:
+        src, dst = Path(tmp) / "src", Path(tmp) / "dst"
+        put(src, "a.txt", "1")
+        put(src, "sub/b.txt", "2")
+        put(src, "__pycache__/c.pyc", "cache")
+        put(dst, "a.txt", "old")
+        put(dst, "stale.txt", "gone")
+        put(dst, "sub/old/d.txt", "gone")
+        ch = mirror_dir(src, dst, "root")
+        check("a changed file is updated", (dst / "a.txt").read_text() == "1"
+              and ch.updated == ["root/a.txt"], str(ch))
+        check("a new file is added", ch.added == ["root/sub/b.txt"], str(ch))
+        check("a file gone from the source is deleted there",
+              not (dst / "stale.txt").exists()
+              and sorted(ch.removed) == ["root/stale.txt", "root/sub/old/d.txt"], str(ch))
+        check("an emptied directory goes too", not (dst / "sub" / "old").exists())
+        check("caches are not mirrored", not (dst / "__pycache__").exists())
+        again = mirror_dir(src, dst, "root")
+        check("a second mirror changes nothing", not again.all(), str(again))
+
+    print("lean checks")
+    with tempfile.TemporaryDirectory() as tmp:
+        t = Path(tmp)
+        put(t, "lean/AFTD.lean", "import AFTD.Prelude\nimport AFTD.Kb.Tcs.Foo\nimport AFTD.Kb.Tcs.Gone\n")
+        put(t, "lean/AFTD/Prelude.lean")
+        put(t, "lean/AFTD/Kb/Tcs/Foo.lean")
+        put(t, "lean/AFTD/Kb/Tcs/Orphan.lean")
+        got = check_lean(t, snap(decl("foo"), decl("bar", lean_path=""),
+                                 decl("baz", lean_path="lean/AFTD/Kb/Tcs/Baz.lean")))
+        joined = "\n".join(got)
+        check("an import with no module is caught", "AFTD.Kb.Tcs.Gone" in joined, joined)
+        check("a module lake build would never check is caught",
+              "AFTD.Kb.Tcs.Orphan is published but not imported" in joined, joined)
+        check("a declaration without a module is caught", "bar has no Lean module" in joined, joined)
+        check("a declaration whose module was not published is caught",
+              "baz: lean/AFTD/Kb/Tcs/Baz.lean" in joined, joined)
+        check("a declaration with its module passes", not any(p.startswith("foo") for p in got), joined)
+
+    print("message")
+    old = snap(decl("a"), decl("b"))
+    new = snap(decl("a"), decl("c"), decl("d"))
+    m = message(old, new, Changes(added=["lean/AFTD/Kb/Tcs/C.lean", "lean/AFTD/Kb/Tcs/D.lean"]))
+    check("new declarations lead the title", m.startswith("Publish 2 new declarations, retire 1\n"),
+          m.splitlines()[0])
+    check("new declarations are listed under their domain",
+          "Theoretical Computer Science:\n- c: about c\n- d: about d" in m, m)
+    check("a retired declaration is named", "- b" in m.split("renamed or retired")[-1], m)
+    check("new modules are not counted as changed ones", "existing Lean module" not in m, m)
+    m = message(new, new, Changes(updated=["web/static/style.css"]))
+    check("a site-only change says so", m.startswith("Update the site\n")
+          and "- web/static/style.css" in m, m)
+    m = message(new, new, Changes(updated=["lean/AFTD/Kb/Tcs/A.lean"]))
+    check("a re-proved module is an update to the sources",
+          m.startswith("Update Lean sources\n") and "1 existing Lean module changed." in m, m)
+    m = message(None, new, Changes())
+    check("the first publish counts everything as new", m.startswith("Publish 3 new declarations\n"), m)
+
+    print("publish")
+    with tempfile.TemporaryDirectory() as tmp:
+        src, target = Path(tmp) / "private", Path(tmp) / "public"
+        source_tree(src, ["alpha", "beta"])
+        target.mkdir()
+        git(target, "init", "-q", "-b", "main")
+        git(target, "config", "user.name", "t")
+        git(target, "config", "user.email", "t@t")
+        put(target, "LICENSE", "public domain")  # added by hand, must survive
+        git(target, "add", "-A")
+        git(target, "commit", "-q", "-m", "init")
+        quiet = lambda *a: None  # noqa: E731
+        s1 = snap(decl("alpha"), decl("beta"))
+
+        msg = publish(target, s1, src_root=src, site_checks=False, log=quiet)
+        files = set(git(target, "ls-files").split())
+        check("the first publish commits", msg is not None and msg.startswith("Publish 2 new"), str(msg))
+        check("platform/ lands at the repository root",
+              {"README.md", "web/build.py", ".github/workflows/site.yml"} <= files, str(files))
+        check("the Lean project lands under lean/",
+              {"lean/AFTD.lean", "lean/lakefile.toml", "lean/AFTD/Kb/Tcs/Alpha.lean"} <= files, str(files))
+        check("the snapshot is written for the site", "web/data/kb.json" in files, str(files))
+        check("scratch, build output, caches and previews stay private",
+              not any(("Scratch" in f or ".lake" in f or "__pycache__" in f) for f in files), str(files))
+        check("a file added there by hand survives", "LICENSE" in files)
+
+        again = publish(target, s1, src_root=src, site_checks=False, log=quiet)
+        check("publishing the same state again commits nothing", again is None, str(again))
+        later = snap(decl("alpha"), decl("beta"), generated="2026-09-29T12:00:00Z")
+        again = publish(target, later, src_root=src, site_checks=False, log=quiet)
+        check("a new snapshot of an unchanged database commits nothing either",
+              again is None, str(again))
+
+        # A rename: beta becomes gamma.
+        (src / "lean/AFTD/Kb/Tcs/Beta.lean").unlink()
+        source_tree(src, ["alpha", "gamma"])
+        msg = publish(target, snap(decl("alpha"), decl("gamma"), generated="2026-09-30T00:00:00Z"),
+                      src_root=src, site_checks=False, log=quiet)
+        files = set(git(target, "ls-files").split())
+        check("a rename publishes the new module", "lean/AFTD/Kb/Tcs/Gamma.lean" in files)
+        check("and deletes the old one", "lean/AFTD/Kb/Tcs/Beta.lean" not in files, str(files))
+        check("and says both", msg is not None and "Publish 1 new declaration, retire 1" in msg, str(msg))
+
+        put(target, "web/build.py", "edited by hand")
+        try:
+            publish(target, snap(decl("alpha"), decl("gamma")), src_root=src, site_checks=False, log=quiet)
+            check("uncommitted edits there are refused", False)
+        except PublishError as err:
+            check("uncommitted edits there are refused", "uncommitted changes" in str(err), str(err))
+        git(target, "checkout", ".")
+
+        put(src, "lean/AFTD/Kb/Tcs/Orphan.lean", "theorem orphan : True := trivial\n")
+        head = git(target, "rev-parse", "HEAD")
+        try:
+            publish(target, snap(decl("alpha"), decl("gamma")), src_root=src, site_checks=False, log=quiet)
+            check("a module lake build would skip blocks the commit", False)
+        except PublishError as err:
+            check("a module lake build would skip blocks the commit",
+                  "not imported by AFTD.lean" in str(err) and git(target, "rev-parse", "HEAD") == head,
+                  str(err))
+
+    print(f"\n{'ALL PASSED' if not FAILS else str(FAILS) + ' FAILED'}")
+    return 1 if FAILS else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

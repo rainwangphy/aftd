@@ -1,0 +1,405 @@
+#!/usr/bin/env python3
+"""Publish the knowledge base and the site to the public repository.
+
+    python3 scripts/publish.py               # sync, check and commit in ../aftd-platform
+    python3 scripts/publish.py --push        # ... and push, which deploys the site
+    python3 scripts/publish.py --no-commit   # sync and check; leave the diff to review
+
+The public repository (rainwangphy/aftd-platform) is an output of this one,
+never edited by hand. One command puts three things there:
+
+    platform/**      -> the repository root: site, issue forms, workflow,
+                        README, programme
+    lean/            -> lean/: lakefile, toolchain, manifest, AFTD.lean,
+                        AFTD/Prelude.lean, AFTD/Kb/**
+    the database     -> web/data/kb.json, a fresh snapshot (scripts/snapshot.py)
+
+A file under a mirrored path that no longer exists here is deleted there: a
+renamed declaration must not leave its old module behind to be built and
+linked. Anything else in the public repository -- a LICENSE, a CNAME -- is left
+alone.
+
+Nothing is committed unless the result would pass the public repository's own
+CI: every declaration has its Lean module, every module is imported by
+`AFTD.lean` (an unimported module is one `lake build` never checks), every
+import resolves, and the repository's tests and site build pass. The commit
+message is written from the difference between the old and the new snapshot,
+so the public history reads as what each run added.
+"""
+
+from __future__ import annotations
+
+import argparse
+import filecmp
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from dataclasses import dataclass, field
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "scripts"))
+
+DEFAULT_TARGET = ROOT.parent / "aftd-platform"
+SNAPSHOT = "web/data/kb.json"
+
+# The Lean project, as the public repository needs it to `lake build`.
+LEAN_FILES = (
+    "lakefile.toml",
+    "lean-toolchain",
+    "lake-manifest.json",
+    ".gitignore",
+    "AFTD.lean",
+    "AFTD/Prelude.lean",
+)
+LEAN_DIRS = ("AFTD/Kb",)
+
+_IGNORED_PARTS = {"__pycache__", ".DS_Store", ".lake"}
+_IMPORT = re.compile(r"^import\s+(AFTD\.[\w.]+)", re.M)
+
+
+def ignored(rel: str) -> bool:
+    """Paths that are never mirrored and never deleted: caches, and the
+    generated data the public repository writes for itself."""
+    parts = rel.split("/")
+    return (
+        any(p in _IGNORED_PARTS for p in parts)
+        or rel.endswith(".pyc")
+        or rel.startswith("web/data/")
+    )
+
+
+# ------------------------------------------------------------------ mirror
+@dataclass
+class Changes:
+    added: list[str] = field(default_factory=list)
+    updated: list[str] = field(default_factory=list)
+    removed: list[str] = field(default_factory=list)
+
+    def __iadd__(self, other: "Changes") -> "Changes":
+        self.added += other.added
+        self.updated += other.updated
+        self.removed += other.removed
+        return self
+
+    def all(self) -> list[str]:
+        return sorted(self.added + self.updated + self.removed)
+
+
+def copy_file(src: Path, dst: Path, rel: str) -> Changes:
+    ch = Changes()
+    if dst.is_file() and filecmp.cmp(src, dst, shallow=False):
+        return ch
+    (ch.updated if dst.exists() else ch.added).append(rel)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(src, dst)
+    return ch
+
+
+def mirror_dir(src: Path, dst: Path, rel: str) -> Changes:
+    """Make `dst` hold exactly the files of `src`, ignoring caches."""
+    ch = Changes()
+    want = set()
+    for f in sorted(src.rglob("*")):
+        r = f"{rel}/{f.relative_to(src).as_posix()}"
+        if f.is_file() and not ignored(r):
+            want.add(r)
+            ch += copy_file(f, dst / f.relative_to(src), r)
+    if dst.is_dir():
+        for f in sorted(dst.rglob("*")):
+            r = f"{rel}/{f.relative_to(dst).as_posix()}"
+            if f.is_file() and not ignored(r) and r not in want:
+                f.unlink()
+                ch.removed.append(r)
+        # Directories a deletion emptied would otherwise linger in the tree.
+        for d in sorted((p for p in dst.rglob("*") if p.is_dir()), reverse=True):
+            if not any(d.iterdir()):
+                d.rmdir()
+    return ch
+
+
+def sync(src_root: Path, target: Path) -> Changes:
+    """Mirror `platform/` and the Lean project into the public repository."""
+    ch = Changes()
+    platform = src_root / "platform"
+    for entry in sorted(platform.iterdir()):
+        rel = entry.name
+        if ignored(rel):
+            continue
+        if entry.is_dir():
+            ch += mirror_dir(entry, target / rel, rel)
+        else:
+            ch += copy_file(entry, target / rel, rel)
+    lean = src_root / "lean"
+    for rel in LEAN_FILES:
+        if (lean / rel).is_file():
+            ch += copy_file(lean / rel, target / "lean" / rel, f"lean/{rel}")
+    for rel in LEAN_DIRS:
+        ch += mirror_dir(lean / rel, target / "lean" / rel, f"lean/{rel}")
+    return ch
+
+
+# ------------------------------------------------------------------- checks
+def check_lean(target: Path, snap: dict) -> list[str]:
+    """What would make the public `lake build` or the site's links wrong."""
+    problems = []
+    root = target / "lean" / "AFTD.lean"
+    if not root.is_file():
+        return ["lean/AFTD.lean is missing"]
+    imported = set(_IMPORT.findall(root.read_text(encoding="utf-8")))
+    for mod in sorted(imported):
+        if not (target / "lean" / (mod.replace(".", "/") + ".lean")).is_file():
+            problems.append(f"AFTD.lean imports {mod}, which has no module")
+    kb = target / "lean" / "AFTD" / "Kb"
+    if kb.is_dir():
+        for f in sorted(kb.rglob("*.lean")):
+            mod = "AFTD." + f.relative_to(target / "lean" / "AFTD").with_suffix("").as_posix().replace("/", ".")
+            if mod not in imported:
+                problems.append(
+                    f"{mod} is published but not imported by AFTD.lean, so "
+                    "`lake build` would never check it"
+                )
+    for d in snap["declarations"]:
+        if not d.get("lean_path"):
+            problems.append(f"{d['name']} has no Lean module in lean/AFTD/Kb here")
+        elif not (target / d["lean_path"]).is_file():
+            problems.append(f"{d['name']}: {d['lean_path']} was not published")
+    return problems
+
+
+def run_site_checks(target: Path) -> list[str]:
+    """The public repository's own CI, run here first."""
+    problems = []
+    t = subprocess.run(
+        [sys.executable, "tests/test_web.py"], cwd=target, capture_output=True, text=True
+    )
+    if t.returncode != 0:
+        fails = [ln.strip() for ln in t.stdout.splitlines() if "FAIL" in ln]
+        problems.append(
+            "tests/test_web.py failed: "
+            + ("; ".join(fails) or (t.stderr.strip().splitlines() or ["?"])[-1])
+        )
+    with tempfile.TemporaryDirectory() as tmp:
+        b = subprocess.run(
+            [sys.executable, "web/build.py", "--out", str(Path(tmp) / "_site")],
+            cwd=target,
+            capture_output=True,
+            text=True,
+        )
+        if b.returncode != 0:
+            problems.append(
+                "web/build.py failed: " + (b.stderr.strip().splitlines() or ["?"])[-1]
+            )
+    return problems
+
+
+# ------------------------------------------------------------------ message
+def _clip(text: str, n: int) -> str:
+    text = " ".join((text or "").split())
+    return text if len(text) <= n else text[: n - 1].rsplit(" ", 1)[0] + "…"
+
+
+def message(old: dict | None, new: dict, changes: Changes) -> str:
+    """A commit message that says what this publish added to the record."""
+    before = {d["name"] for d in (old or {}).get("declarations", [])}
+    added = [d for d in new["declarations"] if d["name"] not in before]
+    after = {d["name"] for d in new["declarations"]}
+    removed = sorted(before - after)
+    data = {SNAPSHOT, "lean/AFTD.lean"}
+    modules = [p for p in changes.all() if p.startswith("lean/AFTD/Kb/")]
+    other = [p for p in changes.all() if p not in data and p not in modules]
+
+    s = lambda n: "" if n == 1 else "s"  # noqa: E731
+    if added:
+        title = f"Publish {len(added)} new declaration{s(len(added))}"
+        if removed:
+            title += f", retire {len(removed)}"
+    elif removed:
+        title = f"Retire {len(removed)} declaration{s(len(removed))}"
+    elif other:
+        title = "Update the site"
+    elif modules:
+        title = "Update Lean sources"
+    else:
+        title = "Refresh the snapshot"
+
+    t = new["totals"]
+    body = [
+        f"{t['declarations']} declarations in the knowledge base "
+        f"({t['theorems']} theorems, {t['definitions']} definitions), "
+        f"snapshot {new['generated']}."
+    ]
+    if added:
+        titles = {d["name"]: d["title"] for d in new.get("domains", [])}
+        body.append("")
+        by_dom: dict[str, list[dict]] = {}
+        for d in added:
+            by_dom.setdefault(d["domain"], []).append(d)
+        for dom, ds in by_dom.items():
+            body.append(f"{titles.get(dom, dom or 'Other')}:")
+            body += [f"- {d['name']}: {_clip(d['informal'], 80)}".rstrip(": ") for d in ds]
+    if removed:
+        body += ["", "No longer in the knowledge base (renamed or retired):"]
+        body += [f"- {n}" for n in removed]
+    changed_modules = len(modules) - sum(
+        1 for d in added if d.get("lean_path") in modules
+    )
+    if changed_modules > 0:
+        body += ["", f"{changed_modules} existing Lean module{s(changed_modules)} changed."]
+    if other:
+        body += ["", "Site and repository files:"]
+        body += [f"- {p}" for p in other[:20]]
+        if len(other) > 20:
+            body.append(f"- … and {len(other) - 20} more")
+    return title + "\n\n" + "\n".join(body) + "\n"
+
+
+# --------------------------------------------------------------------- git
+def git(target: Path, *args: str, input: str | None = None) -> str:
+    r = subprocess.run(
+        ["git", *args], cwd=target, capture_output=True, text=True, input=input
+    )
+    if r.returncode != 0:
+        raise RuntimeError(f"git {' '.join(args)}: {r.stderr.strip()}")
+    return r.stdout
+
+
+def has_head(target: Path) -> bool:
+    return subprocess.run(
+        ["git", "rev-parse", "--verify", "-q", "HEAD"], cwd=target, capture_output=True
+    ).returncode == 0
+
+
+def staged(target: Path) -> Changes:
+    """What the commit would contain, against HEAD (or nothing, before the first)."""
+    ch = Changes()
+    for line in git(target, "diff", "--cached", "--name-status", "--no-renames").splitlines():
+        status, _, path = line.partition("\t")
+        {"A": ch.added, "D": ch.removed}.get(status[:1], ch.updated).append(path)
+    return ch
+
+
+class PublishError(Exception):
+    pass
+
+
+def publish(
+    target: Path,
+    snap: dict,
+    *,
+    src_root: Path = ROOT,
+    commit: bool = True,
+    push: bool = False,
+    force: bool = False,
+    site_checks: bool = True,
+    log=print,
+) -> str | None:
+    """Sync, check and commit. Returns the commit message, or None when the
+    public repository already matched."""
+    if not (target / ".git").exists():
+        raise PublishError(f"{target} is not a git repository")
+    if git(target, "status", "--porcelain").strip() and not force:
+        raise PublishError(
+            f"{target} has uncommitted changes. publish writes there itself; "
+            "commit or discard them first, or pass --force to overwrite."
+        )
+
+    # "Before" is what was last committed there, not whatever is lying in the
+    # working tree: the message describes the commit, and with --force the
+    # working tree may hold edits nobody made through here.
+    old = None
+    if has_head(target):
+        try:
+            old = json.loads(git(target, "show", f"HEAD:{SNAPSHOT}"))
+        except RuntimeError:
+            old = None
+    # A snapshot is stamped when it is taken, so one taken from an unchanged
+    # database differs from the last only by its stamp. Keep the old stamp
+    # then, or every publish would commit a new timestamp and nothing else.
+    if old is not None and {**old, "generated": ""} == {**snap, "generated": ""}:
+        snap = {**snap, "generated": old["generated"]}
+    sync(src_root, target)
+    from snapshot import write  # the one writer, so the format never forks
+
+    write(snap, target / SNAPSHOT)
+
+    problems = check_lean(target, snap)
+    if site_checks and not problems:
+        problems += run_site_checks(target)
+    if problems:
+        raise PublishError(
+            "not committed -- the public CI would fail on this:\n  "
+            + "\n  ".join(problems)
+            + f"\nThe files are left in {target} to inspect; "
+            f"`git -C {target} checkout . && git -C {target} clean -fd` undoes them."
+        )
+
+    git(target, "add", "-A")
+    changes = staged(target)
+    if not changes.all():
+        log(f"nothing new to publish: {target} already matches")
+        return None
+    msg = message(old, snap, changes)
+    if not commit:
+        log(msg)
+        log(f"(--no-commit: changes left staged in {target})")
+        return msg
+    git(target, "commit", "-q", "-F", "-", input=msg)
+    log(msg.rstrip())
+    log(f"\ncommitted in {target}: {git(target, 'log', '--oneline', '-1').strip()}")
+    if push:
+        git(target, "push", "origin", "HEAD")
+        log("pushed; the site workflow deploys it in a few minutes")
+    else:
+        log(f"to release it:  git -C {target} push")
+    return msg
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--to", default=str(DEFAULT_TARGET), help="public repository checkout")
+    ap.add_argument("--push", action="store_true", help="push after committing")
+    ap.add_argument("--no-commit", action="store_true", help="sync and check only")
+    ap.add_argument(
+        "--force", action="store_true", help="publish over uncommitted changes there"
+    )
+    ap.add_argument("--config", default=None)
+    ap.add_argument("--funding", default=str(ROOT / "funding.json"))
+    args = ap.parse_args()
+
+    from aftd.config import Config
+    from snapshot import snapshot
+
+    target = Path(args.to).resolve()
+    site = json.loads((ROOT / "platform" / "web" / "site.json").read_text())
+    try:
+        url = git(target, "remote", "get-url", "origin").strip()
+        if site["repo"] not in url:
+            print(
+                f"warning: {target} pushes to {url}, but the site links to "
+                f"{site['repo']} (platform/web/site.json)",
+                file=sys.stderr,
+            )
+    except RuntimeError:
+        pass
+    snap = snapshot(Config.load(args.config), Path(args.funding))
+    try:
+        publish(
+            target,
+            snap,
+            commit=not args.no_commit,
+            push=args.push and not args.no_commit,
+            force=args.force,
+        )
+    except PublishError as err:
+        print(f"publish: {err}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

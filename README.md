@@ -149,7 +149,7 @@ python3 -m aftd interpret --domain tcs --write --lang 简体中文
 # 导出
 python3 -m aftd export --out export/kb.md
 python3 scripts/board.py --out board.html # 成果展示板（含致谢），见下一节
-python3 scripts/snapshot.py               # 公开站点的数据快照，见"公开站点与社区问题"
+python3 scripts/publish.py                # 发布到公开仓库 aftd-platform，见"公开站点与社区问题"
 python3 scripts/dag_page.py --out dag.html
 python3 -m aftd graph --out kb.dot && dot -Tsvg kb.dot -o kb.svg
 python3 -m aftd verify                    # 用 lake build 完整离线复验（慢）
@@ -186,26 +186,43 @@ Lean 接受它的那一刻结束，所以提案、失败的尝试、往返验证
 
 ## 公开站点与社区问题
 
-`web/` 是对外的网站（GitHub Pages，英文）：首页、全部结果、**每条声明一个永久页面**
-（陈述、证明、依赖/被依赖、`#print axioms`、它回答的社区问题、针对它的质疑）、
-社区问题页、提交指南。别人通过 **GitHub Issue 表单**提交问题（`problem`）或质疑某条
-结果（`verdict`），讨论在 Issue / Discussions 里公开进行。
+对外的一切放在单独的公开仓库 **[rainwangphy/aftd-platform](https://github.com/rainwangphy/aftd-platform)**，
+网站在 <https://rainwangphy.github.io/aftd-platform/>（GitHub Pages，英文）：首页、全部
+结果、**每条声明一个永久页面**（陈述、证明、依赖/被依赖、`#print axioms`、它回答的社区
+问题、针对它的质疑）、社区问题页、提交指南。别人通过 **GitHub Issue 表单**提交问题
+（`problem`）或质疑某条结果（`verdict`），讨论在 Issue / Discussions 里公开进行。
+agent 的实现只在本仓库，不公开。
 
-数据流分两半，因为数据库、Lean 和 API key 只在跑 loop 的这台机器上：
+**公开仓库是本仓库的产物，从不手改。** 它的内容全部来自这里：
 
-```
-本机:  aftd run → state/kb.sqlite3 → scripts/snapshot.py → web/data/kb.json（提交进 git）
-CI:    push / issue 事件 → web/fetch_problems.py 读 issue → web/build.py → Pages
-```
+| 本仓库 | 公开仓库 |
+|---|---|
+| `platform/**`（网站、表单、workflow、README、programme） | 仓库根目录 |
+| `lean/` 的 lakefile、toolchain、manifest、`AFTD.lean`、`Prelude.lean`、`AFTD/Kb/**` | `lean/` |
+| 数据库 → `scripts/snapshot.py` | `web/data/kb.json` |
+
+发布只有一条命令：
 
 ```bash
-python3 scripts/snapshot.py                          # 更新快照，然后 commit + push
-python3 web/build.py --out _site                     # 本地预览（不带 issue）
-python3 web/fetch_problems.py --repo rainwangphy/aftd  # 公开后可在本地拉 issue
+python3 scripts/publish.py            # 同步 + 检查 + 在 ../aftd-platform 里 commit
+git -C ../aftd-platform push          # 发布：push 之后 CI 构建并部署网站
+python3 scripts/publish.py --push     # 两步合一
+python3 scripts/publish.py --no-commit  # 只同步和检查，留给你看 diff
 ```
 
-`kb.json` 入库是有意的：它的 diff 就是一次运行新增了什么的公开记录，而其中每条声明
-都能用 `lake build` 对着 `lean/AFTD/Kb/` 复验——网站不要求任何人相信它。
+它在 commit 之前先跑一遍公开仓库自己的 CI 会跑的东西，过不了就不提交：每条声明都有
+Lean 模块、每个模块都被 `AFTD.lean` import（没被 import 的模块 `lake build` 根本不查）、
+每个 import 都存在、`tests/test_web.py` 和站点构建都通过。本地已删除/改名的模块在公开
+仓库里也删掉；公开仓库里手工加的其他文件（LICENSE、CNAME）不动。commit 信息由新旧
+快照的差异生成（新增了哪些声明、按 domain 分组），所以公开仓库的历史就是每次运行新增
+了什么的记录。公开仓库有未提交的改动时会拒绝发布（`--force` 覆盖）。
+
+改网站就改 `platform/`，然后 publish。本地预览：
+
+```bash
+python3 scripts/snapshot.py                        # -> platform/web/data/kb.json（不入库）
+python3 platform/web/build.py --out _site && python3 -m http.server 8765 --directory _site
+```
 
 **审核靠标签。** 新提交只有 `problem` 标签，网站上**只计数、不展示内容**（每次尝试都
 花 token，也不替没审过的文本背书）。维护者打上 `accepted` 后，它出现在 Problems 页；
@@ -221,11 +238,12 @@ sqlite3 state/kb.sqlite3 "UPDATE nodes SET meta=json_set(meta,'$.problem',12) WH
 `run:`；提交者给的 Lean 只作参考文本展示，**绝不直接 elaborate**（Lean 在 elaborate
 时能执行代码：`#eval`、`run_cmd`、`initialize`）。
 
-**一次性的仓库设置**（仓库公开后）：Settings → Pages → Source 选 **GitHub Actions**；
+**公开仓库的一次性设置**：设为 Public；Settings → Pages → Source 选 **GitHub Actions**；
 建标签 `problem`、`verdict`、`accepted`、`declined`；打开 Discussions。
 
-`web/` 只用标准库，CI 不装 aftd。测试在 `tests/test_web.py`（秒级，CI 每次部署前都跑）：
-表单字段与解析器是否一致、状态判定、提交内容是否被转义、未审核内容是否漏出。
+`platform/web/` 只用标准库，公开仓库的 CI 不装 aftd。测试：`platform/tests/test_web.py`
+（表单与解析器一致、状态判定、转义、未审核内容不外泄；公开 CI 每次部署前都跑）和
+`tests/test_publish.py`（同步、删除旧模块、拒绝发布的各种情况、commit 信息）。
 
 ## 解释器：把 Lean 证明讲成人话
 
@@ -556,15 +574,15 @@ aftd/
   orchestrator.py  确定性调度器
   cli.py           命令行
 lean/              Lean 4 项目（Mathlib + 生成的 AFTD/Kb/*.lean）
-web/               公开站点：build.py（生成器）、problems.py / fetch_problems.py（读 issue）、data/kb.json（快照）
-scripts/           board.py（展示板）、dag_page.py（依赖图）、snapshot.py（站点快照）
+platform/          公开仓库 aftd-platform 的内容：web/（站点生成器）、.github/（表单、workflow）、README、programme
+scripts/           board.py（展示板）、dag_page.py（依赖图）、snapshot.py（站点快照）、publish.py（发布到公开仓库）
 tests/
   test_curriculum.py  domain 层（秒级，不需要 Lean / API key）
   test_pipeline.py    端到端连通性（脚本化 LLM + 真实 Lean，不需要 API key）
   test_roundtrip.py   往返验证关卡与论文语料库（秒级，不需要 Lean / API key）
   test_board.py       展示板的资助归属账（秒级，不需要 Lean / API key）
   test_interpreter.py 解释器的接地检查、反馈回合与失效判定（秒级，不需要 Lean / API key）
-  test_web.py         公开站点：表单解析、问题状态、转义、未审核内容不外泄（秒级，只用标准库）
+  test_publish.py     发布到公开仓库：同步、删除旧模块、拒绝发布的情况、commit 信息（秒级）
 papers/            论文语料库（内容不入 git，见 papers/README.md）
 ```
 

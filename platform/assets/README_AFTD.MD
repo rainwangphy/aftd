@@ -178,7 +178,7 @@ direct what gets proved, though the curriculum has room and a stated interest
 in a domain is welcome.
 
 To fund it, or to donate API credits, open an issue at
-[github.com/rainwangphy/aftd](https://github.com/rainwangphy/aftd).
+[github.com/rainwangphy/aftd-platform](https://github.com/rainwangphy/aftd-platform).
 
 We thank you for the support.
 
@@ -202,6 +202,3 @@ original statements — generalizations, converses, bridges — that the Manager
 judged worth keeping. The value is in the aggregate and in the fact that it is
 verified, open and cumulative, not in any single line of it.
 
----
-
-Running it, configuring it, and adding a domain: see [README.md](../README.md).

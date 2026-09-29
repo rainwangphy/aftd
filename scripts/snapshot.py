@@ -6,12 +6,14 @@ the loop; the site is built by GitHub Actions, which has none of them. This is
 the hand-off: everything the site shows, and nothing it does not, in one file
 that is committed next to the Lean sources it describes.
 
-    python3 scripts/snapshot.py              # -> web/data/kb.json
-    python3 web/build.py --out _site        # what CI then runs
+    python3 scripts/snapshot.py                   # -> platform/web/data/kb.json
+    python3 platform/web/build.py --out _site    # preview the site locally
 
-Committing the snapshot is deliberate. Its diff is the public record of what a
-run added, and every declaration in it can be checked against `lean/AFTD/Kb/`
-by anyone with `lake build` -- the site never asks to be taken at its word.
+`scripts/publish.py` calls this and writes the snapshot straight into the
+public repository, where it is committed. Its diff there is the public record
+of what a run added, and every declaration in it can be checked against
+`lean/AFTD/Kb/` by anyone with `lake build` -- the site never asks to be taken
+at its word.
 
 A node is tied to a community problem by `meta["problem"]`, the number of the
 GitHub issue it answers. Proved declarations are always included; unproved
@@ -206,18 +208,22 @@ def snapshot(cfg: Config, funding_path: Path) -> dict:
     }
 
 
+def write(snap: dict, out: Path) -> None:
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(
+        json.dumps(snap, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
+    )
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--out", default=str(ROOT / "web" / "data" / "kb.json"))
+    ap.add_argument("--out", default=str(ROOT / "platform" / "web" / "data" / "kb.json"))
     ap.add_argument("--config", default=None)
     ap.add_argument("--funding", default=str(ROOT / "funding.json"))
     args = ap.parse_args()
     snap = snapshot(Config.load(args.config), Path(args.funding))
     out = Path(args.out)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(
-        json.dumps(snap, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
-    )
+    write(snap, out)
     t = snap["totals"]
     linked = sum(
         1 for x in snap["declarations"] + snap["open"] if x["problem"] is not None

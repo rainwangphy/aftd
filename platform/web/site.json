@@ -1,7 +1,7 @@
 {
- "repo": "rainwangphy/aftd",
- "branch": "master",
- "base_url": "https://rainwangphy.github.io/aftd/",
+ "repo": "rainwangphy/aftd-platform",
+ "branch": "main",
+ "base_url": "https://rainwangphy.github.io/aftd-platform/",
  "description": "AFTD, Auto-Formalizing Theoretical Domains: theorems of the theoretical sciences, stated and proved in Lean 4 by machine and published openly. Submit a problem, read the proofs, challenge the verdicts.",
  "featured": [
   "self_halting_problem_undecidable",
