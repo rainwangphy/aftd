@@ -16,6 +16,8 @@ api_keys/
 .env
 
 # Generated artifacts
+_site/
+web/data/problems.json
 dag.html
 board.html
 *.dot

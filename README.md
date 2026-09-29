@@ -149,6 +149,7 @@ python3 -m aftd interpret --domain tcs --write --lang 简体中文
 # 导出
 python3 -m aftd export --out export/kb.md
 python3 scripts/board.py --out board.html # 成果展示板（含致谢），见下一节
+python3 scripts/snapshot.py               # 公开站点的数据快照，见"公开站点与社区问题"
 python3 scripts/dag_page.py --out dag.html
 python3 -m aftd graph --out kb.dot && dot -Tsvg kb.dot -o kb.svg
 python3 -m aftd verify                    # 用 lake build 完整离线复验（慢）
@@ -182,6 +183,49 @@ Lean 接受它的那一刻结束，所以提案、失败的尝试、往返验证
 `funding.json` 为空时整个致谢区块不出现，页面照常可用。
 
 核对这套账的单元测试在 `tests/test_board.py`（秒级，不需要 Lean / API key）。
+
+## 公开站点与社区问题
+
+`web/` 是对外的网站（GitHub Pages，英文）：首页、全部结果、**每条声明一个永久页面**
+（陈述、证明、依赖/被依赖、`#print axioms`、它回答的社区问题、针对它的质疑）、
+社区问题页、提交指南。别人通过 **GitHub Issue 表单**提交问题（`problem`）或质疑某条
+结果（`verdict`），讨论在 Issue / Discussions 里公开进行。
+
+数据流分两半，因为数据库、Lean 和 API key 只在跑 loop 的这台机器上：
+
+```
+本机:  aftd run → state/kb.sqlite3 → scripts/snapshot.py → web/data/kb.json（提交进 git）
+CI:    push / issue 事件 → web/fetch_problems.py 读 issue → web/build.py → Pages
+```
+
+```bash
+python3 scripts/snapshot.py                          # 更新快照，然后 commit + push
+python3 web/build.py --out _site                     # 本地预览（不带 issue）
+python3 web/fetch_problems.py --repo rainwangphy/aftd  # 公开后可在本地拉 issue
+```
+
+`kb.json` 入库是有意的：它的 diff 就是一次运行新增了什么的公开记录，而其中每条声明
+都能用 `lake build` 对着 `lean/AFTD/Kb/` 复验——网站不要求任何人相信它。
+
+**审核靠标签。** 新提交只有 `problem` 标签，网站上**只计数、不展示内容**（每次尝试都
+花 token，也不替没审过的文本背书）。维护者打上 `accepted` 后，它出现在 Problems 页；
+`declined` / `duplicate`，或以 "not planned" 关闭，归入 Declined。之后的状态由知识库
+决定：节点的 `meta["problem"]` 等于 issue 号，即算作回答它的声明——全部 proved 为
+**Proved**，有 stuck 为 **Needs help**，否则为 **In progress**。目前关联要手工写：
+
+```bash
+sqlite3 state/kb.sqlite3 "UPDATE nodes SET meta=json_set(meta,'$.problem',12) WHERE name='foo'"
+```
+
+**安全。** Issue 里的一切都不可信：`build.py` 全部转义；workflow 从不把 issue 内容拼进
+`run:`；提交者给的 Lean 只作参考文本展示，**绝不直接 elaborate**（Lean 在 elaborate
+时能执行代码：`#eval`、`run_cmd`、`initialize`）。
+
+**一次性的仓库设置**（仓库公开后）：Settings → Pages → Source 选 **GitHub Actions**；
+建标签 `problem`、`verdict`、`accepted`、`declined`；打开 Discussions。
+
+`web/` 只用标准库，CI 不装 aftd。测试在 `tests/test_web.py`（秒级，CI 每次部署前都跑）：
+表单字段与解析器是否一致、状态判定、提交内容是否被转义、未审核内容是否漏出。
 
 ## 解释器：把 Lean 证明讲成人话
 
@@ -512,12 +556,15 @@ aftd/
   orchestrator.py  确定性调度器
   cli.py           命令行
 lean/              Lean 4 项目（Mathlib + 生成的 AFTD/Kb/*.lean）
+web/               公开站点：build.py（生成器）、problems.py / fetch_problems.py（读 issue）、data/kb.json（快照）
+scripts/           board.py（展示板）、dag_page.py（依赖图）、snapshot.py（站点快照）
 tests/
   test_curriculum.py  domain 层（秒级，不需要 Lean / API key）
   test_pipeline.py    端到端连通性（脚本化 LLM + 真实 Lean，不需要 API key）
   test_roundtrip.py   往返验证关卡与论文语料库（秒级，不需要 Lean / API key）
   test_board.py       展示板的资助归属账（秒级，不需要 Lean / API key）
   test_interpreter.py 解释器的接地检查、反馈回合与失效判定（秒级，不需要 Lean / API key）
+  test_web.py         公开站点：表单解析、问题状态、转义、未审核内容不外泄（秒级，只用标准库）
 papers/            论文语料库（内容不入 git，见 papers/README.md）
 ```
 

@@ -1,0 +1,6 @@
+{
+ "repo": "rainwangphy/aftd",
+ "branch": "master",
+ "base_url": "https://rainwangphy.github.io/aftd/",
+ "description": "Theorems of the theoretical sciences, stated and proved in Lean 4 by machine, published openly. Submit a problem, read the proofs, challenge the verdicts."
+}
