@@ -770,7 +770,10 @@ GAME_ECON = Domain(
             "value as an existential over moves, a computable mirror that "
             "`decide` can evaluate for small N, parity of the final score "
             "difference, and endgames with few numbers left (Feng 2024).",
-            15,
+            # Sized for the ladder an open problem needs, not for a textbook
+            # chapter: at 15 the coverage rule declared the topic done while
+            # the conjecture was still being decomposed.
+            60,
             sources=(
                 "Isaksen, Ismail, Brams & Nealen 2015, Catch-Up: A Game in Which the Lead Alternates",
                 "Feng 2024, Analysis of All the End Game Possibilities in Catch-up When There Are 3 or 4 Pieces Remaining",

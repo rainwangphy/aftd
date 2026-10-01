@@ -328,10 +328,16 @@ class Manager(Agent):
                 "Refused: proved nodes are not retracted here.", is_error=True
             )
         if a["status"] == "rejected":
-            if not self.kb.reject(node, a.get("reason", "")):
+            if node.meta.get("open_problem"):
+                # Parking is the decomposition budget's call, not a judgement:
+                # "it is open" is true of an open problem on every visit.
                 return ToolOutcome(
-                    f"`{node.name}` is an open problem: parked as stuck, not rejected."
+                    f"Refused: `{node.name}` is an open problem, kept open on "
+                    f"purpose. Add partial results with `add_lemma` instead; it "
+                    f"is parked automatically when its decomposition budget is spent.",
+                    is_error=True,
                 )
+            self.kb.reject(node, a.get("reason", ""))
             return ToolOutcome(f"`{node.name}` rejected.")
         self.store.update(
             node.id, status="stated", attempts=0, last_error=a.get("reason", "")
