@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Publish the knowledge base and the site to the public repository.
+"""Publish the knowledgebase and the site to the public repository.
 
     python3 scripts/publish.py               # sync, check and commit in ../aftd-platform
     python3 scripts/publish.py --push        # ... and push, which deploys the site
@@ -229,7 +229,7 @@ def message(old: dict | None, new: dict, changes: Changes) -> str:
 
     t = new["totals"]
     body = [
-        f"{t['declarations']} declarations in the knowledge base "
+        f"{t['declarations']} declarations in the knowledgebase "
         f"({t['theorems']} theorems, {t['definitions']} definitions), "
         f"snapshot {new['generated']}."
     ]
@@ -243,7 +243,7 @@ def message(old: dict | None, new: dict, changes: Changes) -> str:
             body.append(f"{titles.get(dom, dom or 'Other')}:")
             body += [f"- {d['name']}: {_clip(d['informal'], 80)}".rstrip(": ") for d in ds]
     if removed:
-        body += ["", "No longer in the knowledge base (renamed or retired):"]
+        body += ["", "No longer in the knowledgebase (renamed or retired):"]
         body += [f"- {n}" for n in removed]
     changed_modules = len(modules) - sum(
         1 for d in added if d.get("lean_path") in modules
