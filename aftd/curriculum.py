@@ -757,6 +757,27 @@ GAME_ECON = Domain(
                 "Mas-Colell, Whinston & Green, Microeconomic Theory, ch. 15-17",
             ),
         ),
+        Topic(
+            "combinatorial_games",
+            "Combinatorial Games",
+            "Finite two-player games of perfect information solved by backward "
+            "induction: game values (win/draw/loss) under optimal play, "
+            "strategy-stealing and pairing strategies, endgame analysis, parity "
+            "invariants. Open target: the Catch-Up conjecture (Isaksen-Ismail-"
+            "Brams-Nealen 2015), that Catch-Up on {1..N} is a draw whenever "
+            "1+...+N is even. Its definitions are imported verbatim from "
+            "google-deepmind/formal-conjectures; build lemmas toward it -- the "
+            "value as an existential over moves, a computable mirror that "
+            "`decide` can evaluate for small N, parity of the final score "
+            "difference, and endgames with few numbers left (Feng 2024).",
+            15,
+            sources=(
+                "Isaksen, Ismail, Brams & Nealen 2015, Catch-Up: A Game in Which the Lead Alternates",
+                "Feng 2024, Analysis of All the End Game Possibilities in Catch-up When There Are 3 or 4 Pieces Remaining",
+                "google-deepmind/formal-conjectures, FormalConjectures/Paper/CatchUpConjecture.lean",
+                "Berlekamp, Conway & Guy, Winning Ways for Your Mathematical Plays",
+            ),
+        ),
     ),
 )
 

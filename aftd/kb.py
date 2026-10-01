@@ -50,6 +50,32 @@ def doc_text(doc: str) -> str:
     return doc
 
 
+OPEN_PROBLEM_NOTE = """\
+### This node is an open problem
+
+Nobody has proved this statement; it is here because the knowledge base is
+trying to make progress on it. "It is open" is therefore not a finding, and
+neither reporting it unreachable nor rejecting it moves anything. What moves it
+is a partial result that Lean accepts and that the full proof would plausibly
+pass through:
+
+* the structural facts the definitions need before anything else can be said
+  (how the recursion unfolds, what the aggregation means, invariants preserved
+  by every move);
+* special cases, including small instances -- if a definition is
+  noncomputable, a computable mirror proved equal to it is what lets kernel
+  `decide` settle a concrete case (`native_decide` stays banned);
+* the provable half of a characterisation, or the statement under an extra
+  hypothesis that the evidence suggests is the crux;
+* a stronger statement about general positions that would make the target
+  follow by induction.
+
+Never weaken the target itself, and never present a special case as the
+target. When you cannot finish, escalate with the lemmas that would get you
+there.
+"""
+
+
 class KnowledgeBase:
     def __init__(self, cfg: Config, store: Store, env: LeanEnv, log=None):
         self.cfg = cfg
@@ -407,11 +433,25 @@ class KnowledgeBase:
         return AddResult(True, node=fresh)
 
     # ------------------------------------------------------------- retiring
-    def reject(self, node: Node, reason: str, agent: str = "manager") -> None:
+    def reject(self, node: Node, reason: str, agent: str = "manager") -> bool:
+        """Retire a node. Returns False when it was parked instead.
+
+        An open problem is not wrong for being out of reach: retiring it as
+        `rejected` would tell the site's readers the statement was refused. It
+        is parked as `stuck` -- "needs help" -- and leaves the prove queue until
+        someone unparks it.
+        """
+        if node.meta.get("open_problem"):
+            meta = dict(node.meta)
+            meta["parked"] = True
+            self.store.update(node.id, status="stuck", last_error=reason, meta=meta)
+            self.store.log(agent, "node_parked", node.id, name=node.name, reason=reason)
+            return False
         self.store.update(node.id, status="rejected", last_error=reason)
         self.env.remove_node_file(node.name)
         self.env.regenerate_root([n.name for n in self.store.nodes(status="proved")])
         self.store.log(agent, "node_rejected", node.id, name=node.name, reason=reason)
+        return True
 
     # -------------------------------------------------------------- context
     def prover_context(self, node: Node) -> str:
@@ -422,6 +462,8 @@ class KnowledgeBase:
         grows from ten theorems to a thousand.
         """
         parts: list[str] = []
+        if node.meta.get("open_problem"):
+            parts.append(OPEN_PROBLEM_NOTE)
         deps = self.store.direct_deps(node.id)
         if deps:
             parts.append(

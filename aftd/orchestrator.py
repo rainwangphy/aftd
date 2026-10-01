@@ -292,13 +292,18 @@ class Orchestrator:
 
     def run_manager_decompose(self, node: Node, escalation: dict | None) -> None:
         splits = int(node.meta.get("decompositions", 0))
-        if splits >= self.cfg.max_decompositions or node.depth >= self.cfg.max_depth:
-            self.kb.reject(
+        budget = int(node.meta.get("max_decompositions", self.cfg.max_decompositions))
+        if splits >= budget or node.depth >= self.cfg.max_depth:
+            retired = self.kb.reject(
                 node,
                 f"retired after {splits} decompositions at depth "
                 f"{node.depth}; target out of reach for now",
             )
-            self.log(f"  {node.name}: retired (decomposition budget exhausted)")
+            self.log(
+                f"  {node.name}: "
+                + ("retired" if retired else "parked (open problem)")
+                + " (decomposition budget exhausted)"
+            )
             return
         run = self._manager().decompose(node, escalation)
         self.store.log(
@@ -314,7 +319,7 @@ class Orchestrator:
         meta["decompositions"] = splits + 1
         self.store.update(node.id, meta=meta)
         fresh = self.store.get(node.id)
-        if fresh and fresh.status == "stuck":
+        if fresh and fresh.status == "stuck" and not fresh.meta.get("parked"):
             # The manager added lemmas but left the node stuck: put it back in the
             # queue -- `ready_to_prove` will hold it until the lemmas are proved.
             self.store.update(node.id, status="stated", attempts=0)

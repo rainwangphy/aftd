@@ -538,9 +538,15 @@ class Store:
     def ready_to_prove(
         self, limit: int | None = None, domains: Sequence[str] | None = None
     ) -> list[Node]:
-        """`stated`/`stuck` nodes whose direct dependencies are all proved."""
+        """`stated`/`stuck` nodes whose direct dependencies are all proved.
+
+        A parked open problem is left out: it already spent its decomposition
+        budget, and proving it again from the same lemmas would only burn tokens.
+        """
         out = []
         for n in self.nodes(status=["stated", "stuck"], domains=domains):
+            if n.meta.get("parked"):
+                continue
             if not self.unproved_deps(n.id):
                 out.append(n)
         out.sort(key=lambda n: (n.attempts, -n.interest, n.created_at))

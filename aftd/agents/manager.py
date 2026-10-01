@@ -69,6 +69,18 @@ def _triage_entry(n: Node) -> str:
     return "\n".join(lines)
 
 
+OPEN_DECOMPOSE = """\
+**This node is an open problem, flagged by the maintainers.** Being open is why
+it is here, not a reason to retire it: do not reject it or send it back
+unchanged. Add a ladder of partial results that Lean can settle now and that a
+proof of the target would plausibly use -- structural lemmas about the
+definitions, small instances (via a computable mirror and kernel `decide`),
+special cases, the provable half of a characterisation, a strengthened
+invariant for general positions. Each lemma `blocks` this node. When the
+decomposition budget is spent the node is parked as "needs help" automatically.
+"""
+
+
 class Manager(Agent):
     name = "manager"
 
@@ -316,7 +328,10 @@ class Manager(Agent):
                 "Refused: proved nodes are not retracted here.", is_error=True
             )
         if a["status"] == "rejected":
-            self.kb.reject(node, a.get("reason", ""))
+            if not self.kb.reject(node, a.get("reason", "")):
+                return ToolOutcome(
+                    f"`{node.name}` is an open problem: parked as stuck, not rejected."
+                )
             return ToolOutcome(f"`{node.name}` rejected.")
         self.store.update(
             node.id, status="stated", attempts=0, last_error=a.get("reason", "")
@@ -378,6 +393,7 @@ Last Lean error recorded:
 {esc}
 {self.kb.prover_context(node)}
 
+{OPEN_DECOMPOSE if node.meta.get("open_problem") else ""}
 Decide what to do. Either
   * add a ladder of lemmas with `add_lemma` (each `blocks` this node), so the
     Prover gets a sequence of tractable steps, or
