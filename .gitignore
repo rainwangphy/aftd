@@ -24,3 +24,6 @@ board.html
 *.dot
 papers/*
 !papers/README.md
+
+
+.DS_Store
