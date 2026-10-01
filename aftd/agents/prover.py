@@ -149,7 +149,12 @@ class Prover(Agent):
             return ToolOutcome("Empty proof.", is_error=True)
         check = self.kb.verify_proof(self.node, proof, helpers)
         if check.verified:
-            self.kb.accept_proof(self.node, proof, helpers, check=check)
+            if not self.kb.accept_proof(self.node, proof, helpers, check=check):
+                return ToolOutcome(
+                    "REJECTED -- the REPL accepted it, the offline build did not.\n"
+                    + self.kb.last_rejection,
+                    is_error=True,
+                )
             return ToolOutcome(
                 f"VERIFIED. Lean accepted the proof in {check.elapsed:.2f}s; "
                 f"axioms: {sorted({x for v in check.axioms.values() for x in v})}.",

@@ -89,6 +89,9 @@ def main() -> int:
     cfg = Config.load()
     cfg.db_path = tmp / "kb.sqlite3"
     cfg.workers = 1
+    # The modules go to a temporary directory, outside the Lean project, where
+    # `lake build` cannot see them; the offline gate has its own test.
+    cfg.offline_gate = False
     store = Store(cfg.db_path)
     store.upsert_topic(
         "computability",

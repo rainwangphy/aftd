@@ -82,6 +82,7 @@ class KnowledgeBase:
         self.store = store
         self.env = env
         self.log = log or (lambda m: None)
+        self.last_rejection = ""
 
     # ------------------------------------------------------------- REPL feed
     def committed_log(self) -> list[tuple[str, str]]:
@@ -188,7 +189,16 @@ class KnowledgeBase:
                 return AddResult(False, reason=str(e))
         if status == "proved":
             self._record_used_nodes(node, node.source())
-            self._materialise(self.store.get(node.id) or node)
+            fresh = self.store.get(node.id) or node
+            self._materialise(fresh)
+            offline = self.offline_check(fresh)
+            if offline is not None:
+                self.store.update(node.id, status="rejected", last_error=offline)
+                self.env.remove_node_file(node.name)
+                self.env.regenerate_root(
+                    [n.name for n in self.store.nodes(status="proved")]
+                )
+                return AddResult(False, reason=offline)
         self.store.log(
             origin or "kb",
             "node_added",
@@ -312,6 +322,23 @@ class KnowledgeBase:
                 f"kb: {node.name} also uses {', '.join(added)}; recorded the edge(s)"
             )
         self._materialise(fresh)
+        offline = self.offline_check(fresh)
+        if offline is not None:
+            # Retract before anything replays it: the REPL syncs lazily, so the
+            # session has not applied this node yet.
+            self.store.update(
+                node.id,
+                proof="",
+                status=node.status if node.status != "proved" else "stated",
+                axioms="",
+                last_error=offline,
+                meta=dict(node.meta),
+            )
+            self.env.remove_node_file(node.name)
+            self.env.regenerate_root([n.name for n in self.store.nodes(status="proved")])
+            self.store.log("kb", "offline_rejected", node.id, name=node.name)
+            self.last_rejection = offline
+            return False
         self.store.log(
             "kb",
             "node_proved",
@@ -321,6 +348,26 @@ class KnowledgeBase:
             axioms=check.axioms,
         )
         return True
+
+    def offline_check(self, node: Node) -> str | None:
+        """Build the node's module with `lake build`; the failure report, or None."""
+        if not self.cfg.offline_gate:
+            return None
+        ok, output = self.env.lake_build(
+            [self.env.node_module(node.name)], timeout=self.cfg.offline_gate_timeout
+        )
+        if ok:
+            return None
+        errors = "\n".join(l for l in output.splitlines() if "error" in l)
+        return (
+            "OFFLINE BUILD REJECTED: the REPL accepted this proof but `lake build` "
+            "of its module failed, so it is not a proof. Typical causes: a proof "
+            "that depends on the REPL session (e.g. restating a `match` from a "
+            "definition and rewriting with it -- the offline build makes a fresh "
+            "matcher, so the rewrite finds nothing; reason about the definition "
+            "through lemmas about it instead), or a dependency used without being "
+            "named.\n" + (errors or output)[-3000:]
+        )
 
     def _materialise(self, node: Node) -> None:
         """Write the node's Lean module and refresh the project root import list."""

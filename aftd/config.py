@@ -73,6 +73,12 @@ class Config:
     check_timeout: int = 180  # one candidate proof elaboration
     commit_timeout: int = 600  # replaying a proved node into the env
     lake_build_timeout: int = 7200  # full offline `lake build` re-verification
+    # Build each newly proved node's module with `lake build` before it counts.
+    # The REPL can accept what the offline build rejects -- a `match` the
+    # session deduplicates against an earlier one, an import the DAG never
+    # recorded -- and "proved" has to mean the module builds.
+    offline_gate: bool = True
+    offline_gate_timeout: int = 1200
     max_heartbeats: int = 1000000  # Lean default is 200000; 0 = unlimited
     max_rec_depth: int = 4000
     # Applied at REPL startup. Must match `lean/lakefile.toml` [leanOptions], or
