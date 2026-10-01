@@ -37,6 +37,9 @@ class RunState:
     started: float = field(default_factory=time.time)
     cost: float = 0.0
     focus_topic: str | None = None
+    # Set by `run --topic`: the operator's choice, which the Manager's
+    # direction does not override.
+    topic_pinned: bool = False
     guidance: str = ""
     last_topics: list[str] = field(default_factory=list)
     idle_rounds: int = 0
@@ -178,6 +181,8 @@ class Orchestrator:
             penalty = 1 + recent.count(r["name"])
             return (-(r["deficit"] / ((1 + r["open"]) * penalty)), r["name"])
 
+        if self.state.topic_pinned and self.state.focus_topic:
+            return self.state.focus_topic
         if self.state.focus_topic:
             for r in rows:
                 if (
@@ -409,7 +414,7 @@ class Orchestrator:
     def _absorb_direction(self, result: dict | None) -> None:
         if not result:
             return
-        if result.get("focus_topic"):
+        if result.get("focus_topic") and not self.state.topic_pinned:
             valid = {t["name"] for t in self.store.topics(self.domains)}
             if result["focus_topic"] in valid:
                 self.state.focus_topic = result["focus_topic"]

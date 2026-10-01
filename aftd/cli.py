@@ -79,7 +79,14 @@ def cmd_run(args, cfg: Config) -> int:
         cfg.active_domains = _domains(args.domain, cfg) or list(DOMAIN_NAMES)
     orch = Orchestrator(cfg)
     if args.topic:
+        known = {t["name"] for t in orch.store.topics(orch.domains)}
+        if args.topic not in known:
+            raise SystemExit(
+                f"unknown topic '{args.topic}' in the active domain(s); "
+                f"see `aftd domains -v`"
+            )
         orch.state.focus_topic = args.topic
+        orch.state.topic_pinned = True
     orch.install_signal_handlers()
     try:
         orch.loop()
@@ -689,7 +696,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-w", "--workers", type=int)
     p.add_argument("--cost", type=float, help="stop after this many USD")
     p.add_argument("--hours", type=float, help="stop after this many hours")
-    p.add_argument("--topic", help="force the starting focus topic")
+    p.add_argument(
+        "--topic",
+        help="pin the proposer to this topic for the whole run (the Manager cannot redirect it)",
+    )
     p.add_argument(
         "--domain",
         help="comma-separated domains to work on, or 'all' "
