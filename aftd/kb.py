@@ -23,7 +23,7 @@ from .lean import (
 )
 from .store import Node, Store
 
-_IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_']*")
+_IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_'.]*[A-Za-z0-9_']|[A-Za-z_]")
 
 
 @dataclass
@@ -218,7 +218,29 @@ class KnowledgeBase:
         from what the agent remembered to declare.
         """
         used: dict[str, Node] = {}
-        for ident in dict.fromkeys(_IDENT.findall(source)):
+        # A node can be named `CatchUpOutcome.neg`, and a proof can reach it as
+        # `CatchUpOutcome.neg`, as `neg` inside `open CatchUpOutcome`, or as
+        # `o.neg` by dot notation -- the last never spells the name at all. So
+        # every dotted identifier counts whole and segment by segment, and a
+        # dotted node also counts when its last component follows a `.`. An
+        # edge too many costs an import; an edge too few fails `lake build`.
+        candidates: list[str] = []
+        for ident in _IDENT.findall(source):
+            candidates.append(ident)
+            if "." in ident:
+                candidates.extend(p for p in ident.split(".") if p)
+        idents = set(candidates)
+        for n in self.store.nodes(status="proved"):
+            if "." not in n.name:
+                continue
+            space, field_ = n.name.rsplit(".", 1)
+            # `x.neg` alone is not evidence: a CNF literal has a `neg` too. It
+            # counts when the namespace's type is also named in the source.
+            if space.rsplit(".", 1)[-1] in idents and re.search(
+                r"\." + re.escape(field_) + r"(?![A-Za-z0-9_'])", source
+            ):
+                candidates.append(n.name)
+        for ident in dict.fromkeys(candidates):
             if ident == node.name:
                 continue
             dep = self.store.by_name(ident)
