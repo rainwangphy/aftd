@@ -50,6 +50,9 @@ def main() -> int:
 
     check("an open problem is queued before it is parked",
           open_node.id in {n.id for n in store.ready_to_prove()})
+    queue = [n.name for n in store.ready_to_prove()]
+    check("an open problem is queued after the ordinary nodes",
+          queue.index("plain_target") < queue.index("open_target"))
 
     check("reject reports an open problem as parked", kb.reject(open_node, "out of reach") is False)
     fresh = store.get(open_node.id)

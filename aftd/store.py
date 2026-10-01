@@ -549,7 +549,17 @@ class Store:
                 continue
             if not self.unproved_deps(n.id):
                 out.append(n)
-        out.sort(key=lambda n: (n.attempts, -n.interest, n.created_at))
+        # Open problems go last. Each decomposition hands one back with its
+        # attempts reset, so ranked by attempts it would always come first and
+        # starve the concrete lemmas -- the ones that can actually be proved.
+        out.sort(
+            key=lambda n: (
+                bool(n.meta.get("open_problem")),
+                n.attempts,
+                -n.interest,
+                n.created_at,
+            )
+        )
         return out[:limit] if limit else out
 
     # ---------------------------------------------------------------- topics
