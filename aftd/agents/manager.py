@@ -76,7 +76,9 @@ unchanged. Add a ladder of partial results that Lean can settle now and that a
 proof of the target would plausibly use -- structural lemmas about the
 definitions, small instances (via a computable mirror and kernel `decide`),
 special cases, the provable half of a characterisation, a strengthened
-invariant for general positions. Each lemma `blocks` this node. When the
+invariant for general positions. Each lemma `blocks` this node. A piece that
+is itself still open -- one half of an equivalence, a sharper sub-conjecture
+-- gets `open_problem: true`; a routine lemma does not. When the
 decomposition budget is spent the node is parked as "needs help" automatically.
 """
 
@@ -150,6 +152,14 @@ class Manager(Agent):
                         "plan": {
                             **_STR,
                             "description": "proof hint passed to the Prover",
+                        },
+                        "open_problem": {
+                            "type": "boolean",
+                            "description": (
+                                "only when splitting an open problem: true if this "
+                                "piece is itself open (as hard as a half of the parent, "
+                                "say), so it is parked rather than rejected when out of reach"
+                            ),
                         },
                     },
                     "required": ["name", "kind", "informal", "statement"],
@@ -252,6 +262,16 @@ class Manager(Agent):
                 is_error=True,
             )
         meta = {"plan": a["plan"]} if a.get("plan") else {}
+        if a.get("open_problem"):
+            # Only beneath an open problem: elsewhere the flag would just be a
+            # way to make a node unrejectable.
+            if not (parent and parent.meta.get("open_problem")):
+                return ToolOutcome(
+                    "Refused: `open_problem` is only for pieces of an open problem.",
+                    is_error=True,
+                )
+            meta["open_problem"] = True
+            meta["max_decompositions"] = int(parent.meta.get("max_decompositions", 6))
         res = self.kb.add_declaration(
             name=a.get("name", ""),
             kind=a.get("kind", "theorem"),

@@ -62,6 +62,34 @@ def main() -> int:
     check("reject reports an ordinary node as rejected", kb.reject(plain, "wrong") is True)
     check("an ordinary node is rejected", store.get(plain.id).status == "rejected")
 
+    # The Manager may mark a piece of an open problem open, and nothing else.
+    from aftd.agents.manager import Manager
+    from aftd.config import ModelSpec
+    from aftd.kb import AddResult
+
+    def add_declaration(**kw):
+        n = store.add_node(
+            name=kw["name"], kind=kw["kind"], topic=kw["topic"],
+            statement=kw["statement"], status="stated", meta=kw.get("meta") or {},
+        )
+        return AddResult(True, node=n)
+
+    stub_kb = types.SimpleNamespace(add_declaration=add_declaration)
+    mgr = Manager(Config(), ModelSpec(), None, store, stub_kb, None)
+    mgr._parent = store.get(open_node.id)
+    mgr._default_topic = "t"
+    lemma = {"name": "half_a", "kind": "theorem", "informal": "a half",
+             "statement": "theorem half_a : True", "open_problem": True}
+    out = mgr._add_lemma(dict(lemma))
+    half = store.by_name("half_a")
+    check("a piece of an open problem can be marked open",
+          not out.is_error and half is not None and half.meta.get("open_problem") is True)
+
+    mgr._parent = store.get(plain.id)
+    out = mgr._add_lemma({**lemma, "name": "half_b"})
+    check("marking a piece of an ordinary node open is refused",
+          out.is_error and store.by_name("half_b") is None)
+
     print(f"\n{'ALL PASSED' if FAILS == 0 else f'{FAILS} FAILURE(S)'}")
     return 1 if FAILS else 0
 
