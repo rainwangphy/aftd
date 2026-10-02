@@ -76,6 +76,7 @@ import AFTD.Kb.GameTheoryEconomics.CondorcetWinner
 import AFTD.Kb.GameTheoryEconomics.CondorcetWinnerNotOfMajorityDefeated
 import AFTD.Kb.GameTheoryEconomics.CondorcetWinnerOfSubsingleton
 import AFTD.Kb.GameTheoryEconomics.CondorcetWinnerUnique
+import AFTD.Kb.GameTheoryEconomics.ConnectedEf1PoChoresIncompatible
 import AFTD.Kb.GameTheoryEconomics.CyclicOffset
 import AFTD.Kb.GameTheoryEconomics.CyclicOffsetEqIte
 import AFTD.Kb.GameTheoryEconomics.DaRun
@@ -97,9 +98,12 @@ import AFTD.Kb.GameTheoryEconomics.HollowShellBlockingPairsNcardLe
 import AFTD.Kb.GameTheoryEconomics.HollowShellMarket
 import AFTD.Kb.GameTheoryEconomics.InducedDirectMechanism
 import AFTD.Kb.GameTheoryEconomics.IsBlockingPair
+import AFTD.Kb.GameTheoryEconomics.IsConnectedAllocation
+import AFTD.Kb.GameTheoryEconomics.IsConnectedPoChores
 import AFTD.Kb.GameTheoryEconomics.IsDominantStrategyEquilibrium
 import AFTD.Kb.GameTheoryEconomics.IsDominantStrategyIncentiveCompatible
 import AFTD.Kb.GameTheoryEconomics.IsEef1Fair
+import AFTD.Kb.GameTheoryEconomics.IsEf1Chores
 import AFTD.Kb.GameTheoryEconomics.IsEf1Fair
 import AFTD.Kb.GameTheoryEconomics.IsEfxFair
 import AFTD.Kb.GameTheoryEconomics.IsEnvyFreeWithSubsidy
@@ -109,6 +113,7 @@ import AFTD.Kb.GameTheoryEconomics.IsMonotoneValuation
 import AFTD.Kb.GameTheoryEconomics.IsMxsFair
 import AFTD.Kb.GameTheoryEconomics.IsOrientation
 import AFTD.Kb.GameTheoryEconomics.IsParetoOptimal
+import AFTD.Kb.GameTheoryEconomics.IsPathConnected
 import AFTD.Kb.GameTheoryEconomics.IsPmmsFair
 import AFTD.Kb.GameTheoryEconomics.IsProp1Fair
 import AFTD.Kb.GameTheoryEconomics.IsPureNashEquilibrium
