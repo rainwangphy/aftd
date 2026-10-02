@@ -224,6 +224,21 @@ python3 scripts/snapshot.py                        # -> platform/web/data/kb.jso
 python3 platform/web/build.py --out _site && python3 -m http.server 8765 --directory _site
 ```
 
+**News。** 网站的 News 页（`news/`，首页也显示最新三条，另有 Atom 订阅 `news/feed.xml`）
+由 `platform/web/news.json` 手写生成，用来公布上线的新功能（`"kind": "launch"`）和新证明的
+命题（`"kind": "proof"`）。加一条就是在 `entries` 里加一个对象，然后照常 publish：
+
+```json
+{"date": "2026-10-02", "kind": "proof", "title": "Catch-Up on {1, …, 11} is a draw",
+ "body": "第一段。\n\n第二段，`反引号` 排成代码。",
+ "declarations": ["catch_up_value_icc_eleven"],
+ "links": [{"label": "Open the Knowledgebase", "href": "knowledgebase/"}]}
+```
+
+`proof` 条目必须列出它公布的声明，而且每一条都得是快照里 Lean 验证过的定理（公理干净），
+否则构建直接失败、publish 不提交——没过 Lean 的东西不能在 News 里叫 proved。`links` 可选，
+不带协议的 `href` 相对站点根目录。同一天的条目按文件里的顺序排。
+
 **审核靠标签。** 新提交只有 `problem` 标签，网站上**只计数、不展示内容**（每次尝试都
 花 token，也不替没审过的文本背书）。维护者打上 `accepted` 后，它出现在 Problems 页；
 `declined` / `duplicate`，或以 "not planned" 关闭，归入 Declined。之后的状态由知识库
