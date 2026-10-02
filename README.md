@@ -628,7 +628,7 @@ papers/            论文语料库（内容不入 git，见 papers/README.md）
 | `optimization` | 凸分析、LP 对偶、一阶方法收敛率、次模与组合优化、整数与多面体优化 | 115 |
 | `probability_statistics` | 测度论概率、极限定理、集中不等式、估计理论、假设检验、minimax 下界 | 135 |
 | `logic_foundations` | 集合论、模型论、证明论、不完备性与可定义性 | 75 |
-| `game_theory_economics` | 均衡、社会选择、机制设计与拍卖、公平分配（含开放目标：Garg–Sharma 未决的蕴含关系）、匹配市场（含开放目标：Shield-Core 上界）、一般均衡与合作博弈、组合博弈 | 175 |
+| `game_theory_economics` | 均衡、社会选择、机制设计与拍卖、公平分配（含开放目标：Garg–Sharma 未决的蕴含关系）、匹配市场（含开放目标：Shield-Core 上界）、一般均衡与合作博弈（含开放目标：Fried 的 swing rigidity 猜想）、组合博弈 | 175 |
 | `physics` | 拉格朗日与哈密顿力学、量子力学、统计力学与热力学、狭义相对论与闵氏几何、经典场论与电磁学 | 110 |
 | `number_theory` | 初等数论（含两个开放目标：crystal 分解唯一、弱连续序列的 1 在两端） | 30 |
 

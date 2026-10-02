@@ -778,12 +778,17 @@ GAME_ECON = Domain(
             "Exchange economies, Walrasian equilibrium and its existence, the first "
             "and second welfare theorems, the core and its convergence, "
             "cooperative games, the Shapley value and its axiomatisation, "
-            "convex games and the core of a submodular game.",
+            "convex games and the core of a submodular game, simple and weighted "
+            "voting games, swing tables and semivalue power indices (Fried's "
+            "swing-rigidity conjecture, arXiv:2607.07013, Conj. 10.2).",
             15,
             sources=(
                 "Arrow & Debreu 1954, Existence of an equilibrium for a competitive economy",
                 "Debreu, Theory of Value",
                 "Mas-Colell, Whinston & Green, Microeconomic Theory, ch. 15-17",
+                "Fried 2026, What Semivalues Cannot See: The Information Content of "
+                "Anonymous Marginal Values, arXiv:2607.07013",
+                "Chow 1961, On the characterization of threshold functions",
             ),
         ),
         Topic(
