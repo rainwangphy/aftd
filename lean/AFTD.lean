@@ -99,6 +99,8 @@ import AFTD.Kb.GameTheoryEconomics.InducedDirectMechanism
 import AFTD.Kb.GameTheoryEconomics.IsBlockingPair
 import AFTD.Kb.GameTheoryEconomics.IsDominantStrategyEquilibrium
 import AFTD.Kb.GameTheoryEconomics.IsDominantStrategyIncentiveCompatible
+import AFTD.Kb.GameTheoryEconomics.IsEef1Fair
+import AFTD.Kb.GameTheoryEconomics.IsEf1Fair
 import AFTD.Kb.GameTheoryEconomics.IsEfxFair
 import AFTD.Kb.GameTheoryEconomics.IsEnvyFreeWithSubsidy
 import AFTD.Kb.GameTheoryEconomics.IsFeasibleAllocation
@@ -122,6 +124,7 @@ import AFTD.Kb.GameTheoryEconomics.MaximinShare
 import AFTD.Kb.GameTheoryEconomics.MultigraphOrientationSubsidyNotLeOne
 import AFTD.Kb.GameTheoryEconomics.MultigraphOrientationSubsidyThreeHalves
 import AFTD.Kb.GameTheoryEconomics.MxsFairImpProp1FairOfSubmodular
+import AFTD.Kb.GameTheoryEconomics.MxsFairNotImpEef1Fair
 import AFTD.Kb.GameTheoryEconomics.NotIsStableMatchingOfUniversalPreference
 import AFTD.Kb.GameTheoryEconomics.NotPureNashOfExistsBetterResponse
 import AFTD.Kb.GameTheoryEconomics.PairwiseMaximinShare
