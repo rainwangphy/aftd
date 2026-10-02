@@ -78,6 +78,10 @@ import AFTD.Kb.GameTheoryEconomics.CondorcetWinnerOfSubsingleton
 import AFTD.Kb.GameTheoryEconomics.CondorcetWinnerUnique
 import AFTD.Kb.GameTheoryEconomics.CyclicOffset
 import AFTD.Kb.GameTheoryEconomics.CyclicOffsetEqIte
+import AFTD.Kb.GameTheoryEconomics.DaRun
+import AFTD.Kb.GameTheoryEconomics.DaThreeByThreeThreeKnownSafelyManipulable
+import AFTD.Kb.GameTheoryEconomics.DaWomanKKnownSafelyManipulable
+import AFTD.Kb.GameTheoryEconomics.DeferredAcceptance
 import AFTD.Kb.GameTheoryEconomics.DirectMechanism
 import AFTD.Kb.GameTheoryEconomics.DsicIffTruthfulDominantStrategy
 import AFTD.Kb.GameTheoryEconomics.DsicOfConstantMechanism
@@ -150,6 +154,8 @@ import AFTD.Kb.GameTheoryEconomics.WalrasianExpenditureGeOfUtilityGe
 import AFTD.Kb.GameTheoryEconomics.WalrasianExpenditureGtOfUtilityGt
 import AFTD.Kb.GameTheoryEconomics.WeightedGameEqOfChowParametersEq
 import AFTD.Kb.GameTheoryEconomics.WeightedGameEqOfSwingTableEq
+import AFTD.Kb.GameTheoryEconomics.WomanStrictlyPrefers
+import AFTD.Kb.GameTheoryEconomics.WomanWeaklyPrefers
 
 -- number_theory
 import AFTD.Kb.NumberTheory.DvdOfDivCeilLe
