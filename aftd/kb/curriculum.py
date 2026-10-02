@@ -735,12 +735,18 @@ GAME_ECON = Domain(
             "Stable matchings, Gale-Shapley correctness and optimality, the lattice "
             "structure of stable matchings, strategy-proofness for the proposing "
             "side, the rural hospitals theorem, top trading cycles and core "
-            "stability in housing markets.",
+            "stability in housing markets. Open target: the upper half of the "
+            "Shield-Core conjecture (Ishida 2026, arXiv:2609.17418), that in the "
+            "cyclic Hollow-Shell profile C_n no complete matching has more than "
+            "floor((n-1)^2/4) blocking pairs; build toward it through the "
+            "displacement form of blocking (Ishida, Prop. 5.1) and counting.",
             20,
             sources=(
                 "Gale & Shapley 1962, College admissions and the stability of marriage",
                 "Roth & Sotomayor, Two-Sided Matching",
                 "Shapley & Shubik 1971, The assignment game I: the core",
+                "Ishida 2026, A Quadratic Lower Bound for the Shield Number of the "
+                "Stable Marriage Problem, arXiv:2609.17418",
             ),
         ),
         Topic(
@@ -915,6 +921,45 @@ PHYSICS = Domain(
     ),
 )
 
+# ------------------------------------------------------------ number theory
+NUMBER_THEORY = Domain(
+    "number_theory",
+    "Number Theory",
+    "Elementary questions about the integers -- divisibility, factorizations "
+    "and permutations constrained by divisibility -- including small open "
+    "problems from the recent literature.",
+    "Mathlib has divisibility and gcd (`Mathlib/Algebra/GCDMonoid/`, "
+    "`Nat.gcd`), primes and factorizations (`Nat.Prime`, `Nat.primeFactors`, "
+    "`Nat.factorization`), `ZMod`, `Int.emod` and the Chinese remainder "
+    "theorem, and `Equiv.Perm` for permutations.",
+    (
+        Topic(
+            "elementary_number_theory",
+            "Elementary Number Theory",
+            "Divisibility, congruences, factorizations and Diophantine "
+            "conditions. Open targets: (1) crystals have unique components "
+            "(Abrate-Barbero-Cerruti-Murru 2016, arXiv:1601.03081; "
+            "formal-conjectures `crystals_components_unique`) -- if an odd "
+            "n = ab = cd with 2(a+1)(b+1) | (a+b)^2 + (ab+1)^2 and the same for "
+            "c, d, then {a, b} = {c, d}; (2) a weakly consecutive sequence "
+            "begins or ends with 1 (Garrison-Seiler-Knowles 2024, "
+            "arXiv:2401.09497, Conjecture 5.2). Build toward them through the "
+            "equivalent divisibility conditions and the residue-class structure "
+            "of the positions of multiples.",
+            # Sized for the ladders two open problems need.
+            30,
+            sources=(
+                "Hardy & Wright, An Introduction to the Theory of Numbers",
+                "Abrate, Barbero, Cerruti & Murru 2016, The Biharmonic Mean, "
+                "arXiv:1601.03081",
+                "Garrison, Seiler & Knowles 2024, Weakly Consecutive Sequences, "
+                "arXiv:2401.09497",
+            ),
+        ),
+    ),
+)
+
+
 DOMAINS: tuple[Domain, ...] = (
     TCS,
     OPTIMIZATION,
@@ -922,6 +967,7 @@ DOMAINS: tuple[Domain, ...] = (
     LOGIC,
     GAME_ECON,
     PHYSICS,
+    NUMBER_THEORY,
 )
 DOMAIN_BY_NAME = {d.name: d for d in DOMAINS}
 DOMAIN_NAMES = [d.name for d in DOMAINS]
