@@ -1,4 +1,4 @@
-"""Thin, opinionated wrapper around the Anthropic Messages API.
+"""Anthropic backend: a thin, opinionated wrapper around the Messages API.
 
 Defaults follow the current API: Claude Opus 5, adaptive thinking, an explicit
 `effort` per agent, streaming (proof attempts routinely run long), and prompt
@@ -8,17 +8,16 @@ requested when available and silently dropped if the deployment rejects the beta
 
 from __future__ import annotations
 
-import random
 import time
-from dataclasses import dataclass
 from typing import Any, Callable, Sequence
 
 try:
     import anthropic
-except ImportError:  # optional: the Gemini backend needs no third-party SDK
+except ImportError:  # optional: the Gemini and DeepSeek backends need no SDK
     anthropic = None
 
-from .config import ModelSpec
+from ..config import ModelSpec
+from .base import Reply, backoff
 
 # USD per million tokens, for the run-cost readout only.
 PRICES = {
@@ -32,15 +31,6 @@ PRICES = {
 REFUSAL_FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
 
-@dataclass
-class Reply:
-    message: Any
-    text: str
-    tool_uses: list[Any]
-    stop_reason: str | None
-    usage: Any
-
-
 def estimate_cost(
     model: str,
     input_tokens: int,
@@ -48,16 +38,6 @@ def estimate_cost(
     cache_read: int = 0,
     cache_write: int = 0,
 ) -> float:
-    if model.startswith(("gemini", "gemma")):
-        from .llm_gemini import estimate_cost as gemini_cost
-
-        return gemini_cost(model, input_tokens, output_tokens, cache_read, cache_write)
-    if model.startswith("deepseek"):
-        from .llm_deepseek import estimate_cost as deepseek_cost
-
-        return deepseek_cost(
-            model, input_tokens, output_tokens, cache_read, cache_write
-        )
     inp, out = PRICES.get(model, (5.0, 25.0))
     return (
         input_tokens * inp
@@ -67,31 +47,7 @@ def estimate_cost(
     ) / 1_000_000
 
 
-def make_llm(cfg, *, log=None, on_usage=None):
-    """Build the LLM client `cfg.provider` selects.
-
-    Both clients expose the same `call(...) -> Reply`, so nothing downstream --
-    the agent loop, the tool plumbing, the usage accounting -- knows which one
-    it is talking to.
-    """
-    provider = getattr(cfg, "provider", "anthropic")
-    if provider == "gemini":
-        from .llm_gemini import GeminiLLM
-
-        return GeminiLLM(cfg=cfg, log=log, on_usage=on_usage)
-    if provider == "deepseek":
-        from .llm_deepseek import DeepSeekLLM
-
-        return DeepSeekLLM(cfg=cfg, log=log, on_usage=on_usage)
-    if provider != "anthropic":
-        raise ValueError(
-            f"unknown provider: {provider!r} "
-            "(use 'anthropic', 'gemini' or 'deepseek')"
-        )
-    return LLM(refusal_fallback=cfg.refusal_fallback, log=log, on_usage=on_usage)
-
-
-class LLM:
+class ClaudeLLM:
     def __init__(
         self,
         *,
@@ -176,14 +132,14 @@ class LLM:
                 anthropic.APITimeoutError,
             ) as e:
                 last_exc = e
-                delay = min(120, 2**attempt * 5) * (0.5 + random.random())
+                delay = backoff(attempt)
                 self.log(f"llm: {type(e).__name__}; retrying in {delay:.0f}s")
                 time.sleep(delay)
             except anthropic.APIStatusError as e:
                 if e.status_code < 500:
                     raise
                 last_exc = e
-                delay = min(120, 2**attempt * 5) * (0.5 + random.random())
+                delay = backoff(attempt)
                 self.log(f"llm: server error {e.status_code}; retrying in {delay:.0f}s")
                 time.sleep(delay)
         else:

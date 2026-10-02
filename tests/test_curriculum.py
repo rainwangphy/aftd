@@ -9,8 +9,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from aftd.config import Config
-from aftd.curriculum import DOMAINS, DOMAIN_NAMES, all_topics, install, topics_of
-from aftd.store import Store
+from aftd.kb.curriculum import DOMAINS, DOMAIN_NAMES, all_topics, install, topics_of
+from aftd.kb import Store
 
 FAILS = 0
 

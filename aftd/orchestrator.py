@@ -19,16 +19,13 @@ from typing import Any
 from .agents.manager import Manager
 from .agents.proposer import Proposer
 from .agents.prover import Prover
+from .agents.roundtrip import RoundTrip
 from .config import Config
-from .curriculum import DOMAIN_BY_NAME, DOMAIN_NAMES, all_topics
-from .curriculum import install as install_curriculum
-from .kb import KnowledgeBase
-from .lean import LeanEnv
-from .literature import Corpus
+from .kb import KnowledgeBase, Node, Store
+from .kb.curriculum import DOMAIN_BY_NAME, DOMAIN_NAMES, all_topics
+from .kb.curriculum import install as install_curriculum
 from .llm import estimate_cost, make_llm
-from .retrieval import Retrieval
-from .roundtrip import RoundTrip
-from .store import Node, Store
+from .search import Corpus, Retrieval
 
 
 @dataclass
@@ -52,14 +49,8 @@ class Orchestrator:
         self.log = log or (lambda m: print(m, flush=True))
         self.store = Store(cfg.db_path)
         install_curriculum(self.store)
-        self.kb: KnowledgeBase
-        self.env = LeanEnv(
-            cfg,
-            committed_log=lambda: self.kb.committed_log(),
-            log=self.log,
-            domain_of=self.store.domain_of_node,
-        )
-        self.kb = KnowledgeBase(cfg, self.store, self.env, log=self.log)
+        self.kb = KnowledgeBase.open(cfg, self.store, log=self.log)
+        self.env = self.kb.env
         self.retrieval = Retrieval(self.env, self.store)
         self.corpus = Corpus(cfg.papers_dir)
         self.llm = make_llm(cfg, log=self.log, on_usage=self._on_usage)

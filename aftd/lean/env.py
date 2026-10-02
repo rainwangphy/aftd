@@ -17,7 +17,6 @@ rebuilt from scratch with `lake build`, which is the reproducibility story.
 from __future__ import annotations
 
 import re
-import shutil
 import subprocess
 import threading
 import time
@@ -25,138 +24,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Iterable, Sequence
 
-from .config import Config, TRUSTED_AXIOMS
-from .repl import ReplError, ReplPool, ReplResponse, ReplSession, ReplTimeout
-
-_IDENT_SPLIT = re.compile(r"[^A-Za-z0-9']+")
-
-# Declaration kinds that introduce a *concept* rather than assert something about
-# one. They are treated differently everywhere: they are `proved` as soon as they
-# elaborate (there is nothing to prove), their bodies are what a back-translation
-# has to unfold, and they are the one thing the Proposer may not originate.
-DEFINITION_KINDS = frozenset(
-    {"def", "abbrev", "instance", "structure", "class", "inductive"}
-)
-
-_DECL_RE = re.compile(
-    r"^[ \t]*(?:@\[[^\]]*\][ \t]*\n?[ \t]*)*"
-    r"(?:private\s+|protected\s+|noncomputable\s+|unsafe\s+|partial\s+)*"
-    r"(theorem|lemma|def|abbrev|instance|structure|class|inductive|axiom|opaque|example)"
-    r"\s+([A-Za-z_][A-Za-z0-9_.'!?]*)",
-    re.MULTILINE,
-)
-
-# Constructs that would let an agent smuggle in an unchecked assumption or a
-# non-terminating definition. `axiom` and `native_decide` are also caught by the
-# axiom check; these are rejected earlier with a clearer message.
-BANNED = [
-    (re.compile(r"^\s*axiom\s", re.M), "`axiom` declarations are not allowed"),
-    (
-        re.compile(r"\bnative_decide\b"),
-        "`native_decide` is not allowed (it adds Lean.ofReduceBool)",
-    ),
-    (
-        re.compile(r"^\s*(unsafe|partial)\s+def\b", re.M),
-        "`unsafe`/`partial` definitions are not allowed",
-    ),
-    (re.compile(r"@\[\s*implemented_by"), "`@[implemented_by]` is not allowed"),
-    (
-        re.compile(r"\bimport\b"),
-        "drop the `import` line -- Mathlib and every proved knowledge-base node are already in scope",
-    ),
-]
-
-
-def module_suffix(name: str) -> str:
-    """`myhill_nerode_iff` -> `MyhillNerodeIff` (a legal, case-stable module name)."""
-    parts = [p for p in _IDENT_SPLIT.split(name) if p]
-    return "".join(p[:1].upper() + p[1:] for p in parts) or "Anon"
-
-
-def module_of(name: str, domain: str = "") -> str:
-    """`AFTD.Kb.Tcs.MyhillNerodeIff`, or `AFTD.Kb.MyhillNerodeIff` with no domain.
-
-    The knowledge base is browsed by people, and 68 modules in one directory,
-    ordered by nothing but the alphabet, put `Equilibria` between
-    `DataStructures` and `Graphs`. The curriculum has two levels; so does this.
-    """
-    seg = f"{module_suffix(domain)}." if domain else ""
-    return f"AFTD.Kb.{seg}{module_suffix(name)}"
-
-
-def declared_names(source: str) -> list[str]:
-    return [m.group(2) for m in _DECL_RE.finditer(source) if m.group(1) != "example"]
-
-
-_NAME_TOKEN = re.compile(r"[A-Za-z][A-Za-z0-9]*")
-_QUANTIFIED = re.compile(r"[∀∃]\s*([^,:()\[\]{}⦃⦄]+)")
-_BINDER_GROUP = re.compile(r"[({\[⦃]\s*([^:()\[\]{}⦃⦄]+?)\s*:")
-_OPENERS, _CLOSERS = "([{⦃", ")]}⦄"
-
-
-def _binder_region(statement: str) -> str:
-    """The part of a signature before the conclusion's colon.
-
-    Found by depth, because types are full of colons and only the one at
-    paren-depth zero separates the binders from what is being claimed.
-    """
-    depth = 0
-    for i, ch in enumerate(statement):
-        if ch in _OPENERS:
-            depth += 1
-        elif ch in _CLOSERS:
-            depth -= 1
-        elif ch == ":" and depth == 0:
-            return statement[:i] if statement[i : i + 2] != ":=" else statement
-    return statement
-
-
-def binder_names(statement: str) -> set[str]:
-    """Every variable the declaration binds, lowercased.
-
-    Both the declaration's own binders and anything a `∀`/`∃` introduces in the
-    conclusion -- a name can overreach either way.
-    """
-    names: set[str] = set()
-    for m in _BINDER_GROUP.finditer(_binder_region(statement)):
-        names.update(w.lower() for w in m.group(1).split() if w[:1].isalpha())
-    for m in _QUANTIFIED.finditer(statement):
-        names.update(w.lower() for w in m.group(1).split() if w[:1].isalpha())
-    return names
-
-
-def name_overreach(name: str, statement: str) -> list[str]:
-    """Words in the declaration's name that are really just bound variables.
-
-    `p_subset_np_inter_conp` over `(P NP : Language α → Prop)` reads, to anyone
-    scanning an index, as a theorem about P and NP. It is not: it holds of any
-    two predicates, and `NP` is a variable the statement quantifies away. The
-    Lean is right and the informal text can be honest about it while the *name*
-    still promises a specificity the statement does not have -- which the
-    round-trip cannot see, since it compares the Lean with the English and both
-    agree.
-
-    One-letter words are ignored: `p` in a name is too generic to be a claim.
-    """
-    bound = binder_names(statement)
-    return [t for t in _NAME_TOKEN.findall(name) if len(t) >= 2 and t.lower() in bound]
-
-
-def rename_declaration(source: str, new_name: str) -> str:
-    """Rewrite the name of the first declaration in `source`.
-
-    Used to elaborate two versions of the same statement side by side without a
-    name collision. Textual, but it edits exactly the span `_DECL_RE` matched as
-    the name, so binders and the conclusion are untouched.
-    """
-    m = _DECL_RE.search(source)
-    if not m:
-        return source
-    return source[: m.start(2)] + new_name + source[m.end(2) :]
-
-
-def banned_constructs(source: str) -> list[str]:
-    return [msg for rx, msg in BANNED if rx.search(source)]
+from ..config import Config, TRUSTED_AXIOMS
+from .repl import ReplError, ReplPool, ReplResponse, ReplTimeout
+from .source import banned_constructs, module_of, module_suffix
 
 
 @dataclass

@@ -4,22 +4,23 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
+import signal
+import subprocess
 import sys
 import time
 from pathlib import Path
 
-from .config import Config
-from .curriculum import DOMAIN_BY_NAME, DOMAIN_NAMES
-from .curriculum import install as install_curriculum
 from .agents.interpreter import Interpretation, Interpreter, interpretable
-from .kb import KnowledgeBase
+from .agents.roundtrip import RoundTrip
+from .config import Config
+from .kb import KnowledgeBase, Store
+from .kb.curriculum import DOMAIN_BY_NAME, DOMAIN_NAMES, all_topics
+from .kb.curriculum import install as install_curriculum
 from .lean import DEFINITION_KINDS, LeanEnv
-from .literature import Corpus, fetch_arxiv
 from .llm import make_llm
 from .orchestrator import Orchestrator
-from .retrieval import Retrieval
-from .roundtrip import RoundTrip
-from .store import Store
+from .search import Corpus, Retrieval, fetch_arxiv
 
 
 def _p(*a):
@@ -337,17 +338,13 @@ def cmd_export(args, cfg: Config) -> int:
 def cmd_verify(args, cfg: Config) -> int:
     """Independent re-verification: rebuild every proved node with `lake build`."""
     store = Store(cfg.db_path)
-    kb = KnowledgeBase(
-        cfg,
-        store,
-        LeanEnv(cfg, committed_log=lambda: [], domain_of=store.domain_of_node),
-    )
+    kb = KnowledgeBase.open(cfg, store)
     proved = store.proved_in_order()
     if not proved:
         _p("nothing to verify")
         return 0
     for n in proved:
-        kb._materialise(n)
+        kb.materialise(n)
     targets = [kb.env.node_module(n.name) for n in proved]
     _p(
         f"lake build over {len(targets)} module(s); this is slow but independent "
@@ -372,8 +369,6 @@ def cmd_papers(args, cfg: Config) -> int:
 
     if action == "refs":
         # What the curriculum says should be read, so you know what to go and get.
-        from .curriculum import all_topics
-
         want = args.topic
         for domain, topic in all_topics():
             if want and topic.name != want:
@@ -433,9 +428,6 @@ def cmd_papers(args, cfg: Config) -> int:
 
 def _read_as_text(path: Path) -> str | None:
     if path.suffix.lower() == ".pdf":
-        import shutil
-        import subprocess
-
         if not shutil.which("pdftotext"):
             return None
         r = subprocess.run(
@@ -462,13 +454,7 @@ def cmd_audit(args, cfg: Config) -> int:
     # instantly instead of paying 90s to warm a REPL.
     env = None
     if args.lean:
-        kb_holder: dict = {}
-        env = LeanEnv(
-            cfg,
-            committed_log=lambda: kb_holder["kb"].committed_log(),
-            domain_of=store.domain_of_node,
-        )
-        kb_holder["kb"] = KnowledgeBase(cfg, store, env)
+        env = KnowledgeBase.open(cfg, store).env
         _p("warming the Lean environment for the equivalence probe (~90s)...")
         env.ensure_ready()
     rt = RoundTrip(cfg, make_llm(cfg, log=_p), store, log=_p, env=env)
@@ -567,13 +553,7 @@ def cmd_interpret(args, cfg: Config) -> int:
 
     env = None
     if todo and not args.no_lean:
-        holder: dict = {}
-        env = LeanEnv(
-            cfg,
-            committed_log=lambda: holder["kb"].committed_log(),
-            domain_of=store.domain_of_node,
-        )
-        holder["kb"] = KnowledgeBase(cfg, store, env)
+        env = KnowledgeBase.open(cfg, store).env
         _p(
             "warming the Lean environment, so the explanation can be grounded in "
             "Lean's goal states (~90s; --no-lean skips this)..."
@@ -634,15 +614,8 @@ def cmd_interpret(args, cfg: Config) -> int:
 def cmd_rename(args, cfg: Config) -> int:
     """Correct a node's name, re-verifying it in Lean under the new one."""
     store = Store(cfg.db_path)
-    holder: dict = {}
-    env = LeanEnv(
-        cfg,
-        committed_log=lambda: holder["kb"].committed_log(),
-        log=_p,
-        domain_of=store.domain_of_node,
-    )
-    kb = KnowledgeBase(cfg, store, env, log=_p)
-    holder["kb"] = kb
+    kb = KnowledgeBase.open(cfg, store, log=_p)
+    env = kb.env
     node = store.by_name(args.old)
     if node is None:
         _p(f"no node named {args.old}")
@@ -682,7 +655,8 @@ def _read_arg(value: str | None) -> str:
 # ---------------------------------------------------------------------- main
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(
-        prog="aftd", description="Autonomous formalization of TCS in Lean 4"
+        prog="aftd",
+        description="Auto-formalize theoretical domains in Lean 4 + Mathlib",
     )
     ap.add_argument("--config", help="path to a JSON config file")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -834,9 +808,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     try:  # so `aftd status | head` exits quietly instead of raising BrokenPipe
-        import signal as _signal
-
-        _signal.signal(_signal.SIGPIPE, _signal.SIG_DFL)
+        signal.signal(signal.SIGPIPE, signal.SIG_DFL)
     except (AttributeError, ValueError):
         pass
     args = build_parser().parse_args(argv)

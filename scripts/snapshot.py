@@ -35,7 +35,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from aftd.agents.interpreter import Interpretation  # noqa: E402
 from aftd.config import Config, TRUSTED_AXIOMS  # noqa: E402
-from aftd.curriculum import DOMAINS  # noqa: E402
+from aftd.kb.curriculum import DOMAINS  # noqa: E402
 from aftd.lean import DEFINITION_KINDS, module_of  # noqa: E402
 from board import collect  # noqa: E402
 

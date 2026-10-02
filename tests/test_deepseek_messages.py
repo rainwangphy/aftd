@@ -18,7 +18,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from aftd.config import ModelSpec
-from aftd.llm_deepseek import (
+from aftd.llm.deepseek import (
     THINKING_FLOOR,
     Block,
     DeepSeekLLM,

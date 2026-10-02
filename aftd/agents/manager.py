@@ -9,13 +9,11 @@ from __future__ import annotations
 
 from typing import Any, Sequence
 
-from ..kb import KnowledgeBase
-from ..literature import Corpus
-from ..prompts import MANAGER_SYSTEM
-from ..retrieval import Retrieval
-from ..store import Node
+from ..kb import KnowledgeBase, Node
+from ..search import Corpus, Retrieval
 from .base import Agent, AgentRun, Tool, ToolOutcome
-from .common import (
+from .prompts import MANAGER_SYSTEM
+from .tools import (
     check_statement_tool,
     lean_check_tool,
     literature_tools,

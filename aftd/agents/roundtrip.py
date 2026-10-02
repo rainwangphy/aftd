@@ -51,15 +51,15 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
-from .config import Config, ModelSpec
-from .lean import DEFINITION_KINDS, LeanEnv, rename_declaration
+from ..config import Config, ModelSpec
+from ..kb import Store
+from ..lean import DEFINITION_KINDS, LeanEnv, rename_declaration
 from .prompts import (
     BACKTRANSLATOR_SYSTEM,
     FORMALIZER_SYSTEM,
     JUDGE_SYSTEM,
     LEAN_JUDGE_SYSTEM,
 )
-from .store import Store
 
 _IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_']*")
 _STR = {"type": "string"}

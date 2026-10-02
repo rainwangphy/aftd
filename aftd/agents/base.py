@@ -13,11 +13,11 @@ import json
 import time
 import traceback
 from dataclasses import dataclass, field
-from typing import Any, Callable, Sequence
+from typing import Any, Callable
 
 from ..config import Config, ModelSpec
+from ..kb import Store
 from ..llm import LLM, Reply
-from ..store import Store
 
 
 @dataclass

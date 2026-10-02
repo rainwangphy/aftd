@@ -2,14 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Any
-
-from ..kb import KnowledgeBase
-from ..prompts import PROVER_SYSTEM
-from ..retrieval import Retrieval
-from ..store import Node
+from ..kb import KnowledgeBase, Node
+from ..search import Retrieval
 from .base import Agent, AgentRun, Tool, ToolOutcome
-from .common import check_statement_tool, lean_check_tool, retrieval_tools
+from .prompts import PROVER_SYSTEM
+from .tools import check_statement_tool, lean_check_tool, retrieval_tools
 
 _STR = {"type": "string"}
 

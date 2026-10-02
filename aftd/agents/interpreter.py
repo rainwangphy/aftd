@@ -51,12 +51,12 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from ..config import Config, ModelSpec
+from ..kb import Node, Store
 from ..lean import DEFINITION_KINDS, LeanEnv
-from ..prompts import INTERPRETER_SYSTEM
-from ..roundtrip import symbol_context
-from ..store import Node, Store
 from .base import Agent, Tool, ToolOutcome
-from .common import lean_check_tool
+from .prompts import INTERPRETER_SYSTEM
+from .roundtrip import symbol_context
+from .tools import lean_check_tool
 
 # A Lean identifier, dotted and with the unicode Mathlib uses (`fixed_point₂`,
 # `Partrec₂`, `h'`). Deliberately loose: it is used to test whether a name

@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from aftd.config import Config
 from aftd.kb import KnowledgeBase
-from aftd.store import Store
+from aftd.kb import Store
 
 FAILS = 0
 

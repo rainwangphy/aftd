@@ -9,10 +9,10 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, replace
-from typing import Iterable, Sequence
+from typing import Sequence
 
-from .config import Config
-from .lean import (
+from ..config import Config
+from ..lean import (
     DEFINITION_KINDS,
     CheckResult,
     LeanEnv,
@@ -83,6 +83,24 @@ class KnowledgeBase:
         self.env = env
         self.log = log or (lambda m: None)
         self.last_rejection = ""
+
+    @classmethod
+    def open(cls, cfg: Config, store: Store, *, log=None) -> KnowledgeBase:
+        """A knowledge base together with the Lean environment it feeds.
+
+        Every fresh REPL session replays the proved nodes, and the list of those
+        is the knowledge base's to give, so each needs the other: build both here
+        rather than wiring the cycle by hand at every call site.
+        """
+        kb: KnowledgeBase
+        env = LeanEnv(
+            cfg,
+            committed_log=lambda: kb.committed_log(),
+            log=log,
+            domain_of=store.domain_of_node,
+        )
+        kb = cls(cfg, store, env, log=log)
+        return kb
 
     # ------------------------------------------------------------- REPL feed
     def committed_log(self) -> list[tuple[str, str]]:
@@ -190,7 +208,7 @@ class KnowledgeBase:
         if status == "proved":
             self._record_used_nodes(node, node.source())
             fresh = self.store.get(node.id) or node
-            self._materialise(fresh)
+            self.materialise(fresh)
             offline = self.offline_check(fresh)
             if offline is not None:
                 self.store.update(node.id, status="rejected", last_error=offline)
@@ -321,7 +339,7 @@ class KnowledgeBase:
             self.log(
                 f"kb: {node.name} also uses {', '.join(added)}; recorded the edge(s)"
             )
-        self._materialise(fresh)
+        self.materialise(fresh)
         offline = self.offline_check(fresh)
         if offline is not None:
             # Retract before anything replays it: the REPL syncs lazily, so the
@@ -369,7 +387,7 @@ class KnowledgeBase:
             "named.\n" + (errors or output)[-3000:]
         )
 
-    def _materialise(self, node: Node) -> None:
+    def materialise(self, node: Node) -> None:
         """Write the node's Lean module and refresh the project root import list."""
         deps = [d.name for d in self.store.direct_deps(node.id)]
         # `Node.source()` is the one composition -- helpers included -- so the
@@ -491,7 +509,7 @@ class KnowledgeBase:
         fresh = self.store.get(node.id)
         assert fresh is not None
         if fresh.status == "proved":
-            self._materialise(fresh)
+            self.materialise(fresh)
         else:
             self.env.regenerate_root(
                 [n.name for n in self.store.nodes(status="proved")]

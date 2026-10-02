@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import sys
 import tempfile
-import types
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -16,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from aftd.config import Config
 from aftd.kb import KnowledgeBase
 from aftd.lean import CheckResult
-from aftd.store import Store
+from aftd.kb import Store
 
 FAILS = 0
 

@@ -17,7 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from aftd.store import Store
+from aftd.kb import Store
 
 
 def _mk(store: Store, name: str) -> str:

@@ -12,7 +12,6 @@ accepted under. Regenerate any time -- it reads the live SQLite database.
 from __future__ import annotations
 
 import argparse
-import html
 import json
 import sqlite3
 import sys

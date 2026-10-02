@@ -14,7 +14,7 @@ between building on Mathlib and re-founding it badly.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 
 @dataclass(frozen=True)

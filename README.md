@@ -5,7 +5,7 @@
 
 课程表分两层：**domain → topic**。TCS 是其中一个 domain（24 个 topic），
 另外还有 optimization、probability & statistics、logic & foundations、
-game theory & economics、physics。加一个新 domain 就是在 `aftd/curriculum.py` 里追加一段数据。
+game theory & economics、physics。加一个新 domain 就是在 `aftd/kb/curriculum.py` 里追加一段数据。
 
 * **Manager** 拥有这张 DAG：审查新命题、把卡住的难定理拆成引理阶梯、维护无环性、
   按覆盖度决定下一轮方向。
@@ -309,7 +309,7 @@ Lean 证明是这里最难的部分，弱模型会大量浪费 Lean 循环。
 ### 换 provider
 
 `provider` 支持 `"anthropic"`（默认）和 `"gemini"`。agent 循环本身与 provider 无关，
-只有 `llm.make_llm` 这一处分叉；`llm_gemini.py` 把 Google Generative Language REST API
+只有 `llm.make_llm` 这一处分叉；`llm/gemini.py` 把 Google Generative Language REST API
 包装成同一个 `Reply`，并且把 Gemini 的原始 part 原样存回历史——Gemini 3 的
 `thoughtSignature` 必须逐字带回去，多轮工具调用才不会失忆。只用标准库 HTTP，
 所以 `anthropic` 仍是唯一的第三方依赖。
@@ -332,7 +332,7 @@ high）；`gemini-2.x` 走 `thinkingBudget`。成本读数用的是公开列表�
 
 ## 加一个新 domain
 
-在 `aftd/curriculum.py` 里追加一个 `Domain`，然后把名字加进 `DOMAINS`：
+在 `aftd/kb/curriculum.py` 里追加一个 `Domain`，然后把名字加进 `DOMAINS`：
 
 ```python
 NEW = Domain(
@@ -404,7 +404,7 @@ prompt 里明确要求一个 batch 要**有意识地混合**这三种：全是�
 
 #### 文献从哪来
 
-`curriculum.py` 里每个 topic 都带一份 canonical references——这个领域的研究者
+`aftd/kb/curriculum.py` 里每个 topic 都带一份 canonical references——这个领域的研究者
 真正在读的教材和论文：
 
 ```bash
@@ -558,21 +558,33 @@ python3 -m aftd audit --all --lean              # 连已通过的也重跑，并
 
 ```
 aftd/
-  config.py        配置（含 active_domains、lean_options）
-  store.py         SQLite：节点、边、domain/topic、事件、用量；拓扑序、环检测、就绪队列
-  repl.py          常驻 Lean REPL 进程池 + environment 链
-  lean.py          验证层：elaborate、公理检查、模块物化
-  kb.py            唯一写入口，维护所有不变式
-  retrieval.py     Mathlib / 知识库检索（纯 Python 正则，全库扫描 0.3s）
-  literature.py    论文语料库：索引 / 正则搜索 / 阅读 + arXiv 抓取
-  roundtrip.py     双向往返验证：Lean ⇄ 自然语言（各自盲），加 Lean 互推探针
-  curriculum.py    domain → topic 课程表、覆盖目标与 canonical references
-  llm.py           Anthropic API 封装（streaming、adaptive thinking、prompt caching）+ provider 工厂
-  llm_gemini.py    Gemini 后端（同一个 Reply 契约，保留 thoughtSignature 往返）
-  prompts.py       三个 agent 的 system prompt
-  agents/          base（工具循环）/ proposer / prover / manager / interpreter（把证明讲成人话）
-  orchestrator.py  确定性调度器
   cli.py           命令行
+  config.py        配置（含 active_domains、lean_options）
+  orchestrator.py  确定性调度器
+  kb/              知识库
+    store.py           SQLite：节点、边、domain/topic、事件、用量；拓扑序、环检测、就绪队列
+    knowledge_base.py  唯一写入口，维护所有不变式
+    curriculum.py      domain → topic 课程表、覆盖目标与 canonical references
+  agents/          LLM 驱动的部分
+    base.py            工具循环
+    tools.py           多个 agent 共用的工具
+    proposer.py / prover.py / manager.py
+    interpreter.py     把证明讲成人话
+    roundtrip.py       双向往返验证：Lean ⇄ 自然语言（各自盲），加 Lean 互推探针
+    prompts.py         各 agent 的 system prompt
+  search/          agent 读的东西
+    retrieval.py       Mathlib / 知识库检索（纯 Python 正则，全库扫描 0.3s）
+    literature.py      论文语料库：索引 / 正则搜索 / 阅读 + arXiv 抓取
+  lean/            与 Lean 打交道
+    source.py          Lean 源码的纯文本处理：声明名、模块路径、禁用构造
+    repl.py            常驻 Lean REPL 进程池 + environment 链
+    env.py             验证层：elaborate、公理检查、模块物化
+  llm/             模型客户端（__init__ 里是 provider 工厂）
+    base.py            Reply 契约
+    claude.py          Anthropic：streaming、adaptive thinking、prompt caching
+    gemini.py          保留 thoughtSignature 往返
+    deepseek.py
+    rest.py            两个标准库 HTTP 后端共用的部分
 lean/              Lean 4 项目（Mathlib + 生成的 AFTD/Kb/*.lean）
 platform/          公开仓库 aftd-platform 的内容：web/（站点生成器）、.github/（表单、workflow）、README、programme
 scripts/           board.py（展示板）、dag_page.py（依赖图）、snapshot.py（站点快照）、publish.py（发布到公开仓库）
@@ -583,6 +595,13 @@ tests/
   test_board.py       展示板的资助归属账（秒级，不需要 Lean / API key）
   test_interpreter.py 解释器的接地检查、反馈回合与失效判定（秒级，不需要 Lean / API key）
   test_publish.py     发布到公开仓库：同步、删除旧模块、拒绝发布的情况、commit 信息（秒级）
+  test_deepseek_messages.py  DeepSeek 适配器按序应答每个工具调用（秒级，不需要网络）
+  test_lean_options.py       REPL 与 `lake build` 用同一套 Lean 选项
+  test_offline_gate.py       REPL 通过但 `lake build` 失败的不算 proved
+  test_open_problem.py       开放问题挂起而非拒绝，并退出证明队列
+  test_replay_order.py       REPL 重放日志只在尾部增长
+  test_used_nodes.py         依赖边从证明文本读出（含点号名）
+  每个测试都是独立脚本：`python3 tests/test_xxx.py`
 papers/            论文语料库（内容不入 git，见 papers/README.md）
 ```
 

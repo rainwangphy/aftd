@@ -1,4 +1,4 @@
-"""Gemini backend, drop-in for `llm.LLM`.
+"""Gemini backend.
 
 Speaks the Google Generative Language REST API but presents the same surface as
 the Anthropic wrapper: `call(...) -> Reply`, where `Reply.message.content` is a
@@ -9,26 +9,25 @@ The blocks keep the *raw* Gemini part alongside the decoded view. That matters:
 Gemini 3 attaches a `thoughtSignature` to function calls, and multi-turn tool use
 only stays coherent if those parts are handed back verbatim -- which is exactly
 what the agent loop does when it appends `reply.message.content` to the history.
-
-Only stdlib HTTP is used, so `pip install anthropic` stays the sole dependency
-and an Anthropic-less machine can still run the system end to end.
 """
 
 from __future__ import annotations
 
 import json
-import os
-import random
-import time
 import types
-import urllib.error
-import urllib.request
-from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any, Callable, Sequence
 
-from .config import Config, ModelSpec
-from .llm import Reply
+from ..config import Config, ModelSpec
+from .base import Reply
+from .rest import (
+    Block,
+    load_api_key as _load_key,
+    lookup_price,
+    make_reply,
+    post_json,
+    system_text,
+    with_retries,
+)
 
 API_ROOT = "https://generativelanguage.googleapis.com/v1beta"
 
@@ -51,12 +50,7 @@ PRICES = {
 
 
 def price(model: str) -> tuple[float, float]:
-    """Longest-prefix match, so `-preview`/date suffixes resolve to their family."""
-    best = ""
-    for k in PRICES:
-        if model.startswith(k) and len(k) > len(best):
-            best = k
-    return PRICES[best] if best else (2.00, 12.00)
+    return lookup_price(PRICES, model, (2.00, 12.00))
 
 
 def estimate_cost(
@@ -86,8 +80,6 @@ THINK_LEVEL = {
 }
 # Older families take an explicit token budget instead.
 THINK_BUDGET = {"low": 4096, "medium": 8192, "high": 24576, "xhigh": 32768, "max": -1}
-
-RETRY_STATUS = {408, 429, 500, 502, 503, 504}
 
 # Keys the Gemini function-declaration schema accepts. Anything else (notably
 # `additionalProperties` and `$schema`) makes the request a 400.
@@ -121,18 +113,6 @@ BLOCKED_FINISH = {
 }
 
 
-@dataclass
-class Block:
-    """One Gemini part, viewed through the Anthropic block interface."""
-
-    type: str  # text | thinking | tool_use | other
-    raw: dict  # the part exactly as Gemini sent it
-    text: str = ""
-    id: str = ""
-    name: str = ""
-    input: dict = field(default_factory=dict)
-
-
 # --------------------------------------------------------------- conversion
 def _sanitize(schema: Any) -> Any:
     if not isinstance(schema, dict):
@@ -150,12 +130,6 @@ def _sanitize(schema: Any) -> Any:
         else:
             out[k] = v
     return out
-
-
-def _system_text(system: str | list[dict]) -> str:
-    if isinstance(system, str):
-        return system
-    return "\n\n".join(b.get("text", "") for b in system if isinstance(b, dict))
 
 
 def _block_view(part: dict, idx: int) -> Block:
@@ -267,22 +241,12 @@ def _usage(meta: dict) -> Any:
 
 # --------------------------------------------------------------------- key
 def load_api_key(cfg: Config | None = None) -> str:
-    for var in ("GEMINI_API_KEY", "GOOGLE_API_KEY"):
-        if os.environ.get(var, "").strip():
-            return os.environ[var].strip()
-    rel = (
-        getattr(cfg, "gemini_key_file", "api_keys/gemini_api.txt")
-        if cfg
-        else "api_keys/gemini_api.txt"
+    return _load_key(
+        cfg,
+        label="Gemini",
+        env_vars=("GEMINI_API_KEY", "GOOGLE_API_KEY"),
+        key_file_attr="gemini_key_file",
     )
-    p = Path(rel).expanduser()
-    if not p.is_absolute():
-        p = (getattr(cfg, "root", Path.cwd()) if cfg else Path.cwd()) / p
-    if p.exists():
-        key = p.read_text().strip()
-        if key:
-            return key
-    raise RuntimeError(f"No Gemini API key. Set GEMINI_API_KEY or put the key in {p}.")
 
 
 # --------------------------------------------------------------------- LLM
@@ -303,16 +267,12 @@ class GeminiLLM:
 
     # ------------------------------------------------------------- transport
     def _post(self, model: str, body: dict) -> dict:
-        req = urllib.request.Request(
+        return post_json(
             f"{API_ROOT}/models/{model}:generateContent",
-            data=json.dumps(body).encode("utf-8"),
-            headers={
-                "x-goog-api-key": self.api_key,
-                "Content-Type": "application/json",
-            },
+            body,
+            {"x-goog-api-key": self.api_key},
+            self.timeout,
         )
-        with urllib.request.urlopen(req, timeout=self.timeout) as r:
-            return json.loads(r.read().decode("utf-8"))
 
     # ------------------------------------------------------------------ call
     def call(
@@ -346,40 +306,19 @@ class GeminiLLM:
             "contents": _to_contents(messages),
             "generationConfig": gen,
         }
-        sys_text = _system_text(system)
+        sys_text = system_text(system)
         if sys_text.strip():
             body["systemInstruction"] = {"parts": [{"text": sys_text}]}
         if tools:
             body["tools"] = _to_tools(tools)
             body["toolConfig"] = {"functionCallingConfig": {"mode": "AUTO"}}
 
-        data: dict | None = None
-        last: Exception | None = None
-        for attempt in range(max_retries):
-            try:
-                data = self._post(spec.model, body)
-                break
-            except urllib.error.HTTPError as e:
-                detail = e.read().decode("utf-8", "replace")[:1500]
-                if e.code not in RETRY_STATUS:
-                    raise RuntimeError(f"Gemini {e.code}: {detail}") from e
-                last = e
-                self.log(f"llm: gemini {e.code}; retrying")
-            except (
-                urllib.error.URLError,
-                TimeoutError,
-                OSError,
-                json.JSONDecodeError,
-            ) as e:
-                last = e
-                self.log(f"llm: {type(e).__name__}; retrying")
-            delay = min(120, 2**attempt * 5) * (0.5 + random.random())
-            time.sleep(delay)
-        if data is None:
-            raise RuntimeError(
-                f"Gemini call failed after {max_retries} attempts"
-            ) from last
-
+        data = with_retries(
+            lambda: self._post(spec.model, body),
+            label="Gemini",
+            max_retries=max_retries,
+            log=self.log,
+        )
         usage = _usage(data.get("usageMetadata") or {})
         self.on_usage(agent, spec.model, usage)
 
@@ -412,8 +351,4 @@ class GeminiLLM:
         else:
             stop = "end_turn"
 
-        msg = types.SimpleNamespace(content=blocks, stop_reason=stop, usage=usage)
-        text = "".join(b.text for b in blocks if b.type == "text")
-        return Reply(
-            message=msg, text=text, tool_uses=tool_uses, stop_reason=stop, usage=usage
-        )
+        return make_reply(blocks, stop, usage)

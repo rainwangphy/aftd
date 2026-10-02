@@ -2,11 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Sequence
-
 from ..lean import LeanEnv, banned_constructs, declared_names
-from ..literature import Corpus, fetch_arxiv
-from ..retrieval import Retrieval
+from ..search import Corpus, Retrieval, fetch_arxiv
 from .base import Tool, ToolOutcome
 
 _STR = {"type": "string"}

@@ -25,10 +25,9 @@ import uuid
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterable, Iterator, Sequence
+from typing import Any, Iterator, Sequence
 
 OPEN_STATUSES = ("proposed", "stated", "proving", "stuck")
-LIVE_STATUSES = ("proposed", "stated", "proving", "stuck", "proved")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS nodes (
@@ -406,10 +405,6 @@ class Store:
                 (src_id, dst_id, kind),
             )
 
-    def remove_edge(self, src_id: str, dst_id: str) -> None:
-        with self.tx() as c:
-            c.execute("DELETE FROM edges WHERE src=? AND dst=?", (src_id, dst_id))
-
     def direct_deps(self, node_id: str) -> list[Node]:
         rows = self.conn.execute(
             "SELECT n.* FROM edges e JOIN nodes n ON n.id=e.src WHERE e.dst=?",
@@ -435,40 +430,6 @@ class Store:
                     seen.add(r["src"])
                     stack.append(r["src"])
         return seen
-
-    def transitive_deps(self, node_id: str) -> list[Node]:
-        """Transitive deps in topological (compile) order."""
-        ids = self.ancestors(node_id)
-        if not ids:
-            return []
-        sub = {i: self.get(i) for i in ids}
-        indeg = {
-            i: len(
-                {
-                    e["src"]
-                    for e in self.conn.execute(
-                        "SELECT src FROM edges WHERE dst=?", (i,)
-                    )
-                }
-                & ids
-            )
-            for i in ids
-        }
-        ready = sorted([i for i, d in indeg.items() if d == 0])
-        out: list[Node] = []
-        while ready:
-            cur = ready.pop(0)
-            node = sub[cur]
-            if node:
-                out.append(node)
-            for r in self.conn.execute("SELECT dst FROM edges WHERE src=?", (cur,)):
-                d = r["dst"]
-                if d in indeg:
-                    indeg[d] -= 1
-                    if indeg[d] == 0:
-                        ready.append(d)
-                        ready.sort()
-        return out
 
     def proved_in_order(self) -> list[Node]:
         """All proved nodes in a deterministic topological order.

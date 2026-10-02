@@ -22,8 +22,8 @@ from aftd.agents.interpreter import (
     numbered,
 )
 from aftd.lean import CheckResult, Diagnostic, LeanEnv
-from aftd.repl import ReplResponse
-from aftd.store import Store
+from aftd.lean import ReplResponse
+from aftd.kb import Store
 
 FAILS = 0
 

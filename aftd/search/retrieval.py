@@ -15,10 +15,9 @@ import re
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from typing import Iterator
 
-from .lean import LeanEnv
-from .store import Store
+from ..kb import Store
+from ..lean import LeanEnv
 
 _DECL_KINDS = "theorem|lemma|def|abbrev|instance|structure|class|inductive|opaque"
 # A cheap literal to prefilter files with, pulled out of the regex.

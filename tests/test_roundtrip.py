@@ -13,10 +13,10 @@ from aftd.config import Config
 from aftd.kb import KnowledgeBase
 from aftd.lean import CheckResult
 from aftd.lean import binder_names, name_overreach
-from aftd.literature import Corpus, _detag, _parse_header, _slugify
+from aftd.search.literature import Corpus, _detag, _parse_header, _slugify
 from aftd.agents.proposer import Proposer
-from aftd.roundtrip import RoundTrip
-from aftd.store import Store
+from aftd.agents.roundtrip import RoundTrip
+from aftd.kb import Store
 
 FAILS = 0
 
@@ -1053,7 +1053,7 @@ def main() -> int:
     print("\n[15] dependency edges come from the proof text")
     env5 = FakeLean()
     kb5, st5 = kb_with(env5, "ed")
-    dep = st5.add_node(
+    st5.add_node(
         name="helper_lemma",
         kind="theorem",
         topic="t",
@@ -1061,7 +1061,7 @@ def main() -> int:
         statement="theorem helper_lemma : True",
         proof=":= trivial",
     )
-    unproved = st5.add_node(
+    st5.add_node(
         name="future_lemma",
         kind="theorem",
         topic="t",
@@ -1117,7 +1117,7 @@ def main() -> int:
 
     print("\n  the module's imports follow the recorded edges")
     fresh = st5.get(user.id)
-    kb5._materialise(fresh)
+    kb5.materialise(fresh)
     check("materialising writes the node", "main_thm" in env5.written)
 
     print("\n[16] a docstring that arrives already wrapped in `/-- -/`")

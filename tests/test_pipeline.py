@@ -20,8 +20,8 @@ from aftd.config import Config, ModelSpec
 from aftd.kb import KnowledgeBase
 from aftd.lean import LeanEnv
 from aftd.llm import LLM, Reply
-from aftd.retrieval import Retrieval
-from aftd.store import Store
+from aftd.search import Retrieval
+from aftd.kb import Store
 from aftd.agents.proposer import Proposer
 from aftd.agents.prover import Prover
 

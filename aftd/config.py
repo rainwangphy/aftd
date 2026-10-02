@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import os
-from dataclasses import dataclass, field, asdict
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -178,9 +178,3 @@ class Config:
         cfg.db_path.parent.mkdir(parents=True, exist_ok=True)
         cfg.log_dir.mkdir(parents=True, exist_ok=True)
         return cfg
-
-    def to_json(self) -> str:
-        d = asdict(self)
-        for k in ("root", "lean_dir", "db_path", "log_dir", "papers_dir"):
-            d[k] = str(d[k])
-        return json.dumps(d, indent=2)

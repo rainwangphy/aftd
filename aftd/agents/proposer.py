@@ -5,13 +5,12 @@ from __future__ import annotations
 from typing import Any
 
 from ..kb import KnowledgeBase
-from ..literature import Corpus
-from ..prompts import PROPOSER_SYSTEM
-from ..retrieval import Retrieval
-from ..roundtrip import RoundTrip, RoundTripResult
 from ..lean import DEFINITION_KINDS, name_overreach
+from ..search import Corpus, Retrieval
 from .base import Agent, AgentRun, Tool, ToolOutcome
-from .common import (
+from .prompts import PROPOSER_SYSTEM
+from .roundtrip import RoundTrip, RoundTripResult
+from .tools import (
     check_statement_tool,
     compose_decl,
     lean_check_tool,

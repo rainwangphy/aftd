@@ -41,10 +41,10 @@ sys.path.insert(0, str(ROOT))
 
 from aftd.config import Config, TRUSTED_AXIOMS  # noqa: E402
 from aftd.agents.interpreter import Interpretation  # noqa: E402
-from aftd.curriculum import DOMAIN_BY_NAME, DOMAIN_NAMES  # noqa: E402
+from aftd.kb.curriculum import DOMAIN_BY_NAME, DOMAIN_NAMES  # noqa: E402
 from aftd.lean import DEFINITION_KINDS  # noqa: E402
 from aftd.llm import estimate_cost  # noqa: E402
-from aftd.store import Store  # noqa: E402
+from aftd.kb import Store  # noqa: E402
 
 e = html.escape
 
