@@ -116,8 +116,17 @@ import AFTD.Kb.GameTheoryEconomics.WalrasianExpenditureGeOfUtilityGe
 import AFTD.Kb.GameTheoryEconomics.WalrasianExpenditureGtOfUtilityGt
 
 -- number_theory
+import AFTD.Kb.NumberTheory.DvdOfDivCeilLe
+import AFTD.Kb.NumberTheory.FinCardFilterDvd
 import AFTD.Kb.NumberTheory.IsCrystalWithComponents
 import AFTD.Kb.NumberTheory.IsWeaklyConsecutive
+import AFTD.Kb.NumberTheory.PermCardFilterDvdSucc
+import AFTD.Kb.NumberTheory.RangeCardFilterDvd
+import AFTD.Kb.NumberTheory.WeaklyConsecutiveEndsCoprime
+import AFTD.Kb.NumberTheory.WeaklyConsecutiveFirstDvd
+import AFTD.Kb.NumberTheory.WeaklyConsecutiveLastDvd
+import AFTD.Kb.NumberTheory.WeaklyConsecutiveOneAtEndOfIsPrimePow
+import AFTD.Kb.NumberTheory.WeaklyConsecutiveRev
 
 -- physics
 import AFTD.Kb.Physics.BoltzmannDistribution
