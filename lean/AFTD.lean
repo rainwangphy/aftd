@@ -94,7 +94,9 @@ import AFTD.Kb.GameTheoryEconomics.InducedDirectMechanism
 import AFTD.Kb.GameTheoryEconomics.IsBlockingPair
 import AFTD.Kb.GameTheoryEconomics.IsDominantStrategyEquilibrium
 import AFTD.Kb.GameTheoryEconomics.IsDominantStrategyIncentiveCompatible
+import AFTD.Kb.GameTheoryEconomics.IsEfxFair
 import AFTD.Kb.GameTheoryEconomics.IsFeasibleAllocation
+import AFTD.Kb.GameTheoryEconomics.IsMxsFair
 import AFTD.Kb.GameTheoryEconomics.IsParetoOptimal
 import AFTD.Kb.GameTheoryEconomics.IsPmmsFair
 import AFTD.Kb.GameTheoryEconomics.IsProp1Fair
@@ -108,6 +110,7 @@ import AFTD.Kb.GameTheoryEconomics.IsWeaklyParetoOptimal
 import AFTD.Kb.GameTheoryEconomics.IsWeightedGame
 import AFTD.Kb.GameTheoryEconomics.MarriageMarket
 import AFTD.Kb.GameTheoryEconomics.MaximinShare
+import AFTD.Kb.GameTheoryEconomics.MxsFairImpProp1FairOfSubmodular
 import AFTD.Kb.GameTheoryEconomics.NotIsStableMatchingOfUniversalPreference
 import AFTD.Kb.GameTheoryEconomics.NotPureNashOfExistsBetterResponse
 import AFTD.Kb.GameTheoryEconomics.PairwiseMaximinShare
@@ -130,6 +133,10 @@ import AFTD.Kb.GameTheoryEconomics.StableMatchingOfAllMenTopChoice
 import AFTD.Kb.GameTheoryEconomics.StableMatchingOfAllWomenTopChoice
 import AFTD.Kb.GameTheoryEconomics.StableMatchingOfSubsingleton
 import AFTD.Kb.GameTheoryEconomics.StrategicGame
+import AFTD.Kb.GameTheoryEconomics.SubmodAddItemsLe
+import AFTD.Kb.GameTheoryEconomics.SubmodBiUnionLeSum
+import AFTD.Kb.GameTheoryEconomics.SubmodUnionMarginalLe
+import AFTD.Kb.GameTheoryEconomics.SubmodZeroMarginals
 import AFTD.Kb.GameTheoryEconomics.SumNotMemCardEqInsert
 import AFTD.Kb.GameTheoryEconomics.SumNotMemEqInsert
 import AFTD.Kb.GameTheoryEconomics.SumRangeSwingTableEq
