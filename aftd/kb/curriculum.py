@@ -730,6 +730,29 @@ GAME_ECON = Domain(
             ),
         ),
         Topic(
+            "fair_division",
+            "Fair Division",
+            "Allocating indivisible goods and chores: envy-freeness and its "
+            "relaxations (EF1, EFX), proportionality (PROP, PROP1, PROPx), the "
+            "maximin share and the AnyPrice share, pairwise and groupwise "
+            "notions, unequal entitlements, and which notion implies which. "
+            "Open targets: the implications Garg and Sharma (arXiv:2502.02815, "
+            "Sec. 6) list as unresolved, e.g. whether MXS implies EEF1 for "
+            "additive goods.",
+            20,
+            sources=(
+                "Garg & Sharma 2025, Exploring Relations among Fairness Notions in "
+                "Discrete Fair Division, arXiv:2502.02815",
+                "Budish 2011, The combinatorial assignment problem",
+                "Caragiannis, Kurokawa, Moulin, Procaccia, Shah & Wang 2019, The "
+                "unreasonable fairness of maximum Nash welfare",
+                "Babaioff, Ezra & Feige 2023, Fair-share allocations for agents with "
+                "arbitrary entitlements",
+                "Amanatidis, Aziz, Birmpas et al. 2023, Fair division of indivisible "
+                "goods: recent progress and open questions",
+            ),
+        ),
+        Topic(
             "matching_markets",
             "Matching & Market Design",
             "Stable matchings, Gale-Shapley correctness and optimality, the lattice "
