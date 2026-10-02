@@ -225,7 +225,7 @@ python3 platform/web/build.py --out _site && python3 -m http.server 8765 --direc
 ```
 
 **News。** 首页的 News 版块（`#news`，不单独占导航栏；最新 4 条展开，更早的折叠在
-"Earlier news" 里；另有 Atom 订阅 `news/feed.xml`）由 `platform/web/news.json` 手写生成，用来公布上线的新功能（`"kind": "launch"`）和新证明的
+"Earlier news" 里）由 `platform/web/news.json` 手写生成，用来公布上线的新功能（`"kind": "launch"`）和新证明的
 命题（`"kind": "proof"`）。加一条就是在 `entries` 里加一个对象，然后照常 publish：
 
 ```json
