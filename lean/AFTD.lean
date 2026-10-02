@@ -92,6 +92,7 @@ import AFTD.Kb.GameTheoryEconomics.ExistsSimpleGamesNeOfSwingTableEq
 import AFTD.Kb.GameTheoryEconomics.FirstWelfareTheorem
 import AFTD.Kb.GameTheoryEconomics.FirstWelfareTheoremWeak
 import AFTD.Kb.GameTheoryEconomics.HasBinaryMarginals
+import AFTD.Kb.GameTheoryEconomics.HasMaxMarginalOne
 import AFTD.Kb.GameTheoryEconomics.HollowShellBlockingPairsNcardLe
 import AFTD.Kb.GameTheoryEconomics.HollowShellMarket
 import AFTD.Kb.GameTheoryEconomics.InducedDirectMechanism
@@ -99,8 +100,12 @@ import AFTD.Kb.GameTheoryEconomics.IsBlockingPair
 import AFTD.Kb.GameTheoryEconomics.IsDominantStrategyEquilibrium
 import AFTD.Kb.GameTheoryEconomics.IsDominantStrategyIncentiveCompatible
 import AFTD.Kb.GameTheoryEconomics.IsEfxFair
+import AFTD.Kb.GameTheoryEconomics.IsEnvyFreeWithSubsidy
 import AFTD.Kb.GameTheoryEconomics.IsFeasibleAllocation
+import AFTD.Kb.GameTheoryEconomics.IsGraphValuation
+import AFTD.Kb.GameTheoryEconomics.IsMonotoneValuation
 import AFTD.Kb.GameTheoryEconomics.IsMxsFair
+import AFTD.Kb.GameTheoryEconomics.IsOrientation
 import AFTD.Kb.GameTheoryEconomics.IsParetoOptimal
 import AFTD.Kb.GameTheoryEconomics.IsPmmsFair
 import AFTD.Kb.GameTheoryEconomics.IsProp1Fair
@@ -114,6 +119,8 @@ import AFTD.Kb.GameTheoryEconomics.IsWeaklyParetoOptimal
 import AFTD.Kb.GameTheoryEconomics.IsWeightedGame
 import AFTD.Kb.GameTheoryEconomics.MarriageMarket
 import AFTD.Kb.GameTheoryEconomics.MaximinShare
+import AFTD.Kb.GameTheoryEconomics.MultigraphOrientationSubsidyNotLeOne
+import AFTD.Kb.GameTheoryEconomics.MultigraphOrientationSubsidyThreeHalves
 import AFTD.Kb.GameTheoryEconomics.MxsFairImpProp1FairOfSubmodular
 import AFTD.Kb.GameTheoryEconomics.NotIsStableMatchingOfUniversalPreference
 import AFTD.Kb.GameTheoryEconomics.NotPureNashOfExistsBetterResponse
