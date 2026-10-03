@@ -11,7 +11,7 @@ import AFTD.Kb.GameTheoryEconomics.BundleOf
 
 Topic: fair_division   Node: 8e0e7468224e
 
-There is a four-agent multigraph with monotone graph valuations, normalised so the largest marginal is 1, in which every envy-free orientation needs a total subsidy of at least 13/5, and 13/5 suffices. Edges e0, e1 are parallel between agents 0 and 1, edge e2 joins agents 2 and 3. Agent 0 values e0, e1 at 1 each additively; agent 1 values one of them at 1/5 and both at 6/5; agents 2 and 3 value e2 at 1. This beats the lower bound n - 2 = 2 of Li-Sun-Suzuki-Xing (Example 20) at n = 4.
+There is a four-agent multigraph with monotone graph valuations, normalised so the largest marginal is 1, in which every envy-free orientation needs a total subsidy of at least 13/5, and 13/5 suffices. Edges e0, e1 are parallel between agents 0 and 1, edge e2 joins agents 2 and 3. Agent 0 values e0, e1 at 1 each additively; agent 1 values one of them at 1/5 and both at 6/5; agents 2 and 3 value e2 at 1. This beats the lower bound n - 2 = 2 of arXiv:2502.13671 (Example 20) at n = 4.
 -/
 
 /-- The four-agent instance: edges 0 and 1 are parallel, joining agents 0 and 1; edge 2 joins
