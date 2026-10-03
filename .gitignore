@@ -4,7 +4,7 @@ state/
 logs/
 # export/ holds generated Markdown (`aftd export`, `aftd interpret --out`);
 # only the write-ups are tracked: PDFs, their LaTeX sources and the template.
-export/*
+# export/*
 !export/papers/
 !export/source/
 !export/smu-diga.zip
