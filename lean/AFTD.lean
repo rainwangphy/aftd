@@ -15,6 +15,7 @@ import AFTD.Kb.GameTheoryEconomics.ApxQuota
 import AFTD.Kb.GameTheoryEconomics.ApxQuotaIff
 import AFTD.Kb.GameTheoryEconomics.ApxSearch
 import AFTD.Kb.GameTheoryEconomics.ApxSearchSound
+import AFTD.Kb.GameTheoryEconomics.AssignmentExchange
 import AFTD.Kb.GameTheoryEconomics.BanzhafDiscrepancy
 import AFTD.Kb.GameTheoryEconomics.BanzhafStrictMajorityVetoDistortionGeFiveThirds
 import AFTD.Kb.GameTheoryEconomics.BundleOf
@@ -114,6 +115,10 @@ import AFTD.Kb.GameTheoryEconomics.DaThreeByThreeThreeKnownSafelyManipulable
 import AFTD.Kb.GameTheoryEconomics.DaWomanKKnownSafelyManipulable
 import AFTD.Kb.GameTheoryEconomics.DeferredAcceptance
 import AFTD.Kb.GameTheoryEconomics.DirectMechanism
+import AFTD.Kb.GameTheoryEconomics.DroopMonroeExchange
+import AFTD.Kb.GameTheoryEconomics.DroopMonroeSatisfiesDroopPjrPlus
+import AFTD.Kb.GameTheoryEconomics.DroopMonroeScore
+import AFTD.Kb.GameTheoryEconomics.DroopMonroeUnsatisfiedGroup
 import AFTD.Kb.GameTheoryEconomics.DsicIffTruthfulDominantStrategy
 import AFTD.Kb.GameTheoryEconomics.DsicOfConstantMechanism
 import AFTD.Kb.GameTheoryEconomics.EdgesBetween
@@ -146,6 +151,7 @@ import AFTD.Kb.GameTheoryEconomics.FloorLeCeilDivIff
 import AFTD.Kb.GameTheoryEconomics.GeometricFirstChoiceEntropyLe
 import AFTD.Kb.GameTheoryEconomics.GeometricStepEntropyLe
 import AFTD.Kb.GameTheoryEconomics.GoodsUtility
+import AFTD.Kb.GameTheoryEconomics.HareMonroeSatisfiesDroopJr
 import AFTD.Kb.GameTheoryEconomics.HasBinaryMarginals
 import AFTD.Kb.GameTheoryEconomics.HasMaxMarginalOne
 import AFTD.Kb.GameTheoryEconomics.HasOutDegreeTwoOrientation
@@ -160,6 +166,11 @@ import AFTD.Kb.GameTheoryEconomics.IsConnectedAllocation
 import AFTD.Kb.GameTheoryEconomics.IsConnectedPoChores
 import AFTD.Kb.GameTheoryEconomics.IsDominantStrategyEquilibrium
 import AFTD.Kb.GameTheoryEconomics.IsDominantStrategyIncentiveCompatible
+import AFTD.Kb.GameTheoryEconomics.IsDroopEjrPlus
+import AFTD.Kb.GameTheoryEconomics.IsDroopJr
+import AFTD.Kb.GameTheoryEconomics.IsDroopMonroeCommittee
+import AFTD.Kb.GameTheoryEconomics.IsDroopPjrPlus
+import AFTD.Kb.GameTheoryEconomics.IsDroopValidAssignment
 import AFTD.Kb.GameTheoryEconomics.IsEef1Fair
 import AFTD.Kb.GameTheoryEconomics.IsEf1Chores
 import AFTD.Kb.GameTheoryEconomics.IsEf1Fair
@@ -169,6 +180,8 @@ import AFTD.Kb.GameTheoryEconomics.IsEnvyFreeWithSubsidy
 import AFTD.Kb.GameTheoryEconomics.IsExPostSafeProcurementFor
 import AFTD.Kb.GameTheoryEconomics.IsFeasibleAllocation
 import AFTD.Kb.GameTheoryEconomics.IsGraphValuation
+import AFTD.Kb.GameTheoryEconomics.IsHareMonroeCommittee
+import AFTD.Kb.GameTheoryEconomics.IsHareValidAssignment
 import AFTD.Kb.GameTheoryEconomics.IsLeximinEf1
 import AFTD.Kb.GameTheoryEconomics.IsMonotoneValuation
 import AFTD.Kb.GameTheoryEconomics.IsMxsFair
@@ -220,6 +233,12 @@ import AFTD.Kb.GameTheoryEconomics.MapSumOfMemRankingsOf
 import AFTD.Kb.GameTheoryEconomics.MarriageMarket
 import AFTD.Kb.GameTheoryEconomics.MaximinShare
 import AFTD.Kb.GameTheoryEconomics.MemRankingsOfIff
+import AFTD.Kb.GameTheoryEconomics.MonroeCeilLeFloorSucc
+import AFTD.Kb.GameTheoryEconomics.MonroeExchange
+import AFTD.Kb.GameTheoryEconomics.MonroeExistsHeavy
+import AFTD.Kb.GameTheoryEconomics.MonroeLoadCompPerm
+import AFTD.Kb.GameTheoryEconomics.MonroePermSwapFinsets
+import AFTD.Kb.GameTheoryEconomics.MonroeScore
 import AFTD.Kb.GameTheoryEconomics.MultigraphOrientationSubsidyFourAgents
 import AFTD.Kb.GameTheoryEconomics.MultigraphOrientationSubsidyNotLeOne
 import AFTD.Kb.GameTheoryEconomics.MultigraphOrientationSubsidyThreeHalves
