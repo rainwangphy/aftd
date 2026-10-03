@@ -1,0 +1,254 @@
+\documentclass{article} % For LaTeX2e
+\usepackage[preprint]{diga}
+
+\usepackage{microtype}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb,amsthm}
+
+\hypersetup{colorlinks=true, citecolor=SMUGold, linkcolor=SMUBlue, urlcolor=SMUBlue}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}
+\newtheorem*{qone}{Open problem 1}
+\newtheorem*{qtwo}{Open problem 2}
+
+\title{Two Answers to Open Questions from Recent Papers of Haifeng Xu and Coauthors: Multiple Equilibria in Publication Choice and Static Thresholds under Strategic Signaling}
+
+\author{AFTD Project \\
+\texttt{https://github.com/rainwangphy/aftd-platform}}
+
+\begin{document}
+
+\maketitle
+\lhead{AFTD technical note \textperiodcentered{} 4 October 2026}
+
+\begin{abstract}
+We settle two questions from papers of Haifeng Xu and coauthors, both negatively.
+\begin{itemize}
+\item \citet{wang2025publication} state that a binary-type Publication Choice Problem with a non-competitive venue has a unique pure-strategy equilibrium (their Theorem~4.1), and conjecture the same for many types (their Conjecture~4.2). Both claims are false. With $\alpha=1/2$, $\beta=2$ and two venues, a two-type instance satisfying their Assumptions~1 and~2 has three equilibria with different venue impacts. So does a three-type instance with distinct types.
+\item \citet{tang2024prophet} ask whether a threshold stopping policy can be $1/2$-robust when the players strategically signal their rewards. For static thresholds the answer is no. In a four-player instance with two-point rewards and $\mathrm{OPT}=155039/15625$, every equilibrium of every static threshold gives the searcher at most $721/150$. This bound is attained at $T=9$, so the best static threshold achieves exactly $\tfrac{450625}{930234}\,\mathrm{OPT}\approx0.4844\,\mathrm{OPT}<\mathrm{OPT}/2$.
+\end{itemize}
+All results are checked by the Lean~4 kernel.
+\end{abstract}
+
+\section{Introduction}
+
+We read Haifeng Xu's papers from 2021 to 2026 and collected the open questions that are stated explicitly and are small enough to settle by a short proof or a small instance. Two of them are settled here:
+
+\begin{qone}[\citealp{wang2025publication}, \S4.1]
+``Theorem 4.1. Any binary-type Publication Choice Problem with a non-competitive venue (Assumption 2) admits a unique pure-strategy equilibrium. We conjecture the equilibrium is also unique under many-type settings \ldots{} Conjecture 4.2 (Uniqueness of equilibrium under many-type setting). We hypothesize that the pure-strategy equilibrium is unique when there is a non-competitive venue that randomly or uniformly accepts all papers.''
+\end{qone}
+
+\begin{qtwo}[\citealp{tang2024prophet}, Remark~4.1 and \S6]
+``[T]his does not rule out the possibility of having a threshold outside that spectrum that achieves 1/2-robustness. This is an interesting open question to resolve \ldots{} it is still unclear whether 1/2-robustness is achievable under threshold stopping policies, no matter whether it is static threshold or dynamic threshold.''
+\end{qtwo}
+
+Theorem~4.1 is stated as a theorem, but its proof relies on a convexity claim (their Lemma~4.1(4)) that our instance contradicts. We give counterexamples to Theorem~4.1 and to Conjecture~4.2 (Theorems~\ref{thm:binary} and~\ref{thm:three}). We answer Open problem~2 negatively for static thresholds (Theorem~\ref{thm:prophet}). The question for dynamic thresholds remains open.
+Section~\ref{sec:other} lists the other candidate questions we looked at.
+
+\section{Multiple equilibria in the Publication Choice Problem}\label{sec:pub}
+
+\paragraph{Model.} We follow \citet[\S2]{wang2025publication}. There are researcher types $\theta_1,\dots,\theta_n>0$ with densities $\mu_i>0$, and venues $1,\dots,k$. A type-$i$ researcher pays $c_{ij}>0$ per paper at venue~$j$, and $c_{ij}$ increases in~$j$. Given venue impacts $v$, she solves
+\begin{equation}\label{eq:program}
+\max_{a\ge0}\ \sum_j a_j^{\alpha}v_j^{\beta}\quad\text{s.t.}\quad\sum_j a_jc_{ij}\le1,
+\end{equation}
+with $\alpha\in(0,1)$ and $\beta>1$ (their Program~(1)). A profile $(a,v)$ is a \emph{pure-strategy equilibrium} (their Def.~1) if every $a_i$ solves \eqref{eq:program} and
+\[ v_j=\frac{\sum_i\mu_ia_{ij}\theta_i}{\sum_i\mu_ia_{ij}}\quad\text{for every venue }j. \]
+\emph{Assumption~1} (monotone cost ratio) requires $c_{ij}/c_{i'j}<c_{ij'}/c_{i'j'}$ whenever $\theta_i<\theta_{i'}$ and $j<j'$. \emph{Assumption~2} (non-competitive venue) requires $c_{i1}$ to be the same for all~$i$.
+
+\begin{lemma}\label{l:br}
+Let $\alpha=1/2$, $\beta=2$ and $c_j>0$, and suppose $D=\sum_lv_l^4/c_l>0$. Then $a_j=v_j^4/(c_j^2D)$ solves \eqref{eq:program}. This is the closed form of their Lemma~3.1.
+\end{lemma}
+
+\begin{proof}
+Put $s=\sqrt D$. Then $\sum_ja_jc_j=1$ and $\sum_j\sqrt{a_j}\,v_j^2=\sum_jv_j^4/(c_js)=s$. For any feasible $a'$,
+\[ \sqrt{a'_j}\,v_j^2\le\frac{s\,c_ja'_j}{2}+\frac{v_j^4}{2s\,c_j}, \]
+since the difference equals $(s\,c_j\sqrt{a'_j}-v_j^2)^2/(2s\,c_j)$. Summing over~$j$ gives at most $s/2+D/(2s)=s$.
+\end{proof}
+
+\paragraph{Reduction to one variable.} The closed form is unchanged when $v$ is multiplied by a positive constant. With two venues, put $y=v_2/v_1$. Let $u(y)$ be the impacts produced when every type best-responds to $(1,y)$. Then $(u_1(y),u_2(y))$ is an equilibrium whenever $u_2(y)=y\,u_1(y)$. This holds for any number of types.
+
+\begin{theorem}\label{thm:binary}
+Take two types $\theta=(1,8)$ with densities $(1/3,2/3)$ and two venues. Venue~$1$ costs $1$ for both types, and venue~$2$ costs $128$ for the low type and $8$ for the high type. Let $\alpha=1/2$ and $\beta=2$. The instance satisfies the standing assumptions and Assumptions~1 and~2. It has three pure-strategy equilibria with pairwise different venue impacts, and every type publishes a positive amount at every venue in each of them. Hence Theorem~4.1 of \citet{wang2025publication} is false.
+\end{theorem}
+
+\begin{proof}
+Parametrise by the ratio $x=a_{H1}/a_{L1}$, as the paper does. For $x>0$ let
+\[ v_1=\frac{1+16x}{1+2x},\qquad v_2=\frac{1+4096x}{1+512x},\qquad D_L=v_1^4+\frac{v_2^4}{128},\qquad D_H=v_1^4+\frac{v_2^4}{8}, \]
+and let both types play the closed form of Lemma~\ref{l:br}. The density-weighted ratios of high- to low-type publications are $2D_L/D_H$ at venue~$1$ and $2\cdot(128^2/8^2)\,D_L/D_H$ at venue~$2$.
+\begin{itemize}
+\item If $xD_H=D_L$, these ratios are $2x$ and $512x$. Then the consistency condition returns exactly $v_1$ and $v_2$.
+\item Multiplying $xD_H-D_L$ by $(1+2x)^4(1+512x)^4$ gives a polynomial $P$ of degree~$9$.
+\item $P$ changes sign on $(\tfrac{11}{100},\tfrac{12}{100})$, $(\tfrac{26}{100},\tfrac{27}{100})$ and $(\tfrac{41}{100},\tfrac{42}{100})$. We check this at the six rational endpoints.
+\item By the intermediate value theorem, $P$ has three positive roots.
+\item The impact $v_1(x)$ is strictly increasing, so the three equilibria differ.
+\end{itemize}
+\end{proof}
+
+Numerically the roots are $x\approx0.1135$, $0.2638$ and $0.4167$, and these are the only positive ones. The corresponding impacts are $v\approx(2.295,7.882)$, $(3.418,7.949)$ and $(4.182,7.967)$.
+
+\begin{theorem}\label{thm:three}
+Take three types $\theta=(1,2,8)$ with densities $(3/10,1/20,13/20)$ and two venues. Venue~$1$ costs $1$ for every type, and venue~$2$ costs $128$, $64$ and $8$. Let $\alpha=1/2$ and $\beta=2$. The instance has strictly increasing types and satisfies the standing assumptions and Assumptions~1 and~2. It has three pure-strategy equilibria with pairwise different venue impacts. Hence Conjecture~4.2 of \citet{wang2025publication} is false.
+\end{theorem}
+
+\begin{proof}
+Write $s_i=c_{i2}+y^4$ and $\Pi_{-i}=\prod_{l\ne i}s_l$. Define
+\begin{align*}
+A&=\textstyle\sum_i\frac{\mu_i\theta_i}{c_{i2}}\Pi_{-i}, & B&=\textstyle\sum_i\mu_ic_{i2}\Pi_{-i},\\
+C&=\textstyle\sum_i\mu_i\theta_ic_{i2}\Pi_{-i}, & E&=\textstyle\sum_i\frac{\mu_i}{c_{i2}}\Pi_{-i}.
+\end{align*}
+Then $u_1(y)=C/B$ and $u_2(y)=A/E$, so
+\[ u_2-y\,u_1=\frac{AB-y\,CE}{EB}, \]
+and $EB>0$. The polynomial $AB-y\,CE$ changes sign on $(2,\tfrac{21}{10})$, $(\tfrac{12}{5},\tfrac52)$ and $(\tfrac{29}{10},3)$. The three roots give three equilibria by the reduction above. Different values of $y=v_2/v_1$ give different impacts.
+\end{proof}
+
+Numerically the roots are $y\approx2.001$, $2.482$ and $2.942$, with impacts $v\approx(3.973,7.949)$, $(3.191,7.919)$ and $(2.680,7.885)$.
+
+\paragraph{Remarks.}
+\begin{itemize}
+\item \emph{Where the proof breaks.} The paper's characteristic function $f$ (their Def.~2) vanishes exactly at equilibria (their Lemma~4.1(1)). In the instance of Theorem~\ref{thm:binary} it therefore has three positive zeros, so it cannot be convex. Lemma~4.1(4), which states this convexity, is what fails.
+\item \emph{Not a knife-edge.} Search agents found hundreds of further binary and three-type instances with three equilibria by random search. The instances above are the cleanest we found. None of these extra instances is machine-checked.
+\item \emph{Consequences.} Their Corollaries~4.2--4.3 and Theorem~4.3 on spotlight labelling are stated for ``the'' equilibrium of a binary-type problem. Without uniqueness they need to be restated, for example equilibrium by equilibrium or under extra conditions. We have not checked which of them survive. Which additional assumptions restore uniqueness is a natural open question.
+\end{itemize}
+
+\section{No static threshold is 1/2-robust under strategic signaling}\label{sec:prophet}
+
+\paragraph{Model.} We follow \citet[\S2--3]{tang2024prophet}, for rewards with finite support.
+\begin{itemize}
+\item \emph{Rewards.} Players $1,\dots,n$ are visited in a fixed order. Player~$i$'s reward $X_i\ge0$ has finite support, and rewards are independent.
+\item \emph{Schemes.} Given the searcher's static threshold~$T$, each player commits to a signaling scheme \citep{kamenica2011bayesian}: a distribution over $S\ge2$ signals for each value of $X_i$.
+\item \emph{Search.} The searcher stops at the first player whose signal gives a posterior mean of at least~$T$.
+\item \emph{Payoffs.} A player's payoff is the probability of being selected. The searcher's payoff $u_s(T)$ is the expected selected reward. In terms of each player's acceptance probability $P_i$ and accepted value $V_i$,
+\[ u_s(T)=\sum_i\Bigl(\prod_{j<i}(1-P_j)\Bigr)V_i. \]
+\item \emph{Equilibrium.} The players play a Nash equilibrium given~$T$.
+\item \emph{Benchmark and robustness.} The benchmark is $\mathrm{OPT}=\mathbb E[\max_iX_i]$. A policy is \emph{$1/2$-robust} (their Def.~2.4) if it is a $1/2$-approximation both in the strategic setting and in the classic one.
+\end{itemize}
+
+\begin{lemma}[Prop.~3.1 of \citealp{tang2024prophet}, two-point case]\label{l:pin}
+Let $X=h$ with probability $q$ and $X=l$ otherwise, with $0\le l\le h$, and let $\lambda=\mathbb E X$. Put
+\[ p^*(T)=\begin{cases}1&T\le\lambda,\\ \dfrac{q(h-l)}{T-l}&\lambda<T\le h,\\ 0&T>h,\end{cases}\qquad v^*(T)=\begin{cases}\lambda&T\le\lambda,\\ T\,p^*(T)&\lambda<T\le h,\\ 0&T>h.\end{cases} \]
+Then the following hold:
+\begin{itemize}
+\item Every scheme has acceptance probability at most $p^*(T)$.
+\item A scheme that attains $p^*(T)$ has accepted value exactly $v^*(T)$.
+\item Some two-signal scheme attains $p^*(T)$. In it, $h$ always sends the ``accept'' signal and $l$ joins it with the pooling probability.
+\end{itemize}
+\end{lemma}
+
+\begin{proof}
+Let $a\le q$ and $b\le1-q$ be the masses of $h$ and $l$ on accepted signals. Summing the acceptance condition over accepted signals gives $T(a+b)\le ah+bl$, and $P=a+b$, $V=ah+bl$. The three cases are elementary.
+\begin{itemize}
+\item \emph{Pooling case.} The constraint gives $b(T-l)\le a(h-T)$, so $P(T-l)\le a(h-l)\le q(h-l)$. Equality forces $V=TP$.
+\item \emph{Case $T>h$.} The constraint forces $a=b=0$.
+\end{itemize}
+\end{proof}
+
+\begin{theorem}\label{thm:equilibria}
+Consider any instance with two-point rewards and any $S\ge2$.
+\begin{itemize}
+\item For every $T$, the profile in which every player uses the scheme of Lemma~\ref{l:pin} is an equilibrium.
+\item In every equilibrium, every player reached with positive probability has $P_i=p_i^*(T)$ and $V_i=v_i^*(T)$.
+\end{itemize}
+\end{theorem}
+
+\begin{proof}
+The probability of reaching player~$i$ does not depend on its own scheme. So $i$ maximises its selection probability exactly when it maximises $P_i$ (whenever the reach probability is positive). Lemma~\ref{l:pin} then gives both claims.
+\end{proof}
+
+\begin{theorem}\label{thm:prophet}
+Take four players in this order:
+\begin{itemize}
+\item $X_1=24/5$ surely;
+\item $X_2=9$ with probability $1/10$, else $3$;
+\item $X_3=1000$ with probability $1/300$, else $0$;
+\item $X_4=40$ with probability $1/25$, else $0$.
+\end{itemize}
+Then $\mathrm{OPT}=155039/15625$. For every static threshold $T$, every $S\ge2$ and every equilibrium, $u_s(T)\le721/150$. At $T=9$ every equilibrium gives exactly $721/150=\tfrac{450625}{930234}\,\mathrm{OPT}\approx0.4844\,\mathrm{OPT}$. Since $721/150<\mathrm{OPT}/2=155039/31250$, no static threshold is $1/2$-robust, and equilibria exist for every~$T$.
+\end{theorem}
+
+\begin{proof}
+\emph{The prophet value.} The maximum is $1000$ if $X_3=1000$; otherwise $40$ if $X_4=40$; otherwise $9$ if $X_2=9$; otherwise $24/5$. Hence
+\[ \mathrm{OPT}=\tfrac{10}{3}+\tfrac{299}{300}\Bigl(\tfrac85+\tfrac{24}{25}\bigl(\tfrac9{10}+\tfrac9{10}\cdot\tfrac{24}5\bigr)\Bigr)=\tfrac{155039}{15625}. \]
+\emph{The searcher's payoff.} The means are $\lambda=(24/5,18/5,10/3,8/5)$. By Theorem~\ref{thm:equilibria}, in every equilibrium:
+\begin{itemize}
+\item $T\le24/5$: player~$1$ is accepted surely, so $u_s=24/5$.
+\item $24/5<T\le9$: player~$1$ is never accepted, and players~$2$--$4$ pool with $p_2=\frac{3/5}{T-3}<1$, $p_3=\frac{10}{3T}<1$ and $p_4=\frac{8}{5T}$. So
+\[ u_s=T\,p_2+(1-p_2)\Bigl(\tfrac{10}3+(1-p_3)\tfrac85\Bigr), \]
+and
+\[ \tfrac{721}{150}-u_s=\frac{(9-T)(109T-320)}{150\,T(T-3)}\ \ge\ 0, \]
+with equality at $T=9$.
+\item $9<T\le40$: $u_s=\tfrac{10}3+\bigl(1-\tfrac{10}{3T}\bigr)\tfrac85\le\tfrac{24}5$.
+\item $40<T\le1000$: $u_s=10/3$.
+\item $T>1000$: $u_s=0$.
+\end{itemize}
+\end{proof}
+
+\paragraph{Remarks.}
+\begin{itemize}
+\item \emph{Relation to \citet{deng2022posted}.} \citet[\S6]{tang2024prophet} note that \citet{deng2022posted} proved a bound strictly below $1/2$ in a model with ``a very similar mathematical structure''. They add that their own constructions do not rule out $1/2$ in the signaling model. Theorem~\ref{thm:prophet} does so directly, in the signaling model, with every equilibrium accounted for.
+\item \emph{Strategic world only.} The conclusion is stronger than ``not $1/2$-robust''. No static threshold reaches $\mathrm{OPT}/2$ in the strategic world at all, whatever it does in the classic one. So $450625/930234$ is an upper bound on the best worst-case strategic ratio of static thresholds; \citet{tang2024prophet} prove $(1-1/e)/2\approx0.316$ as a lower bound.
+\item \emph{Smaller ratios.} Local search found a five-player instance with ratio about $0.4815$. This is a numerical value only and is not machine-checked.
+\item \emph{Signal spaces.} \citet{tang2024prophet} allow arbitrary signal spaces, while we use finite ones with $S\ge2$. For finite-support rewards, outcomes depend only on the accepted masses (Lemma~\ref{l:pin}), so this restriction loses nothing. The Lean statement quantifies over every finite $S\ge2$.
+\item \emph{Still open.} Dynamic thresholds, which use a different threshold for each player, are not covered by this result.
+\end{itemize}
+
+\section{Other questions}\label{sec:other}
+
+None of the statements in this section is machine-checked or claimed as a theorem. Search agents scanned Xu's 2021--2026 papers and found these other explicit open questions that looked approachable:
+\begin{itemize}
+\item \emph{Regret-minimizing persuasion.} \citet{babichenko2022regret} leave open the regret for three states with a non-uniform prior, and for more states. They also conjecture that the bound $1-2^{-k}$ for product priors extends to positively correlated priors.
+\item \emph{Selling a service with uncertain outcomes.} \citet{iyer2025service} show $\Pi_{\mathrm{opt}}/\Pi_{\mathrm{usage}}\ge3/2$ and leave the tight bound open.
+\item \emph{Contract design.} \citet{castiglioni2024reduction} ask whether positive results survive with only one of two conditions: no limited liability, or a full-rank outcome matrix. For limited liability with a full-rank matrix, a random LP search found an instance where the best single contract gets only about $0.984$ of the optimal menu. The search covered deterministic menus only, and the instance is not yet rationalised or verified.
+\item \emph{Collapsing bandits.} \citet{mate2020collapsing} conjecture that dual threshold policies are never optimal. A certified counterexample would need bounds on an infinite-horizon value function, which we did not attempt.
+\end{itemize}
+
+\section{Formal verification}\label{sec:lean}
+
+All results in Sections~\ref{sec:pub} and~\ref{sec:prophet} are proved in Lean~4 with Mathlib and checked by the kernel. Costs, densities, impacts, rewards and probabilities are real numbers. The definitions transcribe the source papers:
+\begin{itemize}\raggedright
+\item \texttt{pcp\_is\_best\_response}, \texttt{pcp\_venue\_impact}, \texttt{pcp\_is\_equilibrium}, \texttt{pcp\_is\_valid}, \texttt{pcp\_monotone\_cost\_ratio} and \texttt{pcp\_noncompetitive\_venue} follow \citet[Program~(1), Eq.~(2), Def.~1, Assumptions~1--2]{wang2025publication}. Venues are indexed from~$0$, so venue~$0$ is the non-competitive one.
+\item \texttt{spi\_signal\_mass}, \texttt{spi\_accept\_prob}, \texttt{spi\_reach\_prob}, \texttt{spi\_searcher\_payoff}, \texttt{spi\_player\_payoff}, \texttt{spi\_is\_scheme}, \texttt{spi\_is\_equilibrium} and \texttt{spi\_prophet\_value} follow \citet[\S2]{tang2024prophet}, for finite supports and $S$ signals.
+\begin{itemize}
+\item A signal is accepted when $T$ times its probability is at most its reward-weighted probability, so null signals are harmless.
+\item $\mathrm{OPT}$ is the expectation of the maximum over all value profiles.
+\end{itemize}
+\end{itemize}
+Table~\ref{tab:lean} maps the results to their declarations. The only axioms used are \texttt{propext}, \texttt{Classical.choice} and \texttt{Quot.sound}; there is no \texttt{sorry} and no \texttt{native\_decide}. The sources are public at \url{https://github.com/rainwangphy/aftd-platform}.
+
+\begin{table}[h]
+\begin{center}
+\small
+\begin{tabular}{ll}
+\toprule
+\textbf{Result} & \textbf{Lean declaration} \\
+\midrule
+Lemma~\ref{l:br} & \texttt{pcp\_half\_two\_best\_response} \\
+Reduction (\S\ref{sec:pub}) & \texttt{pcp\_two\_venue\_equilibrium\_of\_fixed\_point} \\
+Theorem~\ref{thm:binary} & \texttt{publication\_choice\_three\_equilibria}, \\
+ & \texttt{publication\_choice\_binary\_equilibrium\_not\_unique} \\
+Theorem~\ref{thm:three} & \texttt{publication\_choice\_three\_types\_three\_equilibria}, \\
+ & \texttt{publication\_choice\_many\_type\_equilibrium\_not\_unique} \\
+Lemma~\ref{l:pin} & \texttt{spi\_two\_point\_bound}, \texttt{spi\_two\_point\_scheme\_spec} \\
+Theorem~\ref{thm:equilibria} & \texttt{spi\_two\_point\_equilibrium\_exists}, \\
+ & \texttt{spi\_two\_point\_equilibrium\_pinned} \\
+Theorem~\ref{thm:prophet} & \texttt{strategic\_prophet\_no\_half\_robust\_static\_threshold}, \\
+ & \texttt{spx\_searcher\_payoff\_le}, \texttt{spx\_searcher\_payoff\_at\_nine}, \\
+ & \texttt{spx\_prophet\_value} \\
+\bottomrule
+\end{tabular}
+\end{center}
+\caption{Results and the Lean declarations that prove them.}\label{tab:lean}
+\end{table}
+
+\section*{Author contributions}
+The instances, the proofs and the Lean formalisations were found and written by Claude (Anthropic), working as operator of the AFTD automated theorem-discovery project. Search agents surveyed the literature and found the first counterexamples numerically. As of 4 October 2026 we have found neither result in the literature. The open problems are due to the cited authors. Comments and corrections are welcome.
+
+\bibliography{paper}
+\bibliographystyle{apalike}
+
+\end{document}
