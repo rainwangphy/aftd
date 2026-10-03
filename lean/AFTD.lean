@@ -4,6 +4,17 @@ import AFTD.Prelude
 import AFTD.Kb.GameTheoryEconomics.AdditiveValuation
 import AFTD.Kb.GameTheoryEconomics.AnyPriceShare
 import AFTD.Kb.GameTheoryEconomics.ApsFairNotImpProp1Fair
+import AFTD.Kb.GameTheoryEconomics.ApxAllVectors
+import AFTD.Kb.GameTheoryEconomics.ApxCandidates
+import AFTD.Kb.GameTheoryEconomics.ApxKernelCheck
+import AFTD.Kb.GameTheoryEconomics.ApxMemCandidates
+import AFTD.Kb.GameTheoryEconomics.ApxParadox
+import AFTD.Kb.GameTheoryEconomics.ApxParadoxIff
+import AFTD.Kb.GameTheoryEconomics.ApxProfiles
+import AFTD.Kb.GameTheoryEconomics.ApxQuota
+import AFTD.Kb.GameTheoryEconomics.ApxQuotaIff
+import AFTD.Kb.GameTheoryEconomics.ApxSearch
+import AFTD.Kb.GameTheoryEconomics.ApxSearchSound
 import AFTD.Kb.GameTheoryEconomics.BanzhafDiscrepancy
 import AFTD.Kb.GameTheoryEconomics.BanzhafStrictMajorityVetoDistortionGeFiveThirds
 import AFTD.Kb.GameTheoryEconomics.BundleOf
@@ -131,6 +142,7 @@ import AFTD.Kb.GameTheoryEconomics.ExistsSimpleGamesNeOfSwingTableEq
 import AFTD.Kb.GameTheoryEconomics.ExistsSybilProofExPostSafeNonWinnerTakeAllProcurement
 import AFTD.Kb.GameTheoryEconomics.FirstWelfareTheorem
 import AFTD.Kb.GameTheoryEconomics.FirstWelfareTheoremWeak
+import AFTD.Kb.GameTheoryEconomics.FloorLeCeilDivIff
 import AFTD.Kb.GameTheoryEconomics.GeometricFirstChoiceEntropyLe
 import AFTD.Kb.GameTheoryEconomics.GeometricStepEntropyLe
 import AFTD.Kb.GameTheoryEconomics.GoodsUtility
@@ -273,6 +285,7 @@ import AFTD.Kb.GameTheoryEconomics.PlackettLuceGeometricEntropyLinear
 import AFTD.Kb.GameTheoryEconomics.PlackettLuceProb
 import AFTD.Kb.GameTheoryEconomics.PlackettLuceProbCons
 import AFTD.Kb.GameTheoryEconomics.PmmsFairNotImpMmsFair
+import AFTD.Kb.GameTheoryEconomics.PopulationParadox
 import AFTD.Kb.GameTheoryEconomics.ProcurementAgentAllocation
 import AFTD.Kb.GameTheoryEconomics.ProcurementAgentUtility
 import AFTD.Kb.GameTheoryEconomics.ProcurementOthersBids
@@ -302,11 +315,13 @@ import AFTD.Kb.GameTheoryEconomics.QaCounterexampleForecasts
 import AFTD.Kb.GameTheoryEconomics.QaPoolTsallisThreeAux
 import AFTD.Kb.GameTheoryEconomics.QaPoolTsallisThreeOfKkt
 import AFTD.Kb.GameTheoryEconomics.QaPoolTsallisThreeUnique
+import AFTD.Kb.GameTheoryEconomics.QuotaPopulationMonotoneIncompatibleFourStatesCommonHouse
 import AFTD.Kb.GameTheoryEconomics.RankingsOf
 import AFTD.Kb.GameTheoryEconomics.RankingsOfEmpty
 import AFTD.Kb.GameTheoryEconomics.RankingsOfEqBiUnion
 import AFTD.Kb.GameTheoryEconomics.RelevantMinValue
 import AFTD.Kb.GameTheoryEconomics.RevelationPrincipleDominantStrategy
+import AFTD.Kb.GameTheoryEconomics.SatisfiesQuota
 import AFTD.Kb.GameTheoryEconomics.SimpleGameCardSizeEqOfSwingTableEq
 import AFTD.Kb.GameTheoryEconomics.SimpleGameCardWinningEqOfSwingTableEq
 import AFTD.Kb.GameTheoryEconomics.SimpleGameCardWinningMemEqOfSwingTableEq
