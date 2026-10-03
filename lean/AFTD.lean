@@ -118,6 +118,9 @@ import AFTD.Kb.GameTheoryEconomics.DirectMechanism
 import AFTD.Kb.GameTheoryEconomics.DroopMonroeExchange
 import AFTD.Kb.GameTheoryEconomics.DroopMonroeSatisfiesDroopPjrPlus
 import AFTD.Kb.GameTheoryEconomics.DroopMonroeScore
+import AFTD.Kb.GameTheoryEconomics.DroopMonroeScoreLe
+import AFTD.Kb.GameTheoryEconomics.DroopMonroeTieBallot
+import AFTD.Kb.GameTheoryEconomics.DroopMonroeTieViolatesDroopEjrPlusFjr
 import AFTD.Kb.GameTheoryEconomics.DroopMonroeUnsatisfiedGroup
 import AFTD.Kb.GameTheoryEconomics.DsicIffTruthfulDominantStrategy
 import AFTD.Kb.GameTheoryEconomics.DsicOfConstantMechanism
@@ -160,6 +163,7 @@ import AFTD.Kb.GameTheoryEconomics.HollowShellMarket
 import AFTD.Kb.GameTheoryEconomics.InStdSimplex
 import AFTD.Kb.GameTheoryEconomics.IncidentEdges
 import AFTD.Kb.GameTheoryEconomics.InducedDirectMechanism
+import AFTD.Kb.GameTheoryEconomics.IsBfjrCohesive
 import AFTD.Kb.GameTheoryEconomics.IsBitPrior
 import AFTD.Kb.GameTheoryEconomics.IsBlockingPair
 import AFTD.Kb.GameTheoryEconomics.IsConnectedAllocation
@@ -167,6 +171,7 @@ import AFTD.Kb.GameTheoryEconomics.IsConnectedPoChores
 import AFTD.Kb.GameTheoryEconomics.IsDominantStrategyEquilibrium
 import AFTD.Kb.GameTheoryEconomics.IsDominantStrategyIncentiveCompatible
 import AFTD.Kb.GameTheoryEconomics.IsDroopEjrPlus
+import AFTD.Kb.GameTheoryEconomics.IsDroopFjr
 import AFTD.Kb.GameTheoryEconomics.IsDroopJr
 import AFTD.Kb.GameTheoryEconomics.IsDroopMonroeCommittee
 import AFTD.Kb.GameTheoryEconomics.IsDroopPjrPlus
@@ -206,6 +211,8 @@ import AFTD.Kb.GameTheoryEconomics.IsStableMatching
 import AFTD.Kb.GameTheoryEconomics.IsStableMatchingOfNoStrictPreference
 import AFTD.Kb.GameTheoryEconomics.IsSubmodular
 import AFTD.Kb.GameTheoryEconomics.IsSybilProofProcurement
+import AFTD.Kb.GameTheoryEconomics.IsTemporalBfjr
+import AFTD.Kb.GameTheoryEconomics.IsTemporalDroopFjr
 import AFTD.Kb.GameTheoryEconomics.IsWalrasianEquilibrium
 import AFTD.Kb.GameTheoryEconomics.IsWeaklyParetoOptimal
 import AFTD.Kb.GameTheoryEconomics.IsWeightedGame
@@ -372,6 +379,14 @@ import AFTD.Kb.GameTheoryEconomics.SumSwingTableEq
 import AFTD.Kb.GameTheoryEconomics.SwingTable
 import AFTD.Kb.GameTheoryEconomics.SwingTableCastEqSum
 import AFTD.Kb.GameTheoryEconomics.SwingTableEqZeroOfLt
+import AFTD.Kb.GameTheoryEconomics.TemporalDroopFjrNotImpBfjr
+import AFTD.Kb.GameTheoryEconomics.TemporalEmbedSat
+import AFTD.Kb.GameTheoryEconomics.TemporalFeasible
+import AFTD.Kb.GameTheoryEconomics.TemporalSat
+import AFTD.Kb.GameTheoryEconomics.TfjrAvoid
+import AFTD.Kb.GameTheoryEconomics.TfjrBallot
+import AFTD.Kb.GameTheoryEconomics.TfjrCount
+import AFTD.Kb.GameTheoryEconomics.TfjrDroopLe
 import AFTD.Kb.GameTheoryEconomics.TsallisExpectedReward
 import AFTD.Kb.GameTheoryEconomics.TsallisExposure
 import AFTD.Kb.GameTheoryEconomics.TsallisThreeQaWeightScoreNotConcave
