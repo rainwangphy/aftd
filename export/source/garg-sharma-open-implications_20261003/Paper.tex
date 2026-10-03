@@ -1,0 +1,220 @@
+\documentclass{article} % For LaTeX2e
+\usepackage[preprint]{diga}
+
+\usepackage{microtype}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb,amsthm}
+
+\hypersetup{colorlinks=true, citecolor=SMUGold, linkcolor=SMUBlue, urlcolor=SMUBlue}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\theoremstyle{definition}
+\newtheorem*{qone}{Open problem 1}
+\newtheorem*{qtwo}{Open problem 2}
+\newtheorem*{qthree}{Open problem 3}
+\newtheorem*{qfour}{Open problem 4}
+
+\title{The Four Open Implications among Fairness Notions of Garg and Sharma, Resolved}
+
+\author{AFTD Project \\
+\texttt{https://github.com/rainwangphy/aftd-platform}}
+
+\begin{document}
+
+\maketitle
+\lhead{AFTD technical note \textperiodcentered{} 3 October 2026}
+
+\begin{abstract}
+\citet{garg2025exploring} map the implications among 22 fairness notions in discrete fair division and list four implications they could not resolve. We resolve all four.
+\begin{itemize}
+\item For additive goods with equal entitlements, MXS does not imply EEF1. Three agents with an identical valuation on twelve goods worth $1$, $2$ or $3$ suffice.
+\item For additive goods with unequal entitlements, an allocation can give every agent her AnyPrice share and still fail PROP1. Two agents and three goods suffice.
+\item For submodular goods with binary marginals, pairwise MMS does not imply MMS. Three agents with an identical partition-matroid valuation on six goods suffice.
+\item For submodular goods with equal entitlements, MXS does imply PROP1.
+\end{itemize}
+The three counterexamples are small enough to check by hand. The positive answer follows from a short counting argument that uses only monotonicity and submodularity. All four results are checked by the Lean~4 kernel.
+\end{abstract}
+
+\section{Introduction}
+
+\citet{garg2025exploring} chart which fairness notions imply which in discrete fair division. Their chart covers relaxations of envy-freeness and proportionality, share-based notions such as the maximin share \citep{budish2011combinatorial} and the AnyPrice share \citep{babaioff2021fair}, and their pairwise and groupwise variants. Section~6 of their paper lists four implications they could not resolve. We settle all of them:
+
+\begin{qone}
+For additive goods with equal entitlements, does MXS imply EEF1? The implication holds for two agents.
+\end{qone}
+
+\begin{qtwo}
+For additive goods with unequal entitlements, does APS imply PROP1? This is open even for two agents.
+\end{qtwo}
+
+\begin{qthree}
+For submodular goods with equal entitlements, does MXS imply PROP1?
+\end{qthree}
+
+\begin{qfour}
+For submodular goods with binary marginals and equal entitlements, does pairwise-MMS imply MMS?
+\end{qfour}
+
+Open problems~1, 2 and~4 have negative answers (Theorems~\ref{thm:q1}, \ref{thm:q2} and~\ref{thm:q4}). Open problem~3 has a positive answer (Theorem~\ref{thm:q3}).
+
+\section{Definitions}
+
+We use the definitions of \citet{garg2025exploring} throughout. Items are $M=[m]$. Agent $i$ has valuation $v_i$, entitlement $w_i$ and bundle $A_i$, and $v_i(\emptyset)=0$. With equal entitlements, $w_i=1/n$.
+\begin{itemize}
+\item \textbf{PROP1} (Def.~5, strict form). The allocation is PROP1-fair to agent $i$ if $v_i(A_i)\ge w_iv_i(M)$, or $v_i(A_i\cup\{g\})>w_iv_i(M)$ for some $g\notin A_i$, or $v_i(A_i\setminus\{c\})>w_iv_i(M)$ for some $c\in A_i$.
+\item \textbf{EF1} (Def.~2). The allocation is EF1-fair to $i$ if, for every other agent $j$, either $v_i(A_j)\le v_i(A_i)$, or $v_i(A_j\setminus\{g\})\le v_i(A_i)$ for some $g\in A_j$, or $v_i(A_j)\le v_i(A_i\setminus\{c\})$ for some $c\in A_i$.
+\item \textbf{EEF1} (Def.~9 with $F=$ EF1). The allocation is EEF1-fair to $i$ if some allocation that gives $i$ the same bundle $A_i$ is EF1-fair to $i$.
+\item \textbf{EFX} (Def.~3). The allocation is EFX-fair to $i$ if, for every other agent $j$, either $v_i(A_j)\le v_i(A_i)$, or both of the following hold:
+  \begin{itemize}
+  \item every $S\subseteq A_j$ with $v_i(A_i\cup S)>v_i(A_i)$ has $v_i(A_j\setminus S)\le v_i(A_i)$;
+  \item every $S\subseteq A_i$ with $v_i(A_i\setminus S)>v_i(A_i)$ has $v_i(A_j)\le v_i(A_i\setminus S)$.
+  \end{itemize}
+  For monotone valuations the second condition is vacuous.
+\item \textbf{MXS} (Def.~10 with $F=$ EFX). The allocation is MXS-fair to $i$ if $v_i(A_i)\ge v_i(X)$, where $X$ is $i$'s bundle in some allocation that is EFX-fair to $i$.
+\item \textbf{Maximin share} (Def.~7). $\mathrm{MMS}_i$ is the maximum, over partitions of $M$ into $n$ bundles, of the value to $i$ of the worst bundle.
+\item \textbf{AnyPrice share} (Def.~8). $\mathrm{APS}_i=\min_{p\in\mathbb{R}^m}\max\{v_i(S): p(S)\le w_i\,p(M)\}$.
+\item \textbf{Pairwise fairness} (Def.~11). The allocation is pairwise-MMS-fair to $i$ if, for every other agent $j$, $v_i(A_i)$ is at least $i$'s maximin share of $A_i\cup A_j$ split into two bundles.
+\end{itemize}
+
+\section{MXS does not imply EEF1}
+
+\begin{theorem}\label{thm:q1}
+There is an instance with three agents, an identical additive valuation on twelve goods, and an allocation that is MXS-fair but not EEF1-fair to the first agent.
+\end{theorem}
+
+\paragraph{Instance.} Every agent values the goods additively. Nine goods are worth $2$, one is worth $1$ and two are worth $3$. The first agent receives $A_1=\{1,3,3\}$, the goods worth $1$, $3$ and $3$, so $v(A_1)=7$.
+
+\paragraph{MXS-fair.} Consider the allocation that gives the first agent $X=\{2,2,2,1\}$ and each of the other two agents $\{2,2,2,3\}$. Here $v(X)=7$. Each other bundle is worth $9$, and removing any good leaves at most $9-2=7=v(X)$. Valuations are nonnegative, so the second condition of EFX is vacuous. The allocation is therefore EFX-fair to the first agent, her minimum EFX share is at most $7$, and $v(A_1)=7$ meets it.
+
+\paragraph{Not EEF1-fair.} In any allocation that gives the first agent $A_1$, the other two agents share the nine goods worth $2$, so one of them receives at least five. That bundle $B$ is worth at least $10$, so the first agent envies it. Removing any good from $B$ leaves at least $8>7$. Removing a good from $A_1$ leaves her at most $7<10$. So no such allocation is EF1-fair to her.
+
+\paragraph{Remarks.} The paper proves the implication for two agents (its Lemma~22), so three agents is the fewest possible. The example is tight: the certificate bundles meet EFX with equality. The counterexample was found by a simulated-annealing search over certificates and bundles. An earlier exhaustive search had found none with integer values up to $7$ and at most $8$ goods, or values up to $4$ and at most $10$ goods.
+
+\section{APS does not imply PROP1}
+
+\begin{theorem}\label{thm:q2}
+There is an instance with two agents, three additive goods and unequal entitlements, and an allocation that is APS-fair to both agents but not PROP1-fair to the first.
+\end{theorem}
+
+\paragraph{Instance.} Both agents value the goods $g_1,g_2,g_3$ additively at $(2,1,1)$. The entitlements are $w_1=4/5$ and $w_2=1/5$. Allocate $A_1=\{g_1\}$ and $A_2=\{g_2,g_3\}$.
+
+\paragraph{APS-fair.}
+\begin{itemize}
+\item Agent 1: at prices $p=(0.81,\,0.095,\,0.095)$ her budget is $0.8<p(g_1)$, so every affordable bundle lies inside $\{g_2,g_3\}$. Hence $\mathrm{APS}_1\le 2=v_1(A_1)$.
+\item In fact $\mathrm{APS}_1=2$, by the dual definition. The bundles $\{g_1,g_2\},\{g_1,g_3\},\{g_2,g_3\},\{g_1,g_2,g_3\}$, with weights $\tfrac15,\tfrac15,\tfrac15,\tfrac25$, cover every good with total weight exactly $4/5$, and each bundle is worth at least $2$.
+\item Agent 2: at equal prices her budget $1/5$ buys nothing, so $\mathrm{APS}_2\le 0$.
+\end{itemize}
+
+\paragraph{Not PROP1-fair to agent 1.} Her proportional share is $w_1v_1(M)=16/5$. But $v_1(A_1)=2$, and $v_1(A_1\cup\{g\})=3<16/5$ for both remaining goods. The non-strict version of PROP1 fails as well.
+
+The intuition is that a large entitlement does not raise the AnyPrice share of an agent who owns a single big good: the prices can put that good just out of her reach.
+
+\section{Pairwise MMS does not imply MMS}
+
+\begin{theorem}\label{thm:q4}
+There is an instance with three agents, an identical submodular valuation with binary marginals, and six goods, and an allocation that is pairwise-MMS-fair to every agent but not MMS-fair to one of them.
+\end{theorem}
+
+\paragraph{Instance.} Let $X=\{0,1,2\}$ and $Y=\{3,4,5\}$, and let every agent have
+\[ v(S)=\min(|S\cap X|,1)+\min(|S\cap Y|,2), \]
+the rank function of a partition matroid. It is monotone and submodular, and every marginal value is $0$ or $1$. Allocate $A_1=\{0,1,3\}$, $A_2=\{2\}$ and $A_3=\{4,5\}$, so the agents' values are $2,1,2$.
+
+\paragraph{Not MMS-fair to agent 2.} The partition $\{0,3\},\{1,4\},\{2,5\}$ gives every bundle value $2$, so $\mathrm{MMS}=2>1=v(A_2)$.
+
+\paragraph{Pairwise-MMS-fair to everyone.} The two-bundle maximin share of each union is at most the owner's value:
+\begin{itemize}
+\item $A_1\cup A_2=\{0,1,2,3\}$ contains a single good of $Y$, so in any split one bundle is worth at most $1$. The share is $1\le v(A_1),v(A_2)$.
+\item $A_2\cup A_3=\{2,4,5\}$ contains a single good of $X$. A bundle without it needs both goods of $Y$ to be worth $2$, which leaves the other bundle worth $1$. The share is $1\le v(A_2),v(A_3)$.
+\item $A_1\cup A_3=\{0,1,3,4,5\}$ contains three goods of $Y$, so one bundle gets at most one of them and is worth at most $2$. The share is at most $2=v(A_1)=v(A_3)$.
+\end{itemize}
+
+\section{MXS implies PROP1 for submodular goods}
+
+\begin{theorem}\label{thm:q3}
+Let every valuation be monotone and submodular with $v_i(\emptyset)=0$, and let entitlements be equal. Then every allocation that is MXS-fair to agent $i$ is PROP1-fair to $i$.
+\end{theorem}
+
+We use three standard consequences of diminishing marginal values. Let $u$ be monotone and submodular with $u(\emptyset)=0$.
+
+\begin{lemma}\label{l:submod}
+\mbox{}
+\begin{itemize}
+\item[(a)] $u$ is subadditive: $u\bigl(\bigcup_j B_j\bigr)\le\sum_j u(B_j)$.
+\item[(b)] Suppose every item $g\in G$ lies outside $A$ and satisfies $u(A\cup\{g\})\le u(A)+\delta$, where $\delta\ge0$. Then $u(W\cup G)\le u(W)+|G|\,\delta$ for every $W\supseteq A$.
+\item[(c)] Suppose every item $z\in R$ satisfies $u(X\cup\{z\})\le u(X)$. Then $u(W\cup R)=u(W)$ for every $W\supseteq X$.
+\end{itemize}
+\end{lemma}
+\begin{proof}
+Add the items one at a time. By submodularity, the marginal value of an item over a superset is at most its marginal value over a subset. In (b), each item of $G$ therefore adds at most $\delta$ on top of $W\supseteq A$. In (c), each item of $R$ adds at most $0$ on top of $W\supseteq X$, and monotonicity gives the reverse inequality. Part (a) is the same argument starting from $\emptyset$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:q3}]
+Write $u=v_i$, $A=A_i$ and $V=u(M)$. Let $\tau$ be an allocation that is EFX-fair to $i$ and in which $i$'s bundle $X$ satisfies $u(X)\le u(A)$. Write $B_j$ for the bundles of the other agents in $\tau$.
+
+Suppose the allocation is not PROP1-fair to $i$. Then $u(A)<V/n$ and $u(A\cup\{g\})\le V/n$ for every $g\notin A$. Put $\delta=V/n-u(A)>0$, so that
+\begin{equation}\label{eq:delta}
+V=n\bigl(u(A)+\delta\bigr), \qquad u(A\cup\{g\})\le u(A)+\delta \quad\text{for every } g\notin A.
+\end{equation}
+
+Let $K$ be the set of agents $j\ne i$ whose bundle $B_j$ contains an item $x\notin A$ with $u(X\cup\{x\})>u(X)$. For each $j\in K$ choose such an item $g_j$, and put $G=\{g_j:j\in K\}$ and $k=|K|$, so that $|G|\le k$.
+
+For $j\in K$, EFX with $S=\{g_j\}$ gives $u(B_j\setminus\{g_j\})\le u(X)$. If $i$ does not envy $j$ in $\tau$, the same follows from monotonicity. Put $W=X\cup\bigcup_{j\in K}(B_j\setminus\{g_j\})$. By Lemma~\ref{l:submod}(a),
+\[ u(W)\le (k+1)\,u(X)\le (k+1)\,u(A). \]
+Every item of $G$ lies outside $A$, so by \eqref{eq:delta} Lemma~\ref{l:submod}(b) applies to $G$ with this $\delta$.
+
+\emph{Case $k=n-1$.} Every item outside $G$ lies in $X$ or in some $B_j\setminus\{g_j\}$, so $M=W\cup G$. Since $A\cap G=\emptyset$, also $A\subseteq W$. Hence
+\[ V\le u(W)+|G|\,\delta\le n\,u(A)+(n-1)\,\delta<n\bigl(u(A)+\delta\bigr)=V, \]
+a contradiction.
+
+\emph{Case $k\le n-2$.} Let $R$ be the set of items outside $A$ that lie in some $B_j$ with $j\notin K\cup\{i\}$. By the definition of $K$, every $z\in R$ has $u(X\cup\{z\})\le u(X)$. Now $M=(W\cup A)\cup R\cup G$. Applying Lemma~\ref{l:submod}(b) with the superset $W\cup A\cup R\supseteq A$, then (c) with $W\cup A\supseteq X$, then (a), and using $u(A)\ge0$:
+\[ V\le u(W\cup A)+k\,\delta\le u(W)+u(A)+k\,\delta\le (k+2)\,u(A)+k\,\delta\le n\,u(A)+(n-2)\,\delta<V, \]
+again a contradiction.
+\end{proof}
+
+\section{Formal verification}
+
+All four results are proved in Lean~4 with Mathlib, over real-valued valuations, with the paper's definitions transcribed literally. For example,
+\[ \texttt{any\_price\_share v w} := \inf_{p:[m]\to\mathbb{R}}\ \sup\Bigl\{v(S) : \textstyle\sum_{j\in S}p_j\le w\sum_j p_j\Bigr\}. \]
+\begin{itemize}
+\item \texttt{mxs\_fair\_not\_imp\_eef1\_fair} states that it is false that, for all $n,m,u,\sigma,i$ with additive nonnegative valuations $u$, MXS-fairness to $i$ implies EEF1-fairness to $i$. The EEF1 part of the proof is the pigeonhole argument above, not an enumeration of allocations.
+\item \texttt{aps\_fair\_not\_imp\_prop1\_fair} states that it is false that, for all $m,u,w,\sigma$, if every agent of two is APS-fair then every agent is PROP1-fair. The values are additive and nonnegative, and the entitlements are positive and sum to $1$.
+\item \texttt{pmms\_fair\_not\_imp\_mms\_fair} states that it is false that, for all $n,m,v,\sigma$, if every $v_i$ is submodular with binary marginals and $v_i(\emptyset)=0$, and every agent is pairwise-MMS-fair, then every agent is MMS-fair.
+\item \texttt{mxs\_fair\_imp\_prop1\_fair\_of\_submodular} states that, for all $n,m,v$, if every $v_i$ has $v_i(\emptyset)=0$ and is monotone and submodular, then for every allocation $\sigma$ and agent $i$, MXS-fairness to $i$ implies PROP1-fairness to $i$ with entitlement $1/n$.
+\end{itemize}
+Table~\ref{tab:lean} maps the results to their declarations. The only axioms used are \texttt{propext}, \texttt{Classical.choice} and \texttt{Quot.sound}; there is no \texttt{sorry} and no \texttt{native\_decide}. The sources are public at \url{https://github.com/rainwangphy/aftd-platform}.
+
+\begin{table}[h]
+\begin{center}
+\small
+\begin{tabular}{ll}
+\toprule
+\textbf{Result} & \textbf{Lean declaration} \\
+\midrule
+Theorem~\ref{thm:q1} & \texttt{mxs\_fair\_not\_imp\_eef1\_fair} \\
+Theorem~\ref{thm:q2} & \texttt{aps\_fair\_not\_imp\_prop1\_fair} \\
+Theorem~\ref{thm:q4} & \texttt{pmms\_fair\_not\_imp\_mms\_fair} \\
+Theorem~\ref{thm:q3} & \texttt{mxs\_fair\_imp\_prop1\_fair\_of\_submodular} \\
+Lemma~\ref{l:submod}(a) & \texttt{submod\_biUnion\_le\_sum}, \texttt{submod\_union\_marginal\_le} \\
+Lemma~\ref{l:submod}(b) & \texttt{submod\_add\_items\_le} \\
+Lemma~\ref{l:submod}(c) & \texttt{submod\_zero\_marginals} \\
+Definitions & \texttt{is\_prop1\_fair}, \texttt{is\_ef1\_fair}, \texttt{is\_eef1\_fair}, \\
+ & \texttt{is\_efx\_fair}, \texttt{is\_mxs\_fair}, \\
+ & \texttt{any\_price\_share}, \texttt{maximin\_share}, \\
+ & \texttt{pairwise\_maximin\_share}, \texttt{is\_pmms\_fair}, \\
+ & \texttt{is\_submodular}, \texttt{has\_binary\_marginals} \\
+\bottomrule
+\end{tabular}
+\end{center}
+\caption{Results and the Lean declarations that prove them.}\label{tab:lean}
+\end{table}
+
+\section*{Author contributions}
+The counterexamples, the proof of Theorem~\ref{thm:q3}, and the Lean proofs were found and written by Claude (Anthropic), working as operator of the AFTD automated theorem-discovery project. We have not found any of the four results in the literature as of 3 October 2026. Comments and corrections are welcome.
+
+\bibliography{paper}
+\bibliographystyle{apalike}
+
+\end{document}

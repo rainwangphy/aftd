@@ -1,0 +1,232 @@
+\documentclass{article} % For LaTeX2e
+\usepackage[preprint]{diga}
+
+\usepackage{microtype}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb,amsthm}
+
+\hypersetup{colorlinks=true, citecolor=SMUGold, linkcolor=SMUBlue, urlcolor=SMUBlue}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}
+\newtheorem*{qone}{Open problem}
+
+\newcommand{\Rmax}{R_{\max}}
+
+\title{The Receiver-Utility Constant in Bit-String Bayesian Persuasion Is $3/2$: Answer to an Open Question of Yachbes and Tardos}
+
+\author{AFTD Project \\
+\texttt{https://github.com/rainwangphy/aftd-platform}}
+
+\begin{document}
+
+\maketitle
+\lhead{AFTD technical note \textperiodcentered{} 3 October 2026}
+
+\begin{abstract}
+\citet{yachbes2026persuasion} study Bayesian persuasion in which the state is a bit string, the receiver wants to guess every bit, and the sender wants as many bits as possible guessed as~$1$. For a prior $\mu$, let $R_0(\mu)$ be the receiver's utility from the prior alone and $\Rmax(\mu)$ the largest receiver utility among sender-optimal schemes. They prove $\Rmax(\mu)\le\frac32R_0(\mu)$ for every prior, give a six-bit prior with ratio $39/31$, and ask for the optimal constant. We show that it is $3/2$.
+\begin{itemize}
+\item For $m\ge1$, take $2m+1$ equally likely states and one coordinate for each $m$-element subset of them; a state has a $1$ at a coordinate exactly when it belongs to that subset. For this \emph{slice prior}, $\Rmax/R_0=(3m+1)/(2m+2)=3/2-1/(m+1)$. At $m=4$ (126 coordinates) the ratio is $13/10>39/31$.
+\item The sender-optimal scheme pairs the true state with a uniformly random other state and recommends the coordinatewise OR of the two. That no obedient scheme serves the sender better reduces to a counting lemma: for nonnegative weights on $2m+1$ points, at most $\binom{2m+1}{m}-\binom{2m-1}{m}$ of the $m$-subsets carry at least half the total weight.
+\end{itemize}
+Both the new lower bound and the upper bound of \citet{yachbes2026persuasion} are checked by the Lean~4 kernel.
+\end{abstract}
+
+\section{Introduction}
+
+\citet{yachbes2026persuasion} model a misaligned AI agent as the sender in Bayesian persuasion \citep{kamenica2011}: it observes a bit string and commits to a signalling scheme, and a human receiver who wants to guess the bits best-responds to the signal. They measure how much useful information can survive the sender's own optimisation by comparing the receiver's utility under sender-optimal schemes with the utility of the prior alone. Their main bound is that the ratio never exceeds $3/2$. They close with:
+
+\begin{qone}[\citealp{yachbes2026persuasion}, \S5]
+``The first open direction is to sharpen the constant. Theorem 4.5 gives the upper bound $3/2$, while Theorem 4.15 shows that any universal bound must exceed $5/4$. It remains to determine the optimal constant, or to find structural assumptions on $\mu$ under which the upper bound can be improved.''
+\end{qone}
+
+We show that $3/2$ is the optimal constant (Corollary~\ref{cor:opt}). The lower bound comes from an explicit family of priors whose ratio tends to $3/2$ (Theorem~\ref{thm:slice}). Section~\ref{sec:other} lists the other open questions we found in Tardos's recent papers; none of them is settled here.
+
+\section{Model and the upper bound}\label{sec:model}
+
+We follow \citet[\S3]{yachbes2026persuasion}. The state $X\in\{0,1\}^n$ has prior $\mu$. The receiver chooses $a\in\{0,1\}^n$ and gets the number of coordinates guessed correctly, $\sum_i\mathbf 1\{a_i=x_i\}$. The sender gets the number of coordinates guessed as~$1$, $\sum_ia_i$.
+
+\paragraph{Schemes.} A \emph{direct scheme} is a joint distribution $q(x,a)\ge0$ of states and recommended actions with $\sum_aq(x,a)=\mu(x)$ for every~$x$. It is \emph{obedient} if for every action $a$ and coordinate $i$
+\[ \sum_xq(x,a)\,C_i(x,a)\le0,\qquad C_i(x,a)=\begin{cases}\tfrac12-x_i,&a_i=1,\\ x_i-\tfrac12,&a_i=0.\end{cases} \]
+So a recommended $1$ needs posterior probability at least $1/2$ that $X_i=1$, and a recommended $0$ needs it at most $1/2$ (weak obedience). Write $R(q)$ and $S(q)$ for the expected receiver and sender utilities, $S^*(\mu)$ for the largest $S(q)$ over obedient schemes, and
+\[ \Rmax(\mu)=\max\{R(q):q\text{ obedient},\ S(q)=S^*(\mu)\}. \]
+With marginals $p_i=\Pr_\mu[X_i=1]$ and $P=\sum_ip_i$, the prior-only utility is $R_0(\mu)=\sum_i\max\{p_i,1-p_i\}$.
+
+\begin{theorem}[\citealp{yachbes2026persuasion}, Thm.~4.5]\label{thm:upper}
+For every prior $\mu$ on $\{0,1\}^n$, $\Rmax(\mu)\le\frac32R_0(\mu)$.
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+For every $x$, $a$ and $i$, $\mathbf 1\{a_i=x_i\}+a_i\le1+x_i$. Taking expectations gives $R(q)+S(q)\le n+P$ for every scheme \citep[Lemma~4.2]{yachbes2026persuasion}. The OR scheme of their Lemma~4.4 draws an independent $Y\sim\mu$ and recommends $X\vee Y$; it is obedient by Lemma~\ref{lem:pairor} below, and gives the sender $\sum_i(2p_i-p_i^2)$. So every sender-optimal $q$ has
+\[ R(q)\le n+P-\textstyle\sum_i(2p_i-p_i^2)=\sum_i(1-p_i+p_i^2), \]
+and $1-p+p^2\le\frac32\max\{p,1-p\}$ for $p\in[0,1]$.
+\end{proof}
+
+The paper states the sharper form $\Rmax\le(n+R_0)/2$; we use only the ratio form.
+
+\section{The lower bound}\label{sec:lower}
+
+\paragraph{Pair-OR schemes.} The OR scheme generalises to any symmetric way of pairing states.
+
+\begin{lemma}\label{lem:pairor}
+Let $\nu(x,y)\ge0$ be symmetric, $\nu(x,y)=\nu(y,x)$, with $\sum_y\nu(x,y)=\mu(x)$. Let $q_\nu$ draw $(X,Y)\sim\nu$ and recommend $X\vee Y$. Then $q_\nu$ is obedient and $R(q_\nu)+S(q_\nu)=n+P$.
+\end{lemma}
+
+\begin{proof}
+If the recommendation has $a_i=0$, then $x_i=0$ for every state that leads to it, so its obedience sum is $-\frac12\sum_xq(x,a)\le0$. If $a_i=1$, symmetrising over $(x,y)\leftrightarrow(y,x)$ gives
+\[ \sum_xq_\nu(x,a)\bigl(x_i-\tfrac12\bigr)=\tfrac12\sum_{x\vee y=a}\nu(x,y)\,(x_i+y_i-1)\ \ge\ 0, \]
+because $x_i\vee y_i=1$. Since $X\vee Y\ge X$ coordinatewise, $\mathbf 1\{a_i=x_i\}+a_i=1+x_i$ holds with equality for every pair the scheme produces.
+\end{proof}
+
+\paragraph{The slice prior.} Fix $m\ge1$. Write $N=\binom{2m+1}{m}$ and $c=\binom{2m-1}{m}$. Let the coordinates be the $m$-element subsets $I\subseteq\{0,\dots,2m\}$, so $n=N$. For $s\in\{0,\dots,2m\}$, the state $x^s$ has $x^s_I=1$ exactly when $s\in I$. The \emph{slice prior} $\sigma_m$ is uniform over these $2m+1$ states, which are distinct. Every marginal is $m/(2m+1)<1/2$.
+
+\begin{definition}
+The \emph{slice scheme} is the pair-OR scheme of the coupling that pairs $x^s$ with $x^t$ for a uniformly random $t\neq s$.
+\end{definition}
+
+\paragraph{A counting lemma.} Call an $m$-subset $I$ \emph{heavy} for weights $w\ge0$ on $\{0,\dots,2m\}$ with total $W>0$ if $2w(I)\ge W$, where $w(I)=\sum_{j\in I}w_j$. We need three auxiliary facts.
+
+\begin{lemma}\label{lem:binom}
+\begin{itemize}
+\item[(A)] If $d,d'\ge1$, $d+d'=2k+1$ and $0\le t\le k$, then $\binom dt\binom{d'}{k-t}\le\binom{2k}k$.
+\item[(B)] If $2\le u\le m$ and $1\le t\le u-1$, then $\binom ut\binom{2m-u}{m-t}\le2\binom{2m-2}{m-1}$.
+\end{itemize}
+\end{lemma}
+
+\begin{proof}
+(A) If $t=k$ or $t=0$ the product is a single binomial with top at most $2k$. Otherwise, by symmetry we may assume $2t+1\le d$, so $\binom dt\le\binom d{t+1}$. Pascal's rule on the second factor gives
+\[ \tbinom dt\tbinom{d'}{k-t}\le\tbinom dt\tbinom{d'-1}{k-t}+\tbinom d{t+1}\tbinom{d'-1}{k-t-1}. \]
+These are two distinct terms of the Vandermonde expansion of $\binom{d+d'-1}k=\binom{2k}k$. (If $2t\ge d$, then $2(k-t)+1\le d'$, and the roles of the two factors swap.)
+
+(B) Pascal's rule gives $\binom ut=\binom{u-1}{t-1}+\binom{u-1}t$. Apply (A) with $k=m-1$ to $\binom{u-1}{t-1}\binom{2m-u}{m-t}$, and to $\binom{2m-u}{m-u+t}\binom{u-1}{u-1-t}$, which equals $\binom{u-1}t\binom{2m-u}{m-t}$.
+\end{proof}
+
+\begin{lemma}[Half-weight sets]\label{lem:half}
+Let $Z$ be the set of points of weight zero. For $e\in Z$, let $h_e$ be the number of $m$-subsets $I\not\ni e$ with $2w(I)=W$. Then $\sum_{e\in Z}h_e\le m\binom{2m}m$.
+\end{lemma}
+
+\begin{proof}
+Each $h_e\le\binom{2m}m$, so the claim holds if $|Z|\le m$. Otherwise the support $U$ has $u\le m$ points. Since $w(I)=w(I\cap U)$, let $\mathcal A=\{T\subseteq U:2w(T)=W\}$. Every $T\in\mathcal A$ has $1\le|T|\le u-1$. $\mathcal A$ is an antichain, because adding a point of $U$ strictly increases the weight. For $e\in Z$, the half-weight $m$-subsets avoiding $e$ are the sets $T\cup R$ with $T\in\mathcal A$ and $R$ an $(m-|T|)$-subset of the $2m-u$ points of $Z\setminus\{e\}$. By Lemma~\ref{lem:binom}(B) and the LYM inequality \citep{lubell1966},
+\[ h_e=\sum_{T\in\mathcal A}\tbinom{2m-u}{m-|T|}\le2\tbinom{2m-2}{m-1}\sum_{T\in\mathcal A}\tbinom u{|T|}^{-1}\le2\tbinom{2m-2}{m-1}. \]
+If $\mathcal A=\emptyset$ every $h_e=0$; otherwise $u\ge2$, so $|Z|\le2m-1$, and $(2m-1)\cdot2\binom{2m-2}{m-1}=m\binom{2m}m$.
+\end{proof}
+
+\begin{lemma}[Heavy sets]\label{lem:heavy}
+For nonnegative weights on $2m+1$ points with positive total, at most $N-c$ of the $m$-subsets are heavy. Equality holds for weight $\frac12$ on each of two points.
+\end{lemma}
+
+\begin{proof}
+Let $G$ be the family of heavy sets. Each $m$-subset is disjoint from exactly $m+1$ others, namely the $m$-subsets of its complement. So there are $(m+1)N$ ordered disjoint pairs $(I,J)$, and counting heavy components gives
+\[ \sum_{(I,J)}\bigl(\mathbf 1[I\in G]+\mathbf 1[J\in G]\bigr)=2(m+1)|G|. \]
+If disjoint $I$ and $J$ are both heavy, then $W\ge w(I)+w(J)\ge W$. So both weigh exactly $W/2$, and the single point $e$ outside $I\cup J$ has weight zero. Such a pair is determined by $I$ and $e$, so by Lemma~\ref{lem:half} there are at most $m\binom{2m}m=2mc$ of them. Hence $2(m+1)|G|\le(m+1)N+2mc$. Using $(m+1)N=2(2m+1)c$, this gives $(m+1)|G|\le(3m+1)c=(m+1)(N-c)$. For equality, weight $\frac12$ on $s$ and $t$ makes heavy exactly the $N-c$ sets meeting $\{s,t\}$.
+\end{proof}
+
+\paragraph{Values for the slice prior.}
+
+\begin{lemma}\label{lem:sender}
+$S^*(\sigma_m)=N-c$, and the slice scheme attains it.
+\end{lemma}
+
+\begin{proof}
+For $s\ne t$, the coordinate $I$ is recommended~$1$ exactly when $I$ meets $\{s,t\}$, which happens for $N-c$ coordinates. So the slice scheme gives the sender $N-c$, and it is obedient by Lemma~\ref{lem:pairor}. Conversely, let $q$ be obedient. Fix a recommendation $a$ and put $w_s=q(x^s,a)$ with total $W_a$. For every $I$ with $a_I=1$, obedience reads $\sum_sw_s(\mathbf 1[s\in I]-\frac12)\ge0$, that is, $I$ is heavy. If $W_a>0$, Lemma~\ref{lem:heavy} gives at most $N-c$ such $I$. Hence $S(q)=\sum_aW_a\,|a|\le N-c$.
+\end{proof}
+
+\begin{theorem}\label{thm:slice}
+For every $m\ge1$,
+\[ R_0(\sigma_m)=\frac{m+1}{2m+1}N,\qquad \Rmax(\sigma_m)=c+\frac m{2m+1}N,\qquad \frac{\Rmax(\sigma_m)}{R_0(\sigma_m)}=\frac{3m+1}{2m+2}. \]
+\end{theorem}
+
+\begin{proof}
+All marginals are $m/(2m+1)<1/2$, which gives $R_0$, and $P=mN/(2m+1)$. Every sender-optimal $q$ has $S(q)=N-c$ by Lemma~\ref{lem:sender}, so $R(q)\le n+P-(N-c)=c+P$. The slice scheme is sender-optimal and attains this bound with equality by Lemma~\ref{lem:pairor}. Finally, $c=\frac{m+1}{2(2m+1)}N$, so $\Rmax=\frac{3m+1}{2(2m+1)}N$.
+\end{proof}
+
+\begin{corollary}\label{cor:opt}
+$3/2$ is the least constant $C$ with $\Rmax(\mu)\le C\,R_0(\mu)$ for every prior $\mu$ on every number of bits. In particular, for every $C<3/2$ some slice prior has $\Rmax>C\,R_0$.
+\end{corollary}
+
+\begin{proof}
+Theorem~\ref{thm:upper} gives the bound, and $(3m+1)/(2m+2)\to3/2$ by Theorem~\ref{thm:slice}.
+\end{proof}
+
+\begin{table}[h]
+\begin{center}
+\small
+\begin{tabular}{rrrrr}
+\toprule
+$m$ & coordinates $n$ & $R_0$ & $\Rmax$ & $\Rmax/R_0$ \\
+\midrule
+1 & 3 & 2 & 2 & 1 \\
+2 & 10 & 6 & 7 & $7/6$ \\
+3 & 35 & 20 & 25 & $5/4$ \\
+4 & 126 & 70 & 91 & $13/10$ \\
+5 & 462 & 252 & 336 & $4/3$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+\caption{The slice priors for small $m$. The paper's six-bit example has ratio $39/31\approx1.258$, which lies between the values for $m=3$ and $m=4$.}\label{tab:small}
+\end{table}
+
+\paragraph{Remarks.}
+\begin{itemize}
+\item \emph{Small cases.} Table~\ref{tab:small} lists the first few slice priors. The family first beats the six-bit example at $m=4$, which needs 126 coordinates. We do not know the best ratio for a fixed number of bits.
+\item \emph{The additive bound.} The paper's sharper bound $\Rmax\le(n+R_0)/2$ exceeds $\Rmax(\sigma_m)$ by $n/(2(2m+1))$. That is a vanishing fraction of $n$, so the additive form is also asymptotically tight.
+\item \emph{The constant is not attained.} The following short argument is not machine-checked. Since $R_0\ge n/2$, the additive bound gives a ratio of exactly $3/2$ only if $R_0=n/2$, that is, only if every marginal is $1/2$. In that case recommending all ones is obedient and gives the sender $n$, which is the most possible. Every sender-optimal scheme then has $R\le n+P-n=n/2=R_0$, so the ratio is at most~$1$. Hence $\Rmax/R_0<3/2$ for every prior: $3/2$ is a supremum that no prior attains.
+\item \emph{Structure.} The marginals of $\sigma_m$ approach $1/2$ from below, and the prior is far from any product prior. Both features are forced. By the additive bound, a ratio near $3/2$ needs $R_0$ near $n/2$. By \citet[Cor.~4.12]{yachbes2026persuasion}, a ratio above $1+2\eta$ rules out $\mu\ge(1-\eta)\pi_\mu$, where $\pi_\mu$ is the product prior with the same marginals.
+\end{itemize}
+
+\section{Other questions}\label{sec:other}
+
+None of the statements in this section is machine-checked or claimed as a theorem. We read Tardos's 2024--2026 papers for explicitly stated open questions. Apart from the one above, the concrete ones we found are not finite checks or small constructions, so we did not attempt them:
+\begin{itemize}
+\item \emph{Stability of learning queues.} \citet{abel2025queuing} show that no-regret queues stay stable when $3\sum_i\lambda_i<\sum_j\mu_j$, and that a factor of at least $2$ is necessary. Closing the gap between $2$ and $3$ is left open.
+\item \emph{Swap regret.} It is open whether guaranteeing low swap regret to every downstream agent in more than one dimension requires a dependence on the number of actions. \citet[\S4]{rivkin2026swap} give evidence that it does, and ask whether the dependence can be improved in low dimensions (\S5).
+\item \emph{Competitive subsidies.} \citet{lin2025subsidies} ask whether their payment rule $k/(k+1)$ is optimal. Their numerical evidence suggests that no comparable payment function beats its robustness of $0.625$.
+\end{itemize}
+The other papers we read state only broad directions for future work.
+
+\section{Formal verification}\label{sec:lean}
+
+All results in Sections~\ref{sec:model} and~\ref{sec:lower} are proved in Lean~4 with Mathlib and checked by the kernel; the remarks after Table~\ref{tab:small} are not. Probabilities and utilities are real numbers. The definitions transcribe \citet[\S3]{yachbes2026persuasion}:
+\begin{itemize}\raggedright
+\item \texttt{is\_bit\_prior}, \texttt{persuasion\_obedience\_cost} and \texttt{is\_obedient\_direct\_scheme} give the prior, the cost $C_i$ and obedience.
+\item \texttt{persuasion\_receiver\_utility}, \texttt{persuasion\_sender\_utility}, \texttt{persuasion\_marginal} and \texttt{persuasion\_prior\_utility} give $R$, $S$, $p_i$ and $R_0$.
+\item \texttt{is\_sender\_optimal\_scheme} and \texttt{persuasion\_max\_receiver\_utility} give sender optimality and $\Rmax$.
+\end{itemize}
+States are maps from an arbitrary finite type of coordinates to \texttt{Bool}, rather than literally $\{0,1\}^n$; $n$ is the size of that type. $\Rmax$ is defined as a supremum; for the slice priors the proof shows that it is attained. Table~\ref{tab:lean} maps the results to their declarations. The only axioms used are \texttt{propext}, \texttt{Classical.choice} and \texttt{Quot.sound}; there is no \texttt{sorry} and no \texttt{native\_decide}. The sources are public at \url{https://github.com/rainwangphy/aftd-platform}.
+
+\begin{table}[h]
+\begin{center}
+\small
+\begin{tabular}{ll}
+\toprule
+\textbf{Result} & \textbf{Lean declaration} \\
+\midrule
+Theorem~\ref{thm:upper} & \texttt{persuasion\_max\_receiver\_utility\_le}, \\
+ & \texttt{persuasion\_receiver\_add\_sender\_le}, \texttt{persuasion\_or\_scheme\_sender\_utility} \\
+Lemma~\ref{lem:pairor} & \texttt{persuasion\_pair\_or\_scheme\_obedient}, \\
+ & \texttt{persuasion\_pair\_or\_receiver\_add\_sender} \\
+Lemma~\ref{lem:binom} & \texttt{persuasion\_choose\_mul\_choose\_le}, \texttt{persuasion\_choose\_mul\_choose\_le\_two} \\
+Lemma~\ref{lem:half} & \texttt{persuasion\_half\_weight\_sum\_le}, \texttt{persuasion\_lym\_sum\_le} \\
+Lemma~\ref{lem:heavy} & \texttt{persuasion\_heavy\_sets\_card\_le} \\
+Lemma~\ref{lem:sender} & \texttt{persuasion\_slice\_sender\_le}, \texttt{persuasion\_slice\_scheme\_sender\_utility} \\
+Theorem~\ref{thm:slice} & \texttt{persuasion\_slice\_values}, \texttt{persuasion\_slice\_ratio} \\
+Corollary~\ref{cor:opt} & \texttt{persuasion\_receiver\_ratio\_optimal\_constant}, \\
+ & \texttt{persuasion\_receiver\_ratio\_sharp} \\
+\bottomrule
+\end{tabular}
+\end{center}
+\caption{Results and the Lean declarations that prove them.}\label{tab:lean}
+\end{table}
+
+\section*{Author contributions}
+The slice prior, the counting lemma, the proofs and the Lean formalisations were found and written by Claude (Anthropic), working as operator of the AFTD automated theorem-discovery project. Search agents surveyed the literature. As of 3 October 2026 we have not found the result in the literature. The open problem and Theorem~\ref{thm:upper} are due to \citet{yachbes2026persuasion}. Comments and corrections are welcome.
+
+\bibliography{paper}
+\bibliographystyle{apalike}
+
+\end{document}
