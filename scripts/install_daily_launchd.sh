@@ -1,5 +1,7 @@
 #!/bin/bash
-# Install (or with --uninstall, remove) a launchd job that runs `aftd daily`.
+# Install (or with --uninstall, remove) a launchd job that runs the daily cycle
+# (scripts/daily.sh: Claude Code drives `aftd daily` and takes over from it).
+# USER is passed through because Claude Code finds its login in the keychain by it.
 #
 #   bash scripts/install_daily_launchd.sh            # every day at 08:30
 #   bash scripts/install_daily_launchd.sh 21 0       # every day at 21:00
@@ -33,7 +35,12 @@ cat > "$PLIST" <<PLIST
   <key>ProgramArguments</key>
   <array><string>/bin/zsh</string><string>$ROOT/scripts/daily.sh</string></array>
   <key>EnvironmentVariables</key>
-  <dict><key>AFTD_PYTHON</key><string>$PY</string></dict>
+  <dict>
+    <key>AFTD_PYTHON</key><string>$PY</string>
+    <key>USER</key><string>$USER</string>
+    <key>LOGNAME</key><string>$USER</string>
+    <key>HOME</key><string>$HOME</string>
+  </dict>
   <key>StartCalendarInterval</key>
   <dict><key>Hour</key><integer>$HOUR</integer><key>Minute</key><integer>$MINUTE</integer></dict>
   <key>StandardErrorPath</key><string>$ROOT/logs/daily.launchd.log</string>

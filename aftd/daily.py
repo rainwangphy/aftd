@@ -133,7 +133,30 @@ class Daily:
         self.root = cfg.root
 
     # ------------------------------------------------------------- the day
-    def run(self) -> DayReport:
+    def run(self, phase: str = "all") -> DayReport:
+        """`machine`: the agents' part (read .. explain). `publish`: News, commit,
+        site -- run after whoever takes over has finished. `report`: what the
+        machine left undone, for the one taking over. `all`: machine, publish."""
+        if phase in ("all", "machine"):
+            if not self.machine():
+                return self.report
+        if phase in ("all", "publish") and self.publish:
+            self.publish_day()
+        if phase == "report":
+            self.open_store()
+            self.load_day()
+            self.tally()
+            self.log(f"daily: gaps written to {self.write_gaps()}")
+        return self.report
+
+    def open_store(self) -> None:
+        if getattr(self, "store", None) is None:
+            from .kb import OpenProblems, Store
+
+            self.store = Store(self.cfg.db_path)
+            self.problems = OpenProblems(self.store)
+
+    def machine(self) -> bool:
         from .orchestrator import Orchestrator
 
         slot = DirLock(self.cfg.kb_slot_prefix, "Lean slot",
@@ -141,7 +164,7 @@ class Daily:
         if not slot.acquire(slots=self.cfg.kb_slots):
             self.report.stopped = "no free Lean slot"
             self.log(f"daily: {self.report.stopped}; nothing done")
-            return self.report
+            return False
         self.t0 = time.time()
         self.proven: set[str] = set()
         self.orch = None
@@ -153,6 +176,10 @@ class Daily:
             self.seq0 = self.store.conn.execute(
                 "SELECT COALESCE(MAX(proved_seq), 0) FROM nodes"
             ).fetchone()[0]
+            # Recorded, so the publish phase -- a separate process, after a
+            # takeover -- knows where the day began.
+            self.store.log("daily", "daily_start", None, day=self.day, seq0=self.seq0,
+                           t0=self.t0)
             self.orch.install_signal_handlers()
             self.orch.env.ensure_ready()
             self.log("daily: warming Lean (import Mathlib, ~90s)")
@@ -169,24 +196,59 @@ class Daily:
         finally:
             if self.orch is not None:
                 self.orch.env.shutdown()
+                self.store.log("daily", "daily_proven", None, day=self.day,
+                               ids=sorted(self.proven))
             slot.release()
-        self.report.cost = self.orch.state.cost
+        self.load_day()
         self.tally()
         self.export_list()
-        if self.publish:
-            self.write_news()
-            if self.commit:
-                self.commit_files()
-            self.publish_site()
+        self.log(f"daily: machine phase done -- {self.report.summary()}")
+        self.log(f"daily: gaps written to {self.write_gaps()}")
+        return True
+
+    def publish_day(self) -> None:
+        self.open_store()
+        self.load_day()
+        self.explain_leftovers()
+        self.tally()
+        self.export_list()
+        self.write_news()
+        if self.commit:
+            self.commit_files()
+        self.publish_site()
         self.store.log("daily", "daily_run", None, **{
             k: v for k, v in self.report.__dict__.items() if k != "papers"
         }, papers=[a for a, _ in self.report.papers])
         self.log("daily: " + self.report.summary())
-        return self.report
+
+    def load_day(self) -> None:
+        """Where the day began, and what its Prover proved, from the event log."""
+        starts, proven = [], set()
+        for (payload,) in self.store.conn.execute(
+            "SELECT payload FROM events WHERE agent='daily' AND kind IN "
+            "('daily_start','daily_proven') ORDER BY id"
+        ):
+            d = json.loads(payload)
+            if d.get("day") != self.day:
+                continue
+            if "seq0" in d:
+                starts.append(d)
+            proven |= set(d.get("ids") or [])
+        if starts:
+            self.seq0, self.t0 = starts[0]["seq0"], starts[0]["t0"]
+        else:  # published without a machine phase: the day began at midnight
+            self.t0 = time.mktime(dt.date.fromisoformat(self.day).timetuple())
+            self.seq0 = self.store.conn.execute(
+                "SELECT COALESCE(MAX(proved_seq), 0) FROM nodes WHERE updated_at < ?",
+                (self.t0,),
+            ).fetchone()[0]
+        self.proven = getattr(self, "proven", set()) | proven
 
     def over_budget(self, share: float = 1.0) -> str:
         """Why to stop now, if at all. `share` is the part of the day's budget
         a phase may use: formalizing must leave the Prover its time."""
+        if getattr(self, "orch", None) is None:
+            return ""
         if self.orch.state.stop:
             return "interrupted"
         cost = self.cfg.daily_cost_usd * share
@@ -250,7 +312,7 @@ class Daily:
             self.store.log("proposer", "formalize", None, problem=p.id, ok=run.ok,
                            reason=run.reason, result=run.result, turns=run.turns)
             if prop._declined:
-                self.problems.update_meta(p.id, unformalizable=True)
+                self.problems.update_meta(p.id, unformalizable=True, declined_on=self.day)
                 self.problems.set_status(p.id, "open", f"not formalizable: {prop._declined}")
                 self.report.declined[p.ref] = prop._declined
                 self.log(f"  {p.ref}: declined -- {prop._declined[:120]}")
@@ -325,8 +387,10 @@ class Daily:
                 self.proven.add(node.id)
 
     def made_today(self) -> list[Node]:
-        """What Lean accepted in this run: what the Prover proved here, and
-        what the agents of this run inserted already proved (definitions).
+        """What Lean accepted today on the daily run's account: what its Prover
+        proved, what was posed for the day (`meta.daily`, also set by a
+        takeover's `aftd add --daily`), and what the agents inserted already
+        proved (definitions, the Manager's lemmas).
 
         Keyed on the append-only `proved_seq`, not on timestamps alone:
         another session may be proving its own nodes in the same database
@@ -336,6 +400,7 @@ class Daily:
             n for n in self.store.nodes(status="proved")
             if n.proved_seq > self.seq0
             and (n.id in self.proven
+                 or n.meta.get("daily") == self.day
                  or (n.created_at >= self.t0 and n.origin in ("proposer", "manager")))
         ]
 
@@ -364,9 +429,121 @@ class Daily:
             self.report.explained.append(n.name)
 
     def tally(self) -> None:
-        self.report.proved = [n.name for n in self.proved_today() if _clean(n)]
-        self.report.open = [n.name for n in self.todays()
-                            if n.kind == "theorem" and n.status not in DONE]
+        """The day's report, read back from the database, so the publish phase
+        counts a takeover's work exactly as the machine's."""
+        r = self.report
+        today = self.todays()
+        names = {n.name for n in today}
+        r.papers = [
+            (x["arxiv_id"], x["title"]) for x in self.problems.papers(500)
+            if x["verdict"].startswith("read") and x["scanned_at"] >= self.t0
+        ]
+        r.problems_added = [p.ref for p in self.problems.all() if p.found_at >= self.t0]
+        r.formalized = {}
+        r.declined = {}
+        for p in self.problems.all():
+            mine = [l["node"] for l in p.links if l.get("node") in names]
+            if mine:
+                r.formalized[p.ref] = mine
+            if p.meta.get("declined_on") == self.day:
+                r.declined[p.ref] = p.status_note
+        r.posed_from_kb = sum(1 for n in today if n.kind == "theorem"
+                              and n.origin == "proposer" and not n.meta.get("open_problem_id"))
+        r.rejected = [n.name for n in today if n.status == "rejected"]
+        r.proved = [n.name for n in self.proved_today() if _clean(n)]
+        r.open = [n.name for n in today if n.kind == "theorem" and n.status not in DONE]
+        r.cost = self.spent_since(self.t0)
+
+    def spent_since(self, t0: float) -> float:
+        from .llm import estimate_cost
+
+        return sum(
+            estimate_cost(m, i, o, cr, cw)
+            for m, i, o, cr, cw in self.store.conn.execute(
+                "SELECT model, input_tokens, output_tokens, cache_read, cache_write "
+                "FROM usage WHERE ts >= ?", (t0,)
+            )
+        )
+
+    def explain_leftovers(self) -> None:
+        """Explanations for theorems proved after the machine phase (a takeover's)."""
+        todo = [n for n in self.proved_today() if interpretable(n)
+                and not n.meta.get("interpretation")]
+        if not todo:
+            return
+        from .kb import KnowledgeBase
+        from .llm import make_llm
+
+        slot = DirLock(self.cfg.kb_slot_prefix, "Lean slot",
+                       self.cfg.daily_slot_wait_hours * 3600, self.log)
+        if not slot.acquire(slots=self.cfg.kb_slots):
+            return
+        env = KnowledgeBase.open(self.cfg, self.store, log=self.log).env
+        try:
+            env.ensure_ready()
+            llm = make_llm(self.cfg, log=self.log,
+                           on_usage=lambda a, m, u: self.store.record_usage(a, m, u))
+            interp = Interpreter(self.cfg, llm, self.store, env=env,
+                                 language=self.cfg.interpreter_language, log=self.log)
+            for n in todo:
+                try:
+                    it = interp.explain(n)
+                except Exception as e:
+                    self.log(f"  interpreter failed on {n.name}: {e}")
+                    continue
+                cur = self.store.get(n.id) or n
+                self.store.update(n.id, meta={**cur.meta, "interpretation": it.to_meta()})
+                self.report.explained.append(n.name)
+        finally:
+            env.shutdown()
+            slot.release()
+
+    def write_gaps(self) -> Path:
+        """What the machine left undone today, for whoever takes over."""
+        lines = [f"# Daily gaps, {self.day}", "", self.report.summary(), ""]
+        names = {n.name for n in self.todays()}
+        stuck_entries = [
+            p for p in self.problems.all(status=["open", "formalized"])
+            if int(p.meta.get("formalize_tries", 0)) > 0 and not self.problems.has_statement(p)
+        ]
+        lines += ["## List entries whose main statement is not in the knowledge base", ""]
+        for p in stuck_entries:
+            why = "declared unformalizable: " + p.status_note if p.meta.get("unformalizable") else (
+                f"{p.meta.get('formalize_tries')} attempt(s), no statement survived")
+            linked = ", ".join(f"`{l['node']}` ({l['role']})" for l in p.links) or "none"
+            lines += [f"### {p.ref} · {p.title}", f"- {why}", f"- source: {p.source} {p.location}",
+                      f"- linked nodes: {linked}", "", p.statement, ""]
+            if p.formalization:
+                lines += [f"In Lean (reading note): {p.formalization}", ""]
+        rejected = {}
+        for (payload,) in self.store.conn.execute(
+            "SELECT payload FROM events WHERE agent='proposer' AND kind='roundtrip' AND ts >= ?",
+            (self.t0,),
+        ):
+            d = json.loads(payload)
+            if not d.get("accepted") and d.get("name") not in names:
+                rejected[d.get("name")] = (d.get("issues") or []) + (d.get("lean_issues") or [])
+        if rejected:
+            lines += ["## Statements the round trip refused today (not in the knowledge base)", ""]
+            for name, issues in rejected.items():
+                lines.append(f"- `{name}`: " + " | ".join(str(i) for i in issues)[:600])
+            lines.append("")
+        lines += ["## Today's statements not yet proved", ""]
+        for n in self.todays():
+            if n.kind == "theorem" and n.status not in DONE:
+                lines += [f"### `{n.name}` [{n.status}, {n.attempts} attempt(s)"
+                          + (", parked" if n.meta.get("parked") else "") + "]",
+                          n.informal, "", "```lean", n.statement, "```"]
+                if n.last_error:
+                    lines += ["", "Last error: " + n.last_error[:800]]
+                lines.append("")
+        lines += ["## Next in the prove queue", ""]
+        for n in self.store.ready_to_prove()[:10]:
+            lines.append(f"- `{n.name}` ({n.topic}, {n.attempts} attempt(s)): {n.informal[:160]}")
+        out = self.cfg.log_dir / f"daily-{self.day}.md"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text("\n".join(lines) + "\n")
+        return out
 
     # -------------------------------------------------------------- outputs
     def export_list(self) -> None:

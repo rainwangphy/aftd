@@ -141,6 +141,8 @@ python3 -m aftd papers list
 # 每日研究循环：读论文 → 提问题转 Lean → 证明 → 解释 → 更新网站（见"每日循环"一节）
 python3 -m aftd daily
 python3 -m aftd daily --no-publish           # 不提交、不更新网站
+python3 -m aftd daily --phase machine        # 只跑模型部分；--phase report / publish
+python3 -m aftd add spec.json --daily        # 外部写好的命题/证明，经 Lean 检查后入库
 python3 -m aftd scout                        # 只读论文：最近几天的 arXiv + 会议论文
 python3 -m aftd scout --arxiv 2610.01024     # 只读指定的论文
 python3 -m aftd problems                     # open problem 清单
@@ -344,7 +346,22 @@ python3 -m aftd interpret --all --write --out export/proofs.md      # 全部重�
    产生的文件**（新 Lean 模块、news、清单；`AFTD.lean` 仅当它 import 的模块都已入库），
    推到 master，然后 `scripts/publish.py --push` 更新网站。
 
-预算：`daily_hours`（默认 3）、`daily_cost_usd`（默认 5）。和其他会话共用工作树时，按
+**Claude Code 接手。** 每天的循环由 Claude Code 驱动（`scripts/daily.sh` 以 headless 方式
+运行它，指令在 `scripts/daily_claude.md`）：
+
+1. `aftd daily --phase machine`：上面第 1–5 步，由配置里的模型（如 Gemini Flash）跑；
+   结束时写 `logs/daily-<日期>.md`——今天**没做成**的：主命题没进知识库的清单条目、被往返
+   验证拒掉的声明及原因、今天提出但没证出来的命题、证明队列的队首。
+2. Claude Code 读这份报告，**接手**模型做不了的：自己把问题忠实地写成 Lean、自己证明，
+   用 `aftd add spec.json --daily` 提交。`aftd add` 走同样的 Lean 关卡（类型检查、
+   `#print axioms`、离线构建），可链接清单条目；没有证明的定理以"未证明"进库。
+3. `aftd daily --phase publish`：为接手阶段证出的定理补写解释，写当天新闻、提交、推送、
+   更新网站（第 6 步）。
+
+找不到 Claude Code 时退回 `aftd daily`（模型独自跑完全天）。`AFTD_CLAUDE_MODEL`（默认
+opus）、`AFTD_HOURS`（默认 8 小时后不再开始新工作）可在环境里改。
+
+预算：`daily_hours`（默认 3）、`daily_cost_usd`（默认 5）——只管模型的那部分。和其他会话共用工作树时，按
 `mkdir` 约定协调：`kb_slot_prefix` 指定 Lean 槽位（最多 `kb_slots` 个 REPL 同时跑），
 `git_lock_dir` 指定提交锁；为空则不加锁。
 

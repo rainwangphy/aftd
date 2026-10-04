@@ -40,6 +40,7 @@ def main() -> int:
     cfg.db_path = tmp / "kb.sqlite3"
     cfg.open_problems_md = tmp / "export" / "open-problems.md"
     cfg.daily_formalize = 3
+    cfg.log_dir = tmp / "logs"
     store = Store(cfg.db_path)
     store.upsert_topic("fair_division", "game_theory_economics", "Fair Division")
     ops = OpenProblems(store)
@@ -148,6 +149,30 @@ def main() -> int:
     check("it lists only what was proved", set(e["declarations"]) == set(d.report.proved))
     check("it names the open ones in the text", "`too_late`" in e["body"])
     check("it links the paper", any("2610.00001" in l["href"] for l in e["links"]))
+
+    # --------------------------------------------- a takeover, then publish
+    store.log("daily", "daily_start", None, day=day, seq0=d.seq0, t0=d.t0)
+    store.log("daily", "daily_proven", None, day=day, ids=sorted(d.proven))
+    taken = store.add_node(name="claude_main_statement", kind="theorem", topic="fair_division",
+                           statement="theorem claude_main_statement : True", status="stated",
+                           origin="operator:claude", meta={"daily": day})
+    store.update(taken.id, status="proved", axioms="propext")
+    other = store.add_node(name="another_sessions_result", kind="theorem", topic="fair_division",
+                           statement="theorem another_sessions_result : True", status="stated",
+                           origin="operator:claude")
+    store.update(other.id, status="proved", axioms="propext")
+    later = Daily(cfg, log=lambda m: None, day=day)
+    later.open_store()
+    later.load_day()
+    check("the publish phase finds where the day began",
+          later.seq0 == d.seq0 and later.proven == d.proven)
+    later.tally()
+    check("a takeover's proof counts on the day",
+          "claude_main_statement" in later.report.proved)
+    check("another session's result does not",
+          "another_sessions_result" not in later.report.proved)
+    gaps = later.write_gaps().read_text()
+    check("the gap report lists what is still unproved", "`too_late`" in gaps)
 
     # ------------------------------------------------------ batch order
     from aftd.agents.proposer import _dependency_order

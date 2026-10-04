@@ -522,8 +522,99 @@ def cmd_daily(args, cfg: Config) -> int:
         publish=not args.no_publish,
         commit=not args.no_commit,
         scout=not args.no_scout,
-    ).run()
+    ).run(args.phase)
     return 0 if report.published != "failed" else 1
+
+
+def cmd_add(args, cfg: Config) -> int:
+    """Insert statements, and proofs, written outside the agents -- by an operator
+    or by Claude Code taking over -- through the same Lean gates.
+
+    The spec is a JSON list. Each item: name, kind, topic, statement, informal,
+    and optionally body (definitions), doc, depends_on, proof, helpers,
+    provenance, source, rationale, plan, open_problem ("OP-n"),
+    open_problem_role (statement | negation | partial). An item whose name is
+    already in the knowledge base and unproved is only given its proof. A
+    theorem without a proof goes in unproved, marked as such.
+    """
+    import datetime as dt
+
+    from .daily import DirLock
+
+    items = json.loads(_read_arg(args.spec if args.spec.startswith("@") else "@" + args.spec))
+    store = Store(cfg.db_path)
+    ops = OpenProblems(store)
+    slot = DirLock(cfg.kb_slot_prefix, "Lean slot", cfg.daily_slot_wait_hours * 3600, _p)
+    if not slot.acquire(slots=cfg.kb_slots):
+        _p("no free Lean slot")
+        return 1
+    failures = 0
+    try:
+        kb = KnowledgeBase.open(cfg, store, log=lambda m: _p("   " + m))
+        kb.env.ensure_ready()
+        rt = RoundTrip(cfg, make_llm(cfg, log=_p), store, log=_p, env=kb.env) if args.roundtrip else None
+        day = dt.date.today().isoformat()
+        for it in items:
+            name = it.get("name", "").strip()
+            node = store.by_name(name)
+            if node is None:
+                problem = ops.get(it["open_problem"]) if it.get("open_problem") else None
+                if it.get("open_problem") and problem is None:
+                    _p(f"FAILED {name}: no list entry {it['open_problem']}")
+                    failures += 1
+                    continue
+                role = it.get("open_problem_role") or "statement"
+                meta = {k: it[k].strip() for k in ("provenance", "source", "rationale", "plan")
+                        if isinstance(it.get(k), str) and it[k].strip()}
+                if args.daily:
+                    meta["daily"] = day
+                if problem is not None:
+                    meta.update(open_problem_id=problem.id, open_problem_role=role)
+                    if role in ("statement", "negation"):
+                        meta.update(open_problem=True, max_decompositions=6)
+                if rt is not None:
+                    lean = (it["statement"].strip() if it.get("kind", "theorem") == "theorem"
+                            else f"{it['statement'].strip()} {it.get('body', '').strip()}")
+                    res = rt.check(name=name, kind=it.get("kind", "theorem"), lean=lean,
+                                   informal=it.get("informal", ""))
+                    meta["roundtrip"] = res.to_meta()
+                    if not res.ok and res.verdict != "error":
+                        _p(f"FAILED {name}: round trip\n{res.report()}")
+                        failures += 1
+                        continue
+                res = kb.add_declaration(
+                    name=name, kind=it.get("kind", "theorem"), topic=it.get("topic", ""),
+                    statement=it.get("statement", ""), body=it.get("body", ""),
+                    informal=it.get("informal", ""), doc=it.get("doc", ""),
+                    depends_on=it.get("depends_on") or [], interest=float(it.get("interest", 3)),
+                    origin=args.origin, meta=meta,
+                )
+                if not res.ok or res.node is None:
+                    _p(f"FAILED {name}: {res.reason}")
+                    failures += 1
+                    continue
+                node = res.node
+                if problem is not None:
+                    ops.link(problem.id, name, role)
+                _p(f"added {name} [{node.status}]")
+            elif args.daily and not node.meta.get("daily") and it.get("proof"):
+                # Proved on the day's account: the day's report and commit include it.
+                store.update(node.id, meta={**node.meta, "daily": day})
+                node = store.get(node.id)
+            if it.get("proof") and node.status != "proved":
+                ok = kb.accept_proof(node, it["proof"], it.get("helpers", ""))
+                if ok:
+                    _p(f"proved {name}")
+                else:
+                    failures += 1
+                    why = kb.last_rejection or kb.verify_proof(
+                        node, it["proof"], it.get("helpers", "")).report()
+                    _p(f"FAILED to prove {name}:\n{why[:3000]}")
+        kb.env.shutdown()
+    finally:
+        slot.release()
+    _p(f"{len(items) - failures} of {len(items)} done")
+    return 1 if failures else 0
 
 
 def cmd_problems(args, cfg: Config) -> int:
@@ -1013,7 +1104,25 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-scout", action="store_true", help="skip the reading")
     p.add_argument("--no-commit", action="store_true", help="do not commit or push this repo")
     p.add_argument("--no-publish", action="store_true", help="no News, commit or site update")
+    p.add_argument(
+        "--phase", choices=["all", "machine", "report", "publish"], default="all",
+        help="machine: read .. explain. report: write logs/daily-<day>.md, what the "
+        "machine left undone. publish: News, commit and site for the day. all: machine "
+        "then publish.",
+    )
     p.set_defaults(fn=cmd_daily)
+
+    p = sub.add_parser(
+        "add",
+        help="insert statements (and proofs) written outside the agents, through Lean",
+        description=cmd_add.__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    p.add_argument("spec", help="JSON file with a list of declarations")
+    p.add_argument("--daily", action="store_true", help="count them on today's daily run")
+    p.add_argument("--roundtrip", action="store_true", help="also run the round-trip check")
+    p.add_argument("--origin", default="operator:claude", help="recorded as the node's origin")
+    p.set_defaults(fn=cmd_add)
 
     p = sub.add_parser("problems", help="the open-problem list")
     p.add_argument(
