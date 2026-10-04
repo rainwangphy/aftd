@@ -561,6 +561,7 @@ import AFTD.Kb.Tcs.GraphMatchingNumBot
 import AFTD.Kb.Tcs.GraphMatchingNumLeEncardEdgeSet
 import AFTD.Kb.Tcs.GraphMatchingNumLeVertexCoverNum
 import AFTD.Kb.Tcs.GraphMatchingNumMono
+import AFTD.Kb.Tcs.IsParityRepr
 import AFTD.Kb.Tcs.IsRegularDiff
 import AFTD.Kb.Tcs.IsRegularIffEnfa
 import AFTD.Kb.Tcs.IsRegularIffNfa
@@ -575,6 +576,8 @@ import AFTD.Kb.Tcs.IsSunflowerEmptyCoreIffPairwiseDisjoint
 import AFTD.Kb.Tcs.IsSunflowerMono
 import AFTD.Kb.Tcs.IsValidMatrix3Decomposition
 import AFTD.Kb.Tcs.KarpReducible
+import AFTD.Kb.Tcs.LineCubicForm
+import AFTD.Kb.Tcs.LineSyndrome
 import AFTD.Kb.Tcs.ManyOneReducibleCompl
 import AFTD.Kb.Tcs.MasterTheoremPolynomialCaseOne
 import AFTD.Kb.Tcs.MasterTheoremPolynomialCaseThree
