@@ -407,10 +407,19 @@ class Proposer(Agent):
         return ""
 
     def _submit(self, a: dict) -> ToolOutcome:
-        items = a.get("statements") or []
+        items = _dependency_order(a.get("statements") or [])
         topic = self._topic
         accepted, rejected = [], []
+        refused: set[str] = set()
         for it in items:
+            # A statement built on one refused in this batch cannot be inserted,
+            # so do not spend a round trip finding that out.
+            gone = [d for d in it.get("depends_on") or [] if d in refused]
+            if gone:
+                refused.add(it.get("name", "?"))
+                rejected.append((it.get("name", "?"), f"depends on {', '.join(gone)}, "
+                                 f"which was refused in this batch; resubmit after fixing it"))
+                continue
             # Both are structural, cost nothing, and are checked before any
             # model call: there is no point round-tripping a statement that is
             # going to be sent back anyway.
@@ -420,10 +429,12 @@ class Proposer(Agent):
                 or self._open_problem_refusal(it)
             )
             if structural:
+                refused.add(it.get("name", "?"))
                 rejected.append((it.get("name", "?"), structural))
                 continue
             rt, refusal = self._round_trip(it)
             if refusal:
+                refused.add(it.get("name", "?"))
                 rejected.append((it.get("name", "?"), refusal))
                 continue
             meta = {
@@ -474,6 +485,8 @@ class Proposer(Agent):
                 origin="proposer",
                 meta=meta,
             )
+            if not (res.ok and res.node):
+                refused.add(it.get("name", "?"))
             if res.ok and res.node:
                 accepted.append((res.node, rt))
                 if problem is not None and self.problems is not None:
@@ -690,3 +703,24 @@ a special case -- call `report_unformalizable` with what is missing.
             return self.run(prompt, max_turns=self.cfg.proposer_max_turns)
         finally:
             self._formalizing = None
+
+
+def _dependency_order(items: list[dict]) -> list[dict]:
+    """The batch with every statement after the ones it depends on in the batch."""
+    by_name = {it.get("name"): it for it in items}
+    out, seen = [], set()
+
+    def visit(it: dict, stack: set) -> None:
+        name = it.get("name")
+        if name in seen or name in stack:
+            return
+        stack.add(name)
+        for d in it.get("depends_on") or []:
+            if d in by_name:
+                visit(by_name[d], stack)
+        seen.add(name)
+        out.append(it)
+
+    for it in items:
+        visit(it, set())
+    return out

@@ -177,13 +177,17 @@ class Daily:
         self.log("daily: " + self.report.summary())
         return self.report
 
-    def over_budget(self) -> str:
+    def over_budget(self, share: float = 1.0) -> str:
+        """Why to stop now, if at all. `share` is the part of the day's budget
+        a phase may use: formalizing must leave the Prover its time."""
         if self.orch.state.stop:
             return "interrupted"
-        if self.cfg.daily_cost_usd and self.orch.state.cost >= self.cfg.daily_cost_usd:
-            return f"cost cap ${self.cfg.daily_cost_usd:.2f}"
-        if self.cfg.daily_hours and time.time() - self.t0 >= self.cfg.daily_hours * 3600:
-            return f"time cap {self.cfg.daily_hours}h"
+        cost = self.cfg.daily_cost_usd * share
+        if cost and self.orch.state.cost >= cost:
+            return f"cost cap ${cost:.2f}"
+        hours = self.cfg.daily_hours * share
+        if hours and time.time() - self.t0 >= hours * 3600:
+            return f"time cap {hours:g}h"
         return ""
 
     # ---------------------------------------------------------------- steps
@@ -215,7 +219,7 @@ class Daily:
     def formalize(self) -> None:
         targets = self.problems.formalize_targets(self.cfg.daily_formalize)
         for p in targets:
-            why = self.over_budget()
+            why = self.over_budget(self.cfg.daily_formalize_share)
             if why:
                 self.report.stopped = why
                 return

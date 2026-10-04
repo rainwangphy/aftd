@@ -146,6 +146,14 @@ def main() -> int:
     check("it names the open ones in the text", "`too_late`" in e["body"])
     check("it links the paper", any("2610.00001" in l["href"] for l in e["links"]))
 
+    # ------------------------------------------------------ batch order
+    from aftd.agents.proposer import _dependency_order
+
+    batch = [{"name": "c", "depends_on": ["b"]}, {"name": "b", "depends_on": ["a"]},
+             {"name": "a"}, {"name": "x", "depends_on": ["mathlib_thing"]}]
+    check("a batch is checked in dependency order",
+          [i["name"] for i in _dependency_order(batch)] == ["a", "b", "c", "x"])
+
     # ------------------------------------------------------ manager rule
     from aftd.agents.manager import Manager
 

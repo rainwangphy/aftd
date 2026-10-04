@@ -175,6 +175,9 @@ class Config:
     daily_formalize: int = 4  # list entries the Proposer formalizes per day
     daily_hours: float = 3.0  # wall-clock cap for the whole run, 0 = none
     daily_cost_usd: float = 5.0  # spending cap for the whole run, 0 = none
+    # Reading and formalizing stop starting new work past this share of the
+    # time and cost caps, so the rest is left for proofs and explanations.
+    daily_formalize_share: float = 0.4
     # Machine-wide coordination with other sessions sharing this checkout, by
     # the `mkdir` convention: a Lean REPL takes a slot (`<prefix>.1` ..
     # `<prefix>.<kb_slots>`), a commit takes the git lock. Empty: no locking.
