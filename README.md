@@ -346,29 +346,33 @@ python3 -m aftd interpret --all --write --out export/proofs.md      # 全部重�
    产生的文件**（新 Lean 模块、news、清单；`AFTD.lean` 仅当它 import 的模块都已入库），
    推到 master，然后 `scripts/publish.py --push` 更新网站。
 
-**按能力分工：模型读论文，Claude Code 写 Lean。** 定时任务（`scripts/daily.sh`）每天这样跑：
+**按能力分工。** 定时任务（`scripts/daily.sh`）每天这样跑：
 
 1. `aftd daily --phase read`：便宜的模型（Gemini Flash）读当天论文，把 open problem 记进
-   清单（上面第 1 步）。
-2. **Claude Code**（headless，指令在 `scripts/daily_claude.md`）读
-   `logs/daily-<日期>.md` 里等待形式化的清单条目（附论文在语料库里的路径），把**问题本身**
-   忠实地写成 Lean 并链接条目，再写 1–4 条部分结果，能证的自己证；有余力时从知识库出发提新
-   命题。全部经 `aftd add spec.json --daily` 入库——同样的 Lean 关卡（类型检查、
-   `#print axioms`、离线构建），没证明的以"未证明"进库。
-3. `aftd daily --phase prove`：模型的 Manager 审查**模型自己**的命题（不复审 Claude Code
-   的），Prover 从整个就绪队列挑命题证（今天的优先），Interpreter 写解释。
-4. `aftd daily --phase publish`：补写解释、当天新闻、提交、推送、更新网站。
+   清单。
+2. **Claude Code 第一遍**（headless，`scripts/daily_claude_state.md`）：读
+   `logs/daily-<日期>.md` 里等待形式化的条目（附论文在语料库里的路径），把**问题本身**忠实
+   地写成 Lean 并链接条目，再写 1–4 条部分结果；有余力时从知识库出发提新命题。**并为每条
+   定理判断由谁来证**（`prover` 字段）：例行的（小情形 `decide`、Mathlib 引理的直接推论、
+   `simp`/`omega` 级代数）交给模型（`agents`），需要真正想法的留给自己（`claude`），有时间
+   当场就证。全部经 `aftd add spec.json --daily` 入库，走同样的 Lean 关卡。
+3. `aftd daily --phase prove`：模型的 Prover 从整个就绪队列挑命题证，**跳过留给 Claude Code
+   的**；Manager 只审查模型自己的命题；Interpreter 写解释。结束时重写当天报告。
+4. **Claude Code 第二遍**（`scripts/daily_claude_prove.md`）：报告里"留给 Claude Code、
+   尚未证明"和"模型的 Prover 试过但失败"的命题（附最后的错误），由它判断哪些值得证、证得
+   出来，然后证；判断够不着的留作未证明。证出命题为假时，不改原命题，另立反命题来证。
+5. `aftd daily --phase publish`：补写解释、当天新闻、提交、推送、更新网站。
 
 当天从第一个阶段开始记录起点（`daily_start` 事件），后面各阶段——各自是独立进程——据此
 只把当天的工作算进报告和提交。找不到 Claude Code 时退回 `aftd daily`（模型独自跑完全天，
-包括形式化）。`AFTD_CLAUDE_MODEL`（默认 opus）、`AFTD_HOURS`（Claude Code 的时长，默认
-4 小时）可在环境里改。
+包括形式化）。`AFTD_CLAUDE_MODEL`（默认 opus）、`AFTD_HOURS` / `AFTD_PROVE_HOURS`（两遍各自的
+时长，默认 3 小时）可在环境里改。
 
 预算：`daily_hours`（默认 3）、`daily_cost_usd`（默认 5）——只管模型的那部分。和其他会话共用工作树时，按
 `mkdir` 约定协调：`kb_slot_prefix` 指定 Lean 槽位（最多 `kb_slots` 个 REPL 同时跑），
 `git_lock_dir` 指定提交锁；为空则不加锁。
 
-每天定时：`bash scripts/install_daily_launchd.sh`（每天 08:30；睡眠错过则醒来补跑；日志
+每天定时：`bash scripts/install_daily_launchd.sh 11 30`（不带参数是 08:30；睡眠错过则醒来补跑；日志
 `logs/daily.log`；`--uninstall` 卸载）。单元测试：`tests/test_daily.py`。
 
 ## 每日读论文：open problem 清单

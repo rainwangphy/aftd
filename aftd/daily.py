@@ -404,8 +404,10 @@ class Daily:
                 self.report.stopped = why
                 self.log(f"daily: stopping the proofs ({why})")
                 return
+            # Claude Code keeps what it judged beyond the agents' Prover.
             ready = [n for n in self.store.ready_to_prove()
-                     if tried.get(n.id, 0) < self.cfg.prover_max_attempts]
+                     if tried.get(n.id, 0) < self.cfg.prover_max_attempts
+                     and n.meta.get("assigned_prover") != "claude"]
             ready.sort(key=lambda n: n.meta.get("daily") != self.day)
             if not ready:
                 return
@@ -571,9 +573,31 @@ class Daily:
             for name, issues in rejected.items():
                 lines.append(f"- `{name}`: " + " | ".join(str(i) for i in issues)[:600])
             lines.append("")
+        # What is left for Claude Code's second pass: its own statements, and
+        # the agents' Prover's failures (anything it attempted and did not prove).
+        def card(n: Node) -> list[str]:
+            out = [f"### `{n.name}` [{n.status}, {n.attempts} attempt(s)"
+                   + (", parked" if n.meta.get("parked") else "")
+                   + (f", assigned to {n.meta['assigned_prover']}" if n.meta.get("assigned_prover") else "")
+                   + "]", n.informal, "", "```lean", n.statement, "```"]
+            if n.last_error:
+                out += ["", "Last error: " + n.last_error[:800]]
+            return out + [""]
+
+        unproved = [n for n in self.store.nodes(status=["stated", "stuck"]) if n.kind == "theorem"]
+        mine = [n for n in unproved if n.meta.get("assigned_prover") == "claude"]
+        failed = [n for n in unproved if n.attempts > 0
+                  and n.meta.get("assigned_prover") != "claude"
+                  and (n.meta.get("daily") or n.updated_at >= self.t0)]
+        lines += ["## Assigned to Claude Code, not yet proved", ""]
+        for n in mine:
+            lines += card(n)
+        lines += ["## The agents' Prover tried these and failed", ""]
+        for n in failed:
+            lines += card(n)
         lines += ["## Today's statements not yet proved", ""]
         for n in self.todays():
-            if n.kind == "theorem" and n.status not in DONE:
+            if n.kind == "theorem" and n.status not in DONE and n not in mine + failed:
                 lines += [f"### `{n.name}` [{n.status}, {n.attempts} attempt(s)"
                           + (", parked" if n.meta.get("parked") else "") + "]",
                           n.informal, "", "```lean", n.statement, "```"]

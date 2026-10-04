@@ -8,14 +8,16 @@ The day is split by strength:
 1. **Reading** (done before you started): the agents, on a cheap model, read
    the day's arXiv papers and proceedings and added their open problems to
    the open-problem list (`$AFTD_PYTHON -m aftd problems -v`).
-2. **Stating in Lean -- you.** Every Lean statement of the day is yours.
-3. **Proving** (after you): the agents' Prover works through the whole queue,
-   your statements included, and the Interpreter explains what it proves.
-4. **Publishing** (after that): News, commit, site.
+2. **Stating in Lean, and deciding who proves what -- you (this pass).**
+3. **Proving** (after you): the agents' Prover works through the queue,
+   except what you kept for yourself, and the Interpreter explains.
+4. **Your second pass**: you get back what the Prover could not prove, and
+   what you kept, and prove what is worth it.
+5. **Publishing**: News, commit, site.
 
 Today's date is in `$AFTD_DAY`. Stop starting new work after
 `$AFTD_DEADLINE` (a Unix time; `date +%s` gives now) and finish with your
-summary; the later steps run without you.
+summary; the agents' proving starts when you finish.
 
 ## What to do
 
@@ -30,9 +32,18 @@ Work down it:
 - **State one to four partial results** beneath it that look provable
   (`open_problem_role: "partial"`): the smallest cases, special cases, one
   direction, the bound the paper proves -- wired with `depends_on`.
-- **Try to prove** what looks within reach. A proof found is the best outcome
-  of a day; a faithful unproved statement is also a real result -- it goes in
-  marked unproved, and the Prover will try it next.
+- **Decide who proves each theorem**, with the `prover` field:
+  - `"agents"` -- routine: a computation or small case closed by `decide` on
+    a computable mirror, a direct consequence of a Mathlib or knowledge-base
+    lemma, `simp`/`omega`/`linarith`-level algebra. The agents' Prover is a
+    cheaper model; give it what it can do, so your time goes where it is
+    needed.
+  - `"claude"` -- needs a real idea, a long argument, a delicate induction,
+    or a library lemma that is hard to find. The agents' Prover skips these.
+  Prove `claude` ones now if you have time; if not, leave them -- you get
+  them back in your second pass. A proof found is the best outcome of a day;
+  a faithful unproved statement is also a real result -- it goes in marked
+  unproved.
 - If an entry cannot be stated faithfully at all, say why in your summary and
   move on.
 
@@ -75,4 +86,5 @@ Spend your effort where it moves a problem: the main statement of a fresh,
 concrete problem, stated right, is worth more than many trivial lemmas.
 
 Finish with a short plain-text summary: entries stated (with node names),
-proofs found, statements left unproved, entries you could not state and why.
+who you assigned each theorem to, proofs found, entries you could not state
+and why.

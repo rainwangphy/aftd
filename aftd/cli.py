@@ -533,9 +533,11 @@ def cmd_add(args, cfg: Config) -> int:
     The spec is a JSON list. Each item: name, kind, topic, statement, informal,
     and optionally body (definitions), doc, depends_on, proof, helpers,
     provenance, source, rationale, plan, open_problem ("OP-n"),
-    open_problem_role (statement | negation | partial). An item whose name is
-    already in the knowledge base and unproved is only given its proof. A
-    theorem without a proof goes in unproved, marked as such.
+    open_problem_role (statement | negation | partial), prover (agents |
+    claude: who should prove it -- the agents' Prover skips statements
+    assigned to claude). An item whose name is already in the knowledge base
+    is only given its proof and/or its prover. A theorem without a proof goes
+    in unproved, marked as such.
     """
     import datetime as dt
 
@@ -568,6 +570,8 @@ def cmd_add(args, cfg: Config) -> int:
                         if isinstance(it.get(k), str) and it[k].strip()}
                 if args.daily:
                     meta["daily"] = day
+                if it.get("prover") in ("agents", "claude"):
+                    meta["assigned_prover"] = it["prover"]
                 if problem is not None:
                     meta.update(open_problem_id=problem.id, open_problem_role=role)
                     if role in ("statement", "negation"):
@@ -597,10 +601,18 @@ def cmd_add(args, cfg: Config) -> int:
                 if problem is not None:
                     ops.link(problem.id, name, role)
                 _p(f"added {name} [{node.status}]")
-            elif args.daily and not node.meta.get("daily") and it.get("proof"):
-                # Proved on the day's account: the day's report and commit include it.
-                store.update(node.id, meta={**node.meta, "daily": day})
-                node = store.get(node.id)
+            else:
+                meta = dict(node.meta)
+                if args.daily and not meta.get("daily") and it.get("proof"):
+                    # Proved on the day's account: the day's report and commit include it.
+                    meta["daily"] = day
+                if it.get("prover") in ("agents", "claude"):
+                    meta["assigned_prover"] = it["prover"]
+                if meta != node.meta:
+                    store.update(node.id, meta=meta)
+                    node = store.get(node.id)
+                    if "proof" not in it:
+                        _p(f"updated {name}")
             if it.get("proof") and node.status != "proved":
                 ok = kb.accept_proof(node, it["proof"], it.get("helpers", ""))
                 if ok:

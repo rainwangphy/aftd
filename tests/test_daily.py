@@ -202,11 +202,23 @@ def main() -> int:
     stubborn = store.add_node(name="never_proved", kind="theorem", topic="fair_division",
                               statement="theorem never_proved : True", status="stated")
     attempts: list[str] = []
-    orch.run_prover = lambda n: attempts.append(n.name) or "retry"
+    orch.run_prover = lambda n: attempts.append(n.name) or store.bump_attempts(n.id) and "retry"
     orch.state.cost = 0.0
     d.prove()
     check("a statement that keeps failing is tried a bounded number of times",
           0 < attempts.count("never_proved") <= cfg.prover_max_attempts, str(attempts))
+    store.add_node(name="kept_by_claude", kind="theorem", topic="fair_division",
+                   statement="theorem kept_by_claude : True", status="stated",
+                   meta={"daily": day, "assigned_prover": "claude"})
+    d.prove()
+    check("the agents' Prover skips what Claude Code kept", "kept_by_claude" not in attempts)
+    store.update(store.by_name("kept_by_claude").id, attempts=1)
+    gaps = later.write_gaps().read_text()
+    kept = gaps.split("## Assigned to Claude Code, not yet proved", 1)[1].split("\n## ", 1)[0]
+    failed = gaps.split("## The agents' Prover tried these and failed", 1)[1].split("\n## ", 1)[0]
+    check("the second pass gets back what Claude Code kept", "`kept_by_claude`" in kept)
+    check("and what the agents' Prover failed on", "`never_proved`" in failed
+          and "`kept_by_claude`" not in failed)
     check("a batch is checked in dependency order",
           [i["name"] for i in _dependency_order(batch)] == ["a", "b", "c", "x"])
 

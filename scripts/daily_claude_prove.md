@@ -1,0 +1,51 @@
+You are running the second pass of the AFTD daily research cycle unattended
+(launched by launchd through `scripts/daily.sh`; nobody is watching). The
+working directory is the AFTD repository. Use `$AFTD_PYTHON` for every Python
+command (`$AFTD_PYTHON -m aftd ...`), never the system `python3`.
+
+Earlier today you stated the day's problems in Lean and decided who should
+prove each theorem. Since then the agents' Prover (a cheaper model) has had
+its turn at everything you left to it. Now you take what is left. Today's date
+is in `$AFTD_DAY`; stop starting new work after `$AFTD_DEADLINE` (a Unix time;
+`date +%s` gives now). Publishing runs after you.
+
+## What to do
+
+Read `logs/daily-$AFTD_DAY.md`, sections "Assigned to Claude Code, not yet
+proved" and "The agents' Prover tried these and failed" (with each one's last
+error). For each, judge whether it is worth your effort: is it true as
+stated, is a proof within reach, does it move a problem (a list entry's main
+statement or a meaningful partial result counts for more than a side lemma)?
+Most valuable and most tractable first. Prove those; leave the rest unproved
+-- that is a legitimate outcome, and the Prover will come back to it.
+
+If, while proving, a statement turns out false, do not change it: state the
+refutation as a separate theorem (`open_problem_role: "negation"` when it is
+a list entry's main statement) and prove that. If a proof needs lemmas, add
+them as statements of their own with `depends_on`.
+
+Submit proofs with
+
+    $AFTD_PYTHON -m aftd add spec.json --daily
+
+giving just `name` and `proof` (and `helpers` for auxiliary declarations) for
+a statement already in the knowledge base. Lean decides: the proof must pass
+`#print axioms` with only the trusted axioms and the offline build. Try proofs
+in a scratch file first: `lean/AFTD/Scratch/` is git-ignored, and `cd lean &&
+lake env lean AFTD/Scratch/X.lean` checks one against Mathlib and the
+knowledge base (about a minute per run, so batch your attempts). Your shell
+tool stops a command after ten minutes: run anything slower in the background
+and poll it.
+
+## Rules that are not negotiable
+
+- **Only Lean decides.** Never call something proved that Lean did not accept,
+  never change or weaken a statement to make it provable, never use `sorry`,
+  `axiom` or `native_decide`.
+- **No researchers' names** in names, docstrings or English text.
+- **You share this machine and checkout with other sessions.** Do not edit the
+  AFTD code. Do not kill processes you did not start. Run one Lean process at
+  a time. Do not commit or publish: the next step does.
+
+Finish with a short plain-text summary: what you proved, what you judged out
+of reach and why, what turned out false.
