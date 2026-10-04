@@ -1105,10 +1105,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-commit", action="store_true", help="do not commit or push this repo")
     p.add_argument("--no-publish", action="store_true", help="no News, commit or site update")
     p.add_argument(
-        "--phase", choices=["all", "machine", "report", "publish"], default="all",
-        help="machine: read .. explain. report: write logs/daily-<day>.md, what the "
-        "machine left undone. publish: News, commit and site for the day. all: machine "
-        "then publish.",
+        "--phase", choices=["all", "machine", "read", "prove", "report", "publish"],
+        default="all",
+        help="read: the papers into the open-problem list. prove: triage, the Prover "
+        "over the whole queue, explanations. publish: News, commit and site. report: "
+        "logs/daily-<day>.md, what is waiting. machine: the agents do everything "
+        "(read, formalize, pose, prove, explain). all: machine, then publish.",
     )
     p.set_defaults(fn=cmd_daily)
 

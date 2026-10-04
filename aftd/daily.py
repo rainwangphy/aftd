@@ -134,11 +134,28 @@ class Daily:
 
     # ------------------------------------------------------------- the day
     def run(self, phase: str = "all") -> DayReport:
-        """`machine`: the agents' part (read .. explain). `publish`: News, commit,
-        site -- run after whoever takes over has finished. `report`: what the
-        machine left undone, for the one taking over. `all`: machine, publish."""
-        if phase in ("all", "machine"):
-            if not self.machine():
+        """Phases, each its own process when Claude Code drives the day:
+
+        `read`     the scout reads the day's papers into the open-problem list
+                   (no Lean); then Claude Code writes the Lean (`aftd add`)
+        `prove`    triage of the agents' statements, the Prover over the whole
+                   queue, explanations
+        `publish`  explanations still missing, News, commit, site
+        `report`   `logs/daily-<day>.md`: what is waiting to be done
+        `machine`  the agents alone: read, formalize, pose, triage, prove, explain
+        `all`      machine, then publish (the day without Claude Code)
+        """
+        steps = {
+            "machine": (True, ["read", "formalize", "pose_from_kb", "triage", "prove", "explain"]),
+            "all": (True, ["read", "formalize", "pose_from_kb", "triage", "prove", "explain"]),
+            "read": (False, ["read"]),
+            "prove": (True, ["triage", "prove", "explain"]),
+        }
+        if phase in steps:
+            lean, names = steps[phase]
+            if not self.scout:
+                names = [n for n in names if n != "read"]
+            if not self.agents([getattr(self, n) for n in names], lean=lean):
                 return self.report
         if phase in ("all", "publish") and self.publish:
             self.publish_day()
@@ -156,43 +173,54 @@ class Daily:
             self.store = Store(self.cfg.db_path)
             self.problems = OpenProblems(self.store)
 
-    def machine(self) -> bool:
+    def start_day(self) -> None:
+        """Where the day begins: recorded by its first phase, read by the rest.
+
+        The publish phase -- a separate process, after Claude Code's part --
+        uses it to count the day's work and nobody else's.
+        """
+        self.open_store()
+        recorded = any(
+            json.loads(p).get("day") == self.day
+            for (p,) in self.store.conn.execute(
+                "SELECT payload FROM events WHERE agent='daily' AND kind='daily_start'"
+            )
+        )
+        if not recorded:
+            seq0 = self.store.conn.execute(
+                "SELECT COALESCE(MAX(proved_seq), 0) FROM nodes"
+            ).fetchone()[0]
+            self.store.log("daily", "daily_start", None, day=self.day, seq0=seq0,
+                           t0=time.time())
+        self.load_day()
+
+    def agents(self, steps: list, *, lean: bool) -> bool:
         from .orchestrator import Orchestrator
 
-        slot = DirLock(self.cfg.kb_slot_prefix, "Lean slot",
+        slot = DirLock(self.cfg.kb_slot_prefix if lean else "", "Lean slot",
                        self.cfg.daily_slot_wait_hours * 3600, self.log)
         if not slot.acquire(slots=self.cfg.kb_slots):
             self.report.stopped = "no free Lean slot"
             self.log(f"daily: {self.report.stopped}; nothing done")
             return False
-        self.t0 = time.time()
-        self.proven: set[str] = set()
+        self.start_day()
+        # Budgets are per phase: this phase's clock, this phase's spending.
+        self.phase_t0 = time.time()
+        self.proven = set()
         self.orch = None
         try:
             self.orch = Orchestrator(self.cfg, log=self.log)
             self.store = self.orch.store
             self.problems = self.orch.problems
-            # Everything Lean accepts from here on gets a higher sequence number.
-            self.seq0 = self.store.conn.execute(
-                "SELECT COALESCE(MAX(proved_seq), 0) FROM nodes"
-            ).fetchone()[0]
-            # Recorded, so the publish phase -- a separate process, after a
-            # takeover -- knows where the day began.
-            self.store.log("daily", "daily_start", None, day=self.day, seq0=self.seq0,
-                           t0=self.t0)
             self.orch.install_signal_handlers()
-            self.orch.env.ensure_ready()
-            self.log("daily: warming Lean (import Mathlib, ~90s)")
-            warm = self.orch.env.elaborate("example : True := trivial")
-            if not warm.ok:
-                raise RuntimeError("Lean is not usable:\n" + warm.report())
-            if self.scout:
-                self.read()
-            self.formalize()
-            self.pose_from_kb()
-            self.triage()
-            self.prove()
-            self.explain()
+            if lean:
+                self.orch.env.ensure_ready()
+                self.log("daily: warming Lean (import Mathlib, ~90s)")
+                warm = self.orch.env.elaborate("example : True := trivial")
+                if not warm.ok:
+                    raise RuntimeError("Lean is not usable:\n" + warm.report())
+            for step in steps:
+                step()
         finally:
             if self.orch is not None:
                 self.orch.env.shutdown()
@@ -202,7 +230,7 @@ class Daily:
         self.load_day()
         self.tally()
         self.export_list()
-        self.log(f"daily: machine phase done -- {self.report.summary()}")
+        self.log(f"daily: phase done -- {self.report.summary()}")
         self.log(f"daily: gaps written to {self.write_gaps()}")
         return True
 
@@ -255,7 +283,8 @@ class Daily:
         if cost and self.orch.state.cost >= cost:
             return f"cost cap ${cost:.2f}"
         hours = self.cfg.daily_hours * share
-        if hours and time.time() - self.t0 >= hours * 3600:
+        start = getattr(self, "phase_t0", self.t0)
+        if hours and time.time() - start >= hours * 3600:
             return f"time cap {hours:g}h"
         return ""
 
@@ -279,8 +308,10 @@ class Daily:
         ]
 
     def _paper_path(self, source: str) -> str:
+        from .search import Corpus
+
         aid = source.removeprefix("arXiv:")
-        for p in self.orch.corpus.papers():
+        for p in Corpus(self.cfg.papers_dir).papers():
             if p.source == f"arXiv:{aid}":
                 return p.path
         return ""
@@ -338,8 +369,11 @@ class Daily:
         return [n for n in self.store.nodes() if n.meta.get("daily") == self.day]
 
     def triage(self) -> None:
+        # Statements Claude Code wrote are not re-reviewed by the agents' model:
+        # a weaker reader second-guessing a stronger formalization does harm.
         fresh = [n for n in self.todays()
-                 if n.status == "stated" and not n.meta.get("reviewed")]
+                 if n.status == "stated" and not n.meta.get("reviewed")
+                 and not n.origin.startswith("operator")]
         if not fresh or self.over_budget():
             return
         self.log(f"  manager -> triage {len(fresh)} new statement(s)")
@@ -506,7 +540,16 @@ class Daily:
             p for p in self.problems.all(status=["open", "formalized"])
             if int(p.meta.get("formalize_tries", 0)) > 0 and not self.problems.has_statement(p)
         ]
-        lines += ["## List entries whose main statement is not in the knowledge base", ""]
+        waiting = [p for p in self.problems.all(status=["open", "formalized"])
+                   if not self.problems.has_statement(p) and not p.meta.get("unformalizable")]
+        waiting.sort(key=lambda p: (-(p.tractability * p.interest), -p.found_at))
+        lines += ["## List entries waiting to be stated in Lean (most promising first)", ""]
+        for p in waiting:
+            paper = self._paper_path(p.source) if p.source else ""
+            lines += [f"- {p.ref} [{p.topic}, tractability {p.tractability}, interest "
+                      f"{p.interest}, {p.origin}] {p.title} -- {p.source} {p.location}"
+                      + (f" (corpus: papers/{paper})" if paper else "")]
+        lines += ["", "## List entries whose main statement is not in the knowledge base", ""]
         for p in stuck_entries:
             why = "declared unformalizable: " + p.status_note if p.meta.get("unformalizable") else (
                 f"{p.meta.get('formalize_tries')} attempt(s), no statement survived")

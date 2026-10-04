@@ -173,6 +173,26 @@ def main() -> int:
           "another_sessions_result" not in later.report.proved)
     gaps = later.write_gaps().read_text()
     check("the gap report lists what is still unproved", "`too_late`" in gaps)
+    check("and the entries waiting to be stated, best first",
+          "waiting to be stated" in gaps and partial_only.ref in gaps
+          and good.ref not in gaps.split("waiting to be stated", 1)[1].split("##", 1)[0])
+
+    # Claude Code's statements are not re-reviewed by the agents' model.
+    reviewed = []
+    orch._manager = lambda: types.SimpleNamespace(
+        triage=lambda nodes, cov: reviewed.extend(n.name for n in nodes)
+        or types.SimpleNamespace(ok=True, result=None))
+    orch.coverage_report = lambda: ""
+    store.add_node(name="agent_statement", kind="theorem", topic="fair_division",
+                   statement="theorem agent_statement : True", status="stated",
+                   origin="proposer", meta={"daily": day})
+    store.add_node(name="claude_statement", kind="theorem", topic="fair_division",
+                   statement="theorem claude_statement : True", status="stated",
+                   origin="operator:claude", meta={"daily": day})
+    orch.state.cost = 0.0
+    d.triage()
+    check("triage reviews the agents' statements, not Claude Code's",
+          "agent_statement" in reviewed and "claude_statement" not in reviewed)
 
     # ------------------------------------------------------ batch order
     from aftd.agents.proposer import _dependency_order
