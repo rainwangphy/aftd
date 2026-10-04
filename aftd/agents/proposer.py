@@ -524,9 +524,23 @@ class Proposer(Agent):
             }
             for n, rt in accepted
         ]
+        done = bool(accepted)
+        target = self._formalizing
+        if done and target is not None and rejected and self.problems is not None:
+            # Formalizing a problem is not done while the problem itself is
+            # missing: what was accepted is saved, and the refused statements
+            # -- the main one among them -- get their next round in this call.
+            fresh = self.problems.get(target.id)
+            if fresh is not None and not self.problems.has_statement(fresh):
+                done = False
+                lines.append(
+                    f"The accepted declarations are saved. {target.ref} itself is "
+                    f"not in the knowledge base yet: fix the refused statements and "
+                    f"resubmit only those (the main one first)."
+                )
         return ToolOutcome(
             "\n".join(lines),
-            done=bool(accepted),
+            done=done,
             result={
                 "accepted": self._accepted,
                 "rejected": [{"name": n, "reason": r} for n, r in rejected],

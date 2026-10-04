@@ -257,6 +257,20 @@ def main() -> int:
     shown = Orchestrator.open_problems_for(view, "fair_division")
     check("the Proposer is shown only entries still open",
           "Four agents" in shown and target.title not in shown)
+    # Formalizing: a call does not end while the main statement is missing.
+    other = next(p for p in added if p.origin == "proposed")
+    prop._formalizing = other
+    out = prop._submit({"statements": [
+        {**stmt, "name": "four_agents_small_case", "open_problem": other.ref,
+         "open_problem_role": "partial"},
+        {**stmt, "name": "four_agents_main", "open_problem": "OP-999"},
+    ]})
+    check("a formalizing call goes on while the main statement is missing",
+          not out.done and "not in the knowledge base yet" in out.content)
+    out = prop._submit({"statements": [
+        {**stmt, "name": "four_agents_main", "open_problem": other.ref}]})
+    check("and ends once it is in", out.done)
+    prop._formalizing = None
     ops2.set_status(target.id, "dropped", "test")
     out = prop._submit({"statements": [{**stmt, "name": "again_one", "open_problem": target.ref}]})
     check("a dropped entry is no longer a target", "not a target" in out.content)
