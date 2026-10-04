@@ -4,19 +4,23 @@ directory is the AFTD repository. Use `$AFTD_PYTHON` for every Python
 command (`$AFTD_PYTHON -m aftd ...`), never the system `python3`.
 
 The cycle has a machine part, run by the agents on the configured (cheaper)
-model, and a takeover part, which is you: wherever the agents were not strong
+model before you were started, and a takeover part, which is you: wherever the agents were not strong
 enough, you do the work yourself. Today's date is in `$AFTD_DAY`; stop
 starting new work after `$AFTD_DEADLINE` (a Unix time; `date +%s` gives now)
 and go straight to step 4.
 
-## 1. The machine part
+## 1. The machine part (already done)
 
-    $AFTD_PYTHON -m aftd daily --phase machine
+`scripts/daily.sh` has just run `$AFTD_PYTHON -m aftd daily --phase machine`
+before starting you: it read the day's papers into the open-problem list,
+formalized the best entries in Lean, posed statements from the knowledge base,
+triaged, proved what it could and explained it, and wrote
+`logs/daily-$AFTD_DAY.md`: what it left undone. Do not run it again. (If that
+file is missing, the machine phase failed: say so in your summary, run
+`$AFTD_PYTHON -m aftd daily --phase report` to get the file, and carry on.)
 
-It reads the day's papers into the open-problem list, formalizes the best
-entries in Lean, poses statements from the knowledge base, triages, proves
-what it can and explains it. It takes up to a few hours; let it finish. It
-writes `logs/daily-$AFTD_DAY.md`: what it left undone.
+Commands here can run long. Your shell tool stops a command after ten
+minutes: run anything slower in the background and poll it.
 
 ## 2. Read what was left
 

@@ -22,7 +22,11 @@ CLAUDE="${AFTD_CLAUDE:-$(ls -d "$HOME"/.vscode/extensions/anthropic.claude-code-
 {
   print "=== $(date '+%Y-%m-%d %H:%M:%S')"
   if [[ -n "$CLAUDE" && -x "$CLAUDE" && "$1" != "--machine-only" ]]; then
-    print "driver: Claude Code ($CLAUDE)"
+    # The agents' part runs here, not inside Claude Code: it takes hours, and
+    # a tool call there is cut off after ten minutes.
+    print "driver: agents (machine phase)"
+    "$AFTD_PYTHON" -m aftd daily --phase machine
+    print "driver: Claude Code takes over ($CLAUDE)"
     "$CLAUDE" -p "$(cat scripts/daily_claude.md)" \
       --model "${AFTD_CLAUDE_MODEL:-opus}" \
       --allowedTools "Bash" "Read" "Edit" "Write" "Glob" "Grep" &
