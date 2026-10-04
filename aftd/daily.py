@@ -8,16 +8,19 @@ part it does in the main loop:
 
 1. **read** -- the scout (the Proposer's reading) goes through the day's arXiv
    papers and proceedings and adds their open problems to the list;
-2. **formalize** -- the Proposer turns the most promising unformalized entries
-   into Lean: the problem as posed, linked to its entry, and the partial
-   results beneath it, each through the round trip;
+2. **pose** -- the Proposer turns the most promising unformalized entries into
+   Lean (the problem as posed, linked to its entry, and the partial results
+   beneath it), and also poses new statements from what the knowledge base
+   already holds -- generalizations, converses, the next case -- each through
+   the round trip. Unproved statements are knowledge-base entries like any
+   other, marked unproved;
 3. **triage** -- the Manager reviews the new statements and rejects the
    unfaithful or worthless ones before anyone spends a proof attempt on them;
-4. **prove** -- the Prover works through these statements and the lemmas the
-   Manager splits them into, until each is proved, or stuck and parked as
-   "needs help", or the day's budget is spent. Nothing is marked proved that
-   Lean did not accept; what is left over stays open and is picked up again
-   tomorrow;
+4. **prove** -- the Prover takes statements from the whole ready queue (today's
+   first, then the scheduler's own order: fewest failed attempts, most
+   interesting) and the lemmas the Manager splits them into, until the day's
+   budget is spent. Nothing is marked proved that Lean did not accept; what is
+   left over stays in the knowledge base as unproved and is picked up again;
 5. **explain** -- the Interpreter writes the explanation of every theorem
    proved today;
 6. **publish** -- a News entry for the day, a commit of exactly the files the
@@ -59,6 +62,7 @@ class DayReport:
     problems_added: list[str] = field(default_factory=list)  # OP refs
     formalized: dict[str, list[str]] = field(default_factory=dict)  # ref -> nodes
     declined: dict[str, str] = field(default_factory=dict)  # ref -> reason
+    posed_from_kb: int = 0  # statements the Proposer drew from the knowledge base
     rejected: list[str] = field(default_factory=list)  # triage
     proved: list[str] = field(default_factory=list)  # theorems, today
     open: list[str] = field(default_factory=list)  # today's theorems, unproved
@@ -71,7 +75,8 @@ class DayReport:
         return (
             f"{self.day}: {len(self.papers)} paper(s) read, "
             f"{len(self.problems_added)} problem(s) listed, "
-            f"{len(self.formalized)} formalized, {len(self.proved)} theorem(s) proved, "
+            f"{len(self.formalized)} formalized, {self.posed_from_kb} posed from the "
+            f"knowledge base, {len(self.proved)} theorem(s) proved, "
             f"{len(self.open)} left open, ${self.cost:.2f}"
             + (f" (stopped: {self.stopped})" if self.stopped else "")
         )
@@ -138,6 +143,7 @@ class Daily:
             self.log(f"daily: {self.report.stopped}; nothing done")
             return self.report
         self.t0 = time.time()
+        self.proven: set[str] = set()
         self.orch = None
         try:
             self.orch = Orchestrator(self.cfg, log=self.log)
@@ -156,6 +162,7 @@ class Daily:
             if self.scout:
                 self.read()
             self.formalize()
+            self.pose_from_kb()
             self.triage()
             self.prove()
             self.explain()
@@ -253,6 +260,18 @@ class Daily:
                 self.report.formalized[p.ref] = linked
             self.log(f"  {p.ref}: {len(linked)} linked statement(s)")
 
+    def pose_from_kb(self) -> None:
+        """New statements from the knowledge base itself, as `aftd run` makes them."""
+        for _ in range(self.cfg.daily_kb_proposals):
+            why = self.over_budget(self.cfg.daily_formalize_share)
+            if why:
+                self.report.stopped = why
+                return
+            try:
+                self.report.posed_from_kb += self.orch.run_proposer(day=self.day)
+            except Exception as e:
+                self.log(f"  proposer failed: {type(e).__name__}: {e}")
+
     def todays(self) -> list[Node]:
         return [n for n in self.store.nodes() if n.meta.get("daily") == self.day]
 
@@ -274,60 +293,51 @@ class Daily:
         self.store.log("manager", "triage", None, ok=run.ok, result=run.result,
                        reviewed=[n.name for n in fresh])
 
-    def family(self) -> set[str]:
-        """Every unfinished statement a daily run posed, and what it waits on.
-
-        Today's come first through the queue's own order; earlier days' are
-        included so a statement left open yesterday is picked up again, until
-        its attempts and decompositions are spent and it is parked.
-        """
-        roots = [n for n in self.store.nodes(status=["stated", "stuck"])
-                 if n.meta.get("daily") and not n.meta.get("parked")]
-        out = {n.id for n in roots}
-        for n in roots:
-            out |= {a for a in self.store.ancestors(n.id)}
-        return out
-
     def prove(self) -> None:
+        """The Prover picks from everything ready, not just today's statements.
+
+        Today's go first, then the scheduler's own order (`ready_to_prove`:
+        ordinary statements before open problems, fewest failed attempts,
+        most interesting). A statement whose budget is spent is parked or
+        retired by the usual rules and leaves the queue, so this ends.
+        """
+        tried: dict[str, int] = {}
         while True:
             why = self.over_budget()
             if why:
                 self.report.stopped = why
                 self.log(f"daily: stopping the proofs ({why})")
                 return
-            fam = self.family()
-            ready = [n for n in self.store.ready_to_prove() if n.id in fam]
-            # Today's statements before older ones; the queue's order within.
+            ready = [n for n in self.store.ready_to_prove()
+                     if tried.get(n.id, 0) < self.cfg.prover_max_attempts]
             ready.sort(key=lambda n: n.meta.get("daily") != self.day)
             if not ready:
                 return
             node = ready[0]
+            tried[node.id] = tried.get(node.id, 0) + 1
             if not self.orch._claim(node):
                 return
             try:
                 self.orch.run_prover(node)
             finally:
                 self.orch._release(node)
-
-    def scope(self) -> set[str]:
-        """Every node a daily run posed, and everything those depend on."""
-        out: set[str] = set()
-        for n in self.store.nodes():
-            if n.meta.get("daily"):
-                out.add(n.id)
-                out |= self.store.ancestors(n.id)
-        return out
+            if (self.store.get(node.id) or node).status == "proved":
+                self.proven.add(node.id)
 
     def made_today(self) -> list[Node]:
-        """What Lean accepted in this run within the daily scope.
+        """What Lean accepted in this run: what the Prover proved here, and
+        what the agents of this run inserted already proved (definitions).
 
-        Keyed on the append-only `proved_seq`, not on timestamps: another
-        session may be proving its own nodes in the same database meanwhile,
-        and any metadata edit moves `updated_at`.
+        Keyed on the append-only `proved_seq`, not on timestamps alone:
+        another session may be proving its own nodes in the same database
+        meanwhile, and any metadata edit moves `updated_at`.
         """
-        scope = self.scope()
-        return [n for n in self.store.nodes(status="proved")
-                if n.proved_seq > self.seq0 and n.id in scope]
+        return [
+            n for n in self.store.nodes(status="proved")
+            if n.proved_seq > self.seq0
+            and (n.id in self.proven
+                 or (n.created_at >= self.t0 and n.origin in ("proposer", "manager")))
+        ]
 
     def proved_today(self) -> list[Node]:
         return [n for n in self.made_today() if n.kind == "theorem"]
@@ -367,7 +377,7 @@ class Daily:
 
     def news_entry(self) -> dict | None:
         r = self.report
-        if not (r.proved or r.formalized):
+        if not (r.proved or r.formalized or r.posed_from_kb):
             return None
         by_name = {n.name: n for n in self.store.nodes()}
 
@@ -391,10 +401,12 @@ class Daily:
         paras = [
             f"The Proposer read {len(r.papers)} new paper(s), listed "
             f"{len(r.problems_added)} open problem(s), and stated "
-            f"{len(r.formalized)} of them in Lean ({n_new} new theorem statement(s), "
-            f"each checked against its English in both directions). The Prover "
-            f"proved {len(r.proved)} theorem(s); {len(r.open)} of today's statements "
-            f"are still open and stay in the queue."
+            f"{len(r.formalized)} of them in Lean, and posed {r.posed_from_kb} more "
+            f"from what the knowledgebase already holds ({n_new} new theorem "
+            f"statement(s) in all, each checked against its English in both "
+            f"directions). The Prover proved {len(r.proved)} theorem(s); "
+            f"{len(r.open)} of today's statements are not yet proved and stay in "
+            f"the knowledgebase, marked as such."
         ]
         paras += [f"Proved. {line(x)}" for x in r.proved[:12]]
         paras += [f"Open. {line(x)}" for x in r.open[:12]]

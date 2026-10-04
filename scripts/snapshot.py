@@ -146,6 +146,9 @@ def snapshot(cfg: Config, funding_path: Path) -> dict:
                 "attempts": n.attempts,
                 "deps": [x.name for x in store.direct_deps(n.id)],
                 "problem": problem_of(n),
+                "provenance": (n.meta or {}).get("provenance") or "",
+                "citation": ((n.meta or {}).get("source") or "").strip(),
+                "created": round(n.created_at),
             }
         )
     open_nodes.sort(key=lambda x: (x["domain"], x["topic"], x["name"]))

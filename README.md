@@ -328,12 +328,16 @@ python3 -m aftd interpret --all --write --out export/proofs.md      # 全部重�
    statement`，证据说它是假的就写反命题 `negation`），加上 1–4 条**现在就能证的部分结果**
    （小规模情形、特例、单向），用 `depends_on` 连好。和平常一样过 Lean 类型检查、名字规则、
    双向往返验证。实在写不出忠实的形式化，Proposer 调 `report_unformalizable` 说明缺什么，
-   这条以后不再尝试；两次都没留下声明的也不再尝试。
+   这条以后不再尝试；两次都没留下主命题的也不再尝试。此外 Proposer 还会照 `aftd run`
+   的方式，**从现有知识库出发**提出 `daily_kb_proposals` 批新命题（推广、逆命题、下一个
+   情形）。未被证明的命题照样进知识库，只是标为未证明。
 3. **Manager 审查**：新声明先过 triage，不忠实、平凡、重复的在花证明之前拒掉（对清单问题
    的**新鲜**形式化，Manager 可以拒；维护者标的 open problem 仍然只能挂起）。
-4. **证明**：Prover 只处理"每日声明"及其依赖（今天的优先，昨天没证完的接着证），卡住就
-   照常交给 Manager 拆引理。**Lean 接受的才标 proved**；预算用完或拆分预算耗尽的保持 open /
-   挂起为 needs help，网站 Problems 页"Open in the knowledgebase"里照常列出，第二天继续。
+4. **证明**：Prover 从**整个就绪队列**里挑命题来证——今天提出的优先，其余按调度器的顺序
+   （普通命题先于开放问题、失败次数少的先、interest 高的先），卡住就照常交给 Manager 拆引理。
+   **Lean 接受的才标 proved**；没证出来的留在知识库里标为未证明（网站 Knowledgebase 页里
+   以虚线卡片和 "not yet proved" 标出，可用 "Not yet proved" 筛选），之后继续。读论文和提
+   命题最多用当天预算的 `daily_formalize_share`（0.4），其余留给证明和解释。
 5. **解释**：Interpreter 为今天证出的每条定理写解释（存进 `meta.interpretation`，网站展示）。
 6. **发布**：往 `platform/web/news.json` 写一条当天的 `daily` 新闻（证了什么、还开着什么、
    来自哪些论文；列为已证的声明必须是 Lean 验证过的，否则站点构建失败），只提交**本次运行

@@ -173,6 +173,7 @@ class Config:
 
     # --- the daily run (`aftd daily`, see daily.py) ---
     daily_formalize: int = 4  # list entries the Proposer formalizes per day
+    daily_kb_proposals: int = 1  # Proposer batches drawn from the knowledge base
     daily_hours: float = 3.0  # wall-clock cap for the whole run, 0 = none
     daily_cost_usd: float = 5.0  # spending cap for the whole run, 0 = none
     # Reading and formalizing stop starting new work past this share of the

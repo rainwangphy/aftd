@@ -86,6 +86,7 @@ def main() -> int:
     )
     d = Daily(cfg, log=lambda m: None, day=day)
     d.orch, d.store, d.problems, d.t0, d.seq0 = orch, store, ops, time.time(), 0
+    d.proven = set()
     d.formalize()
     check("the most promising entries are formalized",
           d.report.formalized == {good.ref: ["good_small_case", "good_main"]},
@@ -115,10 +116,11 @@ def main() -> int:
     outside = store.add_node(name="not_daily", kind="theorem", topic="fair_division",
                              statement="theorem not_daily : True", status="stated")
     d.prove()
-    check("lemmas before what needs them, today before yesterday",
-          proved_order == ["good_small_case", "good_main", "yesterday_open"], str(proved_order))
-    check("a parked statement and a non-daily node are left alone",
-          "parked_one" not in proved_order and "not_daily" not in proved_order)
+    check("lemmas before what needs them, today's before the rest of the queue",
+          proved_order[:2] == ["good_small_case", "good_main"], str(proved_order))
+    check("the Prover also picks from the rest of the ready queue",
+          set(proved_order[2:]) == {"yesterday_open", "not_daily", "partial_only_case"}, str(proved_order))
+    check("a parked statement is left alone", "parked_one" not in proved_order)
     check("a proved statement settles its entry",
           ops.effective_status(ops.get(good.id)) == "settled_in_lean")
 
@@ -133,7 +135,8 @@ def main() -> int:
     # ------------------------------------------------------------ report
     d.tally()
     check("proved today counts this run's theorems",
-          set(d.report.proved) == {"good_small_case", "good_main", "yesterday_open"})
+          set(d.report.proved) == {"good_small_case", "good_main", "yesterday_open", "not_daily", "partial_only_case"},
+          str(d.report.proved))
     check("today's unproved statements are reported open", d.report.open == ["too_late"])
     d.report.papers = [("2610.00001", "Good paper")]
     d.write_news()
@@ -151,6 +154,14 @@ def main() -> int:
 
     batch = [{"name": "c", "depends_on": ["b"]}, {"name": "b", "depends_on": ["a"]},
              {"name": "a"}, {"name": "x", "depends_on": ["mathlib_thing"]}]
+    stubborn = store.add_node(name="never_proved", kind="theorem", topic="fair_division",
+                              statement="theorem never_proved : True", status="stated")
+    attempts: list[str] = []
+    orch.run_prover = lambda n: attempts.append(n.name) or "retry"
+    orch.state.cost = 0.0
+    d.prove()
+    check("a statement that keeps failing is tried a bounded number of times",
+          0 < attempts.count("never_proved") <= cfg.prover_max_attempts, str(attempts))
     check("a batch is checked in dependency order",
           [i["name"] for i in _dependency_order(batch)] == ["a", "b", "c", "x"])
 

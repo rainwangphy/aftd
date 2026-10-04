@@ -362,7 +362,7 @@ class Orchestrator:
             # rather than on every iteration.
             self.store.log("scout", "scout_run", None, error=str(e))
 
-    def run_proposer(self) -> int:
+    def run_proposer(self, day: str = "") -> int:
         topic = self.pick_topic()
         blurb = self.topic_blurb(topic)
         existing = self.retrieval.kb_index(topic=topic, status="proved", limit=120)
@@ -373,7 +373,10 @@ class Orchestrator:
             )
         )
         self.log(f"  proposer -> {blurb['domain']}/{topic}")
-        run = self._proposer().propose(
+        proposer = self._proposer()
+        # A daily run tags what it posed, so the day's report can find it.
+        proposer._daily = day
+        run = proposer.propose(
             coverage=self.coverage_report(),
             existing=existing,
             frontier=frontier,

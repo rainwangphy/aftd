@@ -280,6 +280,10 @@ def main() -> int:
               "template=verdict.yml" in dp and "declaration=answer_ten" in dp)
         check("an open machine statement is listed as open",
               "machine_open" in pages["problems/index.html"])
+        kbpage = pages["knowledgebase/index.html"]
+        check("an unproved statement is listed in the knowledgebase, marked unproved",
+              "machine_open" in kbpage and "not yet proved" in kbpage
+              and 'href="../d/machine_open/"' not in kbpage)
         machine = pages["problems/index.html"].split('id="open"', 1)[-1]
         check("a stuck lemma of a problem is not listed again as machine-posed",
               "machine_open" in machine and "stuck_lemma" not in machine)
