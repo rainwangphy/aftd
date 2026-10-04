@@ -20,8 +20,9 @@ from .agents.manager import Manager
 from .agents.proposer import Proposer
 from .agents.prover import Prover
 from .agents.roundtrip import RoundTrip
+from .agents.scout import Scout, last_scout_run
 from .config import Config
-from .kb import KnowledgeBase, Node, Store
+from .kb import KnowledgeBase, Node, OpenProblems, Store
 from .kb.curriculum import DOMAIN_BY_NAME, DOMAIN_NAMES, all_topics
 from .kb.curriculum import install as install_curriculum
 from .llm import estimate_cost, make_llm
@@ -53,6 +54,7 @@ class Orchestrator:
         self.env = self.kb.env
         self.retrieval = Retrieval(self.env, self.store)
         self.corpus = Corpus(cfg.papers_dir)
+        self.problems = OpenProblems(self.store)
         self.llm = make_llm(cfg, log=self.log, on_usage=self._on_usage)
         # The round trip runs on the same client but is deliberately not an
         # agent: it holds no tools and no conversation, so nothing it reads can
@@ -114,6 +116,7 @@ class Orchestrator:
             self.log,
             corpus=self.corpus,
             roundtrip=self.roundtrip,
+            problems=self.problems,
         )
 
     def _prover(self) -> Prover:
@@ -326,6 +329,39 @@ class Orchestrator:
         )
         self._absorb_direction(run.result)
 
+    def open_problems_for(self, topic: str) -> str:
+        """The open entries of the list in this topic, most promising first."""
+        items = self.problems.all(status="open", topic=topic)
+        items.sort(key=lambda p: (-(p.tractability * p.interest), -p.found_at))
+        lines = []
+        for p in items[: self.cfg.open_problems_in_prompt]:
+            src = ", ".join(x for x in (p.source, p.location) if x)
+            lines.append(
+                f"- {p.ref} ({p.origin}; tractability {p.tractability}/5, "
+                f"interest {p.interest}/5; {src})\n"
+                f"  {p.title}: {p.statement}\n"
+                f"  In Lean: {p.formalization or '(no note)'}"
+            )
+        return "\n".join(lines)
+
+    def run_scout(self) -> None:
+        """One day's reading. A failure costs the reading, not the run."""
+        self.log("  scout -> reading new papers for open problems")
+        try:
+            Scout(
+                self.cfg,
+                self.store,
+                self.llm,
+                corpus=self.corpus,
+                retrieval=self.retrieval,
+                log=self.log,
+            ).run()
+        except Exception as e:
+            self.log(f"  scout failed: {type(e).__name__}: {e}")
+            # Recorded as a run, so a feed that is down is retried tomorrow
+            # rather than on every iteration.
+            self.store.log("scout", "scout_run", None, error=str(e))
+
     def run_proposer(self) -> int:
         topic = self.pick_topic()
         blurb = self.topic_blurb(topic)
@@ -343,6 +379,7 @@ class Orchestrator:
             frontier=frontier,
             batch=self.cfg.propose_batch,
             guidance=self.state.guidance,
+            open_problems=self.open_problems_for(topic),
             **blurb,
         )
         self.store.log(
@@ -479,6 +516,11 @@ class Orchestrator:
         cfg = self.cfg
         it = self.state.iteration
 
+        if (
+            cfg.scout_every_hours
+            and time.time() - last_scout_run(self.store) >= cfg.scout_every_hours * 3600
+        ):
+            self.run_scout()
         if it % cfg.direct_every == 0:
             self.run_direct()
         if it % cfg.triage_every == 0:

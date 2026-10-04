@@ -51,6 +51,10 @@ class Config:
     # verifier's model with room for a longer answer -- the same provider, so a
     # config written before the interpreter existed keeps working.
     interpreter: ModelSpec | None = None
+    # The scout (`aftd scout`): the Proposer's daily reading of new papers for
+    # open problems. Unset means the Proposer's model -- it is the Proposer's
+    # reading, and the Proposer is who later draws on the list.
+    scout: ModelSpec | None = None
 
     # Opt into server-side refusal fallbacks (harmless if the API rejects it:
     # the client retries once without the beta and remembers).
@@ -127,6 +131,58 @@ class Config:
     # `lean_check` look-ups when the goal states leave something unclear.
     interpreter_max_turns: int = 8
 
+    # --- scout: daily reading for open problems (see agents/scout.py) ---
+    # Inside `aftd run`, read the new papers when the last reading is older than
+    # this many hours. 0 leaves it to `aftd scout` (cron/launchd) alone.
+    scout_every_hours: float = 0.0
+    # arXiv categories read every day.
+    scout_categories: list[str] = field(
+        default_factory=lambda: ["cs.GT", "econ.TH", "cs.DS", "cs.CC", "cs.DM"]
+    )
+    # Proceedings, found through the arXiv comment field ("appeared in SODA
+    # 2026"): venue -> phrases, each searched together with the year.
+    scout_venues: dict[str, list[str]] = field(
+        default_factory=lambda: {
+            "EC": ["EC", "Economics and Computation"],
+            "SODA": ["SODA"],
+            "STOC": ["STOC"],
+            "FOCS": ["FOCS"],
+            "ICALP": ["ICALP"],
+            "ITCS": ["ITCS"],
+            "SAGT": ["SAGT"],
+            "WINE": ["WINE"],
+            "AAMAS": ["AAMAS"],
+            "IJCAI": ["IJCAI"],
+            "AAAI": ["AAAI"],
+        }
+    )
+    # arXiv lists a paper a day or so after submission, so each reading looks
+    # back this many days and skips what it has already read.
+    scout_lookback_days: int = 3
+    scout_harvest_limit: int = 600  # per feed
+    scout_screen_batch: int = 40  # abstracts per screening call
+    scout_max_papers: int = 10  # full readings per run
+    scout_max_turns: int = 18  # per paper
+    scout_passage_chars: int = 14000  # open-problem passages shown up front
+    # Regexes (case-insensitive) over title, abstract and comment: papers to skip.
+    scout_avoid: list[str] = field(default_factory=list)
+    # Where the list is exported after every reading. Empty string: not at all.
+    open_problems_md: Path | None = ROOT / "export" / "open-problems.md"
+    # How many open entries of its topic the Proposer is shown per call.
+    open_problems_in_prompt: int = 6
+
+    # --- the daily run (`aftd daily`, see daily.py) ---
+    daily_formalize: int = 4  # list entries the Proposer formalizes per day
+    daily_hours: float = 3.0  # wall-clock cap for the whole run, 0 = none
+    daily_cost_usd: float = 5.0  # spending cap for the whole run, 0 = none
+    # Machine-wide coordination with other sessions sharing this checkout, by
+    # the `mkdir` convention: a Lean REPL takes a slot (`<prefix>.1` ..
+    # `<prefix>.<kb_slots>`), a commit takes the git lock. Empty: no locking.
+    kb_slot_prefix: str = ""
+    kb_slots: int = 2
+    daily_slot_wait_hours: float = 3.0
+    git_lock_dir: str = ""
+
     # --- agent loop limits (the anti-chaos budget) ---
     prover_max_turns: int = 60  # tool-calling turns inside one prove attempt
     prover_max_attempts: int = 3  # attempts before the node is handed back
@@ -167,10 +223,12 @@ class Config:
         if p.exists():
             raw: dict[str, Any] = json.loads(p.read_text())
             for key, val in raw.items():
-                if key in {"manager", "proposer", "prover", "verifier", "interpreter"}:
+                if key in {"manager", "proposer", "prover", "verifier", "interpreter", "scout"}:
                     setattr(cfg, key, ModelSpec(**val))
                 elif key in {"root", "lean_dir", "db_path", "log_dir", "papers_dir"}:
                     setattr(cfg, key, Path(val).expanduser())
+                elif key == "open_problems_md":
+                    setattr(cfg, key, Path(val).expanduser() if val else None)
                 elif hasattr(cfg, key):
                     setattr(cfg, key, val)
                 else:

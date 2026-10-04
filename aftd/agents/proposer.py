@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..kb import KnowledgeBase
+from ..kb import KnowledgeBase, OpenProblems
+from ..kb.open_problems import LINK_ROLES
 from ..lean import DEFINITION_KINDS, name_overreach
 from ..search import Corpus, Retrieval
 from .base import Agent, AgentRun, Tool, ToolOutcome
@@ -95,6 +96,18 @@ STATEMENT_SCHEMA = {
             "description": "1 (routine) to 5 (landmark result)",
         },
         "plan": {**_STR, "description": "optional proof sketch for the Prover"},
+        "open_problem": {
+            **_STR,
+            "description": "when this formalizes an entry of the open-problem list: "
+            "its id, e.g. `OP-12`",
+        },
+        "open_problem_role": {
+            "type": "string",
+            "enum": list(LINK_ROLES),
+            "description": "with `open_problem`: `statement` (the problem as posed), "
+            "`negation` (its refutation, when you believe it false) or `partial` "
+            "(a special case or one direction)",
+        },
     },
     "required": [
         "name",
@@ -123,13 +136,20 @@ class Proposer(Agent):
         log=None,
         corpus: Corpus | None = None,
         roundtrip: RoundTrip | None = None,
+        problems: OpenProblems | None = None,
     ):
         super().__init__(cfg, spec, llm, store, log)
         self.kb = kb
+        self.problems = problems
         self.retrieval = retrieval
         self.corpus = corpus or Corpus(cfg.papers_dir)
         self.roundtrip = roundtrip
         self._accepted: list[dict[str, Any]] = []
+        # Set by `formalize`: the list entry this call turns into Lean, and the
+        # day of the daily run that asked for it (recorded on every node).
+        self._formalizing = None
+        self._daily = ""
+        self._declined = ""
         # How many times each name has been round-tripped in this call. The
         # back-and-forth is the point, but it has to terminate.
         self._rounds: dict[str, int] = {}
@@ -138,7 +158,26 @@ class Proposer(Agent):
         return PROPOSER_SYSTEM
 
     def tools(self) -> list[Tool]:
+        extra = []
+        if self._formalizing is not None:
+            extra.append(
+                Tool(
+                    "report_unformalizable",
+                    "End this call without submitting: the problem cannot be stated "
+                    "faithfully in Lean with what Mathlib and the knowledge base "
+                    "provide (it needs a large new theory, or the source is too vague "
+                    "to pin down). Say precisely what is missing. Use this only "
+                    "after trying -- a faithful special case is usually possible.",
+                    {
+                        "type": "object",
+                        "properties": {"reason": _STR},
+                        "required": ["reason"],
+                    },
+                    self._decline,
+                )
+            )
         return [
+            *extra,
             *retrieval_tools(self.retrieval),
             *literature_tools(self.corpus, allow_fetch=self.cfg.papers_fetch),
             lean_check_tool(self.kb.env),
@@ -337,6 +376,36 @@ class Proposer(Agent):
             f"{shadowed}, once something here defines it."
         )
 
+    def _decline(self, a: dict) -> ToolOutcome:
+        self._declined = (a.get("reason") or "").strip() or "(no reason given)"
+        return ToolOutcome("Recorded.", done=True, result={"declined": self._declined})
+
+    def _open_problem(self, it: dict):
+        ref = (it.get("open_problem") or "").strip()
+        if not ref or self.problems is None:
+            return None
+        return self.problems.get(ref)
+
+    def _open_problem_refusal(self, it: dict) -> str:
+        """A link to the open-problem list has to point at a live entry."""
+        ref = (it.get("open_problem") or "").strip()
+        if not ref:
+            return ""
+        if self.problems is None:
+            return "there is no open-problem list in this run; drop `open_problem`"
+        p = self.problems.get(ref)
+        if p is None:
+            return f"`open_problem` {ref!r} is not on the list"
+        status = self.problems.effective_status(p)
+        if status in ("dropped", "reported_solved", "settled_in_lean"):
+            return f"{p.ref} is {status.replace('_', ' ')}; it is not a target any more"
+        if it.get("kind") != "theorem":
+            return (
+                "`open_problem` marks the theorem that states the problem (or part "
+                "of it); the definitions it needs are submitted without it"
+            )
+        return ""
+
     def _submit(self, a: dict) -> ToolOutcome:
         items = a.get("statements") or []
         topic = self._topic
@@ -345,7 +414,11 @@ class Proposer(Agent):
             # Both are structural, cost nothing, and are checked before any
             # model call: there is no point round-tripping a statement that is
             # going to be sent back anyway.
-            structural = self._vocabulary_refusal(it) or self._name_refusal(it)
+            structural = (
+                self._vocabulary_refusal(it)
+                or self._name_refusal(it)
+                or self._open_problem_refusal(it)
+            )
             if structural:
                 rejected.append((it.get("name", "?"), structural))
                 continue
@@ -365,6 +438,19 @@ class Proposer(Agent):
                 meta["prior_art"] = it["prior_art"].strip()
             if it.get("plan"):
                 meta["plan"] = it["plan"]
+            if self._daily:
+                meta["daily"] = self._daily
+            problem = self._open_problem(it)
+            role = it.get("open_problem_role") or "statement"
+            if problem is not None:
+                meta["open_problem_id"] = problem.id
+                meta["open_problem_role"] = role
+                if role in ("statement", "negation"):
+                    # The node *is* the open question (or its refutation): it is
+                    # parked rather than rejected when out of reach, and gets the
+                    # decomposition budget the Manager gives open problems.
+                    meta["open_problem"] = True
+                    meta.setdefault("max_decompositions", 6)
             informal = (it.get("informal") or "").strip()
             if rt is not None:
                 meta["roundtrip"] = rt.to_meta()
@@ -390,6 +476,8 @@ class Proposer(Agent):
             )
             if res.ok and res.node:
                 accepted.append((res.node, rt))
+                if problem is not None and self.problems is not None:
+                    self.problems.link(problem.id, res.node.name, role)
             else:
                 rejected.append((it.get("name", "?"), res.reason))
 
@@ -449,6 +537,7 @@ class Proposer(Agent):
         mathlib_hint: str = "",
         guidance: str = "",
         sources: tuple[str, ...] = (),
+        open_problems: str = "",
     ) -> AgentRun:
         self._topic = topic
         self._rounds = {}
@@ -479,6 +568,25 @@ class Proposer(Agent):
             if refs
             else ""
         )
+        problems_block = (
+            f"""
+### Open problems on the list for this topic
+Found in recent papers during your daily reading (`stated`: the paper poses it;
+`proposed`: you raised it from what the paper proves).
+{open_problems}
+
+When one of these can be stated faithfully with what Mathlib and the knowledge
+base provide, formalizing it is worth more than another textbook lemma. Set
+`open_problem` to its id and `open_problem_role` to `statement` (the problem as
+posed), `negation` (its refutation, when the evidence says it is false) or
+`partial` (a special case, small instances, or one direction you expect to be
+provable now). Cite the paper in `source`. Nobody expects an open problem to be
+proved in one go: submit the ladder of partial results beneath it in the same
+batch, wired with `depends_on`.
+"""
+            if open_problems
+            else ""
+        )
         prompt = f"""\
 Propose {batch} new declarations for the topic **{topic}** ({topic_title}),
 in the domain **{domain}** ({domain_title}).
@@ -488,7 +596,7 @@ The domain:
 
 Scope of this topic:
 {topic_desc}
-{source_block}{hint_block}
+{source_block}{hint_block}{problems_block}
 {guidance_block}### What this topic already contains
 {existing or "(nothing yet -- this area needs its foundations first)"}
 
@@ -510,3 +618,75 @@ to fix and resubmit -- that exchange is where the formalization actually gets
 right, and anything still unsubmitted when the budget runs out is discarded.
 """
         return self.run(prompt, max_turns=self.cfg.proposer_max_turns)
+
+    def formalize(self, problem, *, paper_path: str = "", day: str = "",
+                  topic_title: str = "", mathlib_hint: str = "") -> AgentRun:
+        """Turn one entry of the open-problem list into Lean statements.
+
+        The main statement is the problem itself (or its refutation), linked to
+        the entry; beneath it, the partial results that can be settled now.
+        What comes out goes through exactly the checks `propose` does -- Lean
+        elaboration, the vocabulary and name rules, the round trip.
+        """
+        self._topic = problem.topic
+        self._rounds = {}
+        self._formalizing = problem
+        self._daily = day
+        self._declined = ""
+        quote = f"\nThe paper's words:\n> {problem.quote}\n" if problem.quote else ""
+        why = f"\nWhy it is open: {problem.rationale}\n" if problem.rationale else ""
+        paper = (
+            f"\nThe paper is in the corpus as `{paper_path}`: `paper_search` it with "
+            f"`path_glob` set to that file for the definitions and theorems the "
+            f"problem rests on, and match them exactly.\n"
+            if paper_path
+            else ""
+        )
+        hint = (
+            f"\n### What already exists in Mathlib for this domain\n{mathlib_hint}\n"
+            if mathlib_hint
+            else ""
+        )
+        prompt = f"""\
+Formalize **{problem.ref}** from the open-problem list in Lean, in the topic
+**{problem.topic}** ({topic_title or problem.topic}).
+
+### The problem
+{problem.title}
+
+{problem.statement}
+
+Source: {problem.source} {problem.location} -- {problem.source_title}
+Origin: {problem.origin} ({"the paper poses it" if problem.origin == "stated" else "raised from what the paper proves"})
+{quote}{why}
+Formalization note from the reading: {problem.formalization or "(none)"}
+{paper}{hint}
+### What to submit
+1. The **definitions** the problem needs. Reuse Mathlib's and this knowledge
+   base's (`kb_search`, `mathlib_find_decl`); a new one follows the usual rules
+   (`provenance` and `prior_art`, sanity lemmas).
+2. The **main statement**: the problem exactly as posed, with
+   `open_problem: "{problem.ref}"` and `open_problem_role: "statement"`. If the
+   evidence says it is false, state the refutation instead, with role
+   `negation`. Do not weaken it to make it provable -- weaker versions are
+   step 3.
+3. One to four **partial results** that look provable now, each with
+   `open_problem: "{problem.ref}"` and role `partial`: the smallest cases
+   (often decidable on a computable mirror of the definitions), special
+   cases, one direction of an equivalence, the bound the paper already
+   proves restated in this setting. Wire them with `depends_on` where the
+   main statement would use them.
+
+Every statement must pass `check_statement`, and expect the round trip to
+send some back. Cite the paper by its arXiv id and title in `source`. Keep
+researchers' names out of names, docstrings and the English: refer to work by
+arXiv id or title (terms named after people, like Nash equilibrium, are
+fine).
+
+If after a real attempt the problem cannot be stated faithfully -- not even
+a special case -- call `report_unformalizable` with what is missing.
+"""
+        try:
+            return self.run(prompt, max_turns=self.cfg.proposer_max_turns)
+        finally:
+            self._formalizing = None

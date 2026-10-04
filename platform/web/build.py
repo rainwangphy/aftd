@@ -140,7 +140,7 @@ class Site:
         return t["title"] if t else name
 
 
-NEWS_KINDS = {"launch": "Launch", "proof": "Proved"}
+NEWS_KINDS = {"launch": "Launch", "proof": "Proved", "daily": "Daily reading"}
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
@@ -164,9 +164,10 @@ def check_news(s: Site, entries: list[dict]) -> list[dict]:
         unknown = [x for x in names if x not in s.by_name]
         if unknown:
             raise ValueError(f"{where}: not in the knowledgebase: {', '.join(unknown)}")
-        if n["kind"] == "proof":
-            if not names:
-                raise ValueError(f"{where}: a proof announcement must name its declarations")
+        if n["kind"] == "proof" and not names:
+            raise ValueError(f"{where}: a proof announcement must name its declarations")
+        if n["kind"] in ("proof", "daily"):
+            # A daily entry lists what it proved: the same standard applies.
             unverified = [x for x in names if not s.verified(s.by_name[x])]
             if unverified:
                 raise ValueError(f"{where}: not a verified theorem: {', '.join(unverified)}")
@@ -474,7 +475,7 @@ def news_item(s: Site, n: dict, root: str) -> str:
     paras = news_paras(n["body"])
     more = "".join(f'<p class="prose">{p}</p>' for p in paras[1:])
     if n["declarations"]:
-        label = "Verified in Lean" if n["kind"] == "proof" else "Declarations"
+        label = "Verified in Lean" if n["kind"] in ("proof", "daily") else "Declarations"
         more += (
             f'<div class="news-decls"><span class="small">{label}</span>'
             + related(s, n["declarations"], root)
@@ -488,7 +489,7 @@ def news_item(s: Site, n: dict, root: str) -> str:
         what = (
             f'{len(n["declarations"])} declaration{"s" if len(n["declarations"]) != 1 else ""} verified in Lean'
             if n["kind"] == "proof"
-            else "More"
+            else "Details"
         )
         more = f'<details class="news-more"><summary>{what}</summary>{more}</details>'
     return (

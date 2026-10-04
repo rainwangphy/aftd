@@ -346,6 +346,20 @@ class Manager(Agent):
                 "Refused: proved nodes are not retracted here.", is_error=True
             )
         if a["status"] == "rejected":
+            if (
+                node.meta.get("open_problem")
+                and node.meta.get("open_problem_id")
+                and node.attempts == 0
+            ):
+                # A fresh machine formalization of a listed problem. Whether it
+                # says what the problem says is exactly triage's call, and an
+                # unfaithful one must go rather than be parked as "needs help".
+                # The list entry stays open for another attempt.
+                meta = dict(node.meta)
+                meta.pop("open_problem", None)
+                self.store.update(node.id, meta=meta)
+                self.kb.reject(self.store.get(node.id) or node, a.get("reason", ""))
+                return ToolOutcome(f"`{node.name}` rejected.")
             if node.meta.get("open_problem"):
                 # Parking is the decomposition budget's call, not a judgement:
                 # "it is open" is true of an open problem on every visit.

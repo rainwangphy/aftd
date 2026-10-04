@@ -138,6 +138,14 @@ python3 -m aftd papers refs --topic np_completeness   # 这个 topic 该读什�
 python3 -m aftd papers add 2301.04246 --subdir tcs    # 拉一篇 arXiv 进语料库
 python3 -m aftd papers list
 
+# 每日研究循环：读论文 → 提问题转 Lean → 证明 → 解释 → 更新网站（见"每日循环"一节）
+python3 -m aftd daily
+python3 -m aftd daily --no-publish           # 不提交、不更新网站
+python3 -m aftd scout                        # 只读论文：最近几天的 arXiv + 会议论文
+python3 -m aftd scout --arxiv 2610.01024     # 只读指定的论文
+python3 -m aftd problems                     # open problem 清单
+python3 -m aftd problems show OP-4
+
 # 忠实性抽查：Lean 读回自然语言，英文再形式化回 Lean，两边比对
 python3 -m aftd audit --domain tcs --write
 python3 -m aftd audit --name halting_undecidable -v --lean
@@ -309,6 +317,100 @@ python3 -m aftd interpret --all --write --out export/proofs.md      # 全部重�
 
 只解释定理：定义没有论证可讲，它的含义就是往返验证读回来的那段话。单元测试在
 `tests/test_interpreter.py`（秒级，不需要 Lean / API key）。
+
+## 每日循环：读论文 → Lean → 证明 → 解释 → 网站
+
+`aftd daily`（`aftd/daily.py`）是一天的研究循环，每个 agent 做它在主循环里做的那部分：
+
+1. **读**：Proposer 的 scout 读当天的新论文，把 open problem 记进清单（见下一节）。
+2. **转成 Lean**：Proposer 挑清单里最有希望、还没形式化的 `daily_formalize` 条
+   （按 tractability × interest），逐条写成 Lean：**问题本身**（`open_problem_role:
+   statement`，证据说它是假的就写反命题 `negation`），加上 1–4 条**现在就能证的部分结果**
+   （小规模情形、特例、单向），用 `depends_on` 连好。和平常一样过 Lean 类型检查、名字规则、
+   双向往返验证。实在写不出忠实的形式化，Proposer 调 `report_unformalizable` 说明缺什么，
+   这条以后不再尝试；两次都没留下声明的也不再尝试。
+3. **Manager 审查**：新声明先过 triage，不忠实、平凡、重复的在花证明之前拒掉（对清单问题
+   的**新鲜**形式化，Manager 可以拒；维护者标的 open problem 仍然只能挂起）。
+4. **证明**：Prover 只处理"每日声明"及其依赖（今天的优先，昨天没证完的接着证），卡住就
+   照常交给 Manager 拆引理。**Lean 接受的才标 proved**；预算用完或拆分预算耗尽的保持 open /
+   挂起为 needs help，网站 Problems 页"Open in the knowledgebase"里照常列出，第二天继续。
+5. **解释**：Interpreter 为今天证出的每条定理写解释（存进 `meta.interpretation`，网站展示）。
+6. **发布**：往 `platform/web/news.json` 写一条当天的 `daily` 新闻（证了什么、还开着什么、
+   来自哪些论文；列为已证的声明必须是 Lean 验证过的，否则站点构建失败），只提交**本次运行
+   产生的文件**（新 Lean 模块、news、清单；`AFTD.lean` 仅当它 import 的模块都已入库），
+   推到 master，然后 `scripts/publish.py --push` 更新网站。
+
+预算：`daily_hours`（默认 3）、`daily_cost_usd`（默认 5）。和其他会话共用工作树时，按
+`mkdir` 约定协调：`kb_slot_prefix` 指定 Lean 槽位（最多 `kb_slots` 个 REPL 同时跑），
+`git_lock_dir` 指定提交锁；为空则不加锁。
+
+每天定时：`bash scripts/install_daily_launchd.sh`（每天 08:30；睡眠错过则醒来补跑；日志
+`logs/daily.log`；`--uninstall` 卸载）。单元测试：`tests/test_daily.py`。
+
+## 每日读论文：open problem 清单
+
+scout（`aftd/agents/scout.py`）是 Proposer 的阅读：把新论文里的 open problem 记进一张
+清单。清单和 DAG 是分开的：论文结尾那句"我们不知道……是否成立"还不是 Lean 声明，把它
+忠实地形式化是上面第 2 步的活。
+
+```bash
+python3 -m aftd scout                      # 一天的阅读：抓取 → 筛选 → 精读 → 写清单
+python3 -m aftd scout --dry-run            # 只列出还没读过的新论文
+python3 -m aftd scout --days 7 --max-papers 20
+python3 -m aftd scout --arxiv 2610.01024 2609.17418   # 跳过抓取，直接读这几篇
+
+python3 -m aftd problems                   # 列表（--status open --topic fair_division -v）
+python3 -m aftd problems show OP-4
+python3 -m aftd problems papers            # scout 读过 / 筛掉 / 跳过了哪些论文
+python3 -m aftd problems set-status OP-4 dropped --note "trivial"
+python3 -m aftd problems link OP-4 some_node --role partial
+python3 -m aftd problems add --title ... --statement @q.txt --source arXiv:... --topic ...
+python3 -m aftd problems export            # -> export/open-problems.md（每次 scout 后自动重写）
+```
+
+**一次阅读分四步。**
+
+1. **抓取。** arXiv API，按提交日期窗口取 `scout_categories`（默认 cs.GT、econ.TH、cs.DS、
+   cs.CC、cs.DM）。**会议论文**也走 arXiv：作者会在 comment 里写 "Full version of the EC 2026
+   paper"、"to appear in SODA 2027"，所以 `scout_venues` 是"会议 → comment 短语"，和年份一起
+   用 `co:` 搜（DBLP 有反爬挑战，OpenAlex 的会议覆盖不全，这是唯一每天都可靠的办法）。arXiv
+   提交后一天左右才公开，周末更久，所以窗口是"最近 `scout_lookback_days` 天"，读过的论文记在
+   `scouted_papers` 里不再读。命中 `scout_avoid`（正则）的直接跳过。
+2. **筛选。** 摘要每 40 篇一批交给模型，只留"有可形式化的数学内容 **且** 留了问题"的，
+   并指定 topic（必须是课程表里的）。
+3. **精读。** 全文进语料库 `papers/scout/`（之后 Proposer 也能 `paper_search` 它）。
+   先机械地抽出"论文自己说哪里没解决"的段落——优先整段的 Open problems / Conclusion /
+   Discussion / Future work 小节，其次是 "conjecture"、"remains open"、"we do not know" 等
+   提示词附近的窗口——然后模型把它们写成清单条目。
+4. **导出** `export/open-problems.md`。
+
+**两种条目，检查方式不同：**
+
+| origin | 是什么 | 机械检查 |
+|---|---|---|
+| `stated` | 论文自己提出的：编号的猜想、明说的开放问题、它指出的上下界缺口 | `quote` 必须是原文摘录，忽略大小写/标点/空白后**逐字出现在全文里**（≥6 个词）。改写过的引文被拒，模型要么照抄原句，要么改成 `proposed` |
+| `proposed` | scout 根据论文内容**自己提出**的：方法看起来能推广到的情形、单向刻画的另一半、下一个没处理的 n | 必须有 `rationale`（论文证了什么、没碰什么、为什么这是开放的）；每篇最多 2 条 |
+
+另外：topic 必须存在；同标题、或同来源同位置的条目不重复收；论文**声称解决了**清单上已有
+的某条，要附原文摘录，状态变成 `reported_solved`——那是论文的说法，不是我们的检查，只是
+让 Proposer 别再花力气。
+
+**状态。** 存储的只有 `open` / `reported_solved` / `dropped`；其余由知识库**推出**：有
+链接节点即 `formalized`，链接为 `statement` 或 `negation` 的定理被 Lean 证明即
+`settled_in_lean`。`partial`（特例、小规模情形、单向）证出来只算进展。清单里不会有别的
+"已解决"。
+
+**和 Proposer 的衔接。** 调度器给 Proposer 出题时，会把该 topic 下仍为 `open` 的条目
+（按 tractability × interest 排，最多 `open_problems_in_prompt` 条）放进 prompt。Proposer
+提交的定理可以带 `open_problem: "OP-4"` 和 `open_problem_role`：节点自动带上
+`meta.open_problem`（不会被拒，只会挂起，拆分预算 6），清单条目自动链接、变成 `formalized`。
+指向不存在、已 dropped / reported_solved / settled 的条目会被拒。
+
+**每天跑。** 平时由 `aftd daily` 调用。只跑 `aftd run` 时也可以设 `"scout_every_hours": 24`，
+调度器在距上次阅读超过 24 小时时先读一次论文（失败只记一笔，第二天再试）。
+
+用 Proposer 的模型（`"scout": {...}` 可单独指定）。Gemini Flash 上一篇论文精读约 $0.05–0.08，
+一天 10 篇加筛选约 $1。单元测试：`tests/test_scout.py`（秒级，不需要 Lean / API key / 网络）。
 
 ## 配置
 
@@ -580,16 +682,20 @@ aftd/
     store.py           SQLite：节点、边、domain/topic、事件、用量；拓扑序、环检测、就绪队列
     knowledge_base.py  唯一写入口，维护所有不变式
     curriculum.py      domain → topic 课程表、覆盖目标与 canonical references
+    open_problems.py   open problem 清单与 scout 读过的论文；状态由链接节点推出
   agents/          LLM 驱动的部分
     base.py            工具循环
     tools.py           多个 agent 共用的工具
     proposer.py / prover.py / manager.py
     interpreter.py     把证明讲成人话
+    scout.py           每日读论文：抓取 → 筛选 → 精读 → open problem 清单
+  daily.py         每日循环：读 → 形式化 → 审查 → 证明 → 解释 → 新闻、提交、发布
     roundtrip.py       双向往返验证：Lean ⇄ 自然语言（各自盲），加 Lean 互推探针
     prompts.py         各 agent 的 system prompt
   search/          agent 读的东西
     retrieval.py       Mathlib / 知识库检索（纯 Python 正则，全库扫描 0.3s）
-    literature.py      论文语料库：索引 / 正则搜索 / 阅读 + arXiv 抓取
+    literature.py      论文语料库：索引 / 正则搜索 / 阅读 + arXiv 抓取（HTML，无则 PDF）
+    feeds.py           每日新论文：arXiv 分类 + 会议（comment 字段）、开放问题段落抽取
   lean/            与 Lean 打交道
     source.py          Lean 源码的纯文本处理：声明名、模块路径、禁用构造
     repl.py            常驻 Lean REPL 进程池 + environment 链
@@ -614,6 +720,8 @@ tests/
   test_lean_options.py       REPL 与 `lake build` 用同一套 Lean 选项
   test_offline_gate.py       REPL 通过但 `lake build` 失败的不算 proved
   test_open_problem.py       开放问题挂起而非拒绝，并退出证明队列
+  test_scout.py              每日读论文：抓取解析、引文核对、清单状态、与 Proposer 的链接
+  test_daily.py              每日循环：选题、证明顺序与预算、新闻条目、提交锁、Manager 拒收规则
   test_replay_order.py       REPL 重放日志只在尾部增长
   test_used_nodes.py         依赖边从证明文本读出（含点号名）
   每个测试都是独立脚本：`python3 tests/test_xxx.py`

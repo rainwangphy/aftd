@@ -38,7 +38,7 @@ import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
-from .retrieval import scan
+from .retrieval import _file_list, scan
 
 _SUFFIXES = (".md", ".txt", ".tex")
 _HEADER = re.compile(r"\A---\s*\n(.*?)\n---\s*\n", re.DOTALL)
@@ -208,6 +208,9 @@ class Corpus:
             if v
         )
         dest.write_text(f"---\n{header}\n---\n\n{text.strip()}\n")
+        # The file listing behind `search` is cached; without this a paper
+        # added mid-run (`paper_fetch`, the scout) cannot be searched.
+        _file_list.cache_clear()
         return dest
 
 
@@ -229,7 +232,7 @@ class ArxivPaper:
     def text(self) -> str:
         parts = ["## Abstract", self.abstract]
         if self.body:
-            parts += ["", "## Full text (extracted from the arXiv HTML)", self.body]
+            parts += ["", "## Full text (extracted from arXiv)", self.body]
         return "\n".join(parts)
 
 
@@ -263,8 +266,52 @@ def _get(url: str, timeout: float = 30.0, retries: int = 3) -> str:
     )
 
 
+def _pdf_text(aid: str) -> str:
+    """The PDF's text, when no HTML rendering exists and an extractor is installed.
+
+    `pypdf` (pure Python) or poppler's `pdftotext`; neither is a dependency, so
+    without them a paper with no HTML is kept as its abstract alone.
+    """
+    try:
+        req = urllib.request.Request(
+            f"https://arxiv.org/pdf/{aid}", headers={"User-Agent": _USER_AGENT}
+        )
+        with urllib.request.urlopen(req, timeout=90) as r:
+            data = r.read()
+    except Exception:
+        return ""
+    text = ""
+    try:
+        import io
+
+        from pypdf import PdfReader
+
+        text = "\n".join(
+            (page.extract_text() or "") for page in PdfReader(io.BytesIO(data)).pages
+        )
+    except Exception:
+        import shutil
+        import subprocess
+
+        if shutil.which("pdftotext"):
+            r = subprocess.run(
+                ["pdftotext", "-layout", "-", "-"], input=data, capture_output=True
+            )
+            text = r.stdout.decode("utf-8", errors="replace") if r.returncode == 0 else ""
+    text = re.sub(r"[ \t\xa0]+", " ", text)
+    text = re.sub(r"\n\s*\n\s*\n+", "\n\n", text).strip()
+    return text if len(text) > 4000 else ""
+
+
 def _detag(markup: str) -> str:
     """HTML/XML to readable text. Crude on purpose -- the agents grep this."""
+    # LaTeXML keeps each formula's source in `alttext`. Without it a sentence
+    # like "does the bound hold for all $n \ge 3$?" reads "for all ?".
+    markup = re.sub(
+        r'(?is)<math\b[^>]*?\balttext="([^"]*)"[^>]*>.*?</math>',
+        lambda m: f" ${html.unescape(m.group(1)).strip()}$ ",
+        markup,
+    )
     markup = re.sub(r"(?is)<(script|style|math)\b.*?</\1>", " ", markup)
     markup = re.sub(r"(?i)</(p|div|section|h[1-6]|li|tr)>", "\n", markup)
     markup = re.sub(r"(?i)<(br|hr)\s*/?>", "\n", markup)
@@ -345,12 +392,20 @@ def fetch_arxiv(ident: str, *, full_text: bool = True) -> ArxivPaper:
             f"https://ar5iv.labs.arxiv.org/html/{aid}",
         ):
             try:
-                body = _detag(_get(url, timeout=60.0, retries=1))
-                if len(body) > 4000:
-                    break
-                body = ""
+                raw = _get(url, timeout=60.0, retries=2)
             except Exception:
                 continue  # metadata alone is still worth having
+            # Only a LaTeXML rendering is the paper. A paper without one is
+            # answered with its abstract page (ar5iv redirects there), which is
+            # long enough to pass for a body and holds nothing but the abstract.
+            if "ltx_" not in raw:
+                continue
+            body = _detag(raw)
+            if len(body) > 4000:
+                break
+            body = ""
+        if not body:
+            body = _pdf_text(aid)
     return ArxivPaper(
         arxiv_id=aid, title=title, authors=authors, abstract=abstract, body=body
     )

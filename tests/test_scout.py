@@ -1,0 +1,269 @@
+"""The scout and the open-problem list: feeds, checks, linking, the Proposer's side.
+
+Run with `python3 tests/test_scout.py` (no Lean, no API key, no network).
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import sys
+import tempfile
+import types
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from aftd.agents.proposer import Proposer
+from aftd.agents.scout import Scout
+from aftd.config import Config
+from aftd.kb import AddResult, OpenProblems, Store
+from aftd.kb.open_problems import quote_in
+from aftd.llm import LLM, Reply
+from aftd.orchestrator import Orchestrator
+from aftd.search import Corpus
+from aftd.search.feeds import (
+    FeedEntry,
+    category_query,
+    open_problem_passages,
+    parse_feed,
+    venue_query,
+)
+
+FAILS = 0
+
+
+def check(label: str, cond: bool, detail: str = "") -> None:
+    global FAILS
+    print(("  PASS  " if cond else "  FAIL  ") + label + (f"   {detail}" if detail and not cond else ""))
+    if not cond:
+        FAILS += 1
+
+
+class _Block(types.SimpleNamespace):
+    pass
+
+
+def tool_use(name: str, inp: dict, i: int = 0) -> _Block:
+    return _Block(type="tool_use", id=f"tu_{name}_{i}", name=name, input=inp)
+
+
+class ScriptedLLM(LLM):
+    def __init__(self, script):
+        self.script = list(script)
+
+    def call(self, **kw):
+        content = self.script.pop(0)
+        usage = types.SimpleNamespace(input_tokens=0, output_tokens=0,
+                                      cache_read_input_tokens=0,
+                                      cache_creation_input_tokens=0)
+        return Reply(
+            message=types.SimpleNamespace(content=content),
+            text="",
+            tool_uses=[b for b in content if b.type == "tool_use"],
+            stop_reason="tool_use",
+            usage=usage,
+        )
+
+
+FEED = """<feed><entry>
+    <id>http://arxiv.org/abs/2610.02143v2</id>
+    <title>Envy  and
+      Chores</title>
+    <summary>We study EF1 &amp; chores.</summary>
+    <category term="cs.GT" scheme="x"/><category term="econ.TH" scheme="x"/>
+    <published>2026-10-01T17:46:43Z</published>
+    <arxiv:comment>Full version of the EC 2026 paper</arxiv:comment>
+    <author><name>A. Author</name></author><author><name>B. Author</name></author>
+  </entry></feed>"""
+
+PAPER = (
+    "Introduction. We prove that EF1 allocations exist for two agents.\n"
+    + "Filler text. " * 200
+    + "\nConclusion. We conjecture that an EF1 and PO allocation of chores exists "
+    "for every instance with three agents and bivalued costs, but our technique "
+    "does not extend.\n"
+    + "More filler. " * 200
+)
+
+
+def main() -> int:
+    tmp = Path(tempfile.mkdtemp(prefix="aftd-scout-"))
+
+    # ------------------------------------------------------------ feeds
+    [e] = parse_feed(FEED)
+    check("the version is stripped from the id", e.arxiv_id == "2610.02143")
+    check("title whitespace is collapsed", e.title == "Envy and Chores")
+    check("entities are decoded", e.abstract == "We study EF1 & chores.")
+    check("categories, date, comment, authors are read",
+          e.categories == ("cs.GT", "econ.TH") and e.published == "2026-10-01"
+          and "EC 2026" in e.comment and e.authors == "A. Author, B. Author")
+    d0, d1 = dt.date(2026, 10, 1), dt.date(2026, 10, 3)
+    check("category query is a dated OR",
+          category_query(["cs.GT", "econ.TH"], d0, d1)
+          == "(cat:cs.GT OR cat:econ.TH) AND submittedDate:[202610010000 TO 202610032359]")
+    check("venue query searches the comment with the year",
+          venue_query(["EC", "Economics and Computation"], [2026, 2027], d0, d1).startswith(
+              '(co:"EC" OR co:"Economics and Computation") AND (co:2026 OR co:2027) AND '))
+    passages = open_problem_passages(PAPER, window=80)
+    check("the conjecture passage is extracted",
+          "we conjecture that an ef1 and po" in passages.lower())
+    check("filler far from any cue is not", passages.count("Filler text.") < 20)
+    sectioned = ("intro " * 3000 + "\n### 5 Open problems\nWe ask whether X holds.\n"
+                 + "tail " * 3000 + " a conjecture of Y " + "end " * 3000)
+    out = open_problem_passages(sectioned, limit=600, window=50)
+    check("an open-problems section comes first and survives the budget",
+          "We ask whether X holds." in out and "conjecture of Y" not in out)
+
+    corpus = Corpus(tmp / "corpus")
+    corpus.add_text("first paper", slug="one")
+    corpus.search("first")  # caches the file listing
+    corpus.add_text("second paper about Toffoli", slug="two")
+    check("a paper added mid-run is searchable", "Toffoli" in corpus.search("Toffoli"))
+
+    # ------------------------------------------------------------ quotes
+    check("a quote survives reflowed whitespace and punctuation",
+          quote_in("We conjecture that an EF1 and PO allocation of chores exists, for every instance",
+                   PAPER.replace(" ", "  ")))
+    check("a paraphrase does not",
+          not quote_in("We believe EF1 and PO allocations of chores always exist", PAPER))
+    check("a short quote is refused", not quote_in("we conjecture that", PAPER))
+
+    # ------------------------------------------------------------ the list
+    store = Store(tmp / "kb.sqlite3")
+    store.upsert_topic("fair_division", "game_theory_economics", "Fair Division")
+    ops = OpenProblems(store)
+    p = ops.add(title="EF1+PO for bivalued chores, n=3", statement="x " * 20,
+                origin="stated", source="arXiv:1", location="Conj 1", topic="fair_division")
+    check("ids read as OP-n", ops.get("OP-1").id == p.id and ops.get("op-1") is not None)
+    check("a duplicate title is caught",
+          ops.duplicate_of(title="EF1+PO for Bivalued Chores n=3", source="", location="") is not None)
+    check("same source and location is caught",
+          ops.duplicate_of(title="other", source="arXiv:1", location="conj. 1") is not None)
+    check("a fresh entry is open", ops.effective_status(p) == "open")
+    store.add_node(name="partial_case", kind="theorem", topic="fair_division",
+                   statement="theorem partial_case : True", status="proved")
+    ops.link(p.id, "partial_case", "partial")
+    check("a proved partial result only makes it formalized",
+          ops.effective_status(ops.get(p.id)) == "formalized")
+    store.add_node(name="main_case", kind="theorem", topic="fair_division",
+                   statement="theorem main_case : True", status="stated")
+    ops.link(p.id, "main_case", "statement")
+    check("an unproved statement node: formalized", ops.effective_status(ops.get(p.id)) == "formalized")
+    store.update(store.by_name("main_case").id, status="proved")
+    check("a proved statement node settles it in Lean",
+          ops.effective_status(ops.get(p.id)) == "settled_in_lean")
+    check("the export says so", "## Settled in Lean (1)" in ops.markdown())
+
+    # ------------------------------------------------------------ scout run
+    cfg = Config()
+    cfg.db_path = tmp / "kb.sqlite3"
+    cfg.papers_dir = tmp / "papers"
+    cfg.open_problems_md = tmp / "open-problems.md"
+    cfg.scout_avoid = [r"\bOEIS\b"]
+    entries = [
+        FeedEntry("2610.00001", "Chores and EF1", "A", "We study chores.", "2026-10-01",
+                  ("cs.GT",), via=["arxiv:cs.GT"]),
+        FeedEntry("2610.00002", "A deep learning benchmark", "B", "Benchmarks.", "2026-10-01",
+                  ("cs.GT",), via=["arxiv:cs.GT"]),
+        FeedEntry("2610.00003", "New OEIS conjectures", "C", "Sequences.", "2026-10-01",
+                  ("cs.DM",), via=["arxiv:cs.DM"]),
+    ]
+    fetched = types.SimpleNamespace(arxiv_id="2610.00001", title="Chores and EF1", authors="A",
+                                    abstract="We study chores.", body=PAPER, text=PAPER)
+    good = {
+        "title": "EF1 and PO for three agents with bivalued chores",
+        "origin": "stated",
+        "statement": "For every chore instance with three agents whose costs take two "
+                     "values, does an allocation exist that is both EF1 and Pareto optimal?",
+        "location": "Conclusion",
+        "topic": "fair_division",
+        "tractability": 3, "interest": 4,
+        "formalization": "Finset allocations; small cases by decide",
+    }
+    script = [
+        # screening: keep the chores paper only
+        [tool_use("submit_screening", {"keep": [
+            {"arxiv_id": "2610.00001v1", "topic": "fair_division", "priority": 4,
+             "reason": "conjecture on chores"}]})],
+        # reading, round 1: a paraphrased quote and a proposal with no rationale
+        [tool_use("submit_open_problems", {"problems": [
+            {**good, "quote": "We believe EF1 and PO allocations of chores always exist"},
+            {**good, "title": "Four agents", "origin": "proposed", "location": "after Thm 1"},
+        ]})],
+        # round 2: fixed
+        [tool_use("submit_open_problems", {"problems": [
+            {**good, "quote": "We conjecture that an EF1 and PO allocation of chores "
+                              "exists for every instance with three agents"},
+            {**good, "title": "Four agents", "origin": "proposed", "location": "after Thm 1",
+             "statement": "For every chore instance with four agents whose costs take two "
+                          "values, does an EF1 and Pareto optimal allocation exist?",
+             "rationale": "The paper settles two agents and conjectures three; its "
+                          "argument is specific to three and nothing in it rules out "
+                          "four, which is the next case."},
+        ]})],
+    ]
+    store2 = Store(cfg.db_path)
+    scout = Scout(cfg, store2, ScriptedLLM(script), corpus=Corpus(cfg.papers_dir),
+                  log=lambda m: None, fetch=lambda aid: fetched,
+                  feed=lambda **kw: list(entries))
+    summary = scout.run(since=d0, until=d1)
+    ops2 = OpenProblems(store2)
+    papers = {r["arxiv_id"]: r for r in ops2.papers()}
+    check("an avoided paper is skipped", papers.get("2610.00003", {}).get("verdict") == "skipped")
+    check("a dropped abstract is screened out",
+          papers.get("2610.00002", {}).get("verdict") == "screened_out")
+    check("the kept paper is read", papers.get("2610.00001", {}).get("verdict") == "read")
+    added = [p for p in ops2.all() if p.found_by == "scout"]
+    check("both entries are added after the fix", len(added) == 2, str([p.title for p in added]))
+    check("the stated one keeps its quote and source",
+          any(p.origin == "stated" and p.quote and p.source == "arXiv:2610.00001" for p in added))
+    check("the summary counts them", summary["added"] == 2 and summary["read"] == 1)
+    check("the full text went into the corpus",
+          any(p.source == "arXiv:2610.00001" and p.path.startswith("scout/") for p in Corpus(cfg.papers_dir).papers()))
+    check("the list is exported", "EF1 and PO for three agents" in cfg.open_problems_md.read_text())
+    again = Scout(cfg, store2, ScriptedLLM([]), corpus=Corpus(cfg.papers_dir),
+                  log=lambda m: None, feed=lambda **kw: list(entries))
+    check("a paper is never read twice", again.candidates(since=d0, until=d1) == [])
+
+    # ------------------------------------------------------------ proposer side
+    target = next(p for p in added if p.origin == "stated")
+    inserted = []
+
+    def add_declaration(**kw):
+        n = store2.add_node(name=kw["name"], kind=kw["kind"], topic=kw["topic"],
+                            statement=kw["statement"], status="stated", meta=kw["meta"])
+        inserted.append(n)
+        return AddResult(True, node=n)
+
+    cfg.roundtrip = False
+    kb = types.SimpleNamespace(add_declaration=add_declaration, env=None)
+    prop = Proposer(cfg, cfg.proposer, None, store2, kb, None, corpus=Corpus(cfg.papers_dir),
+                    problems=ops2)
+    prop._topic = "fair_division"
+    stmt = {"name": "chores_ef1_po_three_bivalued", "kind": "theorem", "informal": "...",
+            "provenance": "literature", "source": "arXiv:2610.00001",
+            "statement": "theorem chores_ef1_po_three_bivalued : True",
+            "difficulty": "research", "interest": 4}
+    out = prop._submit({"statements": [{**stmt, "open_problem": "OP-999"}]})
+    check("a link to a missing entry is refused", not inserted and "not on the list" in out.content)
+    out = prop._submit({"statements": [{**stmt, "open_problem": target.ref}]})
+    node = store2.by_name("chores_ef1_po_three_bivalued")
+    check("a statement node is flagged open and linked",
+          node is not None and node.meta.get("open_problem") is True
+          and node.meta.get("open_problem_id") == target.id)
+    check("the entry now counts as formalized",
+          ops2.effective_status(ops2.get(target.id)) == "formalized")
+    view = types.SimpleNamespace(problems=ops2, cfg=cfg)
+    shown = Orchestrator.open_problems_for(view, "fair_division")
+    check("the Proposer is shown only entries still open",
+          "Four agents" in shown and target.title not in shown)
+    ops2.set_status(target.id, "dropped", "test")
+    out = prop._submit({"statements": [{**stmt, "name": "again_one", "open_problem": target.ref}]})
+    check("a dropped entry is no longer a target", "not a target" in out.content)
+
+    print(f"\n{'ALL PASSED' if FAILS == 0 else f'{FAILS} FAILURE(S)'}")
+    return 1 if FAILS else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

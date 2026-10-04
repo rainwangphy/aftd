@@ -1,0 +1,493 @@
+"""The daily run: read new papers, pose their problems in Lean, prove, explain, publish.
+
+    aftd daily                      # the whole day
+    aftd daily --no-publish         # everything but the commit and the site
+
+One run is one day of the machine's research cycle, and each agent does the
+part it does in the main loop:
+
+1. **read** -- the scout (the Proposer's reading) goes through the day's arXiv
+   papers and proceedings and adds their open problems to the list;
+2. **formalize** -- the Proposer turns the most promising unformalized entries
+   into Lean: the problem as posed, linked to its entry, and the partial
+   results beneath it, each through the round trip;
+3. **triage** -- the Manager reviews the new statements and rejects the
+   unfaithful or worthless ones before anyone spends a proof attempt on them;
+4. **prove** -- the Prover works through these statements and the lemmas the
+   Manager splits them into, until each is proved, or stuck and parked as
+   "needs help", or the day's budget is spent. Nothing is marked proved that
+   Lean did not accept; what is left over stays open and is picked up again
+   tomorrow;
+5. **explain** -- the Interpreter writes the explanation of every theorem
+   proved today;
+6. **publish** -- a News entry for the day, a commit of exactly the files the
+   run produced, and `scripts/publish.py --push`, which redeploys the site.
+
+The scheduler is the same deterministic code as `aftd run`; this module only
+decides which nodes the day is about.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable
+
+from .agents.interpreter import Interpreter, interpretable
+from .agents.scout import Scout
+from .config import TRUSTED_AXIOMS, Config
+from .kb import Node
+from .kb.curriculum import DOMAIN_BY_NAME
+from .lean import module_of
+
+NEWS_PATH = Path("platform") / "web" / "news.json"
+DONE = ("proved", "rejected", "split")
+
+
+@dataclass
+class DayReport:
+    day: str
+    papers: list[tuple[str, str]] = field(default_factory=list)  # (arXiv id, title)
+    problems_added: list[str] = field(default_factory=list)  # OP refs
+    formalized: dict[str, list[str]] = field(default_factory=dict)  # ref -> nodes
+    declined: dict[str, str] = field(default_factory=dict)  # ref -> reason
+    rejected: list[str] = field(default_factory=list)  # triage
+    proved: list[str] = field(default_factory=list)  # theorems, today
+    open: list[str] = field(default_factory=list)  # today's theorems, unproved
+    explained: list[str] = field(default_factory=list)
+    cost: float = 0.0
+    stopped: str = ""
+    published: str = ""
+
+    def summary(self) -> str:
+        return (
+            f"{self.day}: {len(self.papers)} paper(s) read, "
+            f"{len(self.problems_added)} problem(s) listed, "
+            f"{len(self.formalized)} formalized, {len(self.proved)} theorem(s) proved, "
+            f"{len(self.open)} left open, ${self.cost:.2f}"
+            + (f" (stopped: {self.stopped})" if self.stopped else "")
+        )
+
+
+class DirLock:
+    """A `mkdir` lock, the convention every session on this machine follows."""
+
+    def __init__(self, path: str, what: str, wait_s: float, log: Callable[[str], None]):
+        self.path, self.what, self.wait_s, self.log = path, what, wait_s, log
+        self.held = ""
+
+    def acquire(self, slots: int = 1) -> bool:
+        if not self.path:
+            return True
+        names = [self.path] if slots == 1 else [f"{self.path}.{i}" for i in range(1, slots + 1)]
+        deadline = time.time() + self.wait_s
+        said = False
+        while True:
+            for name in names:
+                try:
+                    os.mkdir(name)
+                except FileExistsError:
+                    continue
+                Path(name, "owner").write_text(
+                    f"aftd daily pid {os.getpid()} since {time.strftime('%H:%M')}\n"
+                )
+                self.held = name
+                return True
+            if time.time() >= deadline:
+                return False
+            if not said:
+                self.log(f"  waiting for the {self.what} ({', '.join(names)})")
+                said = True
+            time.sleep(30)
+
+    def release(self) -> None:
+        if self.held:
+            shutil.rmtree(self.held, ignore_errors=True)
+            self.held = ""
+
+
+class Daily:
+    def __init__(self, cfg: Config, *, log: Callable[[str], None] | None = None,
+                 publish: bool = True, commit: bool = True, scout: bool = True,
+                 day: str | None = None):
+        self.cfg = cfg
+        self.log = log or (lambda m: print(m, flush=True))
+        self.publish = publish
+        self.commit = commit
+        self.scout = scout
+        self.day = day or dt.date.today().isoformat()
+        self.report = DayReport(self.day)
+        self.root = cfg.root
+
+    # ------------------------------------------------------------- the day
+    def run(self) -> DayReport:
+        from .orchestrator import Orchestrator
+
+        slot = DirLock(self.cfg.kb_slot_prefix, "Lean slot",
+                       self.cfg.daily_slot_wait_hours * 3600, self.log)
+        if not slot.acquire(slots=self.cfg.kb_slots):
+            self.report.stopped = "no free Lean slot"
+            self.log(f"daily: {self.report.stopped}; nothing done")
+            return self.report
+        self.t0 = time.time()
+        self.orch = None
+        try:
+            self.orch = Orchestrator(self.cfg, log=self.log)
+            self.store = self.orch.store
+            self.problems = self.orch.problems
+            # Everything Lean accepts from here on gets a higher sequence number.
+            self.seq0 = self.store.conn.execute(
+                "SELECT COALESCE(MAX(proved_seq), 0) FROM nodes"
+            ).fetchone()[0]
+            self.orch.install_signal_handlers()
+            self.orch.env.ensure_ready()
+            self.log("daily: warming Lean (import Mathlib, ~90s)")
+            warm = self.orch.env.elaborate("example : True := trivial")
+            if not warm.ok:
+                raise RuntimeError("Lean is not usable:\n" + warm.report())
+            if self.scout:
+                self.read()
+            self.formalize()
+            self.triage()
+            self.prove()
+            self.explain()
+        finally:
+            if self.orch is not None:
+                self.orch.env.shutdown()
+            slot.release()
+        self.report.cost = self.orch.state.cost
+        self.tally()
+        self.export_list()
+        if self.publish:
+            self.write_news()
+            if self.commit:
+                self.commit_files()
+            self.publish_site()
+        self.store.log("daily", "daily_run", None, **{
+            k: v for k, v in self.report.__dict__.items() if k != "papers"
+        }, papers=[a for a, _ in self.report.papers])
+        self.log("daily: " + self.report.summary())
+        return self.report
+
+    def over_budget(self) -> str:
+        if self.orch.state.stop:
+            return "interrupted"
+        if self.cfg.daily_cost_usd and self.orch.state.cost >= self.cfg.daily_cost_usd:
+            return f"cost cap ${self.cfg.daily_cost_usd:.2f}"
+        if self.cfg.daily_hours and time.time() - self.t0 >= self.cfg.daily_hours * 3600:
+            return f"time cap {self.cfg.daily_hours}h"
+        return ""
+
+    # ---------------------------------------------------------------- steps
+    def read(self) -> None:
+        before = {p.id for p in self.problems.all()}
+        scout = Scout(self.cfg, self.store, self.orch.llm, corpus=self.orch.corpus,
+                      retrieval=self.orch.retrieval, log=self.log)
+        try:
+            scout.run()
+        except Exception as e:  # a feed being down is no reason to skip the day
+            self.log(f"daily: reading failed: {type(e).__name__}: {e}")
+        self.report.problems_added = [
+            p.ref for p in self.problems.all() if p.id not in before
+        ]
+        today = time.time() - 36 * 3600
+        self.report.papers = [
+            (r["arxiv_id"], r["title"])
+            for r in self.problems.papers(200)
+            if r["verdict"].startswith("read") and r["scanned_at"] >= today
+        ]
+
+    def _paper_path(self, source: str) -> str:
+        aid = source.removeprefix("arXiv:")
+        for p in self.orch.corpus.papers():
+            if p.source == f"arXiv:{aid}":
+                return p.path
+        return ""
+
+    def formalize(self) -> None:
+        targets = self.problems.formalize_targets(self.cfg.daily_formalize)
+        for p in targets:
+            why = self.over_budget()
+            if why:
+                self.report.stopped = why
+                return
+            tries = int(p.meta.get("formalize_tries", 0)) + 1
+            self.problems.update_meta(p.id, formalize_tries=tries)
+            topic = next((t for t in self.store.topics() if t["name"] == p.topic), {})
+            dom = DOMAIN_BY_NAME.get(topic.get("domain", ""))
+            self.log(f"  proposer -> formalize {p.ref}: {p.title[:70]}")
+            prop = self.orch._proposer()
+            try:
+                run = prop.formalize(
+                    p,
+                    paper_path=self._paper_path(p.source),
+                    day=self.day,
+                    topic_title=topic.get("title", ""),
+                    mathlib_hint=dom.mathlib_hint if dom else "",
+                )
+            except Exception as e:
+                self.log(f"  proposer failed on {p.ref}: {type(e).__name__}: {e}")
+                continue
+            self.store.log("proposer", "formalize", None, problem=p.id, ok=run.ok,
+                           reason=run.reason, result=run.result, turns=run.turns)
+            if prop._declined:
+                self.problems.update_meta(p.id, unformalizable=True)
+                self.problems.set_status(p.id, "open", f"not formalizable: {prop._declined}")
+                self.report.declined[p.ref] = prop._declined
+                self.log(f"  {p.ref}: declined -- {prop._declined[:120]}")
+                continue
+            linked = [l["node"] for l in (self.problems.get(p.id).links or [])]
+            if linked:
+                self.report.formalized[p.ref] = linked
+            self.log(f"  {p.ref}: {len(linked)} linked statement(s)")
+
+    def todays(self) -> list[Node]:
+        return [n for n in self.store.nodes() if n.meta.get("daily") == self.day]
+
+    def triage(self) -> None:
+        fresh = [n for n in self.todays()
+                 if n.status == "stated" and not n.meta.get("reviewed")]
+        if not fresh or self.over_budget():
+            return
+        self.log(f"  manager -> triage {len(fresh)} new statement(s)")
+        run = self.orch._manager().triage(fresh, self.orch.coverage_report())
+        for n in fresh:
+            cur = self.store.get(n.id)
+            if cur is None:
+                continue
+            if cur.status == "rejected":
+                self.report.rejected.append(cur.name)
+                continue
+            self.store.update(cur.id, meta={**cur.meta, "reviewed": True})
+        self.store.log("manager", "triage", None, ok=run.ok, result=run.result,
+                       reviewed=[n.name for n in fresh])
+
+    def family(self) -> set[str]:
+        """Every unfinished statement a daily run posed, and what it waits on.
+
+        Today's come first through the queue's own order; earlier days' are
+        included so a statement left open yesterday is picked up again, until
+        its attempts and decompositions are spent and it is parked.
+        """
+        roots = [n for n in self.store.nodes(status=["stated", "stuck"])
+                 if n.meta.get("daily") and not n.meta.get("parked")]
+        out = {n.id for n in roots}
+        for n in roots:
+            out |= {a for a in self.store.ancestors(n.id)}
+        return out
+
+    def prove(self) -> None:
+        while True:
+            why = self.over_budget()
+            if why:
+                self.report.stopped = why
+                self.log(f"daily: stopping the proofs ({why})")
+                return
+            fam = self.family()
+            ready = [n for n in self.store.ready_to_prove() if n.id in fam]
+            # Today's statements before older ones; the queue's order within.
+            ready.sort(key=lambda n: n.meta.get("daily") != self.day)
+            if not ready:
+                return
+            node = ready[0]
+            if not self.orch._claim(node):
+                return
+            try:
+                self.orch.run_prover(node)
+            finally:
+                self.orch._release(node)
+
+    def scope(self) -> set[str]:
+        """Every node a daily run posed, and everything those depend on."""
+        out: set[str] = set()
+        for n in self.store.nodes():
+            if n.meta.get("daily"):
+                out.add(n.id)
+                out |= self.store.ancestors(n.id)
+        return out
+
+    def made_today(self) -> list[Node]:
+        """What Lean accepted in this run within the daily scope.
+
+        Keyed on the append-only `proved_seq`, not on timestamps: another
+        session may be proving its own nodes in the same database meanwhile,
+        and any metadata edit moves `updated_at`.
+        """
+        scope = self.scope()
+        return [n for n in self.store.nodes(status="proved")
+                if n.proved_seq > self.seq0 and n.id in scope]
+
+    def proved_today(self) -> list[Node]:
+        return [n for n in self.made_today() if n.kind == "theorem"]
+
+    def explain(self) -> None:
+        todo = [n for n in self.proved_today() if interpretable(n)
+                and not n.meta.get("interpretation")]
+        if not todo:
+            return
+        interp = Interpreter(self.cfg, self.orch.llm, self.store, env=self.orch.env,
+                             language=self.cfg.interpreter_language, log=self.log)
+        for n in todo:
+            if self.over_budget():
+                return
+            try:
+                it = interp.explain(n)
+            except Exception as e:
+                self.log(f"  interpreter failed on {n.name}: {e}")
+                continue
+            cur = self.store.get(n.id) or n
+            self.store.update(n.id, meta={**cur.meta, "interpretation": it.to_meta()})
+            self.store.log("interpret", "interpretation", n.id, name=n.name, ok=it.ok,
+                           grounding=it.grounding)
+            self.report.explained.append(n.name)
+
+    def tally(self) -> None:
+        self.report.proved = [n.name for n in self.proved_today() if _clean(n)]
+        self.report.open = [n.name for n in self.todays()
+                            if n.kind == "theorem" and n.status not in DONE]
+
+    # -------------------------------------------------------------- outputs
+    def export_list(self) -> None:
+        path = self.cfg.open_problems_md
+        if path:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(self.problems.markdown())
+
+    def news_entry(self) -> dict | None:
+        r = self.report
+        if not (r.proved or r.formalized):
+            return None
+        by_name = {n.name: n for n in self.store.nodes()}
+
+        def line(name: str) -> str:
+            n = by_name.get(name)
+            text = " ".join((n.informal if n else "").split())
+            if len(text) > 260:
+                text = text[:259].rsplit(" ", 1)[0] + "…"
+            ref = ""
+            if n and n.meta.get("open_problem_id"):
+                p = self.problems.get(n.meta["open_problem_id"])
+                ref = f" ({p.source})" if p and p.source else ""
+            return f"`{name}`{ref}: {text}"
+
+        sources = []
+        for ref in r.formalized:
+            p = self.problems.get(ref)
+            if p and p.source and p.source not in sources:
+                sources.append(p.source)
+        n_new = len([x for x in self.todays() if x.kind == "theorem"])
+        paras = [
+            f"The Proposer read {len(r.papers)} new paper(s), listed "
+            f"{len(r.problems_added)} open problem(s), and stated "
+            f"{len(r.formalized)} of them in Lean ({n_new} new theorem statement(s), "
+            f"each checked against its English in both directions). The Prover "
+            f"proved {len(r.proved)} theorem(s); {len(r.open)} of today's statements "
+            f"are still open and stay in the queue."
+        ]
+        paras += [f"Proved. {line(x)}" for x in r.proved[:12]]
+        paras += [f"Open. {line(x)}" for x in r.open[:12]]
+        return {
+            "date": self.day,
+            "kind": "daily",
+            "title": f"Daily reading: {len(r.proved)} proved, {len(r.open)} open",
+            "body": "\n\n".join(paras),
+            "declarations": list(r.proved),
+            "links": [
+                {"label": s, "href": f"https://arxiv.org/abs/{s.removeprefix('arXiv:')}"}
+                for s in sources[:8]
+            ] + [{"label": "Open problems", "href": "problems/"}],
+        }
+
+    def write_news(self) -> None:
+        entry = self.news_entry()
+        if entry is None:
+            return
+        path = self.root / NEWS_PATH
+        data = json.loads(path.read_text(encoding="utf-8"))
+        data["entries"] = [
+            e for e in data["entries"]
+            if not (e.get("kind") == "daily" and e.get("date") == self.day)
+        ]
+        data["entries"].insert(0, entry)
+        path.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+
+    def _git(self, *args: str, check: bool = True) -> str:
+        r = subprocess.run(["git", "-C", str(self.root), *args], capture_output=True,
+                           text=True)
+        if check and r.returncode != 0:
+            raise RuntimeError(f"git {' '.join(args)}: {r.stderr.strip()}")
+        return r.stdout
+
+    def commit_files(self) -> None:
+        """Commit exactly what this run produced -- never anyone else's work.
+
+        Other sessions share this working tree, so nothing is staged wholesale:
+        the run's own Lean modules, the News file and the list export, and the
+        root import file only when every module it imports is committed or in
+        this commit (it is regenerated from the whole database, so it can name
+        another session's module before that session has committed it).
+        """
+        files = []
+        for n in self.made_today():
+            dom = self.store.domain_of_node(n.name)
+            rel = "lean/" + module_of(n.name, dom).replace(".", "/") + ".lean"
+            if (self.root / rel).is_file():
+                files.append(rel)
+        for rel in (str(NEWS_PATH), str(self.cfg.open_problems_md.relative_to(self.root))
+                    if self.cfg.open_problems_md else ""):
+            if rel and (self.root / rel).is_file():
+                files.append(rel)
+        tracked = set(self._git("ls-files", "lean").split())
+        root_file = "lean/AFTD.lean"
+        imports = re.findall(r"^import\s+(AFTD\.[\w.]+)", (self.root / root_file).read_text(), re.M)
+        missing = [m for m in imports
+                   if "lean/" + m.replace(".", "/") + ".lean" not in tracked | set(files)]
+        if missing:
+            self.log(f"daily: not committing {root_file}: it imports uncommitted "
+                     f"modules ({', '.join(missing[:5])})")
+        else:
+            files.append(root_file)
+        changed = set(self._git("status", "--porcelain", "--", *files).splitlines())
+        if not changed:
+            self.log("daily: nothing to commit")
+            return
+        if self._git("rev-parse", "--abbrev-ref", "HEAD").strip() != "master":
+            self.log("daily: not on master; leaving the files uncommitted")
+            return
+        lock = DirLock(self.cfg.git_lock_dir, "git lock", 1800, self.log)
+        if not lock.acquire():
+            self.log("daily: git lock busy for 30 min; leaving the files uncommitted")
+            return
+        try:
+            self._git("add", "--", *files)
+            msg = (f"Daily reading {self.day}: {len(self.report.proved)} proved, "
+                   f"{len(self.report.open)} open\n\n" + self.report.summary() + "\n")
+            self._git("commit", "-q", "-m", msg, "--", *files)
+            self._git("push", "-q", "origin", "HEAD")
+            self.log(f"daily: committed and pushed {len(files)} file(s)")
+        except RuntimeError as e:
+            self.log(f"daily: commit/push failed: {e}")
+        finally:
+            lock.release()
+
+    def publish_site(self) -> None:
+        r = subprocess.run(
+            [sys.executable, str(self.root / "scripts" / "publish.py"), "--push"],
+            capture_output=True, text=True, cwd=self.root,
+        )
+        out = (r.stdout + r.stderr).strip()
+        self.report.published = "ok" if r.returncode == 0 else "failed"
+        self.log("daily: publish " + self.report.published + "\n" + out[-3000:])
+
+
+def _clean(n: Node) -> bool:
+    axioms = [a.strip() for a in (n.axioms or "").split(",") if a.strip()]
+    return all(a in TRUSTED_AXIOMS for a in axioms)

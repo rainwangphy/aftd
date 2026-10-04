@@ -26,6 +26,19 @@
   "roundtrip_max_rounds": 3,
   "papers_fetch": true,
 
+  "scout_every_hours": 0,
+  "scout_categories": ["cs.GT", "econ.TH", "cs.DS", "cs.CC", "cs.DM"],
+  "scout_lookback_days": 3,
+  "scout_max_papers": 10,
+  "scout_avoid": [],
+  "open_problems_in_prompt": 6,
+
+  "daily_formalize": 4,
+  "daily_hours": 3,
+  "daily_cost_usd": 5,
+  "kb_slot_prefix": "",
+  "git_lock_dir": "",
+
   "triage_every": 6,
   "direct_every": 20,
 

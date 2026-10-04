@@ -13,12 +13,14 @@ from pathlib import Path
 
 from .agents.interpreter import Interpretation, Interpreter, interpretable
 from .agents.roundtrip import RoundTrip
+from .agents.scout import Scout, entry_from_arxiv
 from .config import Config
-from .kb import KnowledgeBase, Store
+from .kb import KnowledgeBase, OpenProblems, Store
+from .kb.open_problems import LINK_ROLES, STORED_STATUSES
 from .kb.curriculum import DOMAIN_BY_NAME, DOMAIN_NAMES, all_topics
 from .kb.curriculum import install as install_curriculum
 from .lean import DEFINITION_KINDS, LeanEnv
-from .llm import make_llm
+from .llm import estimate_cost, make_llm
 from .orchestrator import Orchestrator
 from .search import Corpus, Retrieval, fetch_arxiv
 
@@ -440,6 +442,183 @@ def _read_as_text(path: Path) -> str | None:
         return None
 
 
+# -------------------------------------------------------------------- scout
+def _date(s: str | None):
+    import datetime as dt
+
+    return dt.date.fromisoformat(s) if s else None
+
+
+def cmd_scout(args, cfg: Config) -> int:
+    """Read new papers for open problems: one day's reading, or named papers."""
+    import datetime as dt
+
+    store = Store(cfg.db_path)
+    spent = [0.0]
+
+    def on_usage(agent, model, usage):
+        store.record_usage(agent, model, usage)
+        spent[0] += estimate_cost(
+            model,
+            getattr(usage, "input_tokens", 0) or 0,
+            getattr(usage, "output_tokens", 0) or 0,
+            getattr(usage, "cache_read_input_tokens", 0) or 0,
+            getattr(usage, "cache_creation_input_tokens", 0) or 0,
+        )
+
+    if args.categories is not None:
+        cfg.scout_categories = [c.strip() for c in args.categories.split(",") if c.strip()]
+    if args.no_venues:
+        cfg.scout_venues = {}
+    env = LeanEnv(cfg, committed_log=lambda: [], domain_of=store.domain_of_node)
+    scout = Scout(
+        cfg,
+        store,
+        make_llm(cfg, log=_p, on_usage=on_usage),
+        corpus=Corpus(cfg.papers_dir),
+        retrieval=Retrieval(env, store),
+        log=_p,
+    )
+    if args.arxiv:
+        for ident in args.arxiv:
+            try:
+                paper = fetch_arxiv(ident)
+            except Exception as e:
+                _p(f"{ident}: fetch failed: {type(e).__name__}: {e}")
+                continue
+            scout.read(entry_from_arxiv(paper), None, paper=paper)
+        scout.export()
+    else:
+        until = _date(args.until) or dt.date.today()
+        since = _date(args.since) or (
+            until - dt.timedelta(days=args.days) if args.days else None
+        )
+        out = scout.run(
+            since=since, until=until, max_papers=args.max_papers, dry_run=args.dry_run
+        )
+        if args.dry_run:
+            _p("\n".join(out["candidates"]) or "(nothing new)")
+    _p(f"spent ~${spent[0]:.2f}")
+    if cfg.open_problems_md and not args.dry_run:
+        _p(f"list: {cfg.open_problems_md}")
+    return 0
+
+
+def cmd_daily(args, cfg: Config) -> int:
+    """One day: read, formalize, triage, prove, explain, publish."""
+    from .daily import Daily
+
+    if args.hours is not None:
+        cfg.daily_hours = args.hours
+    if args.cost is not None:
+        cfg.daily_cost_usd = args.cost
+    if args.problems is not None:
+        cfg.daily_formalize = args.problems
+    if args.max_papers is not None:
+        cfg.scout_max_papers = args.max_papers
+    report = Daily(
+        cfg,
+        log=_p,
+        publish=not args.no_publish,
+        commit=not args.no_commit,
+        scout=not args.no_scout,
+    ).run()
+    return 0 if report.published != "failed" else 1
+
+
+def cmd_problems(args, cfg: Config) -> int:
+    """The open-problem list: read it, export it, and curate it by hand."""
+    store = Store(cfg.db_path)
+    ops = OpenProblems(store)
+    act = args.action
+
+    if act == "list":
+        items = ops.all(
+            status=args.status.split(",") if args.status else None, topic=args.topic
+        )
+        for p in items:
+            _p(f"{p.one_line()} [{ops.effective_status(p)}]")
+            if args.verbose:
+                _p(f"    {p.statement}")
+        _p(f"({len(items)} entr{'y' if len(items) == 1 else 'ies'})")
+        return 0
+
+    if act == "papers":
+        for r in ops.papers(args.limit):
+            _p(f"{r['arxiv_id']:<12} {r['verdict']:<16} {r['n_problems']:>2}  {r['title'][:80]}")
+        return 0
+
+    if act == "export":
+        out = Path(args.out) if args.out else cfg.open_problems_md
+        if out is None:
+            _p("no output path: pass --out")
+            return 1
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(ops.markdown())
+        _p(f"wrote {out}")
+        return 0
+
+    if act == "add":
+        if not (args.title and args.statement):
+            _p("add needs --title and --statement")
+            return 1
+        p = ops.add(
+            title=args.title,
+            statement=_read_arg(args.statement),
+            origin=args.origin,
+            source=args.source,
+            location=args.location,
+            quote=args.quote,
+            rationale=args.rationale,
+            topic=args.topic or "",
+            tractability=args.tractability,
+            interest=args.interest,
+            formalization=args.formalization,
+            found_by="operator",
+        )
+        _p(f"added {p.one_line()}")
+        return 0
+
+    p = ops.get(args.ident)
+    if p is None:
+        _p(f"no open problem {args.ident!r}")
+        return 1
+
+    if act == "show":
+        _p(f"{p.ref}  {p.title}")
+        _p(f"  status   {ops.effective_status(p)} (stored: {p.status})")
+        _p(f"  origin   {p.origin}, found by {p.found_by} "
+           f"{time.strftime('%Y-%m-%d', time.localtime(p.found_at))}")
+        _p(f"  topic    {p.topic}   tractability {p.tractability}/5   interest {p.interest}/5")
+        _p(f"  source   {p.source} {p.location}  {p.source_title}")
+        _p(f"\n{p.statement}\n")
+        for label, val in (("quote", p.quote), ("why", p.rationale),
+                           ("in Lean", p.formalization), ("note", p.status_note)):
+            if val:
+                _p(f"  {label}: {val}")
+        for l in p.links:
+            n = store.by_name(l["node"])
+            _p(f"  node {l['node']} ({l['role']}): {n.status if n else 'missing'}")
+        return 0
+
+    if act == "set-status":
+        if args.value not in STORED_STATUSES:
+            _p(f"status must be one of {', '.join(STORED_STATUSES)} (the others are "
+               f"derived from linked nodes)")
+            return 1
+        ops.set_status(p.id, args.value, args.note or "")
+        _p(f"{p.ref} -> {args.value}")
+    elif act == "link":
+        if store.by_name(args.value) is None:
+            _p(f"no node named {args.value!r}")
+            return 1
+        ops.link(p.id, args.value, args.role)
+        _p(f"{p.ref} <- {args.value} ({args.role})")
+    if cfg.open_problems_md:
+        cfg.open_problems_md.write_text(ops.markdown())
+    return 0
+
+
 # -------------------------------------------------------------------- audit
 def cmd_audit(args, cfg: Config) -> int:
     """Re-run the round-trip check over nodes already in the knowledge base.
@@ -800,6 +979,71 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--doc", help="replacement Lean docstring")
     p.add_argument("--reason", help="why the old name was wrong")
     p.set_defaults(fn=cmd_rename)
+
+    p = sub.add_parser(
+        "scout",
+        help="read new papers (arXiv, proceedings) for open problems",
+        description="One day's reading: harvest the configured arXiv categories and "
+        "venues, screen the abstracts, read the promising papers in full and add "
+        "their open problems to the list. With --arxiv, read those papers instead.",
+    )
+    p.add_argument("--since", help="YYYY-MM-DD (default: --days before --until)")
+    p.add_argument("--until", help="YYYY-MM-DD (default: today)")
+    p.add_argument("--days", type=int, help="look-back window in days")
+    p.add_argument("--max-papers", type=int, help="full readings in this run")
+    p.add_argument("--categories", help="comma-separated arXiv categories (override)")
+    p.add_argument("--no-venues", action="store_true", help="skip the proceedings feeds")
+    p.add_argument("--arxiv", nargs="+", help="read these papers, skip the feeds")
+    p.add_argument("--dry-run", action="store_true", help="list unread papers only")
+    p.set_defaults(fn=cmd_scout)
+
+    p = sub.add_parser(
+        "daily",
+        help="one day: read papers, formalize their problems, prove, explain, publish",
+        description="The daily research cycle. The scout reads the day's papers and "
+        "lists their open problems; the Proposer states the best of them in Lean; "
+        "the Manager triages; the Prover proves what it can (the rest stays open); "
+        "the Interpreter explains what was proved; then a News entry, a commit of "
+        "this run's files, and scripts/publish.py --push.",
+    )
+    p.add_argument("--hours", type=float, help="wall-clock cap (default daily_hours)")
+    p.add_argument("--cost", type=float, help="USD cap (default daily_cost_usd)")
+    p.add_argument("--problems", type=int, help="list entries to formalize")
+    p.add_argument("--max-papers", type=int, help="papers to read in full")
+    p.add_argument("--no-scout", action="store_true", help="skip the reading")
+    p.add_argument("--no-commit", action="store_true", help="do not commit or push this repo")
+    p.add_argument("--no-publish", action="store_true", help="no News, commit or site update")
+    p.set_defaults(fn=cmd_daily)
+
+    p = sub.add_parser("problems", help="the open-problem list")
+    p.add_argument(
+        "action",
+        nargs="?",
+        default="list",
+        choices=["list", "show", "export", "papers", "add", "set-status", "link"],
+        help="list | show OP-n | export | papers (what the scout read) | add | "
+        "set-status OP-n STATUS | link OP-n NODE",
+    )
+    p.add_argument("ident", nargs="?", default="", help="OP-n")
+    p.add_argument("value", nargs="?", default="", help="status (set-status) or node (link)")
+    p.add_argument("--status", help="filter (list): open,formalized,reported_solved,settled_in_lean,dropped")
+    p.add_argument("--topic")
+    p.add_argument("--out", help="export path (default: open_problems_md)")
+    p.add_argument("--limit", type=int, default=50)
+    p.add_argument("--role", choices=list(LINK_ROLES), default="statement")
+    p.add_argument("--note", help="set-status: why")
+    p.add_argument("--title", default="")
+    p.add_argument("--statement", default="", help="add: text, or @file")
+    p.add_argument("--origin", choices=["stated", "proposed"], default="stated")
+    p.add_argument("--source", default="")
+    p.add_argument("--location", default="")
+    p.add_argument("--quote", default="")
+    p.add_argument("--rationale", default="")
+    p.add_argument("--formalization", default="")
+    p.add_argument("--tractability", type=int, default=3)
+    p.add_argument("--interest", type=int, default=3)
+    p.add_argument("-v", "--verbose", action="store_true")
+    p.set_defaults(fn=cmd_problems)
 
     p = sub.add_parser("verify", help="re-verify everything offline with `lake build`")
     p.set_defaults(fn=cmd_verify)

@@ -1,0 +1,184 @@
+"""The daily run's bookkeeping: what it formalizes, proves, reports and publishes.
+
+The agents are stubs; the store, the list and the scheduler's queue are real.
+Run with `python3 tests/test_daily.py` (no Lean, no API key, no network).
+"""
+
+from __future__ import annotations
+
+import json
+import time
+import shutil
+import sys
+import tempfile
+import types
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from aftd.config import Config
+from aftd.daily import Daily, DirLock
+from aftd.kb import OpenProblems, Store
+
+FAILS = 0
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def check(label: str, cond: bool, detail: str = "") -> None:
+    global FAILS
+    print(("  PASS  " if cond else "  FAIL  ") + label + (f"   {detail}" if detail and not cond else ""))
+    if not cond:
+        FAILS += 1
+
+
+def main() -> int:
+    tmp = Path(tempfile.mkdtemp(prefix="aftd-daily-"))
+    (tmp / "platform" / "web").mkdir(parents=True)
+    shutil.copy(ROOT / "platform" / "web" / "news.json", tmp / "platform" / "web" / "news.json")
+    cfg = Config()
+    cfg.root = tmp
+    cfg.db_path = tmp / "kb.sqlite3"
+    cfg.open_problems_md = tmp / "export" / "open-problems.md"
+    cfg.daily_formalize = 3
+    store = Store(cfg.db_path)
+    store.upsert_topic("fair_division", "game_theory_economics", "Fair Division")
+    ops = OpenProblems(store)
+    good = ops.add(title="Good", statement="s " * 20, origin="stated", topic="fair_division",
+                   source="arXiv:2610.00001", tractability=5, interest=4)
+    vague = ops.add(title="Vague", statement="s " * 20, origin="proposed", topic="fair_division",
+                    tractability=4, interest=4)
+    ops.add(title="Hard", statement="s " * 20, origin="stated", topic="fair_division",
+            tractability=1, interest=2)
+    day = "2026-10-05"
+
+    # --------------------------------------------------------- formalize
+    class StubProposer:
+        def __init__(self):
+            self._declined = ""
+
+        def formalize(self, p, **kw):
+            if p.title == "Vague":
+                self._declined = "the paper never defines the mechanism"
+                return types.SimpleNamespace(ok=True, reason="", result=None, turns=3)
+            for name, role, deps in (("good_small_case", "partial", []),
+                                     ("good_main", "statement", ["good_small_case"])):
+                n = store.add_node(name=name, kind="theorem", topic=p.topic,
+                                   statement=f"theorem {name} : True", status="stated",
+                                   meta={"daily": kw["day"], "open_problem_id": p.id,
+                                         "open_problem": role == "statement"})
+                for d in deps:
+                    store.add_edge(store.by_name(d).id, n.id)
+                ops.link(p.id, name, role)
+            return types.SimpleNamespace(ok=True, reason="", result={}, turns=9)
+
+    proved_order: list[str] = []
+
+    def run_prover(node):
+        proved_order.append(node.name)
+        store.update(node.id, status="proved", axioms="propext")
+        return "proved"
+
+    orch = types.SimpleNamespace(
+        store=store, problems=ops, corpus=types.SimpleNamespace(papers=lambda: []),
+        state=types.SimpleNamespace(stop=False, cost=0.0),
+        _proposer=StubProposer, run_prover=run_prover,
+        _claim=lambda n: True, _release=lambda n: None,
+    )
+    d = Daily(cfg, log=lambda m: None, day=day)
+    d.orch, d.store, d.problems, d.t0, d.seq0 = orch, store, ops, time.time(), 0
+    d.formalize()
+    check("the most promising entries are formalized",
+          d.report.formalized == {good.ref: ["good_small_case", "good_main"]},
+          str(d.report.formalized))
+    check("a declined entry is recorded and never retried",
+          vague.ref in d.report.declined and ops.get(vague.id).meta.get("unformalizable")
+          and vague.id not in {p.id for p in ops.formalize_targets(10)})
+    check("every attempt counts against the entry",
+          ops.get(good.id).meta.get("formalize_tries") == 1)
+    check("a formalized entry is no longer a target",
+          good.id not in {p.id for p in ops.formalize_targets(10)})
+    partial_only = ops.add(title="Partial only", statement="s " * 20, origin="stated",
+                           topic="fair_division", tractability=3, interest=3)
+    store.add_node(name="partial_only_case", kind="theorem", topic="fair_division",
+                   statement="theorem partial_only_case : True", status="stated")
+    ops.link(partial_only.id, "partial_only_case", "partial")
+    check("an entry with only partial results is still a target",
+          partial_only.id in {p.id for p in ops.formalize_targets(10)})
+
+    # ------------------------------------------------------------- prove
+    old = store.add_node(name="yesterday_open", kind="theorem", topic="fair_division",
+                         statement="theorem yesterday_open : True", status="stated",
+                         meta={"daily": "2026-10-04"})
+    parked = store.add_node(name="parked_one", kind="theorem", topic="fair_division",
+                            statement="theorem parked_one : True", status="stuck",
+                            meta={"daily": "2026-10-04", "parked": True})
+    outside = store.add_node(name="not_daily", kind="theorem", topic="fair_division",
+                             statement="theorem not_daily : True", status="stated")
+    d.prove()
+    check("lemmas before what needs them, today before yesterday",
+          proved_order == ["good_small_case", "good_main", "yesterday_open"], str(proved_order))
+    check("a parked statement and a non-daily node are left alone",
+          "parked_one" not in proved_order and "not_daily" not in proved_order)
+    check("a proved statement settles its entry",
+          ops.effective_status(ops.get(good.id)) == "settled_in_lean")
+
+    orch.state.cost = 99.0
+    cfg.daily_cost_usd = 5.0
+    store.add_node(name="too_late", kind="theorem", topic="fair_division",
+                   statement="theorem too_late : True", status="stated", meta={"daily": day})
+    d.prove()
+    check("the cost cap stops the proofs", "too_late" not in proved_order
+          and d.report.stopped.startswith("cost cap"))
+
+    # ------------------------------------------------------------ report
+    d.tally()
+    check("proved today counts this run's theorems",
+          set(d.report.proved) == {"good_small_case", "good_main", "yesterday_open"})
+    check("today's unproved statements are reported open", d.report.open == ["too_late"])
+    d.report.papers = [("2610.00001", "Good paper")]
+    d.write_news()
+    d.write_news()  # a rerun replaces the day's entry
+    news = json.loads((tmp / "platform" / "web" / "news.json").read_text())["entries"]
+    mine = [e for e in news if e.get("kind") == "daily" and e["date"] == day]
+    check("one daily entry per day", len(mine) == 1)
+    e = mine[0]
+    check("it lists only what was proved", set(e["declarations"]) == set(d.report.proved))
+    check("it names the open ones in the text", "`too_late`" in e["body"])
+    check("it links the paper", any("2610.00001" in l["href"] for l in e["links"]))
+
+    # ------------------------------------------------------ manager rule
+    from aftd.agents.manager import Manager
+
+    rejected = []
+    kb = types.SimpleNamespace(reject=lambda n, r: rejected.append(n.name) or True)
+    mgr = Manager(cfg, cfg.manager, None, store, kb, None)
+    fresh = store.add_node(name="fresh_formalization", kind="theorem", topic="fair_division",
+                           statement="theorem fresh_formalization : True", status="stated",
+                           meta={"open_problem": True, "open_problem_id": good.id})
+    out = mgr._set_status({"name": "fresh_formalization", "status": "rejected", "reason": "x"})
+    check("triage can reject a fresh formalization of a listed problem",
+          not out.is_error and rejected == ["fresh_formalization"]
+          and not store.get(fresh.id).meta.get("open_problem"))
+    flagged = store.add_node(name="maintainer_flagged", kind="theorem", topic="fair_division",
+                             statement="theorem maintainer_flagged : True", status="stated",
+                             meta={"open_problem": True})
+    out = mgr._set_status({"name": "maintainer_flagged", "status": "rejected", "reason": "x"})
+    check("a maintainer's open problem still cannot be rejected", out.is_error)
+
+    # -------------------------------------------------------------- locks
+    lock_path = str(tmp / "lock")
+    a = DirLock(lock_path, "test", 0, lambda m: None)
+    b = DirLock(lock_path, "test", 0, lambda m: None)
+    check("a lock is exclusive", a.acquire() and not b.acquire())
+    a.release()
+    check("and released", b.acquire())
+    slots = [DirLock(str(tmp / "slot"), "slot", 0, lambda m: None) for _ in range(3)]
+    got = [s.acquire(slots=2) for s in slots]
+    check("two slots, the third waits", got == [True, True, False])
+
+    print(f"\n{'ALL PASSED' if FAILS == 0 else f'{FAILS} FAILURE(S)'}")
+    return 1 if FAILS else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

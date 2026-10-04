@@ -3,9 +3,11 @@
   store.py           SQLite: nodes, edges, domains/topics, events, token usage
   knowledge_base.py  the single write path, which keeps every invariant
   curriculum.py      domain -> topic syllabus, coverage targets, references
+  open_problems.py   the open-problem list the scout fills and the Proposer draws on
 """
 
 from .knowledge_base import AddResult, KnowledgeBase
+from .open_problems import OpenProblem, OpenProblems
 from .store import Node, Store
 
-__all__ = ["AddResult", "KnowledgeBase", "Node", "Store"]
+__all__ = ["AddResult", "KnowledgeBase", "Node", "OpenProblem", "OpenProblems", "Store"]
