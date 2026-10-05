@@ -886,3 +886,11 @@ import AFTD.Kb.GameTheoryEconomics.MnwTwoAgentsPriceLowerBound
 import AFTD.Kb.GameTheoryEconomics.MnwTwoAgentsWelfareLe
 import AFTD.Kb.GameTheoryEconomics.NashWelfare
 import AFTD.Kb.GameTheoryEconomics.UtilitarianWelfare
+import AFTD.Kb.Tcs.LineCubicTCountFive
+import AFTD.Kb.Tcs.LineCubicTCountSix
+import AFTD.Kb.Tcs.Matrix3TensorRankF2Dichotomy
+import AFTD.Kb.Tcs.Matrix3TensorRankF2Le23
+import AFTD.Kb.Tcs.Matrix3TensorRankNotLe22IffGe23
+import AFTD.Kb.Tcs.Matrix3TensorRankZ22Exact
+import AFTD.Kb.Tcs.Matrix3TensorRankZDichotomy
+import AFTD.Kb.Tcs.Matrix3TensorRankZLe23
