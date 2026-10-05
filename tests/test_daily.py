@@ -161,6 +161,11 @@ def main() -> int:
                            statement="theorem another_sessions_result : True", status="stated",
                            origin="operator:claude")
     store.update(other.id, status="proved", axioms="propext")
+    carried = store.add_node(name="posed_yesterday_proved_today", kind="theorem",
+                             topic="fair_division", status="stated", origin="proposer",
+                             statement="theorem posed_yesterday_proved_today : True",
+                             meta={"daily": "2026-10-04"})
+    store.update(carried.id, status="proved", axioms="propext")
     later = Daily(cfg, log=lambda m: None, day=day)
     later.open_store()
     later.load_day()
@@ -169,6 +174,8 @@ def main() -> int:
     later.tally()
     check("a takeover's proof counts on the day",
           "claude_main_statement" in later.report.proved)
+    check("a statement an earlier daily posed counts on the day it is proved",
+          "posed_yesterday_proved_today" in later.report.proved)
     check("another session's result does not",
           "another_sessions_result" not in later.report.proved)
     gaps = later.write_gaps().read_text()

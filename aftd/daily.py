@@ -426,9 +426,11 @@ class Daily:
 
     def made_today(self) -> list[Node]:
         """What Lean accepted today on the daily run's account: what its Prover
-        proved, what was posed for the day (`meta.daily`, also set by a
-        takeover's `aftd add --daily`), and what the agents inserted already
-        proved (definitions, the Manager's lemmas).
+        proved, what a daily run posed, today or earlier (`meta.daily`, also
+        set by a takeover's `aftd add --daily`, which keeps an earlier day's
+        tag), and what the agents inserted already proved (definitions, the
+        Manager's lemmas). A statement posed yesterday and proved today is
+        today's: otherwise its module is never committed.
 
         Keyed on the append-only `proved_seq`, not on timestamps alone:
         another session may be proving its own nodes in the same database
@@ -438,7 +440,7 @@ class Daily:
             n for n in self.store.nodes(status="proved")
             if n.proved_seq > self.seq0
             and (n.id in self.proven
-                 or n.meta.get("daily") == self.day
+                 or n.meta.get("daily")
                  or (n.created_at >= self.t0 and n.origin in ("proposer", "manager")))
         ]
 
