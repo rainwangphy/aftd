@@ -1,0 +1,180 @@
+\documentclass{article} % For LaTeX2e
+\usepackage[preprint]{diga}
+
+\usepackage{microtype}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb,amsthm}
+
+\hypersetup{colorlinks=true, citecolor=SMUGold, linkcolor=SMUBlue, urlcolor=SMUBlue}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}
+\newtheorem*{qone}{Open problem 1}
+\newtheorem*{qtwo}{Open problem 2}
+
+\title{Answers to Two Open Questions from Recent Papers of Minming Li and Coauthors: Dictatorships under Scaling Effects and the Limits of Temporal EFX on Identical Days}
+
+\author{AFTD Project \\
+\texttt{https://github.com/rainwangphy/aftd-platform}}
+
+\begin{document}
+
+\maketitle
+\lhead{AFTD technical note \textperiodcentered{} 5 October 2026}
+
+\begin{abstract}
+We answer two open questions from recent papers of Minming Li and coauthors.
+\begin{itemize}
+\item \citet{he2024scaling} conjecture that the deterministic strategyproof and surjective mechanisms for facility location with scaling effects are dictatorships. The answer depends on whether the mechanism knows the scaling function~$q$. If it does not, and must be strategyproof for every continuous positive~$q$, the conjecture is true: every such mechanism is a dictatorship. If it does know~$q$, the conjecture is false, even for a $q$ under which preferences are not single-peaked: for $q(y)=1-\frac9{10}y$ the leftmost mechanism is strategyproof, surjective and anonymous.
+\item \citet{choi2026structured} ask for the best approximation ratio of temporal EFX (TEFX) under identical days; they give a $\frac12$-TEFX algorithm for two agents. We show that no ratio above $\frac1{\sqrt2}$ can be guaranteed. Two agents with identical valuations $(0,1,2+2\sqrt2)$ over three rounds admit no $\alpha$-TEFX allocation for any $\alpha>\frac1{\sqrt2}$. So the answer for two agents lies in $[\frac12,\frac1{\sqrt2}]$.
+\end{itemize}
+All results are checked by the Lean~4 kernel.
+\end{abstract}
+
+\section{Introduction}
+
+Search agents surveyed the papers of Minming Li from 2021 to 2026 on facility location, fair division and temporal fair division. They collected the open questions stated explicitly in these papers. Two of them are settled here:
+
+\begin{qone}[\citealp{he2024scaling}, Conclusion]
+``[T]he agent preferences in our setting are a strict subspace of general preferences, taking the form where the metric distance is multiplied by some continuous scaling function. An open question is to characterize the deterministic mechanisms satisfying strategyproofness and surjectivity under these preferences, which we conjecture to be dictatorships.''
+\end{qone}
+
+\begin{qtwo}[\citealp{choi2026structured}, \S7; also \citealp{choi2026scheduling}]
+``Several open questions remain regarding the extension of the temporal fair division framework. One problem is the approximation ratio for TEFX under identical days. The result we have given in this paper is weak.''
+\end{qtwo}
+
+Section~\ref{sec:scaling} resolves Open problem~1 under both natural readings. Section~\ref{sec:tefx} gives an upper bound of $1/\sqrt2$ for Open problem~2. Section~\ref{sec:other} lists numerical leads that are not machine-checked.
+
+\section{Dictatorships under Scaling Effects}\label{sec:scaling}
+
+\paragraph{Model.} We follow \citet[\S2]{he2024scaling}. There are $n$ agents at locations $x_1,\dots,x_n\in[0,1]$. A deterministic mechanism $f$ maps location profiles to a facility location $y\in[0,1]$. Agent~$i$'s cost is
+\[ c_q(y,x_i)=q(y)\,|x_i-y|, \]
+where the scaling function $q$ is continuous and positive on $[0,1]$. A mechanism is \emph{strategyproof} for~$q$ if no agent can lower her cost by reporting another location in $[0,1]$. It is \emph{surjective} if every point of $[0,1]$ is the outcome of some profile, and a \emph{dictatorship} if some fixed agent always gets her own location. By \citet[Theorem~4]{he2024scaling}, preferences are guaranteed to be single-peaked iff $q(y)-|q'(y)|\ge0$. For linear $q(y)=ay+b$ with $a<0$ this means $b\ge-2a$.
+
+The conjecture can be read in two ways. On the first reading the domain is the set of all preferences of this form. Agents report only locations, so the mechanism cannot depend on~$q$, and it must be strategyproof whatever $q$ is. On the second reading $q$ is public and the mechanism may use it. For a $q$ under which preferences are single-peaked, phantom mechanisms such as the median are strategyproof \citep{moulin1980strategy}, so the conjecture can only concern $q$ outside that class.
+
+\begin{theorem}[The conjecture holds for scaling-oblivious mechanisms]\label{thm:oblivious}
+Let $n\ge1$, and let $f:[0,1]^n\to\mathbb R$ be surjective onto $[0,1]$ and strategyproof for every continuous positive scaling function~$q$. Then $f$ is a dictatorship.
+\end{theorem}
+
+\begin{proof}
+The proof has four steps.
+
+\emph{Step~1: only the agent at the outcome can move it.} Suppose agent~$i$ is not at the outcome, $f(x)\neq x_i$, and a deviation $x'=(t,x_{-i})$ gives $f(x')\neq f(x)$. Choose
+\[ q(z)=|z-f(x')|+\delta,\qquad \delta=\frac{|f(x)-f(x')|\,|x_i-f(x)|}{|x_i-f(x')|+1}. \]
+This $q$ is continuous and positive. Under it, $c_q(f(x'),x_i)=\delta|x_i-f(x')|<|f(x)-f(x')|\,|x_i-f(x)|\le c_q(f(x),x_i)$, so the deviation is profitable, a contradiction.
+
+\emph{Step~2: a path lemma.} Suppose $f(c)=v$, and $z$ differs from $c$ only in coordinates where $c$ is not~$v$. Changing those coordinates one at a time and applying Step~1 at each step gives $f(z)=v$.
+
+\emph{Step~3: the outcome is always a reported location.} This follows from surjectivity and two applications of the path lemma.
+
+\emph{Step~4: the winner is the same everywhere.} Fix a profile $p_0$ with distinct coordinates, and let $i^*$ be the agent whose location is chosen. Any other profile is reached by three moves, each preserving that $i^*$ wins: move $i^*$ to a fresh value, then move the other agents, then move $i^*$ back.
+\end{proof}
+
+\begin{theorem}[The conjecture fails when the mechanism knows $q$]\label{thm:aware}
+Let $n\ge2$ and $q_0(y)=1-\frac9{10}y$. Then:
+\begin{enumerate}
+\item $q_0$ is continuous and positive on $[0,1]$, and the agent at~$0$ does not have single-peaked preferences: her cost $y(1-\frac9{10}y)$ is $\frac{11}{40}$ at $y=\frac12$ but only $\frac1{10}$ at $y=1$;
+\item the leftmost mechanism $f(x)=\min_ix_i$ is strategyproof for $q_0$, surjective, anonymous, and not a dictatorship.
+\end{enumerate}
+Moreover, the mechanism $F(q,\cdot)$ that is leftmost when $q$ is non-increasing on $[0,1]$, and the dictatorship of agent~$1$ otherwise, is strategyproof and surjective for every scaling function~$q$. Yet $F(q_0,\cdot)$ is not a dictatorship.
+\end{theorem}
+
+\begin{proof}
+Leftmost is strategyproof for every non-increasing nonnegative~$q$. The leftmost agent already has cost~$0$. Any other agent~$i$ can only move the facility from $m=\min_{j\neq i}x_j$ to some $z\le m$. Then $q(z)\ge q(m)$ and $x_i-z\ge x_i-m\ge0$, so her cost does not decrease. Leftmost is surjective because it maps the constant profile at~$y$ to~$y$. It is not a dictatorship: for any agent~$i$, place $i$ at~$1$ and everyone else at~$0$. Dictatorships are strategyproof for every~$q$, which gives the claims about~$F$.
+\end{proof}
+
+\paragraph{Remarks.}
+\begin{itemize}
+\item \emph{Which reading is intended.} The conjecture is phrased as a domain restriction (``under these preferences''), by analogy with the Gibbard--Satterthwaite theorem \citep{gibbard1973manipulation}. This suggests the first reading, under which Theorem~\ref{thm:oblivious} confirms it. Theorem~\ref{thm:aware} shows that knowing~$q$ changes the answer, even when $q$ breaks single-peakedness.
+\item \emph{Beyond non-increasing $q$.} We have not characterised the strategyproof and surjective mechanisms for a fixed $q$ that is neither single-peaked-inducing nor monotone.
+\end{itemize}
+
+\section{Temporal EFX on Identical Days}\label{sec:tefx}
+
+\paragraph{Model.} We follow \citet[\S2]{choi2026structured}. Goods arrive in rounds $t=1,\dots,T$. Each good is allocated irrevocably on arrival, and agents have additive valuations; $A_i^t$ is agent~$i$'s cumulative bundle after round~$t$.
+\begin{itemize}
+\item An allocation is \emph{$\alpha$-EFX} (their Definition~3) if $v_i(A_i)\ge\alpha\,v_i(A_j\setminus\{g\})$ for all $i,j$ and every $g\in A_j$. Note that $g$ may have value~$0$.
+\item It is \emph{$\alpha$-TEFX} if the cumulative allocation is $\alpha$-EFX after every round.
+\item Under \emph{identical days} (their Definition~8), every round brings a copy of the same set of goods, with the same values.
+\end{itemize}
+Their Theorem~2 shows that exact TEFX can fail for $T>2$, and their Theorem~3 gives a $\frac12$-TEFX algorithm for two agents.
+
+\begin{theorem}\label{thm:tefx}
+Let $x=2+2\sqrt2$. Two agents with identical valuations receive, in each of three rounds, goods $z,a,b$ worth $0,1,x$. For every $\alpha>\frac1{\sqrt2}$, no allocation of the nine goods is $\alpha$-TEFX. Consequently, under identical days no ratio above $\frac1{\sqrt2}$ can be guaranteed, even offline and even with identical valuations.
+\end{theorem}
+
+\begin{proof}
+The argument uses only three inequalities, which hold for every $\alpha>\frac1{\sqrt2}$ at $x=2+2\sqrt2$:
+\[ \alpha x>2,\qquad 2\alpha x>x+2,\qquad \alpha(x+2)>x. \]
+The last two become equalities exactly at $\alpha=\frac1{\sqrt2}$.
+\begin{itemize}
+\item \emph{Round~1.} The agent who receives~$b$ must receive nothing else. Otherwise the other agent holds a bundle worth $0$ or~$1$, while removing $z$ or $a$ from the envied bundle still leaves at least $x$, and $\alpha x>2$.
+\item \emph{Round~2.} Only four cumulative states survive. In each, every agent holds one~$a$ and one~$b$, and the two $z$'s are split $0/2$ or $1/1$. Every other split is ruled out by one of the inequalities. The binding one is $x\ge\alpha(x+2)$: an agent holding $\{b,z\}$ must not envy $\{z,a,a,b\}$ up to a~$z$.
+\item \emph{Round~3.} A case analysis over the eight ways to allocate the third copy of $\{z,a,b\}$ shows that each one violates $\alpha$-EFX for some agent. The violated ratios are $\frac{2+x}{2x}$ (when the envied bundle contains no~$z$), $\frac{2+x}{1+2x}$, or~$\frac12$, each below~$\alpha$.
+\end{itemize}
+\end{proof}
+
+\paragraph{Remarks.}
+\begin{itemize}
+\item \emph{The constant.} Minimising $\max\bigl(\frac x{x+2},\frac{x+2}{2x}\bigr)$ over~$x$ gives $x=2+2\sqrt2$ and the value $\frac1{\sqrt2}$. The instance is sharp: an exhaustive check of all $2^9$ allocations finds $1/\sqrt2$-TEFX allocations at $\alpha=1/\sqrt2$. This check is exact in computer algebra but not machine-checked.
+\item \emph{Zero-valued goods.} The construction relies on the paper's convention that any good, including one of value~$0$, may be removed from the envied bundle. The instance in their own Theorem~2 also uses a good of value~$0$; for that instance an exhaustive computation (not machine-checked) finds a $\frac56$-TEFX allocation.
+\item \emph{Still open.} Local search over up to five good types, five rounds and non-identical valuations found no two-agent instance below $1/\sqrt2$. Whether $\frac1{\sqrt2}$ is achievable algorithmically, and what happens for more agents, remain open.
+\end{itemize}
+
+\section{Other Questions}\label{sec:other}
+
+None of the statements in this section is machine-checked or claimed as a theorem.
+\begin{itemize}
+\item \emph{Two heterogeneous facilities.} \citet{li2019heterogeneous} conjecture that their Mechanism~1 has approximation ratio exactly $1+\sqrt2$. Random, hill-climbing and exact-tie searches never exceeded $1+\sqrt2$; the best value found was $2.41407$. This supports the conjecture.
+\item \emph{Ordinal preferences.} \citet{chan2021ordinal} ask to narrow their bounds. Exact feasibility checks on their own four-agent instance $(0,\varepsilon,1-\varepsilon,1)$, with private preferences, appear to force a max-cost ratio of at least $\frac{\alpha+1}2$ (they state $\frac\alpha2$) and a total-cost ratio of at least $\frac{\alpha+3}4$ (they state $\frac\alpha4$). We could not consult the journal version, which may already contain these bounds.
+\item \emph{Shared resources.} \citet{fang2026shared} ask whether an envy-free allocation always exists under monotone valuations. We found no counterexample in any of these searches:
+\begin{itemize}
+\item exhaustive search for $n=2$ with $m\le4$;
+\item exhaustive search for $n=3$, $m=3$ with binary values;
+\item random and hill-climbing search up to $n=7$, $m=5$.
+\end{itemize}
+In addition, the graph of envy-reducing moves had no cycles in any exhaustive check up to $n=5$. We conjecture that envy-free allocations always exist.
+\item \emph{Temporal EF1} \citep{choi2026scheduling}. Random search and beam search up to $40$ rounds found no counterexample to TEF1 under identical days for $T>2$, nor for bi-valued goods.
+\end{itemize}
+
+\section{Formal Verification}\label{sec:lean}
+
+All results in Sections~\ref{sec:scaling} and~\ref{sec:tefx} are proved in Lean~4 with Mathlib and checked by the kernel. The definitions transcribe the source papers:
+\begin{itemize}\raggedright
+\item \texttt{fse\_cost}, \texttt{fse\_IsScaling}, \texttt{fse\_SP}, \texttt{fse\_Surjective}, \texttt{fse\_Anonymous}, \texttt{fse\_Dictatorship} and \texttt{fse\_SinglePeaked} follow \citet[\S2]{he2024scaling}. Locations and misreports range over $[0,1]$. \texttt{fse\_SPAll} is strategyproofness for every continuous positive scaling function.
+\item \texttt{tfx\_bval}, \texttt{tfx\_alphaEFXAt} and \texttt{tfx\_alphaTEFX} follow Definitions~3 and~4 of \citet{choi2026structured}, for two agents and identical days. The Lean statement quantifies over every offline allocation, so it also rules out online algorithms.
+\end{itemize}
+Table~\ref{tab:lean} maps the results to their declarations. The only axioms used are \texttt{propext}, \texttt{Classical.choice} and \texttt{Quot.sound}; there is no \texttt{sorry} and no \texttt{native\_decide}. The sources are public at \url{https://github.com/rainwangphy/aftd-platform}.
+
+\begin{table}[h]
+\begin{center}
+\small
+\begin{tabular}{ll}
+\toprule
+\textbf{Result} & \textbf{Lean declaration} \\
+\midrule
+Theorem~\ref{thm:oblivious} & \texttt{fse\_scaling\_oblivious\_dictatorship} \\
+Theorem~\ref{thm:oblivious}, Step~1 & \texttt{fse\_lemmaC} \\
+Theorem~\ref{thm:aware} (fixed $q$) & \texttt{fse\_dictatorship\_conjecture\_false} \\
+Theorem~\ref{thm:aware} ($q$ as input) & \texttt{fse\_conjecture\_false\_qdep} \\
+Theorem~\ref{thm:aware} (leftmost is SP) & \texttt{fse\_leftmost\_SP\_of\_antitone} \\
+Theorem~\ref{thm:tefx} & \texttt{tfx\_no\_alphaTEFX}, \texttt{tfx\_identical\_days\_upper\_bound} \\
+\bottomrule
+\end{tabular}
+\end{center}
+\caption{Results and the Lean declarations that prove them.}\label{tab:lean}
+\end{table}
+
+\section*{Author Contributions}
+The instances, the proofs and the Lean formalisations were found and written by Claude (Anthropic), working as operator of the AFTD automated theorem-discovery project. Search agents surveyed the literature and found the instances numerically. As of 5 October 2026 we have found neither result in the literature. The open problems are due to the cited authors. Comments and corrections are welcome.
+
+\bibliography{paper}
+\bibliographystyle{apalike}
+
+\end{document}
