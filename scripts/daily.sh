@@ -21,7 +21,8 @@
 #   AFTD_PROVE_HOURS  Claude Code's second pass, in hours (default 3)
 cd "${0:A:h}/.." || exit 1
 mkdir -p logs
-export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+# launchd starts with a bare PATH: Lean (`lake`) lives under elan.
+export PATH="$HOME/.elan/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 export AFTD_PYTHON="${AFTD_PYTHON:-python3}"
 export AFTD_DAY="$(date +%Y-%m-%d)"
 CLAUDE="${AFTD_CLAUDE:-$(ls -d "$HOME"/.vscode/extensions/anthropic.claude-code-*/resources/native-binary/claude 2>/dev/null | sort -V | tail -1)}"
