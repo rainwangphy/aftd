@@ -23,8 +23,9 @@ part it does in the main loop:
    left over stays in the knowledge base as unproved and is picked up again;
 5. **explain** -- the Interpreter writes the explanation of every theorem
    proved today;
-6. **publish** -- a News entry for the day, a commit of exactly the files the
-   run produced, and `scripts/publish.py --push`, which redeploys the site.
+6. **publish** -- a News entry for the day (and, on `weekly_weekday`, the
+   Interpreter's report on the week just ended), a commit of exactly the files
+   the run produced, and `scripts/publish.py --push`, which redeploys the site.
 
 The scheduler is the same deterministic code as `aftd run`; this module only
 decides which nodes the day is about.
@@ -240,6 +241,7 @@ class Daily:
         self.explain_leftovers()
         self.tally()
         self.export_list()
+        self.write_weekly()
         self.write_news()
         if self.commit:
             self.commit_files()
@@ -666,6 +668,41 @@ class Daily:
             ] + [{"label": "Open problems", "href": "problems/"}],
         }
 
+    def write_weekly(self) -> None:
+        """On `weekly_weekday`, the report on the week just ended -- once: a
+        report already on file is not rewritten by a second run that day. A
+        failure here costs the week's report, never the day's publication."""
+        from .agents import weekly
+        from .llm import make_llm
+
+        self.weekly_files: list[Path] = []
+        today = dt.date.fromisoformat(self.day)
+        if self.cfg.weekly_weekday < 0 or today.weekday() != self.cfg.weekly_weekday:
+            return
+        monday = weekly.parse_week(None, today)
+        if monday + dt.timedelta(days=7) > today:  # the week is not over
+            monday -= dt.timedelta(days=7)
+        if weekly.report_path(self.root, weekly.week_label(monday)).is_file():
+            return
+        try:
+            m = weekly.gather(self.store, weekly.load_news(self.root), monday)
+            if not m.theorems:
+                self.log(f"daily: {m.week}: nothing proved, no weekly report")
+                return
+            llm = getattr(getattr(self, "orch", None), "llm", None) or make_llm(
+                self.cfg, log=self.log)
+            rep = weekly.WeeklyReporter(self.cfg, llm, self.store, log=self.log).write(m)
+            self.store.log("weekly", "weekly_report", None, week=rep.week, ok=rep.ok,
+                           rounds=rep.rounds, issues=rep.issues)
+            if not rep.ok:
+                self.log(f"daily: weekly report {m.week} failed its checks, not "
+                         f"published: {'; '.join(rep.issues)}")
+                return
+            self.weekly_files = weekly.save(self.root, rep, today=today)
+            self.log(f"daily: weekly report {m.week} written")
+        except Exception as e:
+            self.log(f"daily: weekly report failed: {type(e).__name__}: {e}")
+
     def write_news(self) -> None:
         entry = self.news_entry()
         if entry is None:
@@ -701,6 +738,8 @@ class Daily:
             rel = "lean/" + module_of(n.name, dom).replace(".", "/") + ".lean"
             if (self.root / rel).is_file():
                 files.append(rel)
+        files += [str(p.relative_to(self.root)) for p in getattr(self, "weekly_files", [])
+                  if p.relative_to(self.root) != NEWS_PATH]
         for rel in (str(NEWS_PATH), str(self.cfg.open_problems_md.relative_to(self.root))
                     if self.cfg.open_problems_md else ""):
             if rel and (self.root / rel).is_file():

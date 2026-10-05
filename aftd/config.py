@@ -130,6 +130,9 @@ class Config:
     # Tool-calling turns per theorem: the submissions above plus a few
     # `lean_check` look-ups when the goal states leave something unclear.
     interpreter_max_turns: int = 8
+    # The day of the week (0 = Monday, 6 = Sunday) on which `aftd daily`
+    # publishes the previous week's report (`aftd interpret --week`); -1 never.
+    weekly_weekday: int = 0
 
     # --- scout: daily reading for open problems (see agents/scout.py) ---
     # Inside `aftd run`, read the new papers when the last reading is older than

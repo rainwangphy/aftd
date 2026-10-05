@@ -441,8 +441,18 @@ def check_grounding(
     return issues
 
 
+def interpreter_spec(cfg: Config) -> ModelSpec:
+    """The interpreter's model. A config written before the interpreter existed
+    names none; the verifier's is the right fallback -- same provider, and it
+    is already the "careful reader" slot."""
+    return cfg.interpreter or replace(
+        cfg.verifier, max_tokens=max(cfg.verifier.max_tokens, 16000)
+    )
+
+
 class Interpreter(Agent):
-    """Explains one proved theorem at a time."""
+    """Explains one proved theorem at a time. (Its weekly report, which tells
+    what a whole week's proofs settled, is in `weekly.py`.)"""
 
     name = "interpret"
 
@@ -462,13 +472,7 @@ class Interpreter(Agent):
         language: str | None = None,
         log=None,
     ):
-        # A config written before the interpreter existed names no model for
-        # it; the verifier's is the right fallback -- same provider, and it is
-        # already the "careful reader" slot.
-        spec: ModelSpec = cfg.interpreter or replace(
-            cfg.verifier, max_tokens=max(cfg.verifier.max_tokens, 16000)
-        )
-        super().__init__(cfg, spec, llm, store, log=log)
+        super().__init__(cfg, interpreter_spec(cfg), llm, store, log=log)
         self.env = env
         self.language = language or cfg.interpreter_language
         # Per-node state the terminal tool checks against; set by `explain`.

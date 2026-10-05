@@ -813,6 +813,8 @@ def cmd_interpret(args, cfg: Config) -> int:
     they explain, so one is regenerated only when asked (`--all`) or when the
     proof has changed underneath it.
     """
+    if args.week is not None:
+        return cmd_weekly(args, cfg)
     store = Store(cfg.db_path)
     if args.name:
         nodes = [n for n in (store.by_name(args.name),) if n]
@@ -890,6 +892,49 @@ def cmd_interpret(args, cfg: Config) -> int:
         _p("(not stored: pass --write to keep these explanations)")
     _p(f"\n{len(nodes)} explained, {flagged} flagged")
     return 1 if flagged else 0
+
+
+def cmd_weekly(args, cfg: Config) -> int:
+    """The week's report: what Lean accepted, which questions that settled,
+    what is still open. `--write` publishes it (its page on the site and a
+    News item); without it the report is only printed."""
+    from .agents import weekly
+
+    try:
+        monday = weekly.parse_week(args.week)
+    except ValueError as e:
+        _p(str(e))
+        return 1
+    store = Store(cfg.db_path)
+    m = weekly.gather(store, weekly.load_news(cfg.root), monday)
+    st = m.stats()
+    _p(f"{m.week}: {st['theorems']} theorem(s) from {st['sources']} paper(s), "
+       f"{st['announcements']} announcement(s), {st['open']} open"
+       + (" (week not over)" if m.partial else ""))
+    if not m.theorems:
+        _p("nothing was proved that week: no report")
+        return 0
+    rep = weekly.WeeklyReporter(cfg, make_llm(cfg, log=_p), store,
+                                language=args.lang, log=_p).write(m)
+    doc = rep.to_markdown()
+    _p("")
+    _p(doc)
+    if args.out:
+        out = Path(args.out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(doc)
+        _p(f"wrote {out}")
+    store.log("weekly", "weekly_report", None, week=rep.week, ok=rep.ok,
+              rounds=rep.rounds, issues=rep.issues)
+    if not rep.ok:
+        _p(f"FLAG: {len(rep.issues)} unresolved check(s); not published")
+        return 1
+    if args.write:
+        for path in weekly.save(cfg.root, rep):
+            _p(f"wrote {path.relative_to(cfg.root)}")
+    else:
+        _p("(not published: pass --write to put it on the site and in the News)")
+    return 0
 
 
 # ------------------------------------------------------------------- rename
@@ -1061,7 +1106,14 @@ def build_parser() -> argparse.ArgumentParser:
         "--lang",
         help="language to write in (default: interpreter_language in the config)",
     )
-    p.add_argument("--out", help="also write every explanation to this Markdown file")
+    p.add_argument("--out", help="also write every explanation (or the weekly "
+                   "report) to this Markdown file")
+    p.add_argument(
+        "--week", nargs="?", const="", metavar="WEEK",
+        help="write the weekly report instead: what Lean accepted that week, in "
+        "words. WEEK is 2026-W40 or a date in the week (default: the week that "
+        "contains yesterday). --write publishes it to the site and the News",
+    )
     p.add_argument(
         "--no-lean",
         action="store_true",

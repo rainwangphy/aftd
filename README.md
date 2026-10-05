@@ -320,6 +320,33 @@ python3 -m aftd interpret --all --write --out export/proofs.md      # 全部重�
 只解释定理：定义没有论证可讲，它的含义就是往返验证读回来的那段话。单元测试在
 `tests/test_interpreter.py`（秒级，不需要 Lean / API key）。
 
+### 周报：这一周 Lean 接受了什么
+
+逐条解释说的是一个证明怎么走；每周来一次的读者要的是另一个视角：这周解决了哪些问题、
+来自哪些论文、还有什么开着。这就是解释器的周报（`aftd/agents/weekly.py`）。
+
+```bash
+python3 -m aftd interpret --week                     # 含昨天的那一周（周一跑 = 刚结束的一周），只打印
+python3 -m aftd interpret --week 2026-W40 --write    # 发布：网站 weekly/2026-W40/ 一页 + 一条 News
+python3 -m aftd interpret --week 2026-10-01 --out export/weekly.md --lang 简体中文
+```
+
+和逐条解释同一个标准：
+
+* **材料由代码收集，不靠模型回忆**：首次 `node_proved` 落在这一周、公理全受信任的定理
+  （按来源论文 / topic 分组，带解释器已有的证明思路）、这周发布的 News 公告、这周提出
+  但未证出的命题。周报里的数字是代码算的，不是模型写的。
+* **机械检查**，在终止工具 `submit_weekly_report` 里：每节列出的声明和正文里反引号括起
+  的名字都必须是本周 Lean 接受的定理（未证命题只能用文字描述）；arXiv 号必须出自材料；
+  本周每条公告都要被某一节覆盖；不得出现所引论文的作者全名或 "et al."；每节正文最多点名
+  4 条定理（其余只放在 `declarations`，页面上列在该节下面）。不通过就打回重写，最多
+  `interpreter_max_rounds` 次；仍不通过的标 FLAG，`--write` 拒绝发布。
+* **站点同样把关**：报告存在 `platform/web/weekly/<week>.json`，`build.py` 为每周生成
+  一页（导航栏 "Weekly"），报告点名的声明不是 Lean 验证过的定理就构建失败。
+
+`aftd daily` 的发布阶段在 `weekly_weekday`（默认 0 = 周一，-1 关闭）自动写上一周的周报，
+已有就不重写；周报失败不影响当天的发布。单元测试在 `tests/test_weekly.py`。
+
 ## 每日循环：读论文 → Lean → 证明 → 解释 → 网站
 
 `aftd daily`（`aftd/daily.py`）是一天的研究循环，每个 agent 做它在主循环里做的那部分：
@@ -716,6 +743,7 @@ aftd/
     tools.py           多个 agent 共用的工具
     proposer.py / prover.py / manager.py
     interpreter.py     把证明讲成人话
+    weekly.py          解释器的周报：一周里 Lean 接受了什么
     scout.py           每日读论文：抓取 → 筛选 → 精读 → open problem 清单
   daily.py         每日循环：读 → 形式化 → 审查 → 证明 → 解释 → 新闻、提交、发布
     roundtrip.py       双向往返验证：Lean ⇄ 自然语言（各自盲），加 Lean 互推探针
@@ -743,6 +771,7 @@ tests/
   test_roundtrip.py   往返验证关卡与论文语料库（秒级，不需要 Lean / API key）
   test_board.py       展示板的资助归属账（秒级，不需要 Lean / API key）
   test_interpreter.py 解释器的接地检查、反馈回合与失效判定（秒级，不需要 Lean / API key）
+  test_weekly.py      周报：材料收集、机械检查、打回重写、发布与每日循环里的触发（秒级）
   test_publish.py     发布到公开仓库：同步、删除旧模块、拒绝发布的情况、commit 信息（秒级）
   test_deepseek_messages.py  DeepSeek 适配器按序应答每个工具调用（秒级，不需要网络）
   test_lean_options.py       REPL 与 `lake build` 用同一套 Lean 选项
