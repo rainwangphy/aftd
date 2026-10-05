@@ -24,10 +24,13 @@ from aftd.search import Corpus
 from aftd.search.feeds import (
     FeedEntry,
     category_query,
+    harvest,
     open_problem_passages,
     parse_feed,
     venue_query,
+    venues_named,
 )
+from aftd.search.literature import _retry_wait
 
 FAILS = 0
 
@@ -76,6 +79,19 @@ FEED = """<feed><entry>
     <author><name>A. Author</name></author><author><name>B. Author</name></author>
   </entry></feed>"""
 
+RSS_FEED = """<feed>
+  <entry><id>oai:arXiv.org:2610.03146v1</id><title>Signaling via Money</title>
+    <link href="https://arxiv.org/abs/2610.03146" rel="alternate" type="text/html"/>
+    <summary>arXiv:2610.03146v1 Announce Type: new
+Abstract: We study money.</summary>
+    <category term="econ.TH"/><published>2026-10-05T00:00:00-04:00</published>
+    <arxiv:announce_type>new</arxiv:announce_type><dc:creator>C. Author</dc:creator></entry>
+  <entry><title>Cross</title><link href="https://arxiv.org/abs/2610.03200v2"/>
+    <summary>Abstract: x</summary><arxiv:announce_type>cross</arxiv:announce_type></entry>
+  <entry><title>Old</title><link href="https://arxiv.org/abs/2501.00001"/>
+    <summary>Abstract: y</summary><arxiv:announce_type>replace</arxiv:announce_type></entry>
+</feed>"""
+
 PAPER = (
     "Introduction. We prove that EF1 allocations exist for two agents.\n"
     + "Filler text. " * 200
@@ -104,6 +120,35 @@ def main() -> int:
     check("venue query searches the comment with the year",
           venue_query(["EC", "Economics and Computation"], [2026, 2027], d0, d1).startswith(
               '(co:"EC" OR co:"Economics and Computation") AND (co:2026 OR co:2027) AND '))
+    urls: list[str] = []
+
+    def fake_get(url: str) -> str:
+        urls.append(url)
+        if "rss.arxiv.org" in url:
+            return RSS_FEED
+        if "cat%3A" in url:
+            raise RuntimeError("HTTP 429")
+        return FEED
+
+    got = harvest(categories=["cs.GT", "econ.TH"],
+                  venues={"EC": ["EC", "Economics and Computation"], "SODA": ["SODA"]},
+                  since=d0, until=d1, get=fake_get, pause=0)
+    check("all venues go out as one query, after the category one",
+          sum("export.arxiv.org" in u for u in urls) == 2, str(urls))
+    check("a refused category query falls back to the RSS announcement",
+          any(u == "https://rss.arxiv.org/atom/cs.GT+econ.TH" for u in urls))
+    by = {e.arxiv_id: e for e in got}
+    check("RSS keeps new and cross-listed papers, not replacements",
+          set(by) == {"2610.02143", "2610.03146", "2610.03200"}, str(sorted(by)))
+    check("the RSS abstract loses its announce prefix",
+          by["2610.03146"].abstract == "We study money." and by["2610.03146"].authors == "C. Author")
+    check("a venue paper is credited to the venue its comment names",
+          by["2610.02143"].via == ["venue:EC"], str(by["2610.02143"].via))
+    check("venue names match whole words only",
+          venues_named("to appear at SODA 2027", {"EC": ["EC"], "SODA": ["SODA"]}) == ["SODA"])
+    check("Retry-After is honoured, else the wait doubles, within the cap",
+          _retry_wait("12", 3, 30, 300) == 12 and _retry_wait(None, 2, 30, 300) == 120
+          and _retry_wait(None, 9, 30, 300) == 300)
     passages = open_problem_passages(PAPER, window=80)
     check("the conjecture passage is extracted",
           "we conjecture that an ef1 and po" in passages.lower())

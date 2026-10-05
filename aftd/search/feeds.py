@@ -12,6 +12,11 @@ the arXiv API, because that is where the full text is:
   OpenAlex files each year's proceedings as a separate, patchily covered
   source; the comment field is the one that works every day.
 
+All venues go out as one query, and each paper's venues are read back off its
+comment: arXiv throttles per IP, and a dozen queries in a row is what got the
+scout a wall of 429s. When the category query is refused anyway, the day's
+announcement list from rss.arxiv.org (a separate service) stands in for it.
+
 arXiv announces a paper a day or so after it is submitted, and a weekend can
 stretch that. So the window is "the last few days", not "since the last run",
 and the scout skips anything it has already read (`scouted_papers`).
@@ -30,9 +35,14 @@ from typing import Callable, Iterable
 from .literature import _get
 
 API = "https://export.arxiv.org/api/query"
+RSS = "https://rss.arxiv.org/atom/"
 PAGE = 200
 # arXiv asks API clients for three seconds between calls.
 PAUSE = 3.0
+# The scout runs unattended, so on a 429 it can afford to wait the throttle
+# out: 30 s doubling to 5 min, about 12 minutes before a query is given up.
+RETRIES = 6
+BACKOFF = 30.0
 
 # Phrases that mark a passage where a paper says what it leaves open. Matched
 # case-insensitively; the scout reads a window around each hit.
@@ -102,6 +112,39 @@ def parse_feed(xml: str) -> list[FeedEntry]:
     return out
 
 
+def parse_rss(xml: str) -> list[FeedEntry]:
+    """The new and cross-listed entries of an rss.arxiv.org Atom feed.
+
+    It has no comment field, and its summary starts "arXiv:<id> Announce Type:
+    new Abstract: ...". Replacements are old papers and are left out, as the
+    API's submission-date window leaves them out.
+    """
+    out = []
+    for e in re.findall(r"(?s)<entry>(.*?)</entry>", xml):
+
+        def tag(name: str) -> str:
+            m = re.search(rf"(?s)<{name}[^>]*>(.*?)</{name}>", e)
+            return _clean(m.group(1)) if m else ""
+
+        if tag("arxiv:announce_type") not in ("new", "cross"):
+            continue
+        m = re.search(r"arxiv\.org/abs/([^\"<\s]+?)(?:v\d+)?[\"<\s]", e)
+        if not m:
+            continue
+        abstract = re.sub(r"(?s)^.*?Abstract:\s*", "", tag("summary"), count=1)
+        out.append(
+            FeedEntry(
+                arxiv_id=m.group(1),
+                title=tag("title"),
+                authors=tag("dc:creator"),
+                abstract=abstract,
+                published=tag("published")[:10],
+                categories=tuple(re.findall(r'<category term="([^"]+)"', e)),
+            )
+        )
+    return out
+
+
 def _window(since: dt.date, until: dt.date) -> str:
     return f"submittedDate:[{since:%Y%m%d}0000 TO {until:%Y%m%d}2359]"
 
@@ -145,6 +188,15 @@ def _query(
     return out
 
 
+def venues_named(comment: str, venues: dict[str, list[str]]) -> list[str]:
+    """The venues whose phrases the comment contains, as whole words."""
+    return [
+        name
+        for name, phrases in venues.items()
+        if any(re.search(rf"\b{re.escape(p)}\b", comment, re.IGNORECASE) for p in phrases)
+    ]
+
+
 def harvest(
     *,
     categories: Iterable[str],
@@ -162,30 +214,50 @@ def harvest(
     A feed that fails is logged and skipped: one venue being down is no reason
     to skip the day's reading.
     """
-    get = get or (lambda url: _get(url, timeout=60.0))
-    feeds: list[tuple[str, str]] = []
+    get = get or (
+        lambda url: _get(url, timeout=60.0, retries=RETRIES, backoff=BACKOFF)
+    )
     cats = [c for c in categories if c]
-    if cats:
-        feeds.append(("arxiv:" + ",".join(cats), category_query(cats, since, until)))
     years = sorted({since.year, until.year, until.year + 1})
-    for name, phrases in venues.items():
-        if phrases:
-            feeds.append((f"venue:{name}", venue_query(phrases, years, since, until)))
+    phrases = [p for ps in venues.values() for p in ps if p]
 
     by_id: dict[str, FeedEntry] = {}
-    for i, (via, search) in enumerate(feeds):
-        if i:
-            time.sleep(pause)
-        try:
-            entries = _query(search, limit=limit, get=get, pause=pause)
-        except Exception as e:
-            log(f"  scout: feed {via} failed: {type(e).__name__}: {e}")
-            continue
-        log(f"  scout: {via}: {len(entries)} paper(s)")
+
+    def keep(entries: list[FeedEntry], via: Callable[[FeedEntry], list[str]]) -> None:
         for e in entries:
             cur = by_id.setdefault(e.arxiv_id, e)
-            if via not in cur.via:
-                cur.via.append(via)
+            for v in via(e):
+                if v not in cur.via:
+                    cur.via.append(v)
+
+    if cats:
+        via = "arxiv:" + ",".join(cats)
+        try:
+            entries = _query(category_query(cats, since, until), limit=limit,
+                             get=get, pause=pause)
+            log(f"  scout: {via}: {len(entries)} paper(s)")
+        except Exception as e:
+            log(f"  scout: feed {via} failed: {type(e).__name__}: {e}")
+            try:
+                entries = parse_rss(get(RSS + "+".join(cats)))
+                via = "rss:" + ",".join(cats)
+                log(f"  scout: {via}: {len(entries)} paper(s) from today's announcement")
+            except Exception as e2:
+                log(f"  scout: rss fallback failed too: {type(e2).__name__}: {e2}")
+                entries = []
+        keep(entries, lambda e, via=via: [via])
+
+    if phrases:
+        if cats:
+            time.sleep(pause)
+        try:
+            entries = _query(venue_query(dict.fromkeys(phrases), years, since, until),
+                             limit=limit, get=get, pause=pause)
+            log(f"  scout: venues: {len(entries)} paper(s)")
+            keep(entries, lambda e: [f"venue:{n}" for n in venues_named(e.comment, venues)]
+                 or ["venue:?"])
+        except Exception as e:
+            log(f"  scout: feed venues failed: {type(e).__name__}: {e}")
     return sorted(by_id.values(), key=lambda e: (e.published, e.arxiv_id), reverse=True)
 
 

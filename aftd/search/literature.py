@@ -236,16 +236,35 @@ class ArxivPaper:
         return "\n".join(parts)
 
 
-def _get(url: str, timeout: float = 30.0, retries: int = 3) -> str:
+def _retry_wait(retry_after: str | None, attempt: int, backoff: float, cap: float) -> float:
+    """Seconds to wait before retry `attempt` (0-based): the server's
+    Retry-After when it gives one in seconds, else doubling from `backoff`."""
+    try:
+        wait = float(retry_after) if retry_after else backoff * 2**attempt
+    except ValueError:
+        wait = backoff * 2**attempt
+    return max(0.0, min(cap, wait))
+
+
+def _get(
+    url: str,
+    timeout: float = 30.0,
+    retries: int = 3,
+    backoff: float = 5.0,
+    max_wait: float = 300.0,
+) -> str:
     """Fetch a URL, backing off on the rate limit.
 
     arXiv throttles per IP and answers a burst with 429 rather than a queue, so
     a shared machine hits it easily. Backing off and saying so beats a bare
-    timeout, which reads like the network is down.
+    timeout, which reads like the network is down. A throttled IP stays
+    throttled for minutes, so an unattended caller (the scout) passes a long
+    `backoff`; an interactive one keeps the short default.
     """
     last = ""
     for attempt in range(retries):
         req = urllib.request.Request(url, headers={"User-Agent": _USER_AGENT})
+        retry_after = None
         try:
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 body = r.read().decode("utf-8", errors="replace")
@@ -256,10 +275,11 @@ def _get(url: str, timeout: float = 30.0, retries: int = 3) -> str:
             last = f"HTTP {e.code} {e.reason}"
             if e.code not in (429, 503):
                 raise
+            retry_after = e.headers.get("Retry-After") if e.headers else None
         except (urllib.error.URLError, TimeoutError, OSError) as e:
             last = f"{type(e).__name__}: {e}"
         if attempt < retries - 1:
-            time.sleep(5 * (attempt + 1))
+            time.sleep(_retry_wait(retry_after, attempt, backoff, max_wait))
     raise RuntimeError(
         f"could not fetch {url} ({last}). arXiv rate-limits by IP -- wait a "
         f"minute and try again, or add the paper with `aftd papers add-file`."
@@ -372,19 +392,31 @@ def _meta_from_abs(aid: str) -> tuple[str, str, str]:
     )
 
 
+# After the API refuses once, the next papers go straight to the abs page for
+# this long: each refused call costs its retries, and a throttled IP stays so.
+_API_COOLDOWN = 600.0
+_api_down_until = 0.0
+
+
 def fetch_arxiv(ident: str, *, full_text: bool = True) -> ArxivPaper:
     """Metadata (always) and HTML full text (when arXiv has it) for one paper."""
     m = _ARXIV_ID.search(ident)
     if not m:
         raise ValueError(f"not an arXiv id or URL: {ident!r}")
     aid = m.group(1)
-    try:
-        title, authors, abstract = _meta_from_api(aid)
-    except Exception as api_error:
+    global _api_down_until
+    if time.monotonic() < _api_down_until:
+        title, authors, abstract = _meta_from_abs(aid)
+    else:
         try:
-            title, authors, abstract = _meta_from_abs(aid)
-        except Exception:
-            raise api_error from None
+            title, authors, abstract = _meta_from_api(aid)
+        except Exception as api_error:
+            if isinstance(api_error, RuntimeError):  # throttled or unreachable
+                _api_down_until = time.monotonic() + _API_COOLDOWN
+            try:
+                title, authors, abstract = _meta_from_abs(aid)
+            except Exception:
+                raise api_error from None
     body = ""
     if full_text:
         for url in (
