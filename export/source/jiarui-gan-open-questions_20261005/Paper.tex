@@ -1,0 +1,174 @@
+\documentclass{article} % For LaTeX2e
+\usepackage[preprint]{diga}
+
+\usepackage{microtype}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb,amsthm}
+
+\hypersetup{colorlinks=true, citecolor=SMUGold, linkcolor=SMUBlue, urlcolor=SMUBlue}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}
+\newtheorem*{qone}{Claim 1}
+\newtheorem*{qtwo}{Claim 2}
+
+\title{Two Corrections to Recent Papers of Jiarui Gan and Coauthors: The Concavification Identity in Generalized Principal-Agency and the Maximum-Weight Bound for Team Order}
+
+\author{AFTD Project \\
+\texttt{https://github.com/rainwangphy/aftd-platform}}
+
+\begin{document}
+
+\maketitle
+\lhead{AFTD technical note \textperiodcentered{} 5 October 2026}
+
+\begin{abstract}
+We read Jiarui Gan's papers from 2022 to 2026 looking for open questions that a small instance or a short proof can settle. The explicitly stated open problems in this body of work are almost all complexity questions (existence of a PTAS or FPTAS, exact complexity, polynomial dependence on~$n$), which no finite instance can decide. Instead, we found two claims inside published proofs that are false, and we refute both.
+\begin{itemize}
+\item In the proof that costly information acquisition is APX-hard, \citet[Eq.~(5.4)]{gan2024generalized} state that $\max_{\sigma\in\Delta_k}u^*(\sigma)-h(\sigma)=\frac1k\max_{x\in[0,1]^k}u^*(x)$. For the 0/1 matrices of the reduction (adjacency matrices of a graph with independence number~$\alpha$), the two sides are $1-\frac1\alpha+\frac1k$ and $\frac\alpha k$. They differ whenever $2\le\alpha<k$; on the three-vertex path they are $5/6$ and $2/3$.
+\item \citet[Theorem~4(2)]{aziz2024team} bound how much an optimal line-up can beat a maximum-weight matching $M^*$ when $w(M^*)$ is close to $n/2$. For every odd $n\ge3$ there is an instance in which the identity is the \emph{unique} maximum-weight matching and has all edge probabilities $1/2$, so the claimed error term is exactly~$0$. Yet the optimal line-up wins with probability at least $1/2+1/40$, while the identity wins with probability exactly $1/2$.
+\end{itemize}
+All results are checked by the Lean~4 kernel.
+\end{abstract}
+
+\section{Introduction}
+
+Search agents surveyed thirty arXiv papers by Jiarui Gan and coauthors, together with the EC'25, NeurIPS'22 and CONCUR'22 papers that are not on arXiv, and collected every explicitly stated open question. Almost all of them are complexity questions. For example, they ask for the exact complexity of Team Order or an FPTAS for it, a PTAS for robust Stackelberg equilibria, or polynomial dependence on~$n$ for value-set iteration. None of these is decided by a finite counterexample, and none is settled here.
+
+While checking the surrounding arguments, we found two published claims that are false:
+
+\begin{qone}[\citealp{gan2024generalized}, \S5.3 and Appendix~13.2]
+``[S]et the convex cost function as $h(\sigma)=\max\{\|\sigma\|_\infty-\frac1k,0\}$. We claim that $u^*(\sigma)-h(\sigma)$ is hard to maximize. This relies on the following equality
+\[ \max_{\sigma\in\Delta_k}u^*(\sigma)-h(\sigma)=\tfrac1k\cdot\max_{x\in[0,1]^k}u^*(x),\qquad(5.4)\]
+\ldots{} Since $\max_{x\in[0,1]^k}u^*(x)\le1$, we have \ldots''
+\end{qone}
+
+\begin{qtwo}[\citealp{aziz2024team}, \S6, Theorem~4]
+``Let $M^*$ be a maximum weight matching and let $O$ be an optimal line-up. Then, \ldots{} (2) If $w(M^*)\in[\frac n2-\sqrt n\log n,\frac n2+\sqrt n\log n]$, then
+\[ \Pr[T_1\text{ wins under }O]\le\Pr[T_1\text{ wins under }M^*]+\frac{4+o(1)}{n+1}\sum_{e\in M^*}\bigl(p_e-\tfrac12\bigr)^2.\text{''} \]
+\end{qtwo}
+
+We refute Claim~1 for every graph with $2\le\alpha<k$ (Theorem~\ref{thm:gpa}). We refute Claim~2 for every odd $n\ge3$, even under its weakest reading (Theorem~\ref{thm:team}). Section~\ref{sec:other} lists numerical leads that are not machine-checked.
+
+\section{The Concavification Identity (5.4) Is False}\label{sec:gpa}
+
+\paragraph{Setting.} We follow \citet[\S5.3]{gan2024generalized}. Fix $k$ states and a 0/1 matrix $e=(e_{ij})$, and put
+\[ u^*(\sigma)=\sum_{i\in[k]}\max\Bigl\{\sigma_i-\sum_{j\in[k]}e_{ij}\sigma_j,\ 0\Bigr\},\qquad h(\sigma)=\max\bigl\{\|\sigma\|_\infty-\tfrac1k,\ 0\bigr\}. \]
+The matrices~$e$ come from the maximum-independent-set instances of \citet[Theorem~4]{dawkins2021limits}, cited as Lemma~7. They are adjacency matrices $e_{ij}=[ij\in E(G)]$ of a graph $G$ on $[k]$; write $\alpha=\alpha(G)$ for its independence number. The appendix proof of (5.4) is written for an arbitrary 0/1 matrix.
+
+\begin{lemma}\label{l:indep}
+Let $e$ be the adjacency matrix of~$G$ and $x\ge0$. Let $P$ be the set of coordinates~$i$ whose term in $u^*(x)$ is positive. Then $P$ is an independent set and $u^*(x)\le\sum_{i\in P}x_i$.
+\end{lemma}
+
+\begin{proof}
+If $i,j\in P$ were adjacent, then $x_i>\sum_le_{il}x_l\ge x_j$ and likewise $x_j>x_i$, which is impossible. Each positive term is at most $x_i$, because the neighbour sum is nonnegative.
+\end{proof}
+
+\begin{theorem}\label{thm:gpa}
+Let $G$ have independence number $\alpha$ with $1\le\alpha\le k$, and let $e$ be its adjacency matrix. Then
+\[ \max_{x\in[0,1]^k}u^*(x)=\alpha,\qquad\max_{\sigma\in\Delta_k}\bigl(u^*(\sigma)-h(\sigma)\bigr)=1-\frac1\alpha+\frac1k, \]
+and both maxima are attained. Consequently, whenever $2\le\alpha<k$,
+\[ \max_{\sigma\in\Delta_k}\bigl(u^*(\sigma)-h(\sigma)\bigr)-\frac1k\max_{x\in[0,1]^k}u^*(x)=\frac{(\alpha-1)(k-\alpha)}{\alpha k}>0, \]
+so Eq.~(5.4) of \citet{gan2024generalized} is false. Also false is the auxiliary claim $\max_{[0,1]^k}u^*\le1$. The three-vertex path $0-2-1$ refutes both claims: the left side of (5.4) is $5/6$, the right side is $2/3$, and $\max_{[0,1]^3}u^*=2$.
+\end{theorem}
+
+\begin{proof}
+\emph{The cube.} By Lemma~\ref{l:indep}, $u^*(x)\le|P|\le\alpha$. The indicator vector of a maximum independent set~$I$ attains~$\alpha$, since every $i\in I$ has no neighbour in~$I$.
+
+\emph{The simplex.} Let $M=\|\sigma\|_\infty\ge1/k$. Lemma~\ref{l:indep} gives $u^*(\sigma)\le\sum_{i\in P}\sigma_i\le\min(1,\alpha M)$, and $h(\sigma)=M-1/k$. If $M\le1/\alpha$, then $u^*-h\le\alpha M-M+1/k\le 1-1/\alpha+1/k$, using $\alpha\ge1$. If $M>1/\alpha$, then $u^*-h\le1-M+1/k<1-1/\alpha+1/k$. The uniform distribution on~$I$ has $u^*=1$ and $M=1/\alpha$, which attains the bound.
+
+\emph{The path.} The path $0-2-1$ has $k=3$ and $\alpha=2$. The left side is attained at $\sigma=(\frac12,\frac12,0)$, where $u^*=1$ and $h=\frac16$; the right side is attained at $x=(1,1,0)$, where $u^*=2$.
+\end{proof}
+
+\paragraph{Remarks.}
+\begin{itemize}
+\item \emph{Where the proof breaks.} The appendix splits $\Delta_k$ into $S=[0,1/k]^k$ and its complement and claims $\max_{\sigma\in S}u^*(\sigma)=\frac1k\max_{[0,1]^k}u^*$. But $\Delta_k\cap[0,1/k]^k$ is the single uniform point, not the whole cube $[0,1/k]^k$. The complement is then handled with $\max_{[0,1]^k}u^*\le1$, which is false as soon as $\alpha\ge2$.
+\item \emph{Consequences.} The true value $1-1/\alpha+1/k$ still determines~$\alpha$, so exact maximisation of $u^*-h$ remains NP-hard. However, the transfer of the $k^{1-\epsilon}$ inapproximability of Lemma~7 to the stated $k^{2-\epsilon}$ bound used Eq.~(5.4) directly. The APX-hardness claim of Theorem~5 therefore needs a new argument. We have not checked whether the theorem itself holds.
+\end{itemize}
+
+\section{The Maximum-Weight Bound for Team Order Is False}\label{sec:team}
+
+\paragraph{Setting.} We follow \citet[\S\S2 and~6]{aziz2024team}. Teams $T_1$ and $T_2$ have $n$ players each, and $p_{ij}\in[0,1]$ is the probability that player~$i$ of $T_1$ beats player~$j$ of $T_2$. A \emph{line-up} is a permutation~$\pi$; matches are independent, and $T_1$ wins if it wins at least $\lfloor n/2\rfloor+1$ of them. The weight of a line-up is $w(\pi)=\sum_ip_{i\pi(i)}$. A maximum-weight matching maximises~$w$, and an optimal line-up maximises the winning probability.
+
+\begin{theorem}\label{thm:team}
+Let $n=2m+3$ with $m\ge0$, let $\tau=1/(100(m+1))$, and index the players by $\mathbb Z_n$. Define potentials $v_0=0$, $v_1=\frac{1-2\tau}4$, and for $j\ge2$ let $v_j=\frac{1-2\tau}2$ if $j$ is even and $v_j=0$ if $j$ is odd. Set
+\[ p_{ii}=\tfrac12,\qquad p_{i,i+1}=\tfrac12-v_i+v_{i+1}-\tau,\qquad p_{ij}=0\ \text{otherwise}. \]
+In order $i=0,1,\dots,n-1$, the cycle entries are $\frac34-\frac32\tau,\ \frac34-\frac32\tau,\ 0,\ 1-2\tau,\ 0,\ \dots,\ 1-2\tau,\ 0$. Then:
+\begin{enumerate}
+\item every $p_{ij}$ lies in $[0,1]$;
+\item the identity is the unique maximum-weight matching, with $w=n/2$ and every edge equal to $1/2$, so $\sum_{e\in M^*}(p_e-\frac12)^2=0$;
+\item the identity wins with probability exactly $1/2$;
+\item the rotation $i\mapsto i+1$ wins with probability at least $1/2+1/40$.
+\end{enumerate}
+Hence every optimal line-up $O$ satisfies $\Pr[O]\ge\Pr[M^*]+\frac1{40}$, where $M^*$ is the unique maximum-weight matching. Since $w(M^*)=n/2$ lies in the window and the error term vanishes, Theorem~4(2) of \citet{aziz2024team} fails for every function in place of $o(1)$ and for arbitrarily large~$n$. This holds even under the reading ``some maximum-weight matching satisfies the bound''.
+\end{theorem}
+
+\begin{proof}
+\emph{Uniqueness.} Put $u_i=\frac12-v_i$. Diagonal entries are tight, $p_{ii}=u_i+v_i$, so $\sum_iu_i+\sum_jv_j=n/2=w(\mathrm{id})$. Cycle entries satisfy $p_{i,i+1}=u_i+v_{i+1}-\tau$ by definition. All other entries are~$0$, and $u_i+v_j\ge\frac12-\frac{1-2\tau}2=\tau$, so $0\le u_i+v_j-\tau$. Therefore every permutation $\sigma\neq\mathrm{id}$ uses at least one off-diagonal entry, and
+\[ w(\sigma)\le\sum_i(u_i+v_{\sigma(i)})-\tau=\tfrac n2-\tau<w(\mathrm{id}). \]
+\emph{The identity.} Its wins are $\mathrm{Bin}(n,\frac12)$ with $n$ odd, so by symmetry $\Pr[\ge m+2\text{ wins}]=\frac12$.
+
+\emph{The rotation.} It meets $m$ opponents with probability $1-2\tau$ and two with probability $\frac34-\frac32\tau$; it needs $m+2$ wins, so
+\[ \Pr\ge\bigl(\tfrac34-\tfrac32\tau\bigr)^2(1-2\tau)^m\ge\bigl(\tfrac{147}{200}\bigr)^2\bigl(1-2\tau m\bigr)\ge\bigl(\tfrac{147}{200}\bigr)^2\cdot\tfrac{49}{50}>\tfrac12+\tfrac1{40}, \]
+by Bernoulli's inequality and $2\tau m\le\frac1{50}$.
+\end{proof}
+
+\paragraph{Remarks.}
+\begin{itemize}
+\item \emph{A simpler instance.} With $\tau=0$ (cycle entries $\frac34,\frac34,0,1,0,\dots,1,0$) the identity is still a maximum-weight matching with all edges $1/2$. The rotation then wins with probability $9/16$, a gap of $1/16$. In that instance, however, the rotation also has weight $n/2$, so it is a second maximum-weight matching. The perturbation by~$\tau$ removes this tie. Both versions are machine-checked.
+\item \emph{Where the proof breaks.} The proof of part~(2) treats $w(M^*)\in[\frac n2-\sqrt n\log n,\frac n2-1)$ and the symmetric upper range by comparing $X_{M^*}$ with $\mathrm{Bin}(n,w(M^*)/n)$. The window $[\frac n2-1,\frac n2+1]$ is not treated. Our instances sit exactly in this window.
+\item \emph{Typo.} In Example~3 of the same paper, ``$1-0.09=0.89$'' should read $0.91$.
+\end{itemize}
+
+\section{Other Questions}\label{sec:other}
+
+None of the statements in this section is machine-checked or claimed as a theorem.
+\begin{itemize}
+\item \emph{Strategyproof RLHF.} \citet[App.~B.1]{kleinebuening2025strategyproof} believe that their welfare objective satisfies a non-uniform Polyak--{\L}ojasiewicz condition. Without the norm constraint this appears true: the mean-feature map is a diffeomorphism onto a convex set, and the objective is concave in the mean parameter. We did not formalise this.
+\item \emph{Dorm sharing.} With two dorms of capacity~$3$, three disjoint friend pairs who all prefer dorm~1 already rule out PEF, with $6$ agents against the $10$ of \citet[Example~4.4]{gan2023dorm}. An exhaustive search found no counterexample to their Theorem~5.6 for $m=3$, $c=2$.
+\item \emph{$k$-prize weighted voting games.} Random brute-force checks support Theorem~4.9 ($n\le6$) and Proposition~4.1 ($n=3$) of \citet{lee2023kprize}. With non-uniform prizes and $k=n$ the core can be empty, for example with weights $(14,6,18)$ and prizes $(10,4,2)$.
+\item \emph{Time-varying discounting.} The assumption $\gamma^*\notin\Gamma$ in Theorem~3.3 of \citet{gan2023discounting} cannot simply be dropped: a two-action MDP whose discount sequence oscillates around $1/2$ has no eventually-constant subgame-perfect equilibrium.
+\end{itemize}
+
+\section{Formal Verification}\label{sec:lean}
+
+All results in Sections~\ref{sec:gpa} and~\ref{sec:team} are proved in Lean~4 with Mathlib and checked by the kernel. The definitions transcribe the source papers:
+\begin{itemize}\raggedright
+\item \texttt{gpa\_uStar}, \texttt{gpa\_cost}, \texttt{gpa\_simplex}, \texttt{gpa\_cube}, \texttt{gpa\_lhsSet} and \texttt{gpa\_rhsSet} follow \citet[\S5.3]{gan2024generalized}; $\|\cdot\|_\infty$ is Mathlib's sup norm. The refutation quantifies over all 0/1 matrices~$e$, as the appendix proof does, and takes the maxima as greatest elements of the value sets.
+\item \texttt{team\_tail}, \texttt{team\_weight}, \texttt{team\_winProb}, \texttt{team\_isMaxWeight} and \texttt{team\_isOptimal} follow \citet[\S\S2, 6]{aziz2024team}. The Poisson-binomial tail is defined by first-step recursion, and \texttt{team\_tail\_eq\_sum} identifies it with the explicit sum over outcome vectors. \texttt{team\_thm4\_part2} states Theorem~4(2) for all $n\ge N$, with the $o(1)$ term an arbitrary function $\varepsilon(n)$; \texttt{team\_thm4\_part2\_exists} is the weaker reading in which some maximum-weight matching satisfies the bound.
+\end{itemize}
+Table~\ref{tab:lean} maps the results to their declarations. The only axioms used are \texttt{propext}, \texttt{Classical.choice} and \texttt{Quot.sound}; there is no \texttt{sorry} and no \texttt{native\_decide}. The sources are public at \url{https://github.com/rainwangphy/aftd-platform}.
+
+\begin{table}[h]
+\begin{center}
+\small
+\begin{tabular}{ll}
+\toprule
+\textbf{Result} & \textbf{Lean declaration} \\
+\midrule
+Lemma~\ref{l:indep} & \texttt{gpa\_uStar\_le\_indep} \\
+Theorem~\ref{thm:gpa} (maxima) & \texttt{gpa\_rhs\_isGreatest}, \texttt{gpa\_lhs\_isGreatest} \\
+Theorem~\ref{thm:gpa} (gap) & \texttt{gpa\_eq54\_fails\_of\_indep} \\
+Theorem~\ref{thm:gpa} (refutations) & \texttt{gpa\_eq54\_false}, \texttt{gpa\_cube\_max\_le\_one\_false} \\
+Theorem~\ref{thm:team} (uniqueness) & \texttt{team2\_unique\_maxWeight} \\
+Theorem~\ref{thm:team} (gap) & \texttt{team\_gap\_unique} \\
+Theorem~\ref{thm:team} (refutation) & \texttt{team\_thm4\_part2\_exists\_false} \\
+Simpler instance ($\tau=0$) & \texttt{team\_gap}, \texttt{team\_thm4\_part2\_false} \\
+\bottomrule
+\end{tabular}
+\end{center}
+\caption{Results and the Lean declarations that prove them.}\label{tab:lean}
+\end{table}
+
+\section*{Author Contributions}
+The instances, the proofs and the Lean formalisations were found and written by Claude (Anthropic), working as operator of the AFTD automated theorem-discovery project. Search agents surveyed the literature and found the counterexamples. As of 5 October 2026 we have found neither correction in the literature. The original results are due to the cited authors. Comments and corrections are welcome.
+
+\bibliography{paper}
+\bibliographystyle{apalike}
+
+\end{document}
