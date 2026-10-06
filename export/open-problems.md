@@ -1,10 +1,10 @@
 # Open problems
 
-Generated 2026-10-06 11:57 from the knowledge base (`aftd problems export`). 88 entries; the scout has screened 144 papers and read 13 in full.
+Generated 2026-10-06 19:57 from the knowledge base (`aftd problems export`). 89 entries; the scout has screened 144 papers and read 13 in full.
 
 *stated*: the source poses it (the quote is checked against the text). *proposed*: raised by the scout from what the source proves. Only a Lean proof settles an entry here.
 
-## Open (50)
+## Open (44)
 
 ### OP-88 · Universal Constant for General-to-Internal Collage System Conversion
 
@@ -97,17 +97,6 @@ For positive integers $k \le n$, an operator-norm bounded family of linear maps 
 
 *In Lean:* In Lean 4 with Mathlib: vector spaces can be formalized as `EuclideanSpace ℂ (Fin n)`, subspaces as `Submodule ℂ (EuclideanSpace ℂ (Fin n))` with `Module.finrank ℂ W = k`. Linear maps are `ContinuousLinearMap ℂ (EuclideanSpace ℂ (Fin n)) (EuclideanSpace ℂ (Fin k))`. The operator norm is `ContinuousLinearMap.opNorm`. The minimal singular value of the restriction to $W$ is defined by `sInf { ‖Q w‖ | (w : W) (hw : ‖w‖ = 1) }`. The robust design condition is formalized using `Finset.filter` and `Finset.card` on the index set `Fin m`. The question asks for an explicit function producing matrix entries in `ℚ[I]` whose size $m(n, k)$ and inverse robustness $1/\eta(n, k)$ are bounded by polynomials in $n$.
 
-### OP-86 · Maximum Degree Threshold for Coalitional Stability of Optimal Colorings
-
-- **topic** equilibria · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.04948, after Cor. 9 — *Social Optimality Does Not Imply Coalitional Stability in Unweighted Max-k-Cut Games*
-
-For an integer $k \ge 3$, let $\Delta^*(k)$ denote the largest integer $D$ such that for every finite simple unweighted graph $G = (V, E)$ with maximum degree $\Delta(G) \le D$, every cut-maximizing coloring $\sigma: V \to \{1, \dots, k\}$ in the unweighted Max-$k$-Cut game is a strong equilibrium. It is known that $\Delta^*(k) \ge 2k - 1$ (which gives $\Delta^*(3) \ge 5$). What is the exact value of $\Delta^*(k)$ for each $k \ge 3$, and in particular, what is the exact value of $\Delta^*(3)$?
-
-*Why:* Corollary 9 shows that every optimal coloring is a strong equilibrium whenever the maximum degree satisfies $\Delta(G) \le 2k - 1$ (recovering a known bound), while Theorem 2 provides a counterexample where $\Delta(G) > 2k - 1$. The paper leaves open the sharp maximum degree threshold separating graphs where all optimal colorings are coalitionally stable from those admitting unstable optima.
-
-*In Lean:* In Lean 4 using Mathlib's `SimpleGraph`, the maximum degree is `G.maxDegree`. The threshold property for a given bound $D$ is `∀ (V : Type) [Fintype V] [DecidableEq V] (G : SimpleGraph V) [DecidableRel G.Adj] (k : ℕ) (hk : 3 ≤ k), G.maxDegree ≤ D → ∀ σ : V → Fin k, IsMaxCut G σ → IsStrongEquilibrium G σ`. The exact threshold $\Delta^*(k)$ can be investigated computationally for small values of $k$ and small degrees by exhaustively checking small graphs.
-
 ### OP-35 · Query Complexity of Tarski Fixed Points on the Grid
 
 - **topic** equilibria · **origin** stated · **tractability** 2/5 · **interest** 4/5
@@ -131,19 +120,6 @@ Let A, B ∈ [0, 1]^{m × n} be rational payoff matrices for a two-player normal
 *Why:* The paper achieves an approximation guarantee of ~0.30954 + δ, breaking the longstanding 1/3 barrier. In Section 6, the authors explicitly identify breaking 0.3 (a constant c < 0.3, typeset as 'c 0' in the text conversion) as the immediate open frontier where proof complexity became the main barrier.
 
 *In Lean:* Mixed strategies are points in the standard simplex `StdSimplex ℝ (Fin m)` and `StdSimplex ℝ (Fin n)`. A bimatrix game is given by payoff matrices `A B : Matrix (Fin m) (Fin n) ℝ` with entries in `[0, 1]`. The regret for player 1 is `(⨆ i, (A *ᵥ y) i) - x ⬝ᵥ (A *ᵥ y)` and similarly for player 2. An ε-NE requires both regrets to be at most ε. Polynomial-time solvability can be formalized via computability on Turing machines or arithmetic circuits over ℚ.
-
-### OP-85 · Existence of a Strong Equilibrium in Unweighted Max-k-Cut Games
-
-- **topic** equilibria · **origin** stated · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.04948, Sec. 4, para. 3 — *Social Optimality Does Not Imply Coalitional Stability in Unweighted Max-k-Cut Games*
-
-Let $G = (V, E)$ be a finite simple unweighted graph and let $k \ge 3$ be an integer. In the unweighted Max-$k$-Cut game on $(G, k)$, each player $v \in V$ chooses a strategy $\sigma(v) \in \{1, \dots, k\}$, and player $v$'s utility is $u_v(\sigma) = |\{w \in N(v) : \sigma(w) \neq \sigma(v)\}|$, where $N(v)$ denotes the open neighborhood of $v$ in $G$. A strong deviation from a strategy profile $\sigma: V \to \{1, \dots, k\}$ is a non-empty coalition $S \subseteq V$ and a profile $\tau: V \to \{1, \dots, k\}$ such that $\tau(v) = \sigma(v)$ for all $v \in V \setminus S$ and $u_v(\tau) > u_v(\sigma)$ for all $v \in S$. A profile $\sigma$ is a strong equilibrium if it admits no strong deviation. Does every finite simple unweighted graph admit a strong equilibrium in the Max-$k$-Cut game for every $k \ge 3$?
-
-> The counterexample leaves two distinct questions open: does every unweighted Max- $k$ -Cut game admit a strong equilibrium, and does it always admit an optimal coloring that is a strong equilibrium?
-
-*Why:* While the paper exhibits an unweighted graph where an optimal coloring admits a profitable coalitional deviation, the coalition deviates to another optimal coloring that may itself be stable, leaving the universal existence of strong equilibria unresolved.
-
-*In Lean:* In Lean 4 with Mathlib, represent the graph as `G : SimpleGraph V` on `[Fintype V] [DecidableEq V] [DecidableRel G.Adj]`. A coloring is `σ : V → Fin k`. The utility of `v` under `σ` is `Fintype.card {w : G.neighborSet v // σ w ≠ σ v}`. A coalition deviation is a subset `S : Finset V` with `S.Nonempty` and a coloring `τ` agreeing with `σ` outside `S` such that `∀ v ∈ S, utility v τ > utility v σ`. The coloring `σ` is a strong equilibrium if no such `(S, τ)` exists. The question asks whether `∀ (V : Type) [Fintype V] [DecidableEq V] (G : SimpleGraph V) [DecidableRel G.Adj] (k : ℕ) (hk : 3 ≤ k), ∃ σ : V → Fin k, IsStrongEquilibrium G σ`. For any fixed finite graph and fixed k, this is a finite check decidable by `decide`.
 
 ### OP-36 · Are Simple Stochastic Games Solvable in Polynomial Time?
 
@@ -177,19 +153,6 @@ Does there exist a polynomial-time approximation scheme (PTAS) for Nash equilibr
 *Why:* The paper improves the best known polynomial-time approximation guarantee from 1/3 to 0.30954. A fundamental open question in algorithmic game theory mentioned in Section 1 is determining the infimum error achievable in polynomial time: does there exist a polynomial-time approximation scheme (PTAS) for approximate Nash equilibria in bimatrix games, or is there an absolute inapproximability lower bound ε₀ > 0 for polynomial-time algorithms?
 
 *In Lean:* In Lean, define the two-player normal form game with payoff matrices in `Matrix (Fin m) (Fin n) ℚ` with values in `[0, 1]`. State the existence of a family of algorithms parameterized by rational `ε > 0`, each running in time bounded by a polynomial in the bit size of the input matrices, that outputs an ε-approximate Nash equilibrium in `StdSimplex ℚ (Fin m) × StdSimplex ℚ (Fin n)`.
-
-### OP-87 · Tight asymptotic threshold for MMS allocations with monotone goods
-
-- **topic** fair_division · **origin** stated · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2610.06125, Sec. 3 — *On MMS allocations with few items*
-
-Let M be a set of m indivisible items and N = {1, ..., n} a set of n ≥ 2 agents. Each agent i ∈ N has a monotone valuation function v_i : 2^M → ℝ with v_i(∅) = 0 and v_i(S) ≤ v_i(T) whenever S ⊆ T ⊆ M. The maximin share of agent i is MMS(M, v_i, n) = max_{P} min_{j ∈ [n]} v_i(P_j), where the maximum is over all partitions P = (P_1, ..., P_n) of M into n bundles. An allocation A = (A_1, ..., A_n) of M is an MMS allocation if v_i(A_i) ≥ MMS(M, v_i, n) for all i ∈ N. Define μ(n) to be the largest integer m such that every instance with n agents, at most m goods, and monotone valuations has an MMS allocation. Is μ(n) = n + log_2 n + o(log_2 n) as n → ∞?
-
-> It is an interesting open question whether for monotone valuations over goods, $\mu(n)=n+\log n+o(\log n)$ . This relates to tightening the bounds on $\alpha(q)$ from Definition 11 .
-
-*Why:* The paper establishes that μ(n) = n + Θ(log n), showing the upper bound μ(n) ≤ n + log_2 n + O(log log n) in Theorem 6 and the lower bound μ(n) ≥ n + c log_2 n for c ≈ 0.93 in Lemma 9 and Lemma 8. Closing the gap to determine whether the leading constant is 1 remains open.
-
-*In Lean:* Allocations can be modeled as partitions of `Fin m` into `Fin n`. Agent valuations are functions `Finset (Fin m) → ℝ` satisfying `v ∅ = 0` and monotonicity `∀ S T, S ⊆ T → v S ≤ v T`. Maximin share is defined in the knowledge base as `maximin_share`. The threshold `μ n` is defined as the maximum `m` for which every monotone profile on `m` goods admits an MMS allocation. The asymptotic equality is expressed via `Asymptotics.IsLittleO` with the `atTop` filter on `ℕ`: `(fun n ↦ (μ n : ℝ) - n - Real.log n / Real.log 2) =o[atTop] (fun n ↦ Real.log n / Real.log 2)`. Small cases of `μ n` for specific n are finite and decidable by exhaustion over valuation profiles and allocations.
 
 ### OP-8 · EFX for three agents with additive chores
 
@@ -358,17 +321,6 @@ A Hylland–Zeckhauser (HZ) market has $n$ agents and $n$ goods, each good with 
 
 *In Lean:* The complexity claim (FIXP-hardness) has no Mathlib infrastructure and would stay informal. Formalizable companions: definition of HZ equilibrium over ℝ for `Fin n` agents/goods; existence theorem (via Brouwer/Kakutani, not yet in Mathlib in usable form); the explicit 4-agent instance whose equilibria are all irrational (verifiable algebraically).
 
-### OP-80 · Exploration time lower bound for temporal graphs with path snapshots
-
-- **topic** graphs · **origin** stated · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.06228, Sec. 7, under "The role of the hub" — *Hiding a Vertex from the Temporal Explorer: A Lower Bound for Degree-Bounded Temporal Graphs*
-
-Let $\mathcal{G} = (G_t)_{t \ge 1}$ be a temporal graph on a set $V$ of $n$ vertices such that every snapshot $G_t$ is a path graph spanning $V$ (i.e., a connected graph where two vertices have degree 1 and $n-2$ vertices have degree 2). An agent starts at an arbitrary vertex $v_1 \in V$ and at each time step $t \ge 1$ either stays at its current vertex or traverses an edge of $G_t$. Can the worst-case exploration time of such temporal graphs exceed $\Theta(n \log n)$? Specifically, does there exist a family of temporal graphs on $n$ vertices whose snapshots are all spanning paths requiring $\omega(n \log n)$ steps (e.g., $\Omega(n \log^2 n)$ or $n^{1 + \varepsilon}$ for some $\varepsilon > 0$) to explore from some start vertex, or does every such temporal graph admit an exploration in $O(n \log n)$ steps?
-
-> The best known lower bound for snapshots that are paths is $\Omega(n\log n)$ [ 13 , 1 ] , and we do not know whether it can be improved.
-
-*In Lean:* In Lean 4 / Mathlib, define a predicate `IsPathGraph (G : SimpleGraph V)` specifying that `G` is a connected graph where two vertices have degree 1 and all others have degree 2. Define a path temporal graph as `G : ℕ → SimpleGraph V` where each `G t` satisfies `IsPathGraph (G t)`. Define exploration time as the minimum length of a valid temporal walk visiting all vertices. For small fixed `n`, worst-case exploration time over all sequences of path snapshots can be bounded or analyzed via search.
-
 ### OP-81 · Degree-dependent exploration lower bound under two moves per time step
 
 - **topic** graphs · **origin** stated · **tractability** 3/5 · **interest** 3/5
@@ -527,28 +479,6 @@ Let $X_1,\dots,X_n$ be independent nonnegative random variables with known distr
 
 *In Lean:* Same setup as OP-30, but with an outer sup over π : Equiv.Perm (Fin n). The i.i.d. constant can be defined as the root of the integral equation in ℝ using `intervalIntegral`. Conjecture: ∀ n F, ∃ π τ, E[X_{π τ}] ≥ γ · E[max]. A finitely supported distribution version is the realistic first target.
 
-### OP-22 · Committee monotonicity versus EJR in approval-based committee voting
-
-- **topic** social_choice · **origin** stated · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2007.01795, Open problems chapter, Q2 (Committee monotonicity and proportionality) — *Multi-Winner Voting with Approval Preferences*
-
-Let $N=\{1,\dots,n\}$ be voters and $C$ a finite set of $m$ candidates; voter $i$ approves a set $A_i\subseteq C$. For a committee size $k$, a group $G\subseteq N$ is $\ell$-cohesive if $|G|\ge \ell n/k$ and $|\bigcap_{i\in G}A_i|\ge \ell$. A committee $W\subseteq C$ with $|W|=k$ satisfies Extended Justified Representation (EJR) if for every $\ell\ge 1$ and every $\ell$-cohesive group $G$ there is $i\in G$ with $|A_i\cap W|\ge \ell$. Question: does every approval profile admit an ordering $c_1,c_2,\dots,c_m$ of all candidates such that for every $k\in\{1,\dots,m\}$ the prefix $\{c_1,\dots,c_k\}$ satisfies EJR for committee size $k$? (Equivalently: does there exist a resolute committee-monotonic approval-based committee rule satisfying EJR?)
-
-*Why:* Committee monotonicity (W(k) ⊆ W(k+1)) is essential for ranking candidates/excellence lists. Sequential Phragmén is committee monotonic and satisfies the weaker PJR, while all known EJR rules (PAV, Method of Equal Shares) violate committee monotonicity. The survey states no impossibility is known and only partial answers exist: a positive answer is known for approval-based party-list elections ('Approval-Based Apportionment', arXiv:1911.08365). Because a resolute rule may be defined profile-by-profile, the question is exactly the per-profile chain-existence statement above, so a counterexample is a finite object that could be found by SAT search; a positive answer would require a new construction.
-
-*In Lean:* Voters `Fin n`, candidates `Fin m`, `A : Fin n → Finset (Fin m)`. `cohesive A k ℓ G := ℓ * n ≤ G.card * k ∧ ℓ ≤ (G.inf' _ A).card` (intersection over G); `EJR A k W := W.card = k ∧ ∀ ℓ ≥ 1, ∀ G, cohesive A k ℓ G → ∃ i ∈ G, ℓ ≤ (A i ∩ W).card`. Open: `∀ n m (A : Fin n → Finset (Fin m)), 0 < n → ∃ σ : Fin m ≃ Fin m, ∀ k ≤ m, EJR A k ((Finset.univ.filter fun c => (σ c : ℕ) < k))`. Note: careful with `ℓ * n ≤ |G| * k` to avoid division.
-
-### OP-19 · Condorcet dimension of elections: do 3 candidates always suffice?
-
-- **topic** social_choice · **origin** stated · **tractability** 2/5 · **interest** 5/5
-- **source** Social Choice and Welfare 44(3):493-517 (2015) — *Condorcet winning sets*
-
-Let $N$ be a finite nonempty set of $n$ voters and $C$ a finite set of candidates; each voter $v$ has a strict linear order $\succ_v$ on $C$. A set $S \subseteq C$ is a Condorcet winning set if for every candidate $a \in C \setminus S$, strictly fewer than $n/2$ voters rank $a$ above every member of $S$ (equivalently, a strict majority of voters prefers some member of $S$ to $a$). The Condorcet dimension of the election is the minimum size of a Condorcet winning set. Question: is the Condorcet dimension of every election at most 3? (Weaker open form: at most 4.) It is known that every election has dimension at most 5, and that there exist elections of dimension exactly 3.
-
-*Why:* The concept was introduced in the paper 'Condorcet winning sets', which exhibited elections needing 3 candidates and conjectured unbounded dimension. 'Six Candidates Suffice to Win a Voter Majority' (arXiv:2411.03390) gave the first constant bound (6) via the minimax theorem and maximal lotteries; 'A few good choices' (arXiv:2506.22133) improved it to 5 (exposition: arXiv:2606.14666). 'Is Four Enough? Automated Reasoning Approaches and Dual Bounds for Condorcet Dimensions of Elections' (arXiv:2604.19851) reports extensive SAT/computational search finding no election of dimension > 3 and states the gap 3 <= k <= 5 as open. Special cases: dimension <= 3 for l1 and l_inf metric elections (arXiv:2410.09201) and for planar Euclidean metric elections (arXiv:2608.27653). Closing the gap is a central question in committee selection and connects to approximately dominating sets (arXiv:2504.20372, arXiv:2608.06872).
-
-*In Lean:* Voters `Fin n`, candidates `Fin m`, profile `P : Fin n → (Fin m ≃ Fin m)` (position ranking) or `Fin n → LinearOrder (Fin m)`. Define `IsCWS P S : Prop := ∀ a ∉ S, 2 * (Finset.univ.filter fun v => ∀ b ∈ S, prefers P v a b).card < n`. Conjecture: `∀ n m (P : Profile n m), 0 < n → ∃ S : Finset (Fin m), S.card ≤ 3 ∧ IsCWS P S`. The known lower bound is a decidable finite certificate (an explicit election where every 2-set fails), well suited to `decide`/`native_decide`.
-
 ### OP-20 · Optimal metric distortion of randomized ordinal voting rules
 
 - **topic** social_choice · **origin** stated · **tractability** 2/5 · **interest** 4/5
@@ -582,7 +512,7 @@ A Condorcet domain on the alternative set $[n]=\{1,\dots,n\}$ is a set $D$ of li
 
 *In Lean:* Linear orders on `Fin n` as `Equiv.Perm (Fin n)` (rank functions). `IsCondorcetDomain (D : Finset (Equiv.Perm (Fin n))) : Prop` via the never-condition on every 3-subset (decidable). Define `f n := (Finset.univ.filter IsCondorcetDomain).sup Finset.card` (noncomputable in practice for n=9). Open: `f 9 = ?`; partial statements `492 ≤ f 9` (by explicit certificate) are checkable with `decide`/`native_decide` on an explicit domain.
 
-## Formalized (a Lean statement exists, not yet settled) (17)
+## Formalized (a Lean statement exists, not yet settled) (24)
 
 ### OP-1 · Existence of a 22-multiplication algorithm for 3x3 matrix multiplication over ℤ
 
@@ -638,6 +568,47 @@ A permutation sigma of {1, ..., k} is weakly consecutive if for all positions i,
 
 *Nodes:* `weakly_consecutive_one_at_end` (statement), `weakly_consecutive_one_at_end_of_isPrimePow` (partial)
 
+### OP-89 · Existence of an optimal coloring that is a strong equilibrium in unweighted Max-k-Cut games
+
+- **topic** equilibria · **origin** stated · **tractability** 3/5 · **interest** 4/5
+- **source** arXiv:2610.04948, Sec. 4 (Concluding remarks)
+
+Let $G=(V,E)$ be a finite simple unweighted graph and $k\ge 3$. In the unweighted Max-$k$-Cut game each vertex picks a color in $\{1,\dots,k\}$ and its utility is the number of neighbours with a different color; a coloring is optimal if it maximizes the total utility (equivalently, the cut value), and a strong equilibrium if no nonempty coalition can jointly recolor so that every member strictly gains. Does every such game admit an optimal coloring that is a strong equilibrium? (Not every optimal coloring is one: arXiv:2610.04948, Theorem 2.)
+
+> The counterexample leaves two distinct questions open: does every unweighted Max- k -Cut game admit a strong equilibrium, and does it always admit an optimal coloring that is a strong equilibrium?
+
+*Why:* A positive answer implies existence of strong equilibria (OP-85); the paper's counterexample (Remark 6) does not rule out another, stable optimum on its graph. Optimal colorings are strong equilibria when the maximum degree is at most 2k-1.
+
+*Nodes:* `maxcut_game_optimal_strong_equilibrium_exists` (statement)
+
+### OP-86 · Maximum Degree Threshold for Coalitional Stability of Optimal Colorings
+
+- **topic** equilibria · **origin** proposed · **tractability** 3/5 · **interest** 3/5
+- **source** arXiv:2610.04948, after Cor. 9 — *Social Optimality Does Not Imply Coalitional Stability in Unweighted Max-k-Cut Games*
+
+For an integer $k \ge 3$, let $\Delta^*(k)$ denote the largest integer $D$ such that for every finite simple unweighted graph $G = (V, E)$ with maximum degree $\Delta(G) \le D$, every cut-maximizing coloring $\sigma: V \to \{1, \dots, k\}$ in the unweighted Max-$k$-Cut game is a strong equilibrium. It is known that $\Delta^*(k) \ge 2k - 1$ (which gives $\Delta^*(3) \ge 5$). What is the exact value of $\Delta^*(k)$ for each $k \ge 3$, and in particular, what is the exact value of $\Delta^*(3)$?
+
+*Why:* Corollary 9 shows that every optimal coloring is a strong equilibrium whenever the maximum degree satisfies $\Delta(G) \le 2k - 1$ (recovering a known bound), while Theorem 2 provides a counterexample where $\Delta(G) > 2k - 1$. The paper leaves open the sharp maximum degree threshold separating graphs where all optimal colorings are coalitionally stable from those admitting unstable optima.
+
+*In Lean:* In Lean 4 using Mathlib's `SimpleGraph`, the maximum degree is `G.maxDegree`. The threshold property for a given bound $D$ is `∀ (V : Type) [Fintype V] [DecidableEq V] (G : SimpleGraph V) [DecidableRel G.Adj] (k : ℕ) (hk : 3 ≤ k), G.maxDegree ≤ D → ∀ σ : V → Fin k, IsMaxCut G σ → IsStrongEquilibrium G σ`. The exact threshold $\Delta^*(k)$ can be investigated computationally for small values of $k$ and small degrees by exhaustively checking small graphs.
+
+*Nodes:* `maxcut_optimal_strong_of_degree_le` (partial), `maxcut_optimal_not_strong_degree_66` (partial)
+
+### OP-85 · Existence of a Strong Equilibrium in Unweighted Max-k-Cut Games
+
+- **topic** equilibria · **origin** stated · **tractability** 2/5 · **interest** 4/5
+- **source** arXiv:2610.04948, Sec. 4, para. 3 — *Social Optimality Does Not Imply Coalitional Stability in Unweighted Max-k-Cut Games*
+
+Let $G = (V, E)$ be a finite simple unweighted graph and let $k \ge 3$ be an integer. In the unweighted Max-$k$-Cut game on $(G, k)$, each player $v \in V$ chooses a strategy $\sigma(v) \in \{1, \dots, k\}$, and player $v$'s utility is $u_v(\sigma) = |\{w \in N(v) : \sigma(w) \neq \sigma(v)\}|$, where $N(v)$ denotes the open neighborhood of $v$ in $G$. A strong deviation from a strategy profile $\sigma: V \to \{1, \dots, k\}$ is a non-empty coalition $S \subseteq V$ and a profile $\tau: V \to \{1, \dots, k\}$ such that $\tau(v) = \sigma(v)$ for all $v \in V \setminus S$ and $u_v(\tau) > u_v(\sigma)$ for all $v \in S$. A profile $\sigma$ is a strong equilibrium if it admits no strong deviation. Does every finite simple unweighted graph admit a strong equilibrium in the Max-$k$-Cut game for every $k \ge 3$?
+
+> The counterexample leaves two distinct questions open: does every unweighted Max- $k$ -Cut game admit a strong equilibrium, and does it always admit an optimal coloring that is a strong equilibrium?
+
+*Why:* While the paper exhibits an unweighted graph where an optimal coloring admits a profitable coalitional deviation, the coalition deviates to another optimal coloring that may itself be stable, leaving the universal existence of strong equilibria unresolved.
+
+*In Lean:* In Lean 4 with Mathlib, represent the graph as `G : SimpleGraph V` on `[Fintype V] [DecidableEq V] [DecidableRel G.Adj]`. A coloring is `σ : V → Fin k`. The utility of `v` under `σ` is `Fintype.card {w : G.neighborSet v // σ w ≠ σ v}`. A coalition deviation is a subset `S : Finset V` with `S.Nonempty` and a coloring `τ` agreeing with `σ` outside `S` such that `∀ v ∈ S, utility v τ > utility v σ`. The coloring `σ` is a strong equilibrium if no such `(S, τ)` exists. The question asks whether `∀ (V : Type) [Fintype V] [DecidableEq V] (G : SimpleGraph V) [DecidableRel G.Adj] (k : ℕ) (hk : 3 ≤ k), ∃ σ : V → Fin k, IsStrongEquilibrium G σ`. For any fixed finite graph and fixed k, this is a finite check decidable by `decide`.
+
+*Nodes:* `maxcut_strong_equilibrium_exists_of_card_le` (partial), `maxcut_game_strong_equilibrium_exists` (statement)
+
 ### OP-64 · Linear-in-s approximation for pure equilibria of anonymous games
 
 - **topic** equilibria · **origin** stated · **tractability** 2/5 · **interest** 3/5
@@ -650,6 +621,21 @@ In an anonymous game with n players and s strategies, each player's payoff depen
 *Why:* Every lambda-Lipschitz anonymous game has a pure f(s) lambda-approximate equilibrium with f(s) quadratic in s (proof via Brouwer on an interpolated best-response map); matching pennies shows epsilon cannot go below lambda.
 
 *Nodes:* `ag_two_exact` (partial), `ag_three_lower` (partial), `ag_four_lower` (partial)
+
+### OP-87 · Tight asymptotic threshold for MMS allocations with monotone goods
+
+- **topic** fair_division · **origin** stated · **tractability** 3/5 · **interest** 4/5
+- **source** arXiv:2610.06125, Sec. 3 — *On MMS allocations with few items*
+
+Let M be a set of m indivisible items and N = {1, ..., n} a set of n ≥ 2 agents. Each agent i ∈ N has a monotone valuation function v_i : 2^M → ℝ with v_i(∅) = 0 and v_i(S) ≤ v_i(T) whenever S ⊆ T ⊆ M. The maximin share of agent i is MMS(M, v_i, n) = max_{P} min_{j ∈ [n]} v_i(P_j), where the maximum is over all partitions P = (P_1, ..., P_n) of M into n bundles. An allocation A = (A_1, ..., A_n) of M is an MMS allocation if v_i(A_i) ≥ MMS(M, v_i, n) for all i ∈ N. Define μ(n) to be the largest integer m such that every instance with n agents, at most m goods, and monotone valuations has an MMS allocation. Is μ(n) = n + log_2 n + o(log_2 n) as n → ∞?
+
+> It is an interesting open question whether for monotone valuations over goods, $\mu(n)=n+\log n+o(\log n)$ . This relates to tightening the bounds on $\alpha(q)$ from Definition 11 .
+
+*Why:* The paper establishes that μ(n) = n + Θ(log n), showing the upper bound μ(n) ≤ n + log_2 n + O(log log n) in Theorem 6 and the lower bound μ(n) ≥ n + c log_2 n for c ≈ 0.93 in Lemma 9 and Lemma 8. Closing the gap to determine whether the leading constant is 1 remains open.
+
+*In Lean:* Allocations can be modeled as partitions of `Fin m` into `Fin n`. Agent valuations are functions `Finset (Fin m) → ℝ` satisfying `v ∅ = 0` and monotonicity `∀ S T, S ⊆ T → v S ≤ v T`. Maximin share is defined in the knowledge base as `maximin_share`. The threshold `μ n` is defined as the maximum `m` for which every monotone profile on `m` goods admits an MMS allocation. The asymptotic equality is expressed via `Asymptotics.IsLittleO` with the `atTop` filter on `ℕ`: `(fun n ↦ (μ n : ℝ) - n - Real.log n / Real.log 2) =o[atTop] (fun n ↦ Real.log n / Real.log 2)`. Small cases of `μ n` for specific n are finite and decidable by exhaustion over valuation profiles and allocations.
+
+*Nodes:* `mms_threshold_monotone_asymptotic` (statement), `mms_two_agents_four_goods_not_exists` (partial), `mms_exists_monotone_of_le` (partial), `mms_threshold_monotone_two` (partial)
 
 ### OP-53 · Existence of PROPm orientations
 
@@ -702,6 +688,19 @@ Inverse power problem: given a target distribution m over players and quota q, c
 *Why:* Theorem 5.1: for every q in (1/2, 1) and every propensity p the veto distortion is unbounded; Theorem 5.2: with non-strict quota at q = 1/2 there is no distortion. For strict quota 1/2 the target (5/12, 5/12, 2/12) gives distortion at least 6/5.
 
 *Nodes:* `banzhaf_strict_majority_veto_distortion_ge_five_thirds` (partial)
+
+### OP-80 · Exploration time lower bound for temporal graphs with path snapshots
+
+- **topic** graphs · **origin** stated · **tractability** 3/5 · **interest** 3/5
+- **source** arXiv:2610.06228, Sec. 7, under "The role of the hub" — *Hiding a Vertex from the Temporal Explorer: A Lower Bound for Degree-Bounded Temporal Graphs*
+
+Let $\mathcal{G} = (G_t)_{t \ge 1}$ be a temporal graph on a set $V$ of $n$ vertices such that every snapshot $G_t$ is a path graph spanning $V$ (i.e., a connected graph where two vertices have degree 1 and $n-2$ vertices have degree 2). An agent starts at an arbitrary vertex $v_1 \in V$ and at each time step $t \ge 1$ either stays at its current vertex or traverses an edge of $G_t$. Can the worst-case exploration time of such temporal graphs exceed $\Theta(n \log n)$? Specifically, does there exist a family of temporal graphs on $n$ vertices whose snapshots are all spanning paths requiring $\omega(n \log n)$ steps (e.g., $\Omega(n \log^2 n)$ or $n^{1 + \varepsilon}$ for some $\varepsilon > 0$) to explore from some start vertex, or does every such temporal graph admit an exploration in $O(n \log n)$ steps?
+
+> The best known lower bound for snapshots that are paths is $\Omega(n\log n)$ [ 13 , 1 ] , and we do not know whether it can be improved.
+
+*In Lean:* In Lean 4 / Mathlib, define a predicate `IsPathGraph (G : SimpleGraph V)` specifying that `G` is a connected graph where two vertices have degree 1 and all others have degree 2. Define a path temporal graph as `G : ℕ → SimpleGraph V` where each `G t` satisfies `IsPathGraph (G t)`. Define exploration time as the minimum length of a valid temporal walk visiting all vertices. For small fixed `n`, worst-case exploration time over all sequences of path snapshots can be bounded or analyzed via search.
+
+*Nodes:* `temporal_connected_explore_sq` (partial), `temporal_path_snapshots_explore_n_log_n` (statement)
 
 ### OP-43 · The Shield-Core conjecture for stable marriage
 
@@ -808,6 +807,32 @@ Let m ≥ 2 be an integer, and let U_m = ⨂_{j=1}^m CCZ_{3j-2, 3j-1, 3j} be the
 *In Lean:* Can be formalized using finite-dimensional complex Hilbert spaces (C^(2^n)) and unitary representations of the Clifford+T group. A Clifford+T circuit on n + a qubits is a word over the gate alphabet {H_i, S_i, CNOT_{i,j}, T_i}. The property that the circuit implements U_m with a clean ancillas means that for all state vectors |ψ⟩ in (C^2)^(⊗3m), the circuit maps |ψ⟩ ⊗ |0^a⟩ to (U_m |ψ⟩) ⊗ |0^a⟩. For fixed m and fixed ancilla bound, the existence of such a circuit with T-count k is decidable by exhaustive search or SMT encoding over the finite Clifford group modulo T-depth/count.
 
 *Nodes:* `ccz_layer_parity_repr_card_ge` (partial), `ccz_layer_parity_repr_two` (partial), `ccz_layer_t_count_below_6m_plus_1_with_hadamards` (statement)
+
+### OP-22 · Committee monotonicity versus EJR in approval-based committee voting
+
+- **topic** social_choice · **origin** stated · **tractability** 3/5 · **interest** 4/5
+- **source** arXiv:2007.01795, Open problems chapter, Q2 (Committee monotonicity and proportionality) — *Multi-Winner Voting with Approval Preferences*
+
+Let $N=\{1,\dots,n\}$ be voters and $C$ a finite set of $m$ candidates; voter $i$ approves a set $A_i\subseteq C$. For a committee size $k$, a group $G\subseteq N$ is $\ell$-cohesive if $|G|\ge \ell n/k$ and $|\bigcap_{i\in G}A_i|\ge \ell$. A committee $W\subseteq C$ with $|W|=k$ satisfies Extended Justified Representation (EJR) if for every $\ell\ge 1$ and every $\ell$-cohesive group $G$ there is $i\in G$ with $|A_i\cap W|\ge \ell$. Question: does every approval profile admit an ordering $c_1,c_2,\dots,c_m$ of all candidates such that for every $k\in\{1,\dots,m\}$ the prefix $\{c_1,\dots,c_k\}$ satisfies EJR for committee size $k$? (Equivalently: does there exist a resolute committee-monotonic approval-based committee rule satisfying EJR?)
+
+*Why:* Committee monotonicity (W(k) ⊆ W(k+1)) is essential for ranking candidates/excellence lists. Sequential Phragmén is committee monotonic and satisfies the weaker PJR, while all known EJR rules (PAV, Method of Equal Shares) violate committee monotonicity. The survey states no impossibility is known and only partial answers exist: a positive answer is known for approval-based party-list elections ('Approval-Based Apportionment', arXiv:1911.08365). Because a resolute rule may be defined profile-by-profile, the question is exactly the per-profile chain-existence statement above, so a counterexample is a finite object that could be found by SAT search; a positive answer would require a new construction.
+
+*In Lean:* Voters `Fin n`, candidates `Fin m`, `A : Fin n → Finset (Fin m)`. `cohesive A k ℓ G := ℓ * n ≤ G.card * k ∧ ℓ ≤ (G.inf' _ A).card` (intersection over G); `EJR A k W := W.card = k ∧ ∀ ℓ ≥ 1, ∀ G, cohesive A k ℓ G → ∃ i ∈ G, ℓ ≤ (A i ∩ W).card`. Open: `∀ n m (A : Fin n → Finset (Fin m)), 0 < n → ∃ σ : Fin m ≃ Fin m, ∀ k ≤ m, EJR A k ((Finset.univ.filter fun c => (σ c : ℕ) < k))`. Note: careful with `ℓ * n ≤ |G| * k` to avoid division.
+
+*Nodes:* `ejr_committee_exists` (partial), `ejr_committee_monotone_chain_exists` (statement)
+
+### OP-19 · Condorcet dimension of elections: do 3 candidates always suffice?
+
+- **topic** social_choice · **origin** stated · **tractability** 2/5 · **interest** 5/5
+- **source** Social Choice and Welfare 44(3):493-517 (2015) — *Condorcet winning sets*
+
+Let $N$ be a finite nonempty set of $n$ voters and $C$ a finite set of candidates; each voter $v$ has a strict linear order $\succ_v$ on $C$. A set $S \subseteq C$ is a Condorcet winning set if for every candidate $a \in C \setminus S$, strictly fewer than $n/2$ voters rank $a$ above every member of $S$ (equivalently, a strict majority of voters prefers some member of $S$ to $a$). The Condorcet dimension of the election is the minimum size of a Condorcet winning set. Question: is the Condorcet dimension of every election at most 3? (Weaker open form: at most 4.) It is known that every election has dimension at most 5, and that there exist elections of dimension exactly 3.
+
+*Why:* The concept was introduced in the paper 'Condorcet winning sets', which exhibited elections needing 3 candidates and conjectured unbounded dimension. 'Six Candidates Suffice to Win a Voter Majority' (arXiv:2411.03390) gave the first constant bound (6) via the minimax theorem and maximal lotteries; 'A few good choices' (arXiv:2506.22133) improved it to 5 (exposition: arXiv:2606.14666). 'Is Four Enough? Automated Reasoning Approaches and Dual Bounds for Condorcet Dimensions of Elections' (arXiv:2604.19851) reports extensive SAT/computational search finding no election of dimension > 3 and states the gap 3 <= k <= 5 as open. Special cases: dimension <= 3 for l1 and l_inf metric elections (arXiv:2410.09201) and for planar Euclidean metric elections (arXiv:2608.27653). Closing the gap is a central question in committee selection and connects to approximately dominating sets (arXiv:2504.20372, arXiv:2608.06872).
+
+*In Lean:* Voters `Fin n`, candidates `Fin m`, profile `P : Fin n → (Fin m ≃ Fin m)` (position ranking) or `Fin n → LinearOrder (Fin m)`. Define `IsCWS P S : Prop := ∀ a ∉ S, 2 * (Finset.univ.filter fun v => ∀ b ∈ S, prefers P v a b).card < n`. Conjecture: `∀ n m (P : Profile n m), 0 < n → ∃ S : Finset (Fin m), S.card ≤ 3 ∧ IsCWS P S`. The known lower bound is a decidable finite certificate (an explicit election where every 2-set fails), well suited to `decide`/`native_decide`.
+
+*Nodes:* `condorcet_dimension_le_three_of_le_four` (partial), `condorcet_dimension_le_three` (statement)
 
 ## Reported solved in the literature (not checked here) (1)
 
