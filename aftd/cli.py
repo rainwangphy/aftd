@@ -645,11 +645,11 @@ def cmd_provenance(args, cfg: Config) -> int:
     store = Store(cfg.db_path)
     if args.action == "missing":
         bad = [(n, provenance.check(n.meta or {})) for n in store.nodes()
-               if n.status == "proved"]
+               if n.status not in ("rejected", "split")]
         bad = [(n, why) for n, why in bad if why]
         for n, why in bad:
-            print(f"{n.name}\t{n.topic}\t{why}")
-        _p(f"{len(bad)} proved node(s) without a proper provenance")
+            print(f"{n.name}\t{n.status}\t{n.topic}\t{why}")
+        _p(f"{len(bad)} node(s) without a proper provenance")
         return 0
     items = json.loads(_read_arg(args.spec if args.spec.startswith("@") else "@" + args.spec))
     failures = 0
