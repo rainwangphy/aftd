@@ -144,6 +144,11 @@ class Config:
     # against the material (outcome, direction, numbers); the problems it can
     # back with an exact quote go back to the writer like any refusal.
     weekly_review: bool = True
+    # Then a Chinese version of the short layers (title, summary, the story,
+    # every result's headline and plain line, what is still open), translated
+    # from the checked English and checked for the same numbers; the site
+    # gives it its own page. One that fails is left out, never the report.
+    weekly_chinese: bool = True
 
     # --- scout: daily reading for open problems (see agents/scout.py) ---
     # Inside `aftd run`, read the new papers when the last reading is older than

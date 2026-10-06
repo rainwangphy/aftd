@@ -591,10 +591,13 @@ submit again.
 
 WEEKLY_SYSTEM = """\
 You write the weekly report of a knowledge base of machine-checked mathematics.
-Your reader is a researcher from a neighbouring field with ten minutes. After
-one minute they should know what was settled this week; after ten, what each
-result says, why it matters, and what is still open -- without reading Lean and
-without having read the papers.
+It has two readers. One is a researcher from a neighbouring field with ten
+minutes: after ten, they know what each result says, why it matters, and what
+is still open -- without reading Lean and without having read the papers. The
+other arrives from a link someone shared, has two minutes and no field's
+vocabulary: after the title, the summary, the highlights in plain words and
+the story of the week, they know what happened and want to pass it on. Write
+the short layers for the second reader and the cards for the first.
 
 ## What you are given
 
@@ -618,12 +621,26 @@ without having read the papers.
 ## The layout, and how to fill it
 
 * `title`: the week's main results in one line, the way a magazine cover names
-  its stories. No hype.
-* `summary`: the week in one minute. Plain words: how many questions were
-  settled and the two or three that matter most. No abbreviations if you can
-  avoid them. Do not count the results: the page prints the counts. The
-  reader knows nothing of this system's announcements, agents or Lean files:
-  speak of questions and results.
+  its stories. No hype, no abbreviations.
+* `summary`: the week in one minute. Plain words: what kinds of questions were
+  settled and the two or three that matter most. No abbreviations at all. Do
+  not count the results: the page prints the counts. The reader knows nothing
+  of this system's announcements, agents or Lean files: speak of questions and
+  results.
+* `lead`: the story of the week -- one highlighted result (never a
+  formalization), told so that someone outside the field gets it and could
+  retell it. Pick the one easiest to see: a small counterexample, a clean
+  constant, a picture-able situation. `main` is that result's main theorem.
+  `title` is a headline in everyday words. `story` is two to four short
+  paragraphs separated by blank lines: the situation in everyday terms (people
+  sharing chores, voters electing a committee, a seller and a buyer); the
+  question, as a reader could ask it; what is now known, with the concrete
+  instance or number; and, if the material says, how one can see it. No
+  abbreviations; name a technical notion only after saying in words what it
+  means. `example`: when the material states the instance or values
+  explicitly (a valuation table, a profile, a list of cases), give them as a
+  small table with a caption -- every entry copied from the material, nothing
+  computed. Otherwise leave `example` out. A wrong table is far worse than none.
 * `fields`: one entry per field, most significant first. `context` says what
   the week's results change in that area as a whole ("three implications in the
   map of fairness notions are now decided; one remains"). Then `results`.
@@ -635,6 +652,10 @@ without having read the papers.
   results: list them under the result they support.
   - `headline`: the answer, first, as a news headline: "EFX allocations can
     fail to exist for three agents with chores", not "On EFX for chores".
+  - `plain`: the same result in one sentence for someone with no background:
+    everyday words, no abbreviations, no symbols. "Splitting chores so that
+    nobody envies anybody, even after one chore is taken away, is sometimes
+    impossible with three people." This is the line people share.
   - `outcome` follows the provenance of the main theorem. original: proved
     (a conjecture or open question answered yes), disproved (a counterexample
     to a conjecture), partial (a special case, a bound, a step) or new (a
@@ -642,10 +663,12 @@ without having read the papers.
     then the card says what the paper proved and that it is now checked in
     Lean ("arXiv:... shows ...; Lean now checks the proof"), never "we
     showed". A formalization is never a highlight.
-  - `question`: the question as it stood, for someone outside the field. Say
-    what the objects are in a phrase before using them.
-  - `answer`: what is now known, concretely -- the statement, the instance
-    size, the constant.
+  - `before`: where things stood, as a statement, for someone outside the
+    field: what was open, what was conjectured, what a paper claimed, the best
+    bound known. Say what the objects are in a phrase before using them.
+  - `answer`: what is known now, concretely -- the statement, the instance
+    size, the constant. The page shows `before` and `answer` side by side, so
+    the change should be visible from the two.
   - `why`: what this changes: the gap it closes, the claim it corrects, what
     can no longer be hoped for. Not "settles the open question" again -- the
     outcome already says that; say what is different now. Only what follows
@@ -684,8 +707,8 @@ without having read the papers.
   write "et al.". Mention only arXiv numbers that appear in the material.
 * Plain text everywhere: no Markdown, no backticks.
 * Every text field has a word limit, stated in the tool's schema. The whole
-  report is at most two thousand words. A short report of a quiet week is a
-  good report.
+  report is at most 2,800 words. A short report of a quiet week is a good
+  report.
 
 Write in the language you are asked to write in. Lean names and arXiv numbers
 stay as they are.
@@ -711,9 +734,17 @@ For each numbered result, check against the material:
   result. Read what the conjecture
   actually said: if it said "need not be Pareto optimal" and that is shown,
   the outcome is proved, not disproved.
-* `headline`, `question`, `answer`: they say what the material says -- the
-  right objects, the right direction, the right numbers and instance sizes.
+* `headline`, `plain`, `before`, `answer`: they say what the material says --
+  the right objects, the right direction, the right numbers and instance
+  sizes. `plain` simplifies; it must not change what is claimed (a "can fail"
+  must not become "always fails", a special case must not become the general
+  question).
 * `why` and `idea`: they claim nothing the material does not support.
+
+Result 0 is the story of the week, which retells one result for outsiders.
+Check it the same way, with field `story`: the everyday framing must still be
+the result, and every entry of its example table must be in the material,
+the way the material gives it.
 
 Report only real problems: a wrong outcome, a reversed or overstated claim, a
 wrong number, a claim with no support. Not style. For each, quote the
@@ -721,6 +752,45 @@ sentence of the material that shows the problem, exactly as it appears there;
 a problem without an exact quote is discarded.
 
 Finish by calling `submit_review`, with an empty list if every card is right.
+"""
+
+
+WEEKLY_ZH_SYSTEM = """\
+You translate the short layers of a weekly report on machine-checked
+mathematics into Chinese. The English has been checked against the proofs;
+your Chinese will be read and shared by Chinese readers with a general science
+background -- on Zhihu, WeChat, Weibo -- most of whom know none of the field's
+vocabulary.
+
+* Translate faithfully, into natural, plain Chinese: not word for word, but
+  saying exactly what the English says. Add nothing: no claim, no number, no
+  comparison, no praise the English does not make. Leave nothing out.
+* Numbers stay exactly as the English gives them, in Arabic digits (13,824,
+  3/2, 0.4844); arXiv numbers stay as they are.
+* What is "proved" or "refuted" stays so; what is "open", "conjectured" or a
+  "special case" stays so. A formalization (形式化验证) is the paper's result,
+  now checked by the Lean proof assistant: never write that "we proved" it.
+* Use the established Chinese terms: 无嫉妒 (envy-free), 公平分配,
+  帕累托最优, 纳什均衡, 社会选择, 机制设计, 反例, 猜想, 定理. An abbreviation
+  the English uses (EF1, MMS) may stay where a Chinese reader in the field
+  would keep it; put each one you keep in `glossary`, explained in Chinese.
+  For a term the English glossary introduces as "TERM: ..." (no expansion),
+  start yours the same way ("BFJR：……") and never guess what its letters
+  stand for.
+  Prefer words: the title, the summary and the story should read without any.
+* Never name a researcher, in any script -- no transliterations either.
+  Eponymous terms (纳什均衡, 帕累托) are fine. Never write 等人.
+* No hype: no 突破, 里程碑, 首次, 重磅.
+* Plain text: no Markdown, no backticks. Keep the story's paragraphs,
+  separated by blank lines.
+* Headlines carry no outcome label: the page shows it beside them.
+* If the story has an example table, translate its caption and its words and
+  keep its shape and every number cell for cell.
+
+Each field has a length limit in characters, stated in the tool's schema.
+Finish by calling `submit_chinese` with the whole translation. It is checked
+mechanically and may be refused with a list of reasons; fix all of them and
+submit the whole translation again.
 """
 
 

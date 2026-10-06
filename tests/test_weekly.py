@@ -160,18 +160,24 @@ def main() -> int:
     efx = {
         "headline": "Envy-free allocations up to any item can fail for three agents",
         "outcome": "disproved",
-        "question": "Does every chore instance with three agents admit an EFX allocation?",
+        "plain": "Splitting chores fairly among three people is sometimes impossible.",
+        "before": "Every chore instance with three agents was conjectured to admit an EFX allocation.",
         "answer": "No: an explicit instance has none.",
         "why": "It corrects the conjecture of arXiv:2609.10493.",
         "idea": "", "source": "2609.10493", "main": "efx_counterexample",
         "declarations": ["efx_helper_bound"], "highlight": True,
     }
-    old = {"headline": "An earlier result", "outcome": "proved", "question": "Was it true?",
+    old = {"headline": "An earlier result", "outcome": "proved", "plain": "It was true.",
+           "before": "It was open.",
            "answer": "Yes.", "why": "It closes the question.", "main": "old_result",
            "declarations": ["old_result"], "highlight": False}
     good = {
-        "title": "EFX fails for three agents",
+        "title": "Fair chore splitting fails for three agents",
         "summary": "A counterexample settles the question for three agents.",
+        "lead": {"main": "efx_counterexample", "title": "Three people, no fair split",
+                 "story": "Three people share chores.\n\n  Sometimes   no split is fair.",
+                 "example": {"caption": "The instance.", "header": ["Chore", "Cost"],
+                             "rows": [["a", "1"], ["b", "2"]]}},
         "fields": [{"name": "Fair Division", "context": "One conjecture falls.",
                     "results": [efx, old]}],
         "outlook": ["Whether four agents behave the same is open."],
@@ -193,6 +199,33 @@ def main() -> int:
 
     rep0 = submit(good)
     check("a grounded report passes", rep0.issues == [], str(rep0.issues))
+    check("the story keeps its paragraphs, each tidied",
+          rep0.lead["story"] == "Three people share chores.\n\nSometimes no split is fair."
+          and rep0.lead["example"]["rows"] == [["a", "1"], ["b", "2"]], str(rep0.lead))
+    bad = issues(title="EFX fails", summary="The EFX question is settled.",
+                 fields=card(plain="EFX can fail."))
+    check("the title, the summary and plain lines take no abbreviations",
+          sum("reader outside the field" in x for x in bad) == 3, str(bad))
+    bad = issues(lead={**good["lead"], "story": "The EFX question."})
+    check("nor does the story", any("the story (story)" in x and "EFX" in x for x in bad),
+          str(bad))
+    bad = issues(lead={**good["lead"], "main": "old_result"})
+    check("the story tells a highlight", any("highlighted result" in x for x in bad), str(bad))
+    bad = issues(lead={**good["lead"], "main": "nope"})
+    check("the story names one of the results", any("not the main theorem" in x for x in bad))
+    bad = issues(lead={})
+    check("the story is required", any("story of the week is missing" in x for x in bad))
+    bad = issues(lead={**good["lead"], "example": {"caption": "x", "header": ["A", "B"],
+                                                    "rows": [["1"]]}})
+    check("a ragged example table is caught", any("one cell per column" in x for x in bad))
+    bad = issues(lead={**good["lead"], "example": {**good["lead"]["example"],
+                                                    "rows": [["a", "4096"]]}})
+    check("an example's numbers are grounded like any other", any("4096" in x for x in bad))
+    check("a story without an example is fine",
+          issues(lead={k: v for k, v in good["lead"].items() if k != "example"}) == [])
+    check("the short version is the minute, the plain highlights and the story",
+          rep0.short_minutes() == 1 and "Splitting chores fairly among three people is "
+          "sometimes impossible." in rep0.short() and "It was true." not in rep0.short())
     r0 = rep0.results()[0]
     check("main joins the declarations; a bare arXiv number is normalised",
           r0["declarations"] == ["efx_counterexample", "efx_helper_bound"]
@@ -231,12 +264,12 @@ def main() -> int:
           issues(fields=card(answer="No: the first agent envies.")) == [])
     bad = issues(fields=card(answer="**No.**"))
     check("Markdown in the prose is caught", any("plain text" in x for x in bad))
-    bad = issues(summary="The XYZ and QA questions are settled.")
+    bad = issues(fields=card(answer="The XYZ and QA questions are settled."))
     check("an abbreviation the glossary does not define is caught",
-          any("XYZ" in x and "QA" in x for x in bad), str(bad))
+          any("glossary" in x and "XYZ" in x and "QA" in x for x in bad), str(bad))
     check("one the glossary defines, even inside a compound, passes",
-          issues(summary="The Droop-EFX question is settled.") == [])
-    g = submit({**good, "summary": "MMS, PJR+ and PROPm are settled.",
+          issues(fields=card(answer="The Droop-EFX question is settled.")) == [])
+    g = submit({**good, "fields": card(answer="MMS, PJR+ and PROPm are settled."),
                 "glossary": good["glossary"] + [
                     {"term": "MMS", "meaning": "Something invented."},
                     {"term": "QQ", "meaning": "Unused, so dropped."}]}).glossary
@@ -258,15 +291,15 @@ def main() -> int:
     bad = issues(fields=card(why="It corrects a 2015 conjecture."))
     check("an invented year is caught", any("2015" in x for x in bad), str(bad))
     gl = good["glossary"] + [{"term": "XYZ", "meaning": "Extra yield zone: invented."}]
-    bad = issues(summary="The XYZ question.", glossary=gl)
+    xyz = card(answer="The XYZ question.")
+    bad = issues(fields=xyz, glossary=gl)
     check("a guessed expansion of a paper's own term is caught",
           any("never expands" in x for x in bad), str(bad))
     gl = good["glossary"] + [{"term": "XYZ", "meaning": "XYZ: the paper's own notion."}]
     check("starting with the term itself is fine",
-          issues(summary="The XYZ question.", glossary=gl) == [],
-          str(issues(summary="The XYZ question.", glossary=gl)))
+          issues(fields=xyz, glossary=gl) == [], str(issues(fields=xyz, glossary=gl)))
     gl = good["glossary"] + [{"term": "XYZ", "meaning": "a notion."}]
-    bad = issues(summary="The XYZ question.", glossary=gl)
+    bad = issues(fields=xyz, glossary=gl)
     check("a definition without its expansion is caught",
           any("what it stands for" in x for x in bad), str(bad))
     bad = issues(fields=card(answer=" ".join(["word"] * 60)))
@@ -312,6 +345,7 @@ def main() -> int:
     cfg.weekly_max_rounds = 2
     cfg.weekly_review = False
     first = {**good, "summary": "By `still_open`, the XYZ question, arXiv:2501.00001."}
+    cfg.weekly_chinese = False  # section 4b turns it on
     llm = ScriptedLLM([first, good])
     rep = weekly.WeeklyReporter(cfg, llm, store, log=lambda *_: None).write(m)
     check("accepted on the second submission", rep.ok and rep.rounds == 2, str(rep.issues))
@@ -322,7 +356,8 @@ def main() -> int:
     md = rep.to_markdown()
     check("Markdown: one minute, at a glance, cards, terms, numbers, disclaimer",
           all(x in md for x in ("## The week in one minute", "## At a glance",
-                                "| Fair Division | Envy-free", "**The question.**",
+                                "| Fair Division | Envy-free", "**Before.**",
+                                "## The story of the week: Three people", "| a | 1 |",
                                 "## Terms", "Lean accepted 5 new theorems",
                                 "1 statement posed this week is not yet proved",
                                 "This report covers 2 results in 1 field.",
@@ -355,6 +390,60 @@ def main() -> int:
           "Result 1. [disproved]" in review_prompt and "Chores and EFX" in review_prompt)
     cfg.weekly_review = False
 
+    print("4b. the Chinese version")
+    zh = {
+        "title": "三人分家务：公平分配可能不存在",
+        "summary": "一个反例回答了三人情形的问题。",
+        "lead": {"title": "三个人，没有公平的分法", "story": "三个人分家务。\n\n有时没有公平的分法。",
+                 "caption": "这个实例。", "header": ["家务", "成本"],
+                 "rows": [["a", "1"], ["b", "2"]]},
+        "results": [{"n": 1, "headline": "三人家务的 EFX 分配可能不存在", "plain": "三个人分家务，有时怎么分都不公平。"},
+                    {"n": 2, "headline": "一个较早的结果", "plain": "它成立。"}],
+        "outlook": ["四个人是否也一样，仍未解决。"],
+        "glossary": [{"term": "EFX", "meaning": "任意一件物品意义下的无嫉妒。"}],
+    }
+    cfg.weekly_chinese = True
+    zh_labelled = {**zh, "results": [{**zh["results"][0], "headline": "【否定】" + zh["results"][0]["headline"]},
+                                     zh["results"][1]]}
+    llm = ScriptedLLM([good, {**zh, "summary": "Ada Lovelace 证明了 12 个猜想，这是突破。",
+                              "results": zh["results"][:1]}, zh_labelled])
+    zrep = weekly.WeeklyReporter(cfg, llm, store, log=lambda *_: None).write(m)
+    back = json.dumps(llm.calls[2][-1]["content"], default=str, ensure_ascii=False)
+    check("an accepted report is translated; a bad translation is sent back with every reason",
+          zrep.ok and zrep.zh and len(llm.calls) == 3
+          and all(x in back for x in ("Ada Lovelace", "12", "突破", "numbered 1 to 2")), back[:400])
+    check("the translation is kept per result, in order, with the terms it uses",
+          [r["headline"] for r in zrep.zh["results"]] == ["三人家务的 EFX 分配可能不存在", "一个较早的结果"]
+          and zrep.zh["glossary"][0]["meaning"] == "任意一件物品意义下的无嫉妒。"
+          and "n" not in zrep.zh["results"][0], str(zrep.zh)[:300])
+    bad = weekly.check_zh({**zh, "lead": {**zh["lead"], "rows": [["a", "1"], ["b", "3"]]},
+                           "results": zh["results"], "outlook": zh["outlook"],
+                           "glossary": []}, zrep, m)
+    check("the example's numbers must survive translation", any("cell for cell" in x for x in bad),
+          str(bad))
+    bad = weekly.check_zh({**zh, "title": "Fair division fails", "results": [
+        {**zh["results"][0], "plain": "三个人的 QQX 不存在。"}, zh["results"][1]]}, zrep, m)
+    check("untranslated text and undefined abbreviations are caught",
+          any("not in Chinese" in x for x in bad) and any("QQX" in x for x in bad), str(bad))
+    bad = weekly.check_zh({**zh, "glossary": [{"term": "XYZ", "meaning": "极简约束：一个概念。"}]},
+                          zrep, m)
+    check("a paper's own term is not given a guessed expansion in Chinese",
+          any("never guess" in x for x in bad), str(bad))
+    check("numbers inside Chinese text are read", weekly._zh_numbers("有13,824个，比例3/2") ==
+          {"13824", "3/2"})
+    llm = ScriptedLLM([good] + [{**zh, "summary": "Smith 等人证明了。"}] * 5)
+    cfg.weekly_max_rounds = 2
+    zfail = weekly.WeeklyReporter(cfg, llm, store, log=lambda *_: None).write(m)
+    check("a translation that keeps failing is left out; the English report stands",
+          zfail.ok and not zfail.zh and any("等人" in x or "names" in x for x in zfail.zh_issues),
+          str(zfail.zh_issues))
+    md = zrep.to_markdown()
+    check("the Markdown carries the Chinese version",
+          "中文版" in md and "**否定** 三人家务" in md and "本文由模型" in md, md[-400:])
+    cfg.weekly_max_rounds = 3
+    cfg.weekly_chinese = False
+    rep = zrep
+
     print("5. publishing")
     (tmp / weekly.NEWS_PATH).parent.mkdir(parents=True, exist_ok=True)
     (tmp / weekly.NEWS_PATH).write_text(json.dumps({"about": "x", "entries": news}))
@@ -373,6 +462,9 @@ def main() -> int:
     check("what the site prints is stored with it",
           page["numbers"].startswith("Lean accepted 5") and "Lean" in page["disclaimer"]
           and page["minutes"] == rep.minutes() and page["outcomes"]["disproved"] == "Disproved")
+    check("the short version's time and the Chinese version are stored with it",
+          page["short_minutes"] == 1 and page["zh"]["title"] == zh["title"]
+          and page["zh_outcomes"]["disproved"] == "否定" and "Lean" in page["zh_disclaimer"])
     entries = json.loads((tmp / weekly.NEWS_PATH).read_text())["entries"]
     ws = [e for e in entries if e["kind"] == "weekly"]
     check("one News item per week, first, dated the Monday after",
