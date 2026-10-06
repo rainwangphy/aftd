@@ -1369,10 +1369,28 @@ def pager(s: Site, d: dict, root: str) -> str:
 
 
 def render_problems(s: Site) -> str:
+    """Every open problem in one list, by status, wherever it comes from: the
+    community's issues and the knowledgebase's open-problem list alike."""
     root = "../"
-    groups: dict[str, list[dict]] = {k: [] for k in STATUSES}
+
+    def decl_href(name: str) -> str | None:
+        return f"{root}d/{slug(name)}/" if name in s.by_name else None
+
+    # status -> [(topic, card)], community problems newest first, then the list.
+    groups: dict[str, list[tuple[str, str]]] = {k: [] for k in STATUSES}
+    declined = []
     for p in sorted(s.problems, key=lambda p: -p["number"]):
-        groups[p["status"]].append(p)
+        if p["status"] == "declined":
+            declined.append(p)
+        f = p["fields"]
+        groups[p["status"]].append((f.get("topic") or f.get("domain") or "Other",
+                                    problem_card(s, p, root)))
+    for p in s.literature:
+        st = literature.status(p)
+        topic = s.topic_title(p.get("topic") or "") or "Other"
+        groups[st].append(
+            (topic, literature.card(p, status_badge(st) + badge(topic, "dom"), decl_href))
+        )
     counts = "".join(
         f'<div class="fact st-{k}"><span class="k">{e(v)}</span>'
         f'<span class="v">{len(groups[k])}</span></div>'
@@ -1381,17 +1399,30 @@ def render_problems(s: Site) -> str:
     blurbs = {
         "proved": "Formalized, checked against the English, and proved.",
         "stuck": "Formalized, but the prover is stuck. A pointer to the right Mathlib lemma is the most useful thing you can offer.",
-        "formalized": "The statement is in the knowledgebase and waiting for its proof.",
-        "accepted": "Reviewed and queued. The machine has not formalized it yet.",
+        "formalized": "Stated in Lean and waiting for its proof.",
+        "accepted": "Not stated in Lean yet.",
     }
     secs = []
     for k in ("proved", "stuck", "formalized", "accepted"):
-        if not groups[k]:
+        items = groups[k]
+        if not items:
             continue
+        if len(items) > 8:
+            # A long group is folded by topic, so the page stays scannable.
+            by_topic: dict[str, list[str]] = {}
+            for topic, html_ in items:
+                by_topic.setdefault(topic, []).append(html_)
+            inner = "".join(
+                f'<details class="lit-topic"><summary><span>{e(t)}</span>'
+                f'<span class="small">{len(cs)}</span></summary>{"".join(cs)}</details>'
+                for t, cs in sorted(by_topic.items(), key=lambda kv: kv[0].lower())
+            )
+        else:
+            inner = "".join(html_ for _, html_ in items)
         secs.append(
             f'<section class="pgroup" id="{k}"><header class="shead"><h2>{e(STATUSES[k])}</h2>'
-            f'<span class="n">{len(groups[k])}</span></header><p class="small">{e(blurbs[k])}</p>'
-            + "".join(problem_card(s, p, root) for p in groups[k])
+            f'<span class="n">{len(items)}</span></header><p class="small">{e(blurbs[k])}</p>'
+            + inner
             + "</section>"
         )
     if groups["pending"]:
@@ -1402,27 +1433,16 @@ def render_problems(s: Site) -> str:
             "Submissions appear here once a maintainer has read them: every attempt "
             "costs tokens, and the site does not republish unreviewed text.</p>"
         )
-    if groups["declined"]:
+    if declined:
         items = "".join(
             f'<li><a href="{e(p["url"])}">#{p["number"]} {e(p["title"])}</a></li>'
-            for p in groups["declined"]
+            for p in declined
         )
         secs.append(
-            f'<details class="declined"><summary>Declined ({len(groups["declined"])})</summary>'
+            f'<details class="declined"><summary>Declined ({len(declined)})</summary>'
             f'<p class="small">Out of scope, ill-posed or duplicated. The reason is on each issue.</p>'
             f'<ul class="list">{items}</ul></details>'
         )
-
-    secs.append(literature.section(
-        s.literature, root, domain_title=s.domain_title, topic_title=s.topic_title,
-        decl_href=lambda n: f"{root}d/{slug(n)}/" if n in s.by_name else None,
-    ))
-
-    lit_lead = (
-        f' Below them are <a href="#literature">{len(s.literature)} open problems from '
-        "the literature</a> the machine works from."
-        if s.literature else ""
-    )
 
     loose = [n for n in s.open if n.get("problem") is None]
     if loose:
@@ -1443,18 +1463,18 @@ def render_problems(s: Site) -> str:
         )
     body = f"""
 <header class="phead" id="submit">
-  <p class="eyebrow">Open verdict by the community</p>
-  <h1>Community problems</h1>
-  <p class="lead">Statements submitted by people, attempted by the machine. A
-  problem counts as proved when every declaration answering it has passed Lean
-  and the round trip.{lit_lead}</p>
+  <p class="eyebrow">Open problems</p>
+  <h1>Problems</h1>
+  <p class="lead">Open problems the machine works on, from papers and books or
+  submitted by you. A problem counts as proved when every declaration answering
+  it has passed Lean and the round trip.</p>
   <div class="cta"><a class="btn primary" href="{e(s.new_problem())}">Submit a problem</a></div>
   {submit_guide(s)}
 </header>
 <div class="facts">{counts}</div>
 {"".join(secs)}
 """
-    return page(s, title="Community problems", root=root, active="problems/", body=body, math=True)
+    return page(s, title="Problems", root=root, active="problems/", body=body, math=True)
 
 
 def render_problem(s: Site, p: dict) -> str:
