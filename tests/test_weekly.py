@@ -407,6 +407,77 @@ def main() -> int:
     finally:
         weekly.WeeklyReporter.write = real
 
+    print("7. months")
+    SEP = dt.date(2026, 9, 1)
+    check("a month is labelled YYYY-MM", weekly.month_label(SEP) == "2026-09")
+    check("2026-09 is September", weekly.parse_month("2026-09") == SEP)
+    check("a date names its month", weekly.parse_month("2026-09-30") == SEP)
+    check("by default, the month that contains yesterday: on the 1st, the month just ended",
+          weekly.parse_month(None, dt.date(2026, 10, 1)) == SEP)
+    check("months end on their last day", weekly.month_end(dt.date(2028, 2, 1)) == dt.date(2028, 2, 29))
+    for bad in ("2026-13", "September"):
+        try:
+            weekly.parse_month(bad)
+            check(f"{bad!r} is refused", False)
+        except ValueError:
+            check(f"{bad!r} is refused", True)
+    mm = weekly.gather(store, news, SEP, now=dt.datetime(2026, 10, 1, 11), period="month")
+    got = mm.names()
+    check("the month's window is the calendar month",
+          (mm.week, mm.start, mm.end, mm.period, mm.partial)
+          == ("2026-09", SEP, dt.date(2026, 9, 30), "month", False), str((mm.week, mm.end)))
+    check("September's theorems are in, October's are out",
+          {"efx_counterexample", "efx_helper_bound", "other_paper", "old_result"} <= got
+          and "next_week" not in got and "no_event" not in got, str(got))
+    mprompt = weekly.render_material(mm, "English")
+    check("the prompt asks for the monthly report, in the month's words",
+          mprompt.startswith("Write the monthly report for 2026-09 (September 2026)")
+          and "read month" in mprompt and "### The month's numbers" in mprompt
+          and "this week" not in mprompt)
+    mrep = weekly.WeeklyReport.from_json({**rep.to_json(), "week": "2026-09",
+                                          "start": "2026-09-01", "end": "2026-09-30",
+                                          "period": "month", "stats": mm.stats()})
+    check("a month spans its name", mrep.span() == "September 2026")
+    check("its numbers speak of the month", "this month" in mrep.numbers()
+          and "this week" not in mrep.numbers())
+    mwritten = weekly.save(tmp, mrep, today=dt.date(2026, 10, 1))
+    mpage = json.loads(weekly.report_path(tmp, "2026-09", "month").read_text())
+    check("a monthly report is stored apart from the weekly ones",
+          mwritten[0] == tmp / "platform/web/monthly/2026-09.json" and mpage["period"] == "month")
+    entries = json.loads((tmp / weekly.NEWS_PATH).read_text())["entries"]
+    ms = [e for e in entries if e["kind"] == "monthly"]
+    check("its News item is a monthly one, linking its page, and the weekly one stays",
+          len(ms) == 1 and ms[0]["month"] == "2026-09" and ms[0]["date"] == "2026-10-01"
+          and ms[0]["title"].startswith("September 2026: ")
+          and ms[0]["links"][0]["href"] == "monthly/2026-09/"
+          and any(e["kind"] == "weekly" for e in entries), str(ms))
+    weekly.save(tmp, mrep, today=dt.date(2026, 10, 1))
+    entries = json.loads((tmp / weekly.NEWS_PATH).read_text())["entries"]
+    check("saving again replaces it", sum(e["kind"] == "monthly" for e in entries) == 1)
+
+    calls = []
+    real = weekly.WeeklyReporter.write
+    weekly.WeeklyReporter.write = lambda self, m_: (calls.append((m_.period, m_.week)), mrep)[1]
+    try:
+        cfg.weekly_weekday = -1
+        cfg.monthly_day = 1
+        weekly.report_path(tmp, "2026-09", "month").unlink()
+        for day in ("2026-09-30", "2026-10-01", "2026-10-01", "2026-10-02"):
+            d = Daily(cfg, log=lambda *_: None, day=day)
+            d.store = store
+            d.orch = types.SimpleNamespace(llm=ScriptedLLM([]))
+            d.write_weekly()
+        check("written on the 1st for the month just ended, and only once",
+              calls == [("month", "2026-09")], str(calls))
+        cfg.monthly_day = 0
+        weekly.report_path(tmp, "2026-09", "month").unlink()
+        d = Daily(cfg, log=lambda *_: None, day="2026-10-01")
+        d.store = store
+        d.write_weekly()
+        check("monthly_day = 0 turns it off", calls == [("month", "2026-09")])
+    finally:
+        weekly.WeeklyReporter.write = real
+
     print(f"\n{'ALL PASSED' if not FAILS else str(FAILS) + ' FAILED'}")
     return 1 if FAILS else 0
 

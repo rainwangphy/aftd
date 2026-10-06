@@ -23,7 +23,7 @@ part it does in the main loop:
    left over stays in the knowledge base as unproved and is picked up again;
 5. **explain** -- the Interpreter writes the explanation of every theorem
    proved today;
-6. **publish** -- a News entry for the day (and, on `weekly_weekday`, the
+6. **publish** -- a News entry for the day (and, on `weekly_weekday` and `monthly_day`, the
    Interpreter's report on the week just ended), a commit of exactly the files
    the run produced, and `scripts/publish.py --push`, which redeploys the site.
 
@@ -679,39 +679,50 @@ class Daily:
         }
 
     def write_weekly(self) -> None:
-        """On `weekly_weekday`, the report on the week just ended -- once: a
-        report already on file is not rewritten by a second run that day. A
-        failure here costs the week's report, never the day's publication."""
+        """On `weekly_weekday`, the report on the week just ended; on
+        `monthly_day`, the report on the month just ended -- each once: a report
+        already on file is not rewritten by a second run that day. A failure
+        here costs the report, never the day's publication."""
         from .agents import weekly
-        from .llm import make_llm
 
         self.weekly_files: list[Path] = []
         today = dt.date.fromisoformat(self.day)
-        if self.cfg.weekly_weekday < 0 or today.weekday() != self.cfg.weekly_weekday:
-            return
-        monday = weekly.parse_week(None, today)
-        if monday + dt.timedelta(days=7) > today:  # the week is not over
-            monday -= dt.timedelta(days=7)
-        if weekly.report_path(self.root, weekly.week_label(monday)).is_file():
+        if self.cfg.weekly_weekday >= 0 and today.weekday() == self.cfg.weekly_weekday:
+            monday = weekly.parse_week(None, today)
+            if monday + dt.timedelta(days=7) > today:  # the week is not over
+                monday -= dt.timedelta(days=7)
+            self._write_report("week", monday, today)
+        if self.cfg.monthly_day > 0 and today.day == self.cfg.monthly_day:
+            # The month just ended: the one before today's.
+            self._write_report("month", (today.replace(day=1) - dt.timedelta(days=1))
+                               .replace(day=1), today)
+
+    def _write_report(self, period: str, start: dt.date, today: dt.date) -> None:
+        from .agents import weekly
+        from .llm import make_llm
+
+        label = weekly.month_label(start) if period == "month" else weekly.week_label(start)
+        name = weekly.PERIODS[period].adjective
+        if weekly.report_path(self.root, label, period).is_file():
             return
         try:
-            m = weekly.gather(self.store, weekly.load_news(self.root), monday)
+            m = weekly.gather(self.store, weekly.load_news(self.root), start, period=period)
             if not m.theorems:
-                self.log(f"daily: {m.week}: nothing proved, no weekly report")
+                self.log(f"daily: {m.week}: nothing proved, no {name} report")
                 return
             llm = getattr(getattr(self, "orch", None), "llm", None) or make_llm(
                 self.cfg, log=self.log)
             rep = weekly.WeeklyReporter(self.cfg, llm, self.store, log=self.log).write(m)
-            self.store.log("weekly", "weekly_report", None, week=rep.week, ok=rep.ok,
+            self.store.log("weekly", f"{name}_report", None, week=rep.week, ok=rep.ok,
                            rounds=rep.rounds, issues=rep.issues)
             if not rep.ok:
-                self.log(f"daily: weekly report {m.week} failed its checks, not "
+                self.log(f"daily: {name} report {m.week} failed its checks, not "
                          f"published: {'; '.join(rep.issues)}")
                 return
-            self.weekly_files = weekly.save(self.root, rep, today=today)
-            self.log(f"daily: weekly report {m.week} written")
+            self.weekly_files += weekly.save(self.root, rep, today=today)
+            self.log(f"daily: {name} report {m.week} written")
         except Exception as e:
-            self.log(f"daily: weekly report failed: {type(e).__name__}: {e}")
+            self.log(f"daily: {name} report failed: {type(e).__name__}: {e}")
 
     def write_news(self) -> None:
         entry = self.news_entry()

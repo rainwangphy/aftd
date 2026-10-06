@@ -1,7 +1,13 @@
-"""The interpreter's weekly report: what Lean accepted this week, in words.
+"""The interpreter's summary reports: what Lean accepted in a week or a month, in words.
 
     aftd interpret --week                 # the week that contains yesterday
     aftd interpret --week 2026-W40 --write
+    aftd interpret --month                # the month that contains yesterday
+    aftd interpret --month 2026-10 --write
+
+A monthly report is a weekly report over a calendar month: the same material,
+layout, checks and review, over a longer window. Everything below that says
+"week" applies to a month alike; `Period` holds what differs.
 
 The per-proof explanation tells a reader how one argument goes. A reader who
 comes back once a week needs the other view, and has about ten minutes for it:
@@ -37,9 +43,11 @@ the material goes back too. A refused report goes back with every reason at
 once, at most `weekly_max_rounds` times; one still failing is kept with its
 issues listed, and `--write` will not publish it.
 
-Reports live in `platform/web/weekly/<week>.json`; the site builds a page for
-each and the News section links to it. `aftd daily` writes the previous week's
-report on `weekly_weekday` (Monday by default).
+Reports live in `platform/web/weekly/<week>.json` and
+`platform/web/monthly/<month>.json`; the site builds a page for each and the
+News section links to it. `aftd daily` writes the previous week's report on
+`weekly_weekday` (Monday by default) and the previous month's on `monthly_day`
+(the 1st by default).
 """
 
 from __future__ import annotations
@@ -60,6 +68,24 @@ from .prompts import WEEKLY_REVIEW_SYSTEM, WEEKLY_SYSTEM
 
 NEWS_PATH = Path("platform") / "web" / "news.json"
 WEEKLY_DIR = Path("platform") / "web" / "weekly"
+MONTHLY_DIR = Path("platform") / "web" / "monthly"
+
+
+@dataclass(frozen=True)
+class Period:
+    """What a week and a month differ in: the words, and where the report goes."""
+
+    kind: str  # week | month
+    noun: str  # "week", "month"
+    adjective: str  # "weekly", "monthly"
+    directory: Path  # where the site reads the reports
+    news_key: str  # the News entry's key for the label: "week", "month"
+
+
+PERIODS = {
+    "week": Period("week", "week", "weekly", WEEKLY_DIR, "week"),
+    "month": Period("month", "month", "monthly", MONTHLY_DIR, "month"),
+}
 FORMAT = 2  # the report layout below; the site refuses any other
 
 MAX_PER_GROUP = 40  # theorems listed per source in the prompt
@@ -164,6 +190,7 @@ _HYPE = re.compile(r"\b(major|breakthrough|landmark|remarkable|groundbreaking|st
                    r"first[- ]ever|for the first time|the first (?:mechanism|result|proof|"
                    r"algorithm|construction|example))\b", re.I)
 _WEEK = re.compile(r"^(\d{4})-W(\d{2})$")
+_MONTH = re.compile(r"^(\d{4})-(\d{2})$")
 _TICKED = re.compile(r"`([^`\n]+)`")
 _ARXIV = re.compile(r"(?<![\d.])(\d{4}\.\d{4,5})(?:v\d+)?(?![\d])")
 # An abbreviation: two or more capitals, digits or `+`, standing alone
@@ -213,7 +240,38 @@ def parse_week(spec: str | None, today: dt.date | None = None) -> dt.date:
     return d - dt.timedelta(days=d.weekday())
 
 
+def month_label(first: dt.date) -> str:
+    return f"{first:%Y-%m}"
+
+
+def month_end(first: dt.date) -> dt.date:
+    nxt = (first.replace(day=28) + dt.timedelta(days=4)).replace(day=1)
+    return nxt - dt.timedelta(days=1)
+
+
+def parse_month(spec: str | None, today: dt.date | None = None) -> dt.date:
+    """The first day of a month: `2026-10`, any date in it, or -- by default --
+    the month that contains yesterday, so a run on the 1st reports the month
+    just ended."""
+    today = today or dt.date.today()
+    if not spec:
+        d = today - dt.timedelta(days=1)
+    elif m := _MONTH.match(spec):
+        try:
+            d = dt.date(int(m[1]), int(m[2]), 1)
+        except ValueError:
+            raise ValueError(f"not a month: {spec!r} (use 2026-10 or a date)") from None
+    else:
+        try:
+            d = dt.date.fromisoformat(spec)
+        except ValueError:
+            raise ValueError(f"not a month: {spec!r} (use 2026-10 or a date)") from None
+    return d.replace(day=1)
+
+
 def _span(start: dt.date, end: dt.date) -> str:
+    if start.day == 1 and end == month_end(start):
+        return f"{start:%B %Y}"
     if start.month == end.month:
         return f"{start.day}–{end.day} {end:%b %Y}"
     return f"{start.day} {start:%b} – {end.day} {end:%b %Y}"
@@ -253,10 +311,11 @@ class Theorem:
 class Material:
     """Everything the report may draw on, assembled by code."""
 
-    week: str
-    start: dt.date  # Monday
-    end: dt.date  # Sunday
-    partial: bool  # the week is not over yet
+    week: str  # the period's label: 2026-W40, or 2026-10 for a month
+    start: dt.date  # Monday, or the 1st
+    end: dt.date  # Sunday, or the last day of the month
+    partial: bool  # the period is not over yet
+    period: str = "week"  # week | month
     theorems: list[Theorem] = field(default_factory=list)
     announcements: list[dict] = field(default_factory=list)  # News, kind proof
     context: list[dict] = field(default_factory=list)  # News, other kinds
@@ -266,6 +325,10 @@ class Material:
     topic_titles: dict[str, str] = field(default_factory=dict)
     authors: set[str] = field(default_factory=set)  # full names, never to be printed
     new_problems: list[tuple[str, str]] = field(default_factory=list)  # (title, source)
+
+    @property
+    def noun(self) -> str:
+        return PERIODS[self.period].noun
 
     def names(self) -> set[str]:
         return {t.name for t in self.theorems}
@@ -342,16 +405,24 @@ def gather(
     monday: dt.date,
     *,
     now: dt.datetime | None = None,
+    period: str = "week",
 ) -> Material:
+    """The material of the week that starts on `monday` -- or, with
+    `period="month"`, of the month that starts on that day (the 1st)."""
     from ..kb import OpenProblems
 
     now = now or dt.datetime.now()
-    sunday = monday + dt.timedelta(days=6)
+    if period == "month":
+        sunday = month_end(monday)
+        label = month_label(monday)
+    else:
+        sunday = monday + dt.timedelta(days=6)
+        label = week_label(monday)
     t0 = dt.datetime.combine(monday, dt.time()).timestamp()
     t1 = dt.datetime.combine(sunday + dt.timedelta(days=1), dt.time()).timestamp()
     m = Material(
-        week=week_label(monday), start=monday, end=sunday,
-        partial=now.timestamp() < t1,
+        week=label, start=monday, end=sunday,
+        partial=now.timestamp() < t1, period=period,
     )
     problems = OpenProblems(store)
     m.topic_titles = {
@@ -435,24 +506,31 @@ def gather(
 
 def render_material(m: Material, language: str) -> str:
     st = m.stats()
+    p, w = PERIODS[m.period], m.noun
     parts = [
-        f"Write the weekly report for {m.week} ({_span(m.start, m.end)}). "
+        f"Write the {p.adjective} report for {m.week} ({_span(m.start, m.end)}). "
         f"Write in {language}.",
+    ]
+    if m.period != "week":
+        parts.append(f"This is a {p.adjective} report: wherever your instructions say "
+                     f"week, read {w}. It summarises the whole {w}; with more results "
+                     f"than a week, merge the minor ones and keep to the same limits.")
+    parts += [
         "",
-        "### The week's numbers (computed; printed with the report)",
+        f"### The {w}'s numbers (computed; printed with the report)",
         f"- theorems Lean accepted: {st['theorems']}",
         f"- papers they come from: {st['sources']}; topics: {st['topics']}",
         f"- announcements published: {st['announcements']}",
-        f"- statements posed this week and still unproved: {st['open']}",
+        f"- statements posed this {w} and still unproved: {st['open']}",
         f"- new papers read: {st['papers_read']}",
         f"- by provenance: {st['original']} original, {st['erratum']} errata, "
         f"{st['literature']} formalizations of published results, {st['lemma']} helper lemmas",
     ]
     if m.partial:
-        parts.append("- the week is not over: this is the report so far")
+        parts.append(f"- the {w} is not over: this is the report so far")
     parts += ["", "### Fields (use exactly these names for `fields[].name`)"]
     parts += [f"- {f}" for f in m.fields()]
-    parts += ["", "### Announcements published this week (cover every one)"]
+    parts += ["", f"### Announcements published this {w} (cover every one)"]
     if not m.announcements:
         parts.append("(none)")
     for i, a in enumerate(m.announcements, 1):
@@ -463,9 +541,9 @@ def render_material(m: Material, language: str) -> str:
             "Declarations: " + ", ".join(a.get("declarations") or []),
         ]
     if m.context:
-        parts += ["", "### Other notes from this week's News (context only)"]
+        parts += ["", f"### Other notes from this {w}'s News (context only)"]
         parts += [f"- {e.get('date')}: {e.get('title')}" for e in m.context]
-    parts += ["", "### Every theorem Lean accepted this week, by source"]
+    parts += ["", f"### Every theorem Lean accepted this {w}, by source"]
     for key, ts in m.groups():
         fields = sorted({m.field_of(t) for t in ts})
         parts += ["", f"#### {key} ({len(ts)} theorem(s); field: {', '.join(fields)})"]
@@ -481,12 +559,12 @@ def render_material(m: Material, language: str) -> str:
             parts.append(line)
         if len(ts) > MAX_PER_GROUP:
             parts.append(f"- … and {len(ts) - MAX_PER_GROUP} more of the same kind")
-    parts += ["", "### Statements posed this week that Lean has NOT accepted (open)"]
+    parts += ["", f"### Statements posed this {w} that Lean has NOT accepted (open)"]
     parts += [f"- {_clip(x, 200)}" for x in m.open[:30]] or ["(none)"]
     if len(m.open) > 30:
         parts.append(f"- … and {len(m.open) - 30} more")
     if m.new_problems:
-        parts += ["", "### Open problems newly listed from this week's reading"]
+        parts += ["", f"### Open problems newly listed from this {w}'s reading"]
         parts += [f"- {_clip(t, 160)}" + (f" ({s})" if s else "") for t, s in m.new_problems[:20]]
     return "\n".join(parts)
 
@@ -572,10 +650,11 @@ PROSE = ("headline", "question", "answer", "why", "idea")
 
 @dataclass
 class WeeklyReport:
-    week: str
+    week: str  # the period's label: 2026-W40, or 2026-10 for a month
     start: str
     end: str
     format: int = FORMAT
+    period: str = "week"  # week | month
     partial: bool = False
     language: str = "English"
     model: str = ""
@@ -622,10 +701,14 @@ class WeeklyReport:
     def span(self) -> str:
         return _span(dt.date.fromisoformat(self.start), dt.date.fromisoformat(self.end))
 
+    @property
+    def kind(self) -> Period:
+        return PERIODS[self.period]
+
     def numbers(self) -> str:
         s = self.stats
         out = (
-            f"Lean accepted {_n(s.get('theorems', 0), 'new theorem')} this week"
+            f"Lean accepted {_n(s.get('theorems', 0), 'new theorem')} this {self.kind.noun}"
             + (" so far" if self.partial else "")
             + f", drawn from {_n(s.get('sources', 0), 'paper')} and "
             f"{_n(s.get('topics', 0), 'topic')}."
@@ -636,7 +719,7 @@ class WeeklyReport:
                     f"{_n(s.get('literature', 0), 'formalizes', 'formalize')} a published "
                     f"result and {_n(s.get('lemma', 0), 'is a helper lemma', 'are helper lemmas')}.")
         o = s.get("open", 0)
-        out += (f" {_n(o, 'statement')} posed this week {'is' if o == 1 else 'are'} "
+        out += (f" {_n(o, 'statement')} posed this {self.kind.noun} {'is' if o == 1 else 'are'} "
                 f"not yet proved.")
         if s.get("papers_read"):
             out += f" The reading covered {_n(s['papers_read'], 'new paper')}."
@@ -648,15 +731,16 @@ class WeeklyReport:
     def disclaimer(self) -> str:
         who = f" ({self.model})" if self.model else ""
         return (
-            f"Written by a model{who} from the week's Lean-verified results. Every "
+            f"Written by a model{who} from the {self.kind.noun}'s Lean-verified results. Every "
             f"declaration named here was checked by Lean; this summary is a reading "
             f"aid and is not itself machine-checked."
         )
 
     def to_markdown(self) -> str:
         out = [f"# {self.title}", "",
-               f"*Weekly report {self.week}, {self.span()} · {self.minutes()} min read*", "",
-               "## The week in one minute", "", self.summary.strip(), ""]
+               f"*{self.kind.adjective.capitalize()} report {self.week}, {self.span()} · "
+               f"{self.minutes()} min read*", "",
+               f"## The {self.kind.noun} in one minute", "", self.summary.strip(), ""]
         out += [f"- **{OUTCOMES[r['outcome']]}.** {r['headline']}"
                 for r in self.results() if r["highlight"]]
         out += ["", self.numbers(), "", "## At a glance", "",
@@ -690,20 +774,22 @@ class WeeklyReport:
 
     def news_entry(self, today: dt.date | None = None) -> dict[str, Any]:
         """The News item that points at the report's page. Dated the day after
-        the week ends (when a Monday run publishes it), or today if earlier."""
+        the period ends (when the run after it publishes it), or today if earlier."""
         today = today or dt.date.today()
         date = min(dt.date.fromisoformat(self.end) + dt.timedelta(days=1), today)
         lines = [f"{OUTCOMES[r['outcome']]}. {r['headline']}"
                  for r in self.results() if r["highlight"]]
+        p = self.kind
+        title = (f"Week of {self.span()}" if p.kind == "week" else self.span())
         return {
             "date": date.isoformat(),
-            "kind": "weekly",
-            "week": self.week,
-            "title": f"Week of {self.span()}: {self.title}",
+            "kind": p.adjective,
+            p.news_key: self.week,
+            "title": f"{title}: {self.title}",
             "body": "\n\n".join([self.summary.strip(), *lines, self.numbers()]),
             "declarations": [],
-            "links": [{"label": f"Read the weekly report ({self.minutes()} min)",
-                       "href": f"weekly/{self.week}/"}],
+            "links": [{"label": f"Read the {p.adjective} report ({self.minutes()} min)",
+                       "href": f"{p.directory.name}/{self.week}/"}],
         }
 
 
@@ -756,7 +842,7 @@ def check_report(rep: WeeklyReport, m: Material) -> list[str]:
             issues.append(f"{where} names no theorem: list the declarations it rests on")
         bad = [x for x in r["declarations"] if x not in allowed]
         if bad:
-            issues.append(f"{where} lists declarations that are not among this week's "
+            issues.append(f"{where} lists declarations that are not among this {m.noun}'s "
                           f"theorems: {', '.join(bad[:8])}")
         if r["main"] not in r["declarations"]:
             issues.append(f"{where}: main must be one of its declarations")
@@ -1065,7 +1151,7 @@ class WeeklyReporter(Agent):
     def write(self, m: Material) -> WeeklyReport:
         rep = WeeklyReport(
             week=m.week, start=m.start.isoformat(), end=m.end.isoformat(),
-            partial=m.partial, language=self.language, model=self.spec.model,
+            partial=m.partial, period=m.period, language=self.language, model=self.spec.model,
             generated=dt.date.today().isoformat(), stats=m.stats(),
         )
         self._m, self._rep = m, rep
@@ -1082,8 +1168,8 @@ def load_news(root: Path) -> list[dict]:
     return json.loads(path.read_text(encoding="utf-8"))["entries"] if path.is_file() else []
 
 
-def report_path(root: Path, week: str) -> Path:
-    return root / WEEKLY_DIR / f"{week}.json"
+def report_path(root: Path, week: str, period: str = "week") -> Path:
+    return root / PERIODS[period].directory / f"{week}.json"
 
 
 def save(root: Path, rep: WeeklyReport, *, today: dt.date | None = None) -> list[Path]:
@@ -1092,7 +1178,7 @@ def save(root: Path, rep: WeeklyReport, *, today: dt.date | None = None) -> list
     if not rep.ok:
         raise ValueError("refusing to publish a report that failed its checks: "
                          + "; ".join(rep.issues))
-    path = report_path(root, rep.week)
+    path = report_path(root, rep.week, rep.period)
     path.parent.mkdir(parents=True, exist_ok=True)
     # The site is built without this package, so what it prints that is
     # computed here is stored alongside the report rather than recomputed there.
@@ -1101,8 +1187,9 @@ def save(root: Path, rep: WeeklyReport, *, today: dt.date | None = None) -> list
     path.write_text(json.dumps(page, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     news = root / NEWS_PATH
     data = json.loads(news.read_text(encoding="utf-8"))
+    p = rep.kind
     data["entries"] = [e for e in data["entries"]
-                       if not (e.get("kind") == "weekly" and e.get("week") == rep.week)]
+                       if not (e.get("kind") == p.adjective and e.get(p.news_key) == rep.week)]
     data["entries"].insert(0, rep.news_entry(today))
     news.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     return [path, news]

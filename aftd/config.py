@@ -133,6 +133,9 @@ class Config:
     # The day of the week (0 = Monday, 6 = Sunday) on which `aftd daily`
     # publishes the previous week's report (`aftd interpret --week`); -1 never.
     weekly_weekday: int = 0
+    # The day of the month (1-28) on which `aftd daily` publishes the previous
+    # month's report (`aftd interpret --month`); 0 never.
+    monthly_day: int = 1
     # How many times a weekly report that fails its mechanical checks (word
     # limits, undefined abbreviations, a name Lean did not accept...) is sent
     # back before it is kept, flagged and unpublished.

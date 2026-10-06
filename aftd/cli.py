@@ -861,7 +861,7 @@ def cmd_interpret(args, cfg: Config) -> int:
     they explain, so one is regenerated only when asked (`--all`) or when the
     proof has changed underneath it.
     """
-    if args.week is not None:
+    if args.week is not None or args.month is not None:
         return cmd_weekly(args, cfg)
     store = Store(cfg.db_path)
     if args.name:
@@ -943,24 +943,27 @@ def cmd_interpret(args, cfg: Config) -> int:
 
 
 def cmd_weekly(args, cfg: Config) -> int:
-    """The week's report: what Lean accepted, which questions that settled,
-    what is still open. `--write` publishes it (its page on the site and a
-    News item); without it the report is only printed."""
+    """The week's (or, with --month, the month's) report: what Lean accepted,
+    which questions that settled, what is still open. `--write` publishes it
+    (its page on the site and a News item); without it the report is only
+    printed."""
     from .agents import weekly
 
+    period = "month" if args.month is not None else "week"
     try:
-        monday = weekly.parse_week(args.week)
+        start = (weekly.parse_month(args.month) if period == "month"
+                 else weekly.parse_week(args.week))
     except ValueError as e:
         _p(str(e))
         return 1
     store = Store(cfg.db_path)
-    m = weekly.gather(store, weekly.load_news(cfg.root), monday)
+    m = weekly.gather(store, weekly.load_news(cfg.root), start, period=period)
     st = m.stats()
     _p(f"{m.week}: {st['theorems']} theorem(s) from {st['sources']} paper(s), "
        f"{st['announcements']} announcement(s), {st['open']} open"
-       + (" (week not over)" if m.partial else ""))
+       + (f" ({period} not over)" if m.partial else ""))
     if not m.theorems:
-        _p("nothing was proved that week: no report")
+        _p(f"nothing was proved that {period}: no report")
         return 0
     rep = weekly.WeeklyReporter(cfg, make_llm(cfg, log=_p), store,
                                 language=args.lang, log=_p).write(m)
@@ -1161,6 +1164,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="write the weekly report instead: what Lean accepted that week, in "
         "words. WEEK is 2026-W40 or a date in the week (default: the week that "
         "contains yesterday). --write publishes it to the site and the News",
+    )
+    p.add_argument(
+        "--month", nargs="?", const="", metavar="MONTH",
+        help="write the monthly report instead: the same over a calendar month. "
+        "MONTH is 2026-10 or a date in the month (default: the month that contains "
+        "yesterday)",
     )
     p.add_argument(
         "--no-lean",
