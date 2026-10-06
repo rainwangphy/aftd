@@ -36,7 +36,7 @@ class ScriptedLLM:
     def call(self, *, spec, system, messages, tools=None, agent="?", **kw):
         self.calls.append([dict(m) for m in messages])
         block = types.SimpleNamespace(type="tool_use", id=f"t{len(self.calls)}",
-                                      name="submit_weekly_report", input=self.answers.pop(0))
+                                      name=tools[0]["name"], input=self.answers.pop(0))
         msg = types.SimpleNamespace(content=[block], stop_reason="tool_use", usage=None)
         return types.SimpleNamespace(message=msg, text="", tool_uses=[block],
                                      stop_reason="tool_use", usage=None)
@@ -54,6 +54,7 @@ def main() -> int:
     cfg = Config()
     cfg.db_path = tmp / "kb.sqlite3"
     cfg.root = tmp
+    cfg.weekly_review = False  # section 4 turns it on, with a scripted reviewer
     store = Store(cfg.db_path)
     OpenProblems(store)  # its tables, scouted_papers among them
 
@@ -72,10 +73,13 @@ def main() -> int:
 
     wed = MONDAY + dt.timedelta(days=2)
     node("efx_counterexample", when=at(wed), informal="EFX fails for 3 agents.",
-         meta={"source": "arXiv:2609.10493"})
+         meta={"source": "arXiv:2609.10493 Thm 7", "provenance": "erratum"})
     node("efx_helper_bound", when=at(wed), informal="A bound.",
-         meta={"source": "arXiv:2609.10493"})
-    node("old_result", when=at(MONDAY - dt.timedelta(days=3)), informal="Last week.")
+         meta={"source": "arXiv:2609.10493", "provenance": "lemma"})
+    node("old_result", when=at(MONDAY - dt.timedelta(days=3)), informal="Last week.",
+         meta={"provenance": "original"})
+    node("other_paper", when=at(wed), informal="From elsewhere.",
+         meta={"source": "arXiv:2601.00001 Prop. 3.1", "provenance": "literature"})
     node("next_week", when=at(MONDAY + dt.timedelta(days=8)), informal="Too late.")
     node("uses_sorry", when=at(wed), axioms="sorryAx", informal="Not verified.")
     node("no_event", when=at(MONDAY + dt.timedelta(days=6), 23), event=False,
@@ -89,6 +93,8 @@ def main() -> int:
                        "scanned_at) VALUES (?,?,?,?,?)",
                        ("2609.10493", "Chores and EFX", "Ada Lovelace, Alan Turing", "read",
                         at(MONDAY)))
+    store.conn.execute("INSERT INTO topics (name, domain, title) VALUES (?,?,?)",
+                       ("fair_division", "gt", "Fair Division"))
     store.conn.commit()
 
     news = [
@@ -119,7 +125,8 @@ def main() -> int:
     m = weekly.gather(store, news, MONDAY, now=dt.datetime(2026, 10, 5, 11))
     names = m.names()
     check("this week's verified theorems are in",
-          {"efx_counterexample", "efx_helper_bound", "no_event"} <= names, str(names))
+          {"efx_counterexample", "efx_helper_bound", "no_event", "other_paper"} <= names,
+          str(names))
     check("an announced theorem counts as the week's even if proved earlier",
           "old_result" in names)
     check("other weeks are out", "next_week" not in names)
@@ -135,80 +142,218 @@ def main() -> int:
     check("authors are known, to be kept out", "Ada Lovelace" in m.authors)
     check("a finished week is not partial", not m.partial)
     st = m.stats()
-    check("numbers are computed", st["theorems"] == 4 and st["sources"] == 1
+    check("provenance is counted", (st["erratum"], st["lemma"], st["original"],
+                                     st["literature"]) == (1, 1, 1, 1), str(st))
+    check("the prompt carries each theorem's provenance and citation",
+          "efx_counterexample [erratum; source: arXiv:2609.10493 Thm 7]"
+          in weekly.render_material(m, "English"))
+    check("numbers are computed", st["theorems"] == 5 and st["sources"] == 2
           and st["open"] == 1 and st["papers_read"] == 1, str(st))
     prompt = weekly.render_material(m, "English")
-    check("the prompt groups by paper", "#### arXiv:2609.10493 — Chores and EFX" in prompt)
+    check("the prompt groups by paper, with its field",
+          "#### arXiv:2609.10493 — Chores and EFX (2 theorem(s); field: Fair Division)" in prompt)
+    check("the fields are the topics' titles", m.fields() == ["Fair Division"])
     check("open statements are not named in the prompt",
           "still_open" not in prompt and "An open conjecture." in prompt)
 
     print("3. the mechanical check")
+    efx = {
+        "headline": "Envy-free allocations up to any item can fail for three agents",
+        "outcome": "disproved",
+        "question": "Does every chore instance with three agents admit an EFX allocation?",
+        "answer": "No: an explicit instance has none.",
+        "why": "It corrects the conjecture of arXiv:2609.10493.",
+        "idea": "", "source": "2609.10493", "main": "efx_counterexample",
+        "declarations": ["efx_helper_bound"], "highlight": True,
+    }
+    old = {"headline": "An earlier result", "outcome": "proved", "question": "Was it true?",
+           "answer": "Yes.", "why": "It closes the question.", "main": "old_result",
+           "declarations": ["old_result"], "highlight": False}
     good = {
         "title": "EFX fails for three agents",
-        "lede": "A counterexample from arXiv:2609.10493 settles the question.",
-        "sections": [
-            {"heading": "EFX fails", "body": "The question was open.\n\nNow `efx_counterexample` "
-             "settles it.", "declarations": ["efx_counterexample", "efx_helper_bound"]},
-            {"heading": "An earlier result", "body": "Announced this week.",
-             "declarations": ["old_result"]},
-        ],
-        "outlook": "Whether four agents behave the same is open.",
+        "summary": "A counterexample settles the question for three agents.",
+        "fields": [{"name": "Fair Division", "context": "One conjecture falls.",
+                    "results": [efx, old]}],
+        "outlook": ["Whether four agents behave the same is open."],
+        "glossary": [{"term": "EFX", "meaning": "envy-free up to any item"}],
     }
 
-    def issues(**over):
-        rep = weekly.WeeklyReport(week=m.week, start="2026-09-28", end="2026-10-04")
-        a = {**good, **over}
-        rep.title, rep.lede, rep.outlook = a["title"], a["lede"], a["outlook"]
-        rep.sections = a["sections"]
-        return weekly.check_report(rep, m)
+    def submit(a: dict):
+        r = weekly.WeeklyReporter(cfg, None, store, log=lambda *_: None)
+        r._m = m
+        r._rep = weekly.WeeklyReport(week=m.week, start="2026-09-28", end="2026-10-04")
+        r._submit(a)
+        return r._rep
 
-    check("a grounded report passes", issues() == [], str(issues()))
-    bad = issues(sections=[{**good["sections"][0], "declarations": ["still_open"]},
-                           good["sections"][1]])
-    check("an open statement listed as reported is caught",
+    def issues(**over):
+        return submit({**good, **over}).issues
+
+    def card(**kw):
+        return [{**good["fields"][0], "results": [{**efx, **kw}, old]}]
+
+    rep0 = submit(good)
+    check("a grounded report passes", rep0.issues == [], str(rep0.issues))
+    r0 = rep0.results()[0]
+    check("main joins the declarations; a bare arXiv number is normalised",
+          r0["declarations"] == ["efx_counterexample", "efx_helper_bound"]
+          and r0["source"] == "arXiv:2609.10493", str(r0))
+    bad = issues(fields=card(declarations=["still_open"]))
+    check("an open statement listed as a result's theorem is caught",
           any("still_open" in x for x in bad), str(bad))
-    bad = issues(lede="By `still_open`, it holds.")
-    check("an open statement named in backticks is caught",
-          any("still_open" in x for x in bad), str(bad))
-    bad = issues(lede="See arXiv:2501.00001.")
+    bad = issues(summary="By `efx_counterexample`, it holds.")
+    check("no backticks in the prose", any("backticks" in x for x in bad), str(bad))
+    bad = issues(summary="See arXiv:2501.00001.")
     check("an invented arXiv number is caught", any("2501.00001" in x for x in bad), str(bad))
-    bad = issues(sections=[good["sections"][0]])
+    bad = issues(fields=card(source="arXiv:2501.00002"))
+    check("an invented source is caught", any("2501.00002" in x for x in bad), str(bad))
+    bad = issues(fields=[{**good["fields"][0], "results": [efx]}])
     check("an uncovered announcement is caught",
           any("An earlier result announced" in x for x in bad), str(bad))
-    bad = issues(lede="Ada Lovelace asked this.")
+    bad = issues(summary="Ada Lovelace asked this.")
     check("a researcher's name is caught", any("Ada Lovelace" in x for x in bad), str(bad))
-    bad = issues(lede="Smith et al. asked this.")
+    bad = issues(summary="Smith et al. asked this.")
     check('"et al." is caught', any("et al" in x for x in bad), str(bad))
-    bad = issues(sections=[{**good["sections"][0], "declarations": []}, good["sections"][1]])
-    check("a section must name what it reports", any("names no theorem" in x for x in bad))
-    bad = issues(sections=[{**good["sections"][0], "body": "**Bold** claim."},
-                           good["sections"][1]])
-    check("Markdown in a body is caught", any("plain text" in x for x in bad))
-    many = " ".join(f"`{x}`" for x in sorted(names))
-    weekly.MAX_NAMED_IN_BODY = len(names) - 1
-    bad = issues(sections=[{**good["sections"][0], "body": many}, good["sections"][1]])
-    weekly.MAX_NAMED_IN_BODY = 4
-    check("prose that names every lemma is caught", any("in its prose" in x for x in bad),
+    store.conn.execute("UPDATE nodes SET informal=? WHERE name='other_paper'",
+                       ("From elsewhere: QBFJR is stronger.",))
+    store.conn.commit()
+    m2 = weekly.gather(store, news, MONDAY, now=dt.datetime(2026, 10, 5, 11))
+    rep2 = weekly.WeeklyReport(week=m2.week, start="2026-09-28", end="2026-10-04")
+    rep2.title, rep2.summary = good["title"], "Quick bounded free justified representation fails."
+    rep2.fields = submit(good).fields
+    bad = weekly.check_report(rep2, m2)
+    check("a guessed expansion of a paper's abbreviation in the prose is caught",
+          any("'Quick bounded free justified representation' for QBFJR" in x for x in bad),
           str(bad))
+    bad = issues(summary="A major result, and the first mechanism of its kind.")
+    check("hype and priority claims are caught",
+          any("'major'" in x and "'the first mechanism'" in x for x in bad), str(bad))
+    check("'the first agent' is not a priority claim",
+          issues(fields=card(answer="No: the first agent envies.")) == [])
+    bad = issues(fields=card(answer="**No.**"))
+    check("Markdown in the prose is caught", any("plain text" in x for x in bad))
+    bad = issues(summary="The XYZ and QA questions are settled.")
+    check("an abbreviation the glossary does not define is caught",
+          any("XYZ" in x and "QA" in x for x in bad), str(bad))
+    check("one the glossary defines, even inside a compound, passes",
+          issues(summary="The Droop-EFX question is settled.") == [])
+    g = submit({**good, "summary": "MMS, PJR+ and PROPm are settled.",
+                "glossary": good["glossary"] + [
+                    {"term": "MMS", "meaning": "Something invented."},
+                    {"term": "QQ", "meaning": "Unused, so dropped."}]}).glossary
+    terms = {x["term"]: x["meaning"] for x in g}
+    check("standard terms need no definition, and get the curated one",
+          terms.get("MMS") == weekly.TERMS["MMS"] and "PROPm" in terms, str(terms))
+    check("a standard term brings the terms its definition uses",
+          "PJR" in terms and "PJR+" in terms, str(sorted(terms)))
+    check("a term the prose never uses is dropped; the model's own are kept",
+          "QQ" not in terms and terms.get("EFX") == weekly.TERMS["EFX"], str(sorted(terms)))
+    bad = issues(summary="Theorem 4.1 of the paper fails.")
+    check("an invented reference is caught", any("Theorem 4.1" in x for x in bad), str(bad))
+    bad = issues(fields=card(answer="No: the ratio is 7/9, and 12 agents suffice."))
+    check("invented numbers are caught", any("7/9" in x and "12" in x for x in bad), str(bad))
+    bad = issues(summary="Twenty-one questions were settled.")
+    check("a spelled-out count is a number too", any("twenty-one" in x for x in bad), str(bad))
+    check("small integers are not numbers to ground",
+          issues(fields=card(answer="No: with 3 agents.")) == [])
+    bad = issues(fields=card(why="It corrects a 2015 conjecture."))
+    check("an invented year is caught", any("2015" in x for x in bad), str(bad))
+    gl = good["glossary"] + [{"term": "XYZ", "meaning": "Extra yield zone: invented."}]
+    bad = issues(summary="The XYZ question.", glossary=gl)
+    check("a guessed expansion of a paper's own term is caught",
+          any("never expands" in x for x in bad), str(bad))
+    gl = good["glossary"] + [{"term": "XYZ", "meaning": "XYZ: the paper's own notion."}]
+    check("starting with the term itself is fine",
+          issues(summary="The XYZ question.", glossary=gl) == [],
+          str(issues(summary="The XYZ question.", glossary=gl)))
+    gl = good["glossary"] + [{"term": "XYZ", "meaning": "a notion."}]
+    bad = issues(summary="The XYZ question.", glossary=gl)
+    check("a definition without its expansion is caught",
+          any("what it stands for" in x for x in bad), str(bad))
+    bad = issues(fields=card(answer=" ".join(["word"] * 60)))
+    check("a card past its word limit is caught",
+          any("answer has 60 words" in x for x in bad), str(bad))
+    weekly.MAX_WORDS, keep = 20, weekly.MAX_WORDS
+    bad = issues()
+    weekly.MAX_WORDS = keep
+    check("a report past the ten-minute length is caught",
+          any("ten-minute" in x for x in bad), str(bad))
+    bad = issues(fields=[{**good["fields"][0], "name": "Algebra"}])
+    check("a field that is not one of the week's is caught", any("Algebra" in x for x in bad))
+    lit = {**old, "headline": "A published result, checked", "main": "other_paper",
+           "declarations": ["other_paper"], "source": "arXiv:2601.00001"}
+    with_lit = lambda **kw: [{**good["fields"][0], "results": [efx, old, {**lit, **kw}]}]
+    bad = issues(fields=with_lit())
+    check("a formalization may not be called proved",
+          any("labelled literature" in x and "must be formalized" in x for x in bad), str(bad))
+    check("called formalized, it passes",
+          issues(fields=with_lit(outcome="formalized")) == [],
+          str(issues(fields=with_lit(outcome="formalized"))))
+    bad = issues(fields=with_lit(outcome="formalized", highlight=True))
+    check("a formalization is never a highlight", any("not a highlight" in x for x in bad))
+    bad = issues(fields=card(outcome="proved"))
+    check("an erratum must be called disproved", any("must be disproved" in x for x in bad))
+    bad = issues(fields=card(main="efx_helper_bound"))
+    check("a helper lemma is not a result's main theorem",
+          any("helper lemma" in x for x in bad), str(bad))
+    check("a reference the citation abbreviates is grounded (Thm 7 = Theorem 7)",
+          issues(fields=card(why="It refutes Theorem 7 of arXiv:2609.10493.")) == [],
+          str(issues(fields=card(why="It refutes Theorem 7 of arXiv:2609.10493."))))
+    bad = issues(fields=card(declarations=["efx_helper_bound", "other_paper"]))
+    check("a result that mixes two papers is caught",
+          any("mixes papers" in x for x in bad), str(bad))
+    bad = issues(fields=card(outcome="maybe"))
+    check("an unknown outcome is caught", any("outcome must be" in x for x in bad))
+    bad = issues(fields=card(highlight=False))
+    check("there must be a highlight", any("highlights" in x for x in bad), str(bad))
+    check("reading time is computed from the words",
+          rep0.minutes() == 1 and rep0.words() > 50, str(rep0.words()))
 
-    print("4. refused, fixed, accepted")
-    cfg.interpreter_max_rounds = 2
-    first = {**good, "lede": "By `still_open` and arXiv:2501.00001."}
+    print("4. refused, fixed, reviewed, accepted")
+    cfg.weekly_max_rounds = 2
+    cfg.weekly_review = False
+    first = {**good, "summary": "By `still_open`, the XYZ question, arXiv:2501.00001."}
     llm = ScriptedLLM([first, good])
     rep = weekly.WeeklyReporter(cfg, llm, store, log=lambda *_: None).write(m)
     check("accepted on the second submission", rep.ok and rep.rounds == 2, str(rep.issues))
     feedback = json.dumps(llm.calls[1][-1]["content"], default=str)
-    check("the refusal names what to fix", "still_open" in feedback and "2501.00001" in feedback)
+    check("the refusal names everything to fix", all(
+        x in feedback for x in ("backticks", "XYZ", "2501.00001")), feedback[:400])
     check("the computed numbers are kept", rep.stats == m.stats())
     md = rep.to_markdown()
-    check("Markdown has the sections, the numbers and the disclaimer",
-          "## EFX fails" in md and "Lean accepted 4 new theorems" in md
-          and "1 statement posed this week is not yet proved" in md
-          and "not itself machine-checked" in md)
+    check("Markdown: one minute, at a glance, cards, terms, numbers, disclaimer",
+          all(x in md for x in ("## The week in one minute", "## At a glance",
+                                "| Fair Division | Envy-free", "**The question.**",
+                                "## Terms", "Lean accepted 5 new theorems",
+                                "1 statement posed this week is not yet proved",
+                                "This report covers 2 results in 1 field.",
+                                "Of these, 1 is new here, 1 corrects a published claim, "
+                                "1 formalizes a published result and 1 is a helper lemma.",
+                                "not itself machine-checked", "min read")), md[:300])
 
     llm = ScriptedLLM([first, first])
     flagged = weekly.WeeklyReporter(cfg, llm, store, log=lambda *_: None).write(m)
     check("out of rounds: kept, flagged", not flagged.ok and flagged.issues)
+
+    cfg.weekly_review = True
+    cfg.weekly_max_rounds = 3
+    wrong = {"problems": [
+        {"result": 1, "field": "outcome", "problem": "the source calls it settled the other way",
+         "quote": "From arXiv:2609.10493."},
+        {"result": 2, "field": "answer", "problem": "invented, and unquotable",
+         "quote": "a sentence that is nowhere in the material"},
+    ]}
+    llm = ScriptedLLM([good, wrong, good, {"problems": []}])
+    rev = weekly.WeeklyReporter(cfg, llm, store, log=lambda *_: None).write(m)
+    check("a passing report is reviewed; a quoted problem sends it back",
+          rev.ok and rev.rounds == 2 and len(llm.calls) == 4, str(rev.issues))
+    back = json.dumps(llm.calls[2][-1]["content"], default=str)
+    check("the writer is told the problem with its quote",
+          "settled the other way" in back and "From arXiv:2609.10493." in back, back[:300])
+    check("a problem the reviewer cannot quote is dropped", "unquotable" not in back)
+    review_prompt = json.dumps(llm.calls[1][0]["content"], default=str)
+    check("the reviewer sees every card and the material",
+          "Result 1. [disproved]" in review_prompt and "Chores and EFX" in review_prompt)
+    cfg.weekly_review = False
 
     print("5. publishing")
     (tmp / weekly.NEWS_PATH).parent.mkdir(parents=True, exist_ok=True)
@@ -224,15 +369,18 @@ def main() -> int:
     page = json.loads(weekly.report_path(tmp, "2026-W40").read_text())
     check("the report is stored where the site reads it",
           written[0] == tmp / "platform/web/weekly/2026-W40.json"
-          and page["title"] == good["title"])
-    check("the site's sentences are stored with it",
-          page["numbers"].startswith("Lean accepted 4") and "Lean" in page["disclaimer"])
+          and page["title"] == good["title"] and page["format"] == weekly.FORMAT)
+    check("what the site prints is stored with it",
+          page["numbers"].startswith("Lean accepted 5") and "Lean" in page["disclaimer"]
+          and page["minutes"] == rep.minutes() and page["outcomes"]["disproved"] == "Disproved")
     entries = json.loads((tmp / weekly.NEWS_PATH).read_text())["entries"]
     ws = [e for e in entries if e["kind"] == "weekly"]
     check("one News item per week, first, dated the Monday after",
-          len(ws) == 1 and entries[0] is not None and entries[0]["kind"] == "weekly"
+          len(ws) == 1 and entries[0]["kind"] == "weekly"
           and ws[0]["date"] == "2026-10-05", str(ws))
-    check("it links the report's page", ws[0]["links"][0]["href"] == "weekly/2026-W40/")
+    check("the News item carries the highlights and links the page",
+          "Disproved. Envy-free" in ws[0]["body"]
+          and ws[0]["links"][0]["href"] == "weekly/2026-W40/")
 
     print("6. the daily run writes it on Mondays, once")
     from aftd.daily import Daily

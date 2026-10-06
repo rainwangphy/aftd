@@ -133,6 +133,14 @@ class Config:
     # The day of the week (0 = Monday, 6 = Sunday) on which `aftd daily`
     # publishes the previous week's report (`aftd interpret --week`); -1 never.
     weekly_weekday: int = 0
+    # How many times a weekly report that fails its mechanical checks (word
+    # limits, undefined abbreviations, a name Lean did not accept...) is sent
+    # back before it is kept, flagged and unpublished.
+    weekly_max_rounds: int = 5
+    # After the mechanical checks pass, a second model call reads every card
+    # against the material (outcome, direction, numbers); the problems it can
+    # back with an exact quote go back to the writer like any refusal.
+    weekly_review: bool = True
 
     # --- scout: daily reading for open problems (see agents/scout.py) ---
     # Inside `aftd run`, read the new papers when the last reading is older than

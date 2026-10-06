@@ -322,8 +322,18 @@ python3 -m aftd interpret --all --write --out export/proofs.md      # 全部重�
 
 ### 周报：这一周 Lean 接受了什么
 
-逐条解释说的是一个证明怎么走；每周来一次的读者要的是另一个视角：这周解决了哪些问题、
-来自哪些论文、还有什么开着。这就是解释器的周报（`aftd/agents/weekly.py`）。
+逐条解释说的是一个证明怎么走；每周来一次的读者要的是另一个视角，而且只有大约十分钟：
+这周解决了哪些问题、在哪些领域、来自哪些论文、还有什么开着。这就是解释器的周报
+（`aftd/agents/weekly.py`），页面按这个读者排：
+
+* **一分钟版**：一段摘要 + 3–5 条要点（每条带结论标签）+ 代码算出的数字（多少条定理、
+  其中多少是新的 / 勘误 / 已发表结果的形式化 / 辅助引理、本报告多少条结果）；
+* **一览表**：按领域分组，每条结果一行：标题、结论（Proved / Disproved / Partial /
+  New result / Formalized）、论文；
+* **按领域的卡片**：每个领域一句"这周改变了什么"，每条结果一张卡：问题是什么、我们
+  证明了什么（形式化则写"What is checked"，功劳归论文）、为什么重要、思路；链到 arXiv
+  和 Lean 定理，辅助定理折叠在下面；
+* **仍开放的问题**和**术语表**。全文（不含术语表）不超过 2000 词，页面标出阅读时间。
 
 ```bash
 python3 -m aftd interpret --week                     # 含昨天的那一周（周一跑 = 刚结束的一周），只打印
@@ -331,18 +341,31 @@ python3 -m aftd interpret --week 2026-W40 --write    # 发布：网站 weekly/20
 python3 -m aftd interpret --week 2026-10-01 --out export/weekly.md --lang 简体中文
 ```
 
-和逐条解释同一个标准：
+和逐条解释同一个标准——材料由代码收集，模型只负责写，写出来的东西先过检查再保留：
 
-* **材料由代码收集，不靠模型回忆**：首次 `node_proved` 落在这一周、公理全受信任的定理
-  （按来源论文 / topic 分组，带解释器已有的证明思路）、这周发布的 News 公告、这周提出
-  但未证出的命题。周报里的数字是代码算的，不是模型写的。
-* **机械检查**，在终止工具 `submit_weekly_report` 里：每节列出的声明和正文里反引号括起
-  的名字都必须是本周 Lean 接受的定理（未证命题只能用文字描述）；arXiv 号必须出自材料；
-  本周每条公告都要被某一节覆盖；不得出现所引论文的作者全名或 "et al."；每节正文最多点名
-  4 条定理（其余只放在 `declarations`，页面上列在该节下面）。不通过就打回重写，最多
-  `interpreter_max_rounds` 次；仍不通过的标 FLAG，`--write` 拒绝发布。
-* **站点同样把关**：报告存在 `platform/web/weekly/<week>.json`，`build.py` 为每周生成
-  一页（导航栏 "Weekly"），报告点名的声明不是 Lean 验证过的定理就构建失败。
+* **材料**：首次 `node_proved` 落在这一周、公理全受信任的定理，按来源论文分组，带
+  英文陈述、解释器已有的证明思路、**来源标签**（original / erratum / literature /
+  lemma，见 `aftd/kb/provenance.py`）和引用；这周的 News 公告；这周提出但未证出的命题
+  和新列入的开放问题。
+* **机械检查**（终止工具 `submit_weekly_report`，不通过就带着全部理由打回）：
+  - 每个字段有词数上限，全文 ≤ 2000 词，结果 ≤ 24 条，要点 1–5 条；
+  - 一条结果只来自一篇论文；每条结果的定理都是本周 Lean 接受的，主定理不能是辅助引理；
+  - **结论跟着来源标签走**：主定理是 literature（形式化）就只能标 Formalized、不能当要点；
+    erratum 只能标 Disproved；
+  - 正文里不能有反引号、Markdown、"major / breakthrough / the first …" 这类无据之词；
+  - 不能出现所引论文作者的全名或 "et al."；
+  - **不能编造**：arXiv 号、"Theorem 4.1 / Section 5" 这类引用、分数小数和两位以上的数
+    （含 "twenty-one" 这种拼写的数）都必须在材料里出现（材料里的 "Thm 7" 算 "Theorem 7"）；
+  - 缩写：常见的（EF1、EFX、MMS、PROP1、PJR+、OPT 等，见 `TERMS`）用代码里写好的定义，
+    覆盖模型写的；其余缩写必须在术语表里，且其展开必须是材料里的原话——模型照字母猜的
+    展开（包括正文里那种"首字母拼出缩写"的词组）一律打回。
+* **复核**：机械检查通过后，另一次模型调用拿每张卡对照材料核对结论标签、方向、数字；
+  它提出的问题必须附上材料里的**原句**，引不出原句的问题作废，引得出的打回给写作者。
+* 最多 `weekly_max_rounds`（5）轮，仍不通过的标 FLAG，`--write` 拒绝发布；`weekly_review`
+  可关掉复核。
+* **站点同样把关**：报告存在 `platform/web/weekly/<week>.json`（`format: 2`），`build.py`
+  为每周生成一页（导航栏 "Weekly"），点名的声明不是 Lean 验证过的定理、结论标签不认识、
+  格式版本不对，构建都会失败。
 
 `aftd daily` 的发布阶段在 `weekly_weekday`（默认 0 = 周一，-1 关闭）自动写上一周的周报，
 已有就不重写；周报失败不影响当天的发布。单元测试在 `tests/test_weekly.py`。
@@ -771,7 +794,7 @@ tests/
   test_roundtrip.py   往返验证关卡与论文语料库（秒级，不需要 Lean / API key）
   test_board.py       展示板的资助归属账（秒级，不需要 Lean / API key）
   test_interpreter.py 解释器的接地检查、反馈回合与失效判定（秒级，不需要 Lean / API key）
-  test_weekly.py      周报：材料收集、机械检查、打回重写、发布与每日循环里的触发（秒级）
+  test_weekly.py      周报：材料收集、机械检查、来源标签、复核、打回重写、发布与每日循环里的触发（秒级）
   test_publish.py     发布到公开仓库：同步、删除旧模块、拒绝发布的情况、commit 信息（秒级）
   test_deepseek_messages.py  DeepSeek 适配器按序应答每个工具调用（秒级，不需要网络）
   test_lean_options.py       REPL 与 `lake build` 用同一套 Lean 选项
