@@ -53,8 +53,12 @@ claude_pass() {
     print "driver: proving (agents)"
     "$AFTD_PYTHON" -m aftd daily --phase prove
     claude_pass "proving what the agents could not" scripts/daily_claude_prove.md "${AFTD_PROVE_HOURS:-3}"
+    # The results go out first; explanations are slow (Lean traces, one model
+    # call per theorem) and follow with a second site update.
     print "driver: publishing"
-    "$AFTD_PYTHON" -m aftd daily --phase publish
+    "$AFTD_PYTHON" -m aftd daily --phase publish --no-explain
+    print "driver: explaining"
+    "$AFTD_PYTHON" -m aftd daily --phase explain
   else
     print "driver: agents only"
     "$AFTD_PYTHON" -m aftd daily

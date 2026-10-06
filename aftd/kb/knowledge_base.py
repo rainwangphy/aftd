@@ -21,6 +21,7 @@ from ..lean import (
     name_overreach,
     rename_declaration,
 )
+from ..lean.source import module_suffix
 from .store import Node, Store
 
 _IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_'.]*[A-Za-z0-9_']|[A-Za-z_]")
@@ -191,7 +192,10 @@ class KnowledgeBase:
             proof=body if is_definition else "",
             informal=informal,
             doc=doc,
-            status=status,
+            # A definition becomes proved only once its module builds offline.
+            # Until then `proposed`: out of the Prover's queue, and out of the
+            # startup sweep that resets `proving` claims to `stated`.
+            status="proposed" if status == "proved" else status,
             depth=depth,
             interest=interest,
             origin=origin,
@@ -208,15 +212,12 @@ class KnowledgeBase:
         if status == "proved":
             self._record_used_nodes(node, node.source())
             fresh = self.store.get(node.id) or node
-            self.materialise(fresh)
-            offline = self.offline_check(fresh)
+            offline = self._offline_gate(fresh)
             if offline is not None:
                 self.store.update(node.id, status="rejected", last_error=offline)
-                self.env.remove_node_file(node.name)
-                self.env.regenerate_root(
-                    [n.name for n in self.store.nodes(status="proved")]
-                )
                 return AddResult(False, reason=offline)
+            self.store.update(node.id, status="proved")
+            self.env.regenerate_root([n.name for n in self.store.nodes(status="proved")])
         self.store.log(
             origin or "kb",
             "node_added",
@@ -317,46 +318,36 @@ class KnowledgeBase:
         proof = proof.strip()
         if not proof.startswith((":=", "where", "|")):
             proof = ":= " + proof
-        full_proof = proof
         meta = dict(node.meta)
         if helpers.strip():
             meta["helpers"] = helpers.strip()
+        # Nothing is written as proved until the offline build has passed. It
+        # used to be marked proved first and retracted on failure, so for the
+        # length of `lake build` -- and for good if anything between the two
+        # writes raised -- an unchecked proof stood in the store as proved.
+        candidate = replace(self.store.get(node.id) or node, proof=proof, meta=meta)
+        # Before building: the module's imports are generated from the edges,
+        # so they have to be right first.
+        added = self._record_used_nodes(candidate, candidate.source())
+        if added:
+            self.log(
+                f"kb: {node.name} also uses {', '.join(added)}; recorded the edge(s)"
+            )
+        offline = self._offline_gate(candidate)
+        if offline is not None:
+            self.store.update(node.id, last_error=offline)
+            self.store.log("kb", "offline_rejected", node.id, name=node.name)
+            self.last_rejection = offline
+            return False
         self.store.update(
             node.id,
-            proof=full_proof,
+            proof=proof,
             status="proved",
             last_error="",
             axioms=", ".join(sorted({a for v in check.axioms.values() for a in v})),
             meta=meta,
         )
-        fresh = self.store.get(node.id)
-        assert fresh is not None
-        # Before materialising: the module's imports are generated from the
-        # edges, so they have to be right first.
-        added = self._record_used_nodes(fresh, fresh.source())
-        if added:
-            fresh = self.store.get(node.id) or fresh
-            self.log(
-                f"kb: {node.name} also uses {', '.join(added)}; recorded the edge(s)"
-            )
-        self.materialise(fresh)
-        offline = self.offline_check(fresh)
-        if offline is not None:
-            # Retract before anything replays it: the REPL syncs lazily, so the
-            # session has not applied this node yet.
-            self.store.update(
-                node.id,
-                proof="",
-                status=node.status if node.status != "proved" else "stated",
-                axioms="",
-                last_error=offline,
-                meta=dict(node.meta),
-            )
-            self.env.remove_node_file(node.name)
-            self.env.regenerate_root([n.name for n in self.store.nodes(status="proved")])
-            self.store.log("kb", "offline_rejected", node.id, name=node.name)
-            self.last_rejection = offline
-            return False
+        self.env.regenerate_root([n.name for n in self.store.nodes(status="proved")])
         self.store.log(
             "kb",
             "node_proved",
@@ -386,6 +377,27 @@ class KnowledgeBase:
             "through lemmas about it instead), or a dependency used without being "
             "named.\n" + (errors or output)[-3000:]
         )
+
+    def _offline_gate(self, node: Node) -> str | None:
+        """Write `node`'s module and build it offline; the failure report, or None.
+
+        Unless the build passes, the module is removed again, and an exception
+        on the way counts as a failure: the caller marks the node proved only on
+        None. The root import list is left alone, since only proved nodes are in
+        it.
+        """
+        deps = [d.name for d in self.store.direct_deps(node.id)]
+        try:
+            self.env.write_node_file(node, deps)
+            offline = self.offline_check(node)
+        except Exception as e:
+            offline = f"OFFLINE BUILD DID NOT RUN, so this is not a proof: {type(e).__name__}: {e}"
+        if offline is not None:
+            try:
+                self.env.remove_node_file(node.name)
+            except OSError as e:
+                self.log(f"kb: could not remove the module of {node.name}: {e}")
+        return offline
 
     def materialise(self, node: Node) -> None:
         """Write the node's Lean module and refresh the project root import list."""
@@ -503,14 +515,35 @@ class KnowledgeBase:
             doc=doc_text(doc) or node.doc,
             meta=meta,
         )
-        # The old module has to go before the new one is written, or `lake build`
-        # compiles both and the root import list keeps a file nothing produces.
-        self.env.remove_node_file(old_name)
         fresh = self.store.get(node.id)
         assert fresh is not None
         if fresh.status == "proved":
-            self.materialise(fresh)
+            # The renamed module must build offline like any other proof. Only
+            # its own module is built, so the old one can stay until it passes.
+            offline = self._offline_gate(fresh)
+            if offline is not None:
+                self.store.update(
+                    node.id,
+                    name=old_name,
+                    statement=node.statement,
+                    proof=node.proof,
+                    informal=node.informal,
+                    doc=node.doc,
+                    meta=dict(node.meta),
+                )
+                if module_suffix(old_name) == module_suffix(new_name):
+                    # Same file: the failed build overwrote and then removed it.
+                    self.materialise(self.store.get(node.id) or node)
+                return AddResult(False, reason="renamed module " + offline)
+            # Then the old module goes, or `lake build` compiles both and the
+            # root import list keeps a file nothing produces.
+            if module_suffix(old_name) != module_suffix(new_name):
+                self.env.remove_node_file(old_name)
+            self.env.regenerate_root(
+                [n.name for n in self.store.nodes(status="proved")]
+            )
         else:
+            self.env.remove_node_file(old_name)
             self.env.regenerate_root(
                 [n.name for n in self.store.nodes(status="proved")]
             )

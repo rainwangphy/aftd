@@ -80,6 +80,75 @@ def main() -> int:
     check("that node is proved", store.get(b.id).status == "proved")
     check("its module stays", "builds_offline" in env.files)
 
+    # While `lake build` runs, the store must not call the node proved: anyone
+    # reading it then (a publish, another session) would take an unchecked proof.
+    seen: list[str] = []
+    env.build_ok = True
+    d = add("mid_build")
+    real_build = env.lake_build
+
+    def watching_build(targets, timeout=None):
+        seen.append(store.get(d.id).status)
+        return real_build(targets, timeout)
+
+    env.lake_build = watching_build
+    kb.accept_proof(d, ":= trivial", check=verified)
+    env.lake_build = real_build
+    check("the node is not proved while its build runs", seen == ["proving"])
+
+    # A build that raises is a failed build, not a pass.
+    def raising_build(targets, timeout=None):
+        raise OSError("lake: not found")
+
+    env.lake_build = raising_build
+    e = add("build_raises")
+    check("accept_proof refuses when the build raises",
+          kb.accept_proof(e, ":= trivial", check=verified) is False)
+    check("that node is not proved", store.get(e.id).status != "proved")
+    check("its proof is not kept", store.get(e.id).proof == "")
+    check("its module is removed", "build_raises" not in env.files)
+    env.lake_build = real_build
+
+    # Cleanup that raises after a rejection (2026-10-06: `.DS_Store` in the Kb
+    # directory) must not leave the node proved.
+    env.build_ok = False
+    real_remove = env.remove_node_file
+
+    def raising_remove(name):
+        raise NotADirectoryError(f"Kb/.DS_Store/{name}.lean")
+
+    env.remove_node_file = raising_remove
+    f = add("cleanup_raises")
+    check("accept_proof refuses when cleanup raises",
+          kb.accept_proof(f, ":= trivial", check=verified) is False)
+    check("that node is not proved", store.get(f.id).status != "proved")
+    env.remove_node_file = real_remove
+
+    # A definition added with `add` is proved only after its module builds.
+    seen.clear()
+
+    def watching_def_build(targets, timeout=None):
+        seen.append(store.by_name("def_mid_build").status)
+        return real_build(targets, timeout)
+
+    env.lake_build = watching_def_build
+    env.build_ok = True
+    kb.env.elaborate = lambda *a, **k: CheckResult(ok=True, verified=True, axioms={})
+    kb.env.name_is_free = lambda name: True
+    r = kb.add_declaration(name="def_mid_build", kind="def", topic="t",
+               statement="def def_mid_build : Nat", body=":= 1")
+    check("a definition is not proved while its build runs",
+          bool(seen) and seen[0] != "proved")
+    check("and is proved once it builds",
+          r.ok and store.by_name("def_mid_build").status == "proved")
+    env.build_ok = False
+    seen.clear()
+    r = kb.add_declaration(name="def_bad_build", kind="def", topic="t",
+               statement="def def_bad_build : Nat", body=":= 1")
+    check("a definition whose build fails is rejected",
+          not r.ok and store.by_name("def_bad_build").status == "rejected")
+    env.lake_build = real_build
+
     cfg = Config()
     cfg.offline_gate = False
     env.build_ok = False

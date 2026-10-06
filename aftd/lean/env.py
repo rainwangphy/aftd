@@ -348,8 +348,10 @@ class LeanEnv:
         # than trusting the lookup to answer for a name that is already gone.
         stem = f"{module_suffix(name)}.lean"
         (self.kb_dir / stem).unlink(missing_ok=True)
-        for d in self.kb_dir.glob("*/"):
-            (d / stem).unlink(missing_ok=True)
+        # Not `glob("*/")`: before Python 3.11 that also yields files (.DS_Store).
+        for d in self.kb_dir.iterdir():
+            if d.is_dir():
+                (d / stem).unlink(missing_ok=True)
 
     def regenerate_root(self, names: Sequence[str]) -> Path:
         by_domain: dict[str, list[str]] = {}

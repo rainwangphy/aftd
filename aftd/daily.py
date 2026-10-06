@@ -123,12 +123,13 @@ class DirLock:
 class Daily:
     def __init__(self, cfg: Config, *, log: Callable[[str], None] | None = None,
                  publish: bool = True, commit: bool = True, scout: bool = True,
-                 day: str | None = None):
+                 explain: bool = True, day: str | None = None):
         self.cfg = cfg
         self.log = log or (lambda m: print(m, flush=True))
         self.publish = publish
         self.commit = commit
         self.scout = scout
+        self.explain_in_publish = explain
         self.day = day or dt.date.today().isoformat()
         self.report = DayReport(self.day)
         self.root = cfg.root
@@ -141,7 +142,9 @@ class Daily:
                    (no Lean); then Claude Code writes the Lean (`aftd add`)
         `prove`    triage of the agents' statements, the Prover over the whole
                    queue, explanations
-        `publish`  explanations still missing, News, commit, site
+        `publish`  explanations still missing (unless --no-explain), News,
+                   commit, site
+        `explain`  explanations still missing, then the site again
         `report`   `logs/daily-<day>.md`: what is waiting to be done
         `machine`  the agents alone: read, formalize, pose, triage, prove, explain
         `all`      machine, then publish (the day without Claude Code)
@@ -160,6 +163,15 @@ class Daily:
                 return self.report
         if phase in ("all", "publish") and self.publish:
             self.publish_day()
+        if phase == "explain":
+            # After a publish run with --no-explain: the explanations follow,
+            # then the site again, so slow ones never hold the results back.
+            self.open_store()
+            self.load_day()
+            self.explain_leftovers()
+            if self.publish and self.report.explained:
+                self.publish_site()
+            self.log(f"daily: explained {len(self.report.explained)} theorem(s)")
         if phase == "report":
             self.open_store()
             self.load_day()
@@ -238,7 +250,8 @@ class Daily:
     def publish_day(self) -> None:
         self.open_store()
         self.load_day()
-        self.explain_leftovers()
+        if self.explain_in_publish:
+            self.explain_leftovers()
         self.tally()
         self.export_list()
         self.write_weekly()

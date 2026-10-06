@@ -522,6 +522,7 @@ def cmd_daily(args, cfg: Config) -> int:
         publish=not args.no_publish,
         commit=not args.no_commit,
         scout=not args.no_scout,
+        explain=not args.no_explain,
     ).run(args.phase)
     return 0 if report.published != "failed" else 1
 
@@ -1226,10 +1227,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-commit", action="store_true", help="do not commit or push this repo")
     p.add_argument("--no-publish", action="store_true", help="no News, commit or site update")
     p.add_argument(
-        "--phase", choices=["all", "machine", "read", "prove", "report", "publish"],
+        "--no-explain", action="store_true",
+        help="publish without waiting for explanations (run --phase explain after)",
+    )
+    p.add_argument(
+        "--phase",
+        choices=["all", "machine", "read", "prove", "report", "publish", "explain"],
         default="all",
         help="read: the papers into the open-problem list. prove: triage, the Prover "
-        "over the whole queue, explanations. publish: News, commit and site. report: "
+        "over the whole queue, explanations. publish: News, commit and site. explain: "
+        "missing explanations, then the site again. report: "
         "logs/daily-<day>.md, what is waiting. machine: the agents do everything "
         "(read, formalize, pose, prove, explain). all: machine, then publish.",
     )
