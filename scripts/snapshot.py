@@ -35,6 +35,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from aftd.agents.interpreter import Interpretation  # noqa: E402
 from aftd.config import Config, TRUSTED_AXIOMS  # noqa: E402
+from aftd.kb import OpenProblems  # noqa: E402
 from aftd.kb.curriculum import DOMAINS  # noqa: E402
 from aftd.lean import DEFINITION_KINDS, module_of  # noqa: E402
 from board import collect  # noqa: E402
@@ -183,6 +184,34 @@ def snapshot(cfg: Config, funding_path: Path) -> dict:
         }
         for g in d["grants"]
     ]
+    # The open-problem list, minus what was dropped. Its status is the derived
+    # one: "settled_in_lean" only when a linked statement or negation theorem
+    # is proved. Links name only nodes the snapshot itself publishes.
+    ops = OpenProblems(store)
+    shown = {x["name"] for x in decls} | {x["name"] for x in open_nodes}
+    literature = []
+    for p in ops.all():
+        st = ops.effective_status(p)
+        if st == "dropped":
+            continue
+        literature.append(
+            {
+                "id": p.id,
+                "ref": p.ref,
+                "title": p.title,
+                "statement": p.statement,
+                "status": st,
+                "topic": p.topic,
+                "domain": domain_of(p.topic),
+                "source": p.source,
+                "source_title": p.source_title,
+                "location": p.location,
+                "rationale": p.rationale,
+                "links": [l for l in p.links if l.get("node") in shown],
+                "added": round(p.found_at),
+            }
+        )
+
     rejected = sum(1 for n in store.nodes(status="rejected"))
     return {
         "schema": SCHEMA,
@@ -207,6 +236,7 @@ def snapshot(cfg: Config, funding_path: Path) -> dict:
         "domains": domains,
         "declarations": decls,
         "open": open_nodes,
+        "literature": literature,
         "grants": grants,
     }
 
