@@ -51,7 +51,7 @@ def check(meta: dict) -> str:
 def header_line(meta: dict) -> str:
     """One line for the doc block at the top of a node's Lean module."""
     prov = (meta.get("provenance") or "").strip()
-    src = " ".join((meta.get("source") or "").split()).replace("-/", "- /")
+    src = " ".join((meta.get("source") or "").split()).replace("-/", "- /").replace("/-", "/ -")
     if prov == "literature":
         return f"Provenance: formalization of a published result. Source: {src}"
     if prov == "erratum":

@@ -173,12 +173,14 @@ def check_news_provenance(s: Site, where: str, n: dict, names: list[str]) -> Non
     erratum has to say that it is one. (Most entries mix the paper's results
     with new ones; the result pages label each declaration.)"""
     text = f'{n["title"]} {n["body"]}'
-    provs = {s.by_name[x].get("provenance") for x in names if not s.by_name[x]["is_def"]}
+    provs = {s.by_name[x].get("provenance") for x in names
+             if not s.by_name[x]["is_def"]} - {"lemma"}
     if provs == {"literature"} and not re.search(r"formali[sz]", text, re.I):
         raise ValueError(f"{where}: every theorem it names formalizes a published "
                          "result; the entry must say it is a formalization")
-    if "erratum" in provs and not re.search(r"erratum|errata|correct", text, re.I):
-        raise ValueError(f"{where}: it names an erratum; the entry must say what it corrects")
+    if "erratum" in provs and not re.search(r"erratum|errata|correct|false|fail|wrong", text, re.I):
+        raise ValueError(f"{where}: it names an erratum; the entry must say that a "
+                         "published claim fails, and which")
 
 
 def check_news(s: Site, entries: list[dict]) -> list[dict]:

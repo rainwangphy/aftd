@@ -672,7 +672,7 @@ def cmd_provenance(args, cfg: Config) -> int:
             store.update(node.id, meta=meta)
         path = Path(cfg.lean_dir) / (module_of(node.name, store.domain_of_node(node.name))
                                      .replace(".", "/") + ".lean")
-        stamped = provenance.restamp(path, meta)
+        stamped = not args.meta_only and provenance.restamp(path, meta)
         _p(f"{node.name}: {meta['provenance']}" + (" (module restamped)" if stamped else ""))
     return 1 if failures else 0
 
@@ -1245,6 +1245,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("action", choices=["missing", "set"])
     p.add_argument("spec", nargs="?", default="", help="set: JSON list of {name, provenance, source}")
+    p.add_argument("--meta-only", action="store_true",
+                   help="set: leave the Lean modules alone (a header change makes "
+                   "`lake build` recompile everything that imports them)")
     p.set_defaults(fn=cmd_provenance)
 
     p = sub.add_parser("problems", help="the open-problem list")
