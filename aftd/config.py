@@ -123,6 +123,12 @@ class Config:
     # The language explanations are written in, as a name the model understands
     # ("English", "Chinese", "简体中文"). `aftd interpret --lang` overrides it.
     interpreter_language: str = "English"
+    # The daily explain step: how many theorems are explained at once, each
+    # worker with its own REPL. They start from the compiled knowledge base
+    # (`import AFTD`) when `lake build AFTD` passes within the timeout, rather
+    # than replaying every proved node; otherwise one worker replays.
+    explain_workers: int = 3
+    explain_build_timeout: int = 1200
     # How many times an explanation that fails the mechanical grounding check
     # (a cited line that does not exist, a tactic no step covers, a lemma the
     # proof never mentions) is sent back before it is kept with its failures.

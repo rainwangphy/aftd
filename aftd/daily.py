@@ -40,6 +40,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -524,32 +525,96 @@ class Daily:
                 and not n.meta.get("interpretation")]
         if not todo:
             return
-        from .kb import KnowledgeBase
-        from .llm import make_llm
-
         slot = DirLock(self.cfg.kb_slot_prefix, "Lean slot",
                        self.cfg.daily_slot_wait_hours * 3600, self.log)
         if not slot.acquire(slots=self.cfg.kb_slots):
             return
+        try:
+            compiled = self.build_root()
+            workers = max(1, min(self.cfg.explain_workers if compiled else 1, len(todo)))
+            self.log(f"daily: explaining {len(todo)} theorem(s) with {workers} worker(s), "
+                     + ("from the compiled knowledge base" if compiled
+                        else "replaying the knowledge base"))
+            pending = list(todo)
+            lock = threading.Lock()
+
+            def take() -> Node | None:
+                with lock:
+                    return pending.pop(0) if pending else None
+
+            threads = [threading.Thread(target=self._explain_worker,
+                                        args=(take, lock, compiled), daemon=True)
+                       for _ in range(workers)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+        finally:
+            slot.release()
+
+    def build_root(self) -> bool:
+        """Bring the compiled knowledge base up to date: `lake build AFTD`.
+
+        Each module was already built when its proof was accepted, so this is
+        usually quick. If it passes, a REPL can `import AFTD` and have every
+        proved declaration in a minute instead of replaying them one by one.
+        Only the explanations use that environment; nothing is verified in it.
+        """
+        from .kb import KnowledgeBase
+
         env = KnowledgeBase.open(self.cfg, self.store, log=self.log).env
         try:
             env.ensure_ready()
-            llm = make_llm(self.cfg, log=self.log,
-                           on_usage=lambda a, m, u: self.store.record_usage(a, m, u))
-            interp = Interpreter(self.cfg, llm, self.store, env=env,
-                                 language=self.cfg.interpreter_language, log=self.log)
-            for n in todo:
+            env.regenerate_root([n.name for n in self.store.nodes(status="proved")])
+            ok, out = env.lake_build(["AFTD"], timeout=self.cfg.explain_build_timeout)
+        except Exception as e:
+            ok, out = False, f"{type(e).__name__}: {e}"
+        finally:
+            env.shutdown()
+        if not ok:
+            self.log("daily: `lake build AFTD` did not pass; explaining by replay\n"
+                     + out[-1500:])
+        return ok
+
+    def _explain_worker(self, take, lock, compiled: bool) -> None:
+        """One explanation worker: its own store connection, REPL and model client."""
+        from copy import copy
+
+        from .kb import KnowledgeBase, Store
+        from .lean import LeanEnv
+        from .llm import make_llm
+
+        store = Store(self.cfg.db_path)
+        cfg = copy(self.cfg)
+        cfg.workers = 1
+        if compiled:
+            # The compiled root holds every proved declaration: nothing to replay.
+            cfg.prelude_imports = ["AFTD"]
+            env = LeanEnv(cfg, committed_log=lambda: [], log=self.log,
+                          domain_of=store.domain_of_node)
+        else:
+            env = KnowledgeBase.open(cfg, store, log=self.log).env
+        try:
+            env.ensure_ready()
+            llm = make_llm(cfg, log=self.log,
+                           on_usage=lambda a, m, u: store.record_usage(a, m, u))
+            interp = Interpreter(cfg, llm, store, env=env,
+                                 language=cfg.interpreter_language, log=self.log)
+            while (n := take()) is not None:
                 try:
-                    it = interp.explain(n)
+                    it = interp.explain(store.get(n.id) or n)
                 except Exception as e:
                     self.log(f"  interpreter failed on {n.name}: {e}")
                     continue
-                cur = self.store.get(n.id) or n
-                self.store.update(n.id, meta={**cur.meta, "interpretation": it.to_meta()})
-                self.report.explained.append(n.name)
+                cur = store.get(n.id) or n
+                store.update(n.id, meta={**cur.meta, "interpretation": it.to_meta()})
+                store.log("interpret", "interpretation", n.id, name=n.name, ok=it.ok,
+                          grounding=it.grounding)
+                with lock:
+                    self.report.explained.append(n.name)
         finally:
             env.shutdown()
-            slot.release()
+            store.close()
 
     def write_gaps(self) -> Path:
         """What the machine left undone today, for whoever takes over."""
