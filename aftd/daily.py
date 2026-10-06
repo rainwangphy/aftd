@@ -624,6 +624,11 @@ class Daily:
             path.write_text(self.problems.markdown())
 
     def news_entry(self) -> dict | None:
+        def proved_label(n) -> str:
+            # Someone else's result, formalized here, is not announced as ours.
+            prov = (n.meta.get("provenance") if n else "") or ""
+            return {"literature": "Formalized", "erratum": "Erratum"}.get(prov, "Proved")
+
         r = self.report
         if not (r.proved or r.formalized or r.posed_from_kb):
             return None
@@ -638,6 +643,9 @@ class Daily:
             if n and n.meta.get("open_problem_id"):
                 p = self.problems.get(n.meta["open_problem_id"])
                 ref = f" ({p.source})" if p and p.source else ""
+            src = " ".join(str(n.meta.get("source") or "").split()) if n else ""
+            if not ref and src and n.meta.get("provenance") in ("literature", "erratum"):
+                ref = f" ({src if len(src) <= 140 else src[:139].rsplit(' ', 1)[0] + '…'})"
             return f"`{name}`{ref}: {text}"
 
         sources = []
@@ -656,7 +664,7 @@ class Daily:
             f"{len(r.open)} of today's statements are not yet proved and stay in "
             f"the knowledgebase, marked as such."
         ]
-        paras += [f"Proved. {line(x)}" for x in r.proved[:12]]
+        paras += [f"{proved_label(by_name.get(x))}. {line(x)}" for x in r.proved[:12]]
         paras += [f"Open. {line(x)}" for x in r.open[:12]]
         return {
             "date": self.day,

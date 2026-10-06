@@ -15,11 +15,11 @@ from .agents.interpreter import Interpretation, Interpreter, interpretable
 from .agents.roundtrip import RoundTrip
 from .agents.scout import Scout, entry_from_arxiv
 from .config import Config
-from .kb import KnowledgeBase, OpenProblems, Store
+from .kb import KnowledgeBase, OpenProblems, Store, provenance
 from .kb.open_problems import LINK_ROLES, STORED_STATUSES
 from .kb.curriculum import DOMAIN_BY_NAME, DOMAIN_NAMES, all_topics
 from .kb.curriculum import install as install_curriculum
-from .lean import DEFINITION_KINDS, LeanEnv
+from .lean import DEFINITION_KINDS, LeanEnv, module_of
 from .llm import estimate_cost, make_llm
 from .orchestrator import Orchestrator
 from .search import Corpus, Retrieval, fetch_arxiv
@@ -531,8 +531,11 @@ def cmd_add(args, cfg: Config) -> int:
     or by Claude Code taking over -- through the same Lean gates.
 
     The spec is a JSON list. Each item: name, kind, topic, statement, informal,
+    provenance (literature: a formalization of a published result, with a
+    source naming paper and theorem; original: new here, with the related work
+    as source; erratum: corrects the published claim its source names; lemma),
     and optionally body (definitions), doc, depends_on, proof, helpers,
-    provenance, source, rationale, plan, open_problem ("OP-n"),
+    source, rationale, plan, open_problem ("OP-n"),
     open_problem_role (statement | negation | partial), prover (agents |
     claude: who should prove it -- the agents' Prover skips statements
     assigned to claude). An item whose name is already in the knowledge base
@@ -568,6 +571,11 @@ def cmd_add(args, cfg: Config) -> int:
                 role = it.get("open_problem_role") or "statement"
                 meta = {k: it[k].strip() for k in ("provenance", "source", "rationale", "plan")
                         if isinstance(it.get(k), str) and it[k].strip()}
+                why = provenance.check(meta)
+                if why:
+                    _p(f"FAILED {name}: {why}")
+                    failures += 1
+                    continue
                 if args.daily:
                     meta["daily"] = day
                 if it.get("prover") in ("agents", "claude"):
@@ -626,6 +634,46 @@ def cmd_add(args, cfg: Config) -> int:
     finally:
         slot.release()
     _p(f"{len(items) - failures} of {len(items)} done")
+    return 1 if failures else 0
+
+
+def cmd_provenance(args, cfg: Config) -> int:
+    """Where each result comes from: list the nodes that do not say, or relabel.
+
+    `set` reads a JSON list of {name, provenance, source}; it changes only the
+    node's meta and the provenance line of its Lean module, so it needs no Lean."""
+    store = Store(cfg.db_path)
+    if args.action == "missing":
+        bad = [(n, provenance.check(n.meta or {})) for n in store.nodes()
+               if n.status == "proved"]
+        bad = [(n, why) for n, why in bad if why]
+        for n, why in bad:
+            print(f"{n.name}\t{n.topic}\t{why}")
+        _p(f"{len(bad)} proved node(s) without a proper provenance")
+        return 0
+    items = json.loads(_read_arg(args.spec if args.spec.startswith("@") else "@" + args.spec))
+    failures = 0
+    for it in items:
+        node = store.by_name(it.get("name", ""))
+        if node is None:
+            _p(f"FAILED {it.get('name')!r}: not in the knowledge base")
+            failures += 1
+            continue
+        meta = dict(node.meta or {})
+        for k in ("provenance", "source"):
+            if isinstance(it.get(k), str):
+                meta[k] = it[k].strip()
+        why = provenance.check(meta)
+        if why:
+            _p(f"FAILED {node.name}: {why}")
+            failures += 1
+            continue
+        if meta != node.meta:
+            store.update(node.id, meta=meta)
+        path = Path(cfg.lean_dir) / (module_of(node.name, store.domain_of_node(node.name))
+                                     .replace(".", "/") + ".lean")
+        stamped = provenance.restamp(path, meta)
+        _p(f"{node.name}: {meta['provenance']}" + (" (module restamped)" if stamped else ""))
     return 1 if failures else 0
 
 
@@ -1189,6 +1237,15 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--roundtrip", action="store_true", help="also run the round-trip check")
     p.add_argument("--origin", default="operator:claude", help="recorded as the node's origin")
     p.set_defaults(fn=cmd_add)
+
+    p = sub.add_parser(
+        "provenance",
+        help="where each result comes from: list what does not say, or relabel",
+        description=cmd_provenance.__doc__,
+    )
+    p.add_argument("action", choices=["missing", "set"])
+    p.add_argument("spec", nargs="?", default="", help="set: JSON list of {name, provenance, source}")
+    p.set_defaults(fn=cmd_provenance)
 
     p = sub.add_parser("problems", help="the open-problem list")
     p.add_argument(

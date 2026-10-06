@@ -22,7 +22,10 @@ Most valuable and most tractable first. Prove those; leave the rest unproved
 If, while proving, a statement turns out false, do not change it: state the
 refutation as a separate theorem (`open_problem_role: "negation"` when it is
 a list entry's main statement) and prove that. If a proof needs lemmas, add
-them as statements of their own with `depends_on`.
+them as statements of their own with `depends_on`. Every new item needs
+`provenance` and `source`, as in the first pass: `"lemma"` for a helper,
+`"original"` for a refutation of a conjecture, `"erratum"` only when a
+published theorem itself is false.
 
 Submit proofs with
 

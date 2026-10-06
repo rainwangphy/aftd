@@ -327,10 +327,14 @@ class LeanEnv:
             *node.imports,
         ]
         header = "\n".join(f"import {m}" for m in dict.fromkeys(mods))
+        from ..kb.provenance import header_line  # aftd.kb imports aftd.lean
+
+        prov = header_line(node.meta or {})
         text = (
             f"{header}\n\n"
             f"/-!\n# {node.name}\n\nTopic: {node.topic}   Node: {node.id}\n\n"
-            f"{node.informal}\n-/\n\n"
+            + (f"{prov}\n\n" if prov else "")
+            + f"{node.informal}\n-/\n\n"
             f"{node.source().strip()}\n"
         )
         p = self.node_path(node.name)

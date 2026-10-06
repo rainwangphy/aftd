@@ -49,7 +49,10 @@ Work down it:
 
 With time left, pose new statements from what the knowledge base already
 holds -- a generalization of a proved result, a converse, the next case --
-with `provenance: "original"` and a `rationale`.
+with `provenance: "original"` and a `rationale`. Formalizing a theorem a paper
+already proves is also worth doing when its proof is short and self-contained
+(it gives later results something to build on): state it with
+`provenance: "literature"` and a `source` naming the theorem.
 
 Insert everything with
 
@@ -75,6 +78,19 @@ command after ten minutes: run anything slower in the background and poll it.
   `lean/.lake/packages/mathlib`) rather than inventing private ones; a new
   definition needs `provenance` and its sanity lemmas. Names are
   `lower_snake_case` and say what the statement is about.
+- **Say where every result comes from**, in `provenance` and `source`
+  (`aftd add` refuses an item without them):
+  - `"literature"` -- a formalization of what a paper already proves or
+    defines: "the bound the paper proves" is this, not new. `source` names the
+    paper and the theorem number, and says where the Lean differs: "special
+    case n = 2", "extra hypothesis", "proof differs from the paper's".
+  - `"original"` -- new here: the open problem itself, a partial result
+    nobody proved, a counterexample to a conjecture. `source` is the related
+    work: the question it answers and what the paper already shows.
+  - `"erratum"` -- Lean shows that a published *theorem* (not a conjecture)
+    is false or has a gap. `source` names the claim. Rule out a misreading of
+    the paper's definitions first.
+  - `"lemma"` -- a helper step; `source` says which result it serves.
 - **No researchers' names** in names, docstrings or English text: refer to
   papers by arXiv id or title (terms like "Nash equilibrium" are fine).
 - **You share this machine and checkout with other sessions.** Do not edit the

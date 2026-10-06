@@ -260,6 +260,8 @@ class Manager(Agent):
                 is_error=True,
             )
         meta = {"plan": a["plan"]} if a.get("plan") else {}
+        if parent:
+            meta.update(provenance="lemma", source=f"step towards {parent.name}")
         if a.get("open_problem"):
             # Only beneath an open problem: elsewhere the flag would just be a
             # way to make a node unrejectable.

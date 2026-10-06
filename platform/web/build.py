@@ -167,6 +167,20 @@ _WEEK = re.compile(r"^\d{4}-W\d{2}$")
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
+def check_news_provenance(s: Site, where: str, n: dict, names: list[str]) -> None:
+    """A proof announcement must not pass off someone else's result as ours: if
+    every theorem it names formalizes a published one, it has to say so, and an
+    erratum has to say that it is one. (Most entries mix the paper's results
+    with new ones; the result pages label each declaration.)"""
+    text = f'{n["title"]} {n["body"]}'
+    provs = {s.by_name[x].get("provenance") for x in names if not s.by_name[x]["is_def"]}
+    if provs == {"literature"} and not re.search(r"formali[sz]", text, re.I):
+        raise ValueError(f"{where}: every theorem it names formalizes a published "
+                         "result; the entry must say it is a formalization")
+    if "erratum" in provs and not re.search(r"erratum|errata|correct", text, re.I):
+        raise ValueError(f"{where}: it names an erratum; the entry must say what it corrects")
+
+
 def check_news(s: Site, entries: list[dict]) -> list[dict]:
     """The announcements, newest first, each with the anchor it is linked by.
 
@@ -194,6 +208,8 @@ def check_news(s: Site, entries: list[dict]) -> list[dict]:
             unverified = [x for x in names if not s.verified(s.by_name[x])]
             if unverified:
                 raise ValueError(f"{where}: not a verified theorem: {', '.join(unverified)}")
+        if n["kind"] == "proof":
+            check_news_provenance(s, where, n, names)
         if n["kind"] == "weekly" and n.get("week") not in {r["week"] for r in s.weekly}:
             raise ValueError(f"{where}: no weekly report for {n.get('week')!r} in weekly/")
         nid = "n-" + n["date"] + "-" + (re.sub(r"[^a-z0-9]+", "-", n["title"].lower()).strip("-")[:48] or "x")
@@ -438,12 +454,33 @@ def kind_badge(d: dict) -> str:
     return badge(d["kind"], "kind def" if d["is_def"] else "kind thm")
 
 
+# Where a result comes from (aftd/kb/provenance.py), as the reader sees it:
+# label, badge class, what the badge means, and what the citation is to it.
+PROVENANCE = {
+    "literature": ("formalization", "prov-lit",
+                   "A published result, restated and proved in Lean. The result is the "
+                   "cited source's; Lean checks this statement of it.", "Formalizes"),
+    "original": ("original", "orig",
+                 "Not taken from a source: stated and proved here. The related work we "
+                 "found is cited; it may still turn out to be known.", "Related work"),
+    "erratum": ("erratum", "prov-err",
+                "Lean shows the cited published claim to be false or incomplete", "Corrects"),
+}
+
+
+def provenance_badge(d: dict) -> list[str]:
+    """The provenance badge of a declaration, if it has one. A transcribed
+    definition gets none: there is no result to credit, only its citation."""
+    p = PROVENANCE.get(d.get("provenance") or "")
+    if not p or (p[0] == "formalization" and d.get("is_def")):
+        return []
+    return [badge(p[0], p[1], p[2])]
+
+
 def decl_card(s: Site, d: dict, root: str, *, sig: bool = True) -> str:
     """One declaration in a list: what it says in words first, the Lean name
     and signature second, and the whole card is the link to the rest."""
-    tags = [kind_badge(d)]
-    if d.get("provenance") == "original":
-        tags.append(badge("original", "orig", "Proposed by the machine, not transcribed from the literature"))
+    tags = [kind_badge(d), *provenance_badge(d)]
     if d.get("problem") is not None:
         tags.append(badge(f"problem #{d['problem']}", "comm"))
     if d.get("explanation"):
@@ -485,9 +522,7 @@ def open_card(s: Site, n: dict, root: str) -> str:
     st = "stuck" if n.get("status") == "stuck" else "open"
     tags = [badge(n["kind"], "kind thm"),
             badge("needs help" if st == "stuck" else "not yet proved", "st-unproved",
-                  "Stated and type-checked in Lean, not proved")]
-    if n.get("provenance") == "original":
-        tags.append(badge("original", "orig", "Proposed by the machine, not transcribed from the literature"))
+                  "Stated and type-checked in Lean, not proved"), *provenance_badge(n)]
     meta = [f'<span class="m-topic">{e(s.topic_title(n["topic"]))}</span>']
     if n.get("citation"):
         meta.append(f'<span class="m-src" title="{e(n["citation"])}">{e(clip(n["citation"], 80))}</span>')
@@ -879,6 +914,22 @@ def render_home(s: Site) -> str:
     return page(s, title=NAME, root=root, active="", body=body, math=bool(shown), wide=True)
 
 
+def provenance_key(s: Site) -> str:
+    """What the provenance badges mean, with how many theorems carry each."""
+    n = {k: sum(1 for d in s.decls if not d["is_def"] and d.get("provenance") == k)
+         for k in PROVENANCE}
+    return (
+        f'<p class="small prov-key">{provenance_badge({"provenance": "literature"})[0]} '
+        f'{n["literature"]} theorems formalize a published result: the result is the '
+        f'cited source\'s, and Lean checks our statement of it. '
+        f'{provenance_badge({"provenance": "original"})[0]} {n["original"]} were stated '
+        f'here, not taken from a source, with the related work cited where we found any. '
+        + (f'{provenance_badge({"provenance": "erratum"})[0]} {n["erratum"]} show a '
+           f'published claim false or incomplete. ' if n["erratum"] else "")
+        + "The other theorems are helper lemmas towards these.</p>"
+    )
+
+
 def render_kb(s: Site) -> str:
     root = "../"
     by_dom: dict[str, dict[str, list[dict]]] = {}
@@ -948,6 +999,7 @@ def render_kb(s: Site) -> str:
   Lean&nbsp;4 against Mathlib, with nothing outside the trusted axioms. The graph
   shows what each one builds on; the list below has them all, by topic.
   {f"It also lists, marked <em>not yet proved</em>, the {len(unproved)} statements the machine has posed and not proved: they type-check in Lean, and nothing more is claimed for them." if unproved else ""}</p>
+  {provenance_key(s)}
 </header>
 {graph_section(s, root)}
 <h2 class="rhead" id="list">Every declaration</h2>
@@ -1138,8 +1190,7 @@ def render_decl(s: Site, d: dict) -> str:
     badges = [kind_badge(d)]
     if s.verified(d):
         badges.append(badge("verified", "ok", "Lean accepted it, and #print axioms lists only trusted axioms"))
-    if d.get("provenance") == "original":
-        badges.append(badge("original", "orig", "Proposed by the machine, not transcribed from the literature"))
+    badges += provenance_badge(d)
     parts = [
         f'<nav class="crumbs"><a href="{root}knowledgebase/">Knowledgebase</a> / '
         f'<a href="{root}knowledgebase/#d-{e(d["domain"])}">{e(s.domain_title(d["domain"]))}</a> / '
@@ -1270,10 +1321,14 @@ def decl_facts(s: Site, d: dict, root: str) -> str:
             else '<span class="small">none listed</span>'
         )
     rows = []
+    prov = PROVENANCE.get(d.get("provenance") or "")
     if d.get("citation"):
-        rows.append(("Source", e(d["citation"])))
+        label = prov[3] if prov else "Source"
+        if label == "Formalizes" and d["is_def"]:
+            label = "Defined in"
+        rows.append((label, e(d["citation"])))
     elif d.get("provenance") == "original":
-        rows.append(("Source", "Proposed by the machine; not transcribed from the literature"))
+        rows.append(("Source", "Stated here; not taken from a source"))
     elif d.get("provenance") == "lemma":
         rows.append(("Source", "Filed by the prover as a step towards another result"))
     rows.append(("Verified", e(day(d["proved_at"]))))
