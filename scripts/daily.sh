@@ -1,6 +1,9 @@
 #!/bin/zsh
 # The daily research cycle, appended to logs/daily.log. Run by launchd once
-# `scripts/install_daily_launchd.sh` has installed it.
+# `scripts/install_daily_launchd.sh` has installed it. On the server the day is
+# driven by one Claude Code session instead (scripts/daily_cc.sh, scheduled by
+# `scripts/install_daily_cron.sh`): it runs the agents' steps with --step, does
+# steps 2 and 4 itself, and fixes what breaks.
 #
 #   1. the agents read the day's papers into the open-problem list (cheap model)
 #   2. Claude Code states the problems in Lean and decides who proves each
@@ -14,19 +17,26 @@
 #
 # Without a Claude Code binary the agents run the whole day alone (`aftd daily`).
 #
+#   zsh scripts/daily.sh                 the whole day
+#   zsh scripts/daily.sh --agents-only   the whole day without Claude Code
+#   zsh scripts/daily.sh --step NAME     one of the agents' steps: sync, read,
+#                                        prove, publish, explain; the log ends
+#                                        with its exit status
+#
 #   AFTD_PYTHON       the Python with aftd's dependencies
 #   AFTD_CLAUDE       the Claude Code binary (default: the newest one the
 #                     VS Code extension ships, then `claude` on PATH)
 #   AFTD_CLAUDE_MODEL model for Claude Code (default: opus)
 #   AFTD_HOURS        Claude Code's first pass, in hours (default 3)
 #   AFTD_PROVE_HOURS  Claude Code's second pass, in hours (default 3)
+#   AFTD_DAY          the day (default today); fixed by whoever runs the steps
 cd "${0:A:h}/.." || exit 1
 mkdir -p logs
-# launchd starts with a bare PATH: Lean (`lake`) lives under elan.
-export PATH="$HOME/.elan/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+# launchd and cron start with a bare PATH: Lean (`lake`) lives under elan.
+export PATH="$HOME/.elan/bin:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 export AFTD_PYTHON="${AFTD_PYTHON:-python3}"
-export AFTD_DAY="$(date +%Y-%m-%d)"
-CLAUDE="${AFTD_CLAUDE:-$(ls -d "$HOME"/.vscode/extensions/anthropic.claude-code-*/resources/native-binary/claude 2>/dev/null | sort -V | tail -1)}"
+export AFTD_DAY="${AFTD_DAY:-$(date +%Y-%m-%d)}"
+CLAUDE="${AFTD_CLAUDE:-$(ls -d "$HOME"/.vscode/extensions/anthropic.claude-code-*/resources/native-binary/claude(N) 2>/dev/null | sort -V | tail -1)}"
 [[ -x "$CLAUDE" ]] || CLAUDE="$(command -v claude)"
 # One Claude Code pass: its instructions, and a deadline it is told about plus
 # a hard stop an hour later in case it never returns.
@@ -45,25 +55,39 @@ claude_pass() {
   done
   wait $pid
 }
-{
-  print "=== $(date '+%Y-%m-%d %H:%M:%S')"
-  # Work pushed from elsewhere first, so the day runs on the newest code. A
-  # merge that would conflict is left undone (and logged); the run goes on.
-  "$AFTD_PYTHON" -m aftd.gitsync || print "driver: origin not merged; see above"
-  if [[ -n "$CLAUDE" && -x "$CLAUDE" && "$1" != "--agents-only" ]]; then
-    print "driver: reading (agents)"
-    "$AFTD_PYTHON" -m aftd daily --phase read
-    claude_pass "stating in Lean" scripts/daily_claude_state.md "${AFTD_HOURS:-3}"
-    print "driver: proving (agents)"
-    "$AFTD_PYTHON" -m aftd daily --phase prove
-    claude_pass "proving what the agents could not" scripts/daily_claude_prove.md "${AFTD_PROVE_HOURS:-3}"
+step() {
+  case $1 in
+    # Work pushed from elsewhere first, so the day runs on the newest code. A
+    # merge that would conflict is left undone (and logged); the run goes on.
+    sync) "$AFTD_PYTHON" -m aftd.gitsync || print "driver: origin not merged; see above" ;;
+    read) print "driver: reading (agents)"
+      "$AFTD_PYTHON" -m aftd daily --phase read ;;
+    prove) print "driver: proving (agents)"
+      "$AFTD_PYTHON" -m aftd daily --phase prove ;;
     # The results go out first; explanations are slow (Lean traces, one model
     # call per theorem) and follow with a second site update.
-    print "driver: publishing"
-    "$AFTD_PYTHON" -m aftd daily --phase publish --no-explain
-    print "driver: explaining"
-    "$AFTD_PYTHON" -m aftd daily --phase explain
+    publish) print "driver: publishing"
+      "$AFTD_PYTHON" -m aftd daily --phase publish --no-explain ;;
+    explain) print "driver: explaining"
+      "$AFTD_PYTHON" -m aftd daily --phase explain ;;
+    *) print "driver: no step '$1'"; return 2 ;;
+  esac
+}
+{
+  print "=== $(date '+%Y-%m-%d %H:%M:%S')${2:+ step $2}"
+  if [[ "$1" == "--step" ]]; then
+    step "$2"
+    print "driver: step $2 exited $?"
+  elif [[ -n "$CLAUDE" && -x "$CLAUDE" && "$1" != "--agents-only" ]]; then
+    step sync
+    step read
+    claude_pass "stating in Lean" scripts/daily_claude_state.md "${AFTD_HOURS:-3}"
+    step prove
+    claude_pass "proving what the agents could not" scripts/daily_claude_prove.md "${AFTD_PROVE_HOURS:-3}"
+    step publish
+    step explain
   else
+    step sync
     print "driver: agents only"
     "$AFTD_PYTHON" -m aftd daily
   fi
