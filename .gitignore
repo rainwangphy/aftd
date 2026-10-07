@@ -33,5 +33,3 @@ papers/*
 
 .DS_Store
 
-# The paper repo (SMU-DIGA/aftd-paper, synced with Overleaf) is cloned here; it has its own git history.
-export/technical_report/
