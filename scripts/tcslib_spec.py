@@ -352,6 +352,15 @@ ADAPT: dict[str, list[tuple[str, str]]] = {
     "orth_inter_eq_orth_sub_image": [
         ("  simp +decide [ symB, LinearMap.BilinForm.IsOrtho ];\n",
          "  try simp +decide [ symB, LinearMap.BilinForm.IsOrtho ];\n")],
+    # Mathlib made `zero_le`'s argument implicit.
+    "CommunicationComplexity.Internal.cdf_mono": [("  · exact zero_le _\n", "  · exact zero_le\n")],
+    # simp no longer proves `castSucc` injective on its own to use card_image_of_injective.
+    "Bonami.degree_avgLast": [("simp_all +decide [Finset.card_image_of_injective, Function.Injective]", "simp_all +decide [Finset.card_image_of_injective _ (Fin.castSucc_injective _)]")],
+    "Bonami.degree_diffLast": [("simp_all +decide [Finset.card_image_of_injective, Function.Injective]", "simp_all +decide [Finset.card_image_of_injective _ (Fin.castSucc_injective _)]")],
+    # `simpa` no longer sees `f - g` as `fun x => f x - g x`.
+    "CommunicationComplexity.variational_integral_mul_le_integral_klFun_add_cgf": [
+        ("    simpa [mul_sub, mul_assoc, mul_left_comm, mul_comm] using h1.sub h2\n",
+         "    convert h1.sub h2 using 2 with x\n    simp only [Pi.sub_apply]; ring\n")],
     # `deriving Fintype` fails on our Mathlib for any enumeration (its own
     # proof rewrites with `Finset.mem_mk`, which no longer matches): the
     # instance is written out instead, after the type.
