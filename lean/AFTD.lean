@@ -35,6 +35,7 @@ import AFTD.Kb.GameTheoryEconomics.AgTwoExact
 import AFTD.Kb.GameTheoryEconomics.AgTwoUpper
 import AFTD.Kb.GameTheoryEconomics.AgY2
 import AFTD.Kb.GameTheoryEconomics.AnyPriceShare
+import AFTD.Kb.GameTheoryEconomics.ApproxMinimax
 import AFTD.Kb.GameTheoryEconomics.ApsFairNotImpProp1Fair
 import AFTD.Kb.GameTheoryEconomics.ApxAllVectors
 import AFTD.Kb.GameTheoryEconomics.ApxCandidates
@@ -298,6 +299,7 @@ import AFTD.Kb.GameTheoryEconomics.HareMonroeSatisfiesDroopJr
 import AFTD.Kb.GameTheoryEconomics.HasBinaryMarginals
 import AFTD.Kb.GameTheoryEconomics.HasMaxMarginalOne
 import AFTD.Kb.GameTheoryEconomics.HasOutDegreeTwoOrientation
+import AFTD.Kb.GameTheoryEconomics.HedgeConstruction
 import AFTD.Kb.GameTheoryEconomics.HedgeResponseNat
 import AFTD.Kb.GameTheoryEconomics.HedgeResponseNatIsBestResponse
 import AFTD.Kb.GameTheoryEconomics.HollowShellBlockingPairsNcardLe
@@ -415,6 +417,7 @@ import AFTD.Kb.GameTheoryEconomics.MaxcutWelfareSplit
 import AFTD.Kb.GameTheoryEconomics.MaxcutWelfareTopThreeRainbow
 import AFTD.Kb.GameTheoryEconomics.MaximinShare
 import AFTD.Kb.GameTheoryEconomics.MemRankingsOfIff
+import AFTD.Kb.GameTheoryEconomics.MinimaxApproxTheorem
 import AFTD.Kb.GameTheoryEconomics.MixedStrategy
 import AFTD.Kb.GameTheoryEconomics.Mms4GridValue
 import AFTD.Kb.GameTheoryEconomics.MmsExistsMonotone
@@ -470,6 +473,8 @@ import AFTD.Kb.GameTheoryEconomics.OnlineLearningConvexCompactMinimaxStatement
 import AFTD.Kb.GameTheoryEconomics.OnlineLearningExistsForallLeOfFiniteSublevelIntersections
 import AFTD.Kb.GameTheoryEconomics.OnlineLearningFiniteLowerValue
 import AFTD.Kb.GameTheoryEconomics.OnlineLearningFiniteLowerValueBddAbove
+import AFTD.Kb.GameTheoryEconomics.OnlineLearningFiniteLowerValueLeUpperValue
+import AFTD.Kb.GameTheoryEconomics.OnlineLearningFiniteMinimaxValue
 import AFTD.Kb.GameTheoryEconomics.OnlineLearningFiniteSublevelIntersectionsBySeparation
 import AFTD.Kb.GameTheoryEconomics.OnlineLearningFiniteUpperImage
 import AFTD.Kb.GameTheoryEconomics.OnlineLearningFiniteUpperImageConvex
@@ -863,7 +868,10 @@ import AFTD.Kb.Physics.WaveEquationZero
 -- probability_statistics
 import AFTD.Kb.ProbabilityStatistics.BadPair
 import AFTD.Kb.ProbabilityStatistics.BadSingle
+import AFTD.Kb.ProbabilityStatistics.CenteredChiSquaredStep
+import AFTD.Kb.ProbabilityStatistics.ChiSquaredTail
 import AFTD.Kb.ProbabilityStatistics.ConcentrationZero
+import AFTD.Kb.ProbabilityStatistics.HasBernsteinMGFCenteredChiSquared
 import AFTD.Kb.ProbabilityStatistics.IntegrableExpMulSqGaussianRealZero
 import AFTD.Kb.ProbabilityStatistics.IntegralExpMulSqGaussianRealZero
 import AFTD.Kb.ProbabilityStatistics.IntegralExpMulSqStandardGaussian
@@ -871,6 +879,7 @@ import AFTD.Kb.ProbabilityStatistics.IsJLEmbedding
 import AFTD.Kb.ProbabilityStatistics.JLDistortion
 import AFTD.Kb.ProbabilityStatistics.JLDistortionOfNotBad
 import AFTD.Kb.ProbabilityStatistics.JlFailureBoundOfDim
+import AFTD.Kb.ProbabilityStatistics.NegLogOneSubTwoMulLeTwoSq
 import AFTD.Kb.ProbabilityStatistics.NormSqToEuclideanLin
 import AFTD.Kb.ProbabilityStatistics.ProbabilityTheoryHasBernsteinMGF
 import AFTD.Kb.ProbabilityStatistics.ProbabilityTheoryHasBernsteinMGFMeasureAbsGtLe
@@ -878,11 +887,14 @@ import AFTD.Kb.ProbabilityStatistics.ProbabilityTheoryHasBernsteinMGFMeasureGeLe
 import AFTD.Kb.ProbabilityStatistics.ProbabilityTheoryHasBernsteinMGFMeasureLeLe
 import AFTD.Kb.ProbabilityStatistics.ProbabilityTheoryHasBernsteinMGFSumOfIIndepFun
 import AFTD.Kb.ProbabilityStatistics.RowsIndep
+import AFTD.Kb.ProbabilityStatistics.TaylorAuxHasDerivAt
 import AFTD.Kb.ProbabilityStatistics.TaylorAuxZero
 import AFTD.Kb.ProbabilityStatistics.ToEuclideanLinApplyEqSum
 
 -- tcs
+import AFTD.Kb.Tcs.BernoulliMgfBound
 import AFTD.Kb.Tcs.BernoulliMgfBoundStep1
+import AFTD.Kb.Tcs.BernoulliMgfBoundStep2
 import AFTD.Kb.Tcs.BestExpertLoss
 import AFTD.Kb.Tcs.BinaryEntropy
 import AFTD.Kb.Tcs.BinaryTreeNumLeavesLePowHeight
@@ -899,6 +911,7 @@ import AFTD.Kb.Tcs.BonamiExpectSqNonnegProd
 import AFTD.Kb.Tcs.BonamiExpectSuccEq
 import AFTD.Kb.Tcs.BonamiFourierCoeffDiffLast
 import AFTD.Kb.Tcs.BonamiFourthMomentDecomp
+import AFTD.Kb.Tcs.BonamiInstIsProbabilityMeasureBoolCubeUniformMeasure
 import AFTD.Kb.Tcs.BonamiIsBReasonable
 import AFTD.Kb.Tcs.BonamiMomentEqExpect
 import AFTD.Kb.Tcs.BonamiRestrictLast
@@ -917,6 +930,8 @@ import AFTD.Kb.Tcs.BoolBLRBLRCompletenessAuxHLinear
 import AFTD.Kb.Tcs.BoolBLRBLRSoundnessViaFourierAuxHparseval
 import AFTD.Kb.Tcs.BoolBLRBoolDist
 import AFTD.Kb.Tcs.BoolBLREpsilonFarFromLinear
+import AFTD.Kb.Tcs.BoolBLRFourierCoeffLeOfDistGe
+import AFTD.Kb.Tcs.BoolBLRFourierCoeffLeOfDistGeAuxHLiftPm1
 import AFTD.Kb.Tcs.BoolBLRIsLinearBool
 import AFTD.Kb.Tcs.BoolBLRLiftPm1
 import AFTD.Kb.Tcs.BoolBLRLinearBoolIffCharacter
@@ -1000,6 +1015,7 @@ import AFTD.Kb.Tcs.BooleanCircuit
 import AFTD.Kb.Tcs.BooleanCircuitEval
 import AFTD.Kb.Tcs.BooleanCircuitEvalDemorganAnd
 import AFTD.Kb.Tcs.BooleanCircuitEvalNotNot
+import AFTD.Kb.Tcs.CardPauliStringsExactSupport
 import AFTD.Kb.Tcs.CardSimpleGraph
 import AFTD.Kb.Tcs.CczLayerParityReprCardGe
 import AFTD.Kb.Tcs.CczLayerParityReprTwo
@@ -1037,6 +1053,7 @@ import AFTD.Kb.Tcs.CoClassInvolutive
 import AFTD.Kb.Tcs.CoClassMonotone
 import AFTD.Kb.Tcs.CodeA
 import AFTD.Kb.Tcs.CodeDist
+import AFTD.Kb.Tcs.CodeDistEqZeroOfCodeKEqZero
 import AFTD.Kb.Tcs.CodeDistLeN
 import AFTD.Kb.Tcs.CodeK
 import AFTD.Kb.Tcs.CodeProj
@@ -1089,6 +1106,7 @@ import AFTD.Kb.Tcs.CommunicationComplexityCoinTapeFiniteProbabilitySpace
 import AFTD.Kb.Tcs.CommunicationComplexityCoinTapeIsProbabilityMeasure
 import AFTD.Kb.Tcs.CommunicationComplexityCoinTapeMeasure
 import AFTD.Kb.Tcs.CommunicationComplexityDensityAbsIntegral
+import AFTD.Kb.Tcs.CommunicationComplexityDensityL1PinskerLeKlIntegral
 import AFTD.Kb.Tcs.CommunicationComplexityDensityPositiveIntegral
 import AFTD.Kb.Tcs.CommunicationComplexityDensityPositiveIntegralEqHalfDensityAbsIntegralOfAc
 import AFTD.Kb.Tcs.CommunicationComplexityDensityPositiveSet
@@ -1181,7 +1199,10 @@ import AFTD.Kb.Tcs.CommunicationComplexityDeterministicRankRectMatrix
 import AFTD.Kb.Tcs.CommunicationComplexityDiscrepancy
 import AFTD.Kb.Tcs.CommunicationComplexityExpSubCgfEq
 import AFTD.Kb.Tcs.CommunicationComplexityFiniteMeasureSpace
+import AFTD.Kb.Tcs.CommunicationComplexityFiniteMeasureSpaceBool
 import AFTD.Kb.Tcs.CommunicationComplexityFiniteMeasureSpaceOf
+import AFTD.Kb.Tcs.CommunicationComplexityFiniteMeasureSpacePi
+import AFTD.Kb.Tcs.CommunicationComplexityFiniteMeasureSpaceProd
 import AFTD.Kb.Tcs.CommunicationComplexityFiniteProbabilitySpace
 import AFTD.Kb.Tcs.CommunicationComplexityFiniteProbabilitySpaceHasSumMeasureSingletons
 import AFTD.Kb.Tcs.CommunicationComplexityFiniteProbabilitySpaceIntegralCompEval
@@ -1210,6 +1231,8 @@ import AFTD.Kb.Tcs.CommunicationComplexityFunctionsEqualityEquality
 import AFTD.Kb.Tcs.CommunicationComplexityFunctionsEqualityLeCommunicationComplexity
 import AFTD.Kb.Tcs.CommunicationComplexityFunctionsIndexingIndexing
 import AFTD.Kb.Tcs.CommunicationComplexityFunctionsIndexingLeOneWayCommunicationComplexity
+import AFTD.Kb.Tcs.CommunicationComplexityHalfDensityAbsIntegralSqLeIntegralKlFunRnDensity
+import AFTD.Kb.Tcs.CommunicationComplexityHalfIntegralAbsSubOneSqLeIntegralKlFun
 import AFTD.Kb.Tcs.CommunicationComplexityInstPi
 import AFTD.Kb.Tcs.CommunicationComplexityInstProd
 import AFTD.Kb.Tcs.CommunicationComplexityIntegrableExpSubCgf
@@ -1234,6 +1257,9 @@ import AFTD.Kb.Tcs.CommunicationComplexityInternalWeightedSumApprox
 import AFTD.Kb.Tcs.CommunicationComplexityMeasurableRnDensity
 import AFTD.Kb.Tcs.CommunicationComplexityMeasureRealSubEqSetIntegralRnDensitySubOne
 import AFTD.Kb.Tcs.CommunicationComplexityMulLeKlFunAddExpSubOne
+import AFTD.Kb.Tcs.CommunicationComplexityPinskerInequality
+import AFTD.Kb.Tcs.CommunicationComplexityPinskerInequalityOfAc
+import AFTD.Kb.Tcs.CommunicationComplexityPinskerInequalityOfAcOfIntegrable
 import AFTD.Kb.Tcs.CommunicationComplexityPrivateCoinCommunicationComplexity
 import AFTD.Kb.Tcs.CommunicationComplexityPrivateCoinCommunicationComplexityLeIff
 import AFTD.Kb.Tcs.CommunicationComplexityPrivateCoinFiniteMessageProtocol
@@ -1277,6 +1303,10 @@ import AFTD.Kb.Tcs.CommunicationComplexityPublicCoinProtocol
 import AFTD.Kb.Tcs.CommunicationComplexityPublicCoinProtocolApproxComputes
 import AFTD.Kb.Tcs.CommunicationComplexityPublicCoinProtocolRrun
 import AFTD.Kb.Tcs.CommunicationComplexityPublicCoinProtocolRrunEq
+import AFTD.Kb.Tcs.CommunicationComplexityPublicCoinProtocolToDeterministic
+import AFTD.Kb.Tcs.CommunicationComplexityPublicCoinProtocolToDeterministicComplexity
+import AFTD.Kb.Tcs.CommunicationComplexityPublicCoinProtocolToDeterministicRun
+import AFTD.Kb.Tcs.CommunicationComplexityRealPinskerInequalityOfAcOfIntegrable
 import AFTD.Kb.Tcs.CommunicationComplexityRectangleFoolingSetEncardLeOfMonoPartition
 import AFTD.Kb.Tcs.CommunicationComplexityRectangleFoolingSetNcardLeOfMonoPartition
 import AFTD.Kb.Tcs.CommunicationComplexityRectangleIsFoolingSet
@@ -1337,6 +1367,7 @@ import AFTD.Kb.Tcs.DecisionTreeSignEvalEqSumCoeffs
 import AFTD.Kb.Tcs.DecisionTreeSumSymmDiffReindex
 import AFTD.Kb.Tcs.DecisionTreeSymmDiffSingletonInvol
 import AFTD.Kb.Tcs.DimMapRE
+import AFTD.Kb.Tcs.DimOrthInter
 import AFTD.Kb.Tcs.DimVSub
 import AFTD.Kb.Tcs.DistImpliesCorrectable
 import AFTD.Kb.Tcs.DivideAndConquerEqualRootsRecurrence
@@ -1377,6 +1408,7 @@ import AFTD.Kb.Tcs.ErrorCorrectingCodesCodewordUniformVectorDist
 import AFTD.Kb.Tcs.ErrorCorrectingCodesCodewordUniformityLemma
 import AFTD.Kb.Tcs.ErrorCorrectingCodesCodewordWeight
 import AFTD.Kb.Tcs.ErrorCorrectingCodesCodewordZero
+import AFTD.Kb.Tcs.ErrorSphere
 import AFTD.Kb.Tcs.EvalMatrix3Decomposition
 import AFTD.Kb.Tcs.EvalMatrix3DecompositionApply
 import AFTD.Kb.Tcs.EvalMatrix3Triad
@@ -1392,6 +1424,8 @@ import AFTD.Kb.Tcs.ExtendFromCRestrictToC
 import AFTD.Kb.Tcs.F
 import AFTD.Kb.Tcs.FactorialGeHalfPowHalf
 import AFTD.Kb.Tcs.FinrankHn
+import AFTD.Kb.Tcs.FinrankLeNOfIsotropic
+import AFTD.Kb.Tcs.FinrankSymOrth
 import AFTD.Kb.Tcs.FinrankV
 import AFTD.Kb.Tcs.G
 import AFTD.Kb.Tcs.GateType
@@ -1429,12 +1463,16 @@ import AFTD.Kb.Tcs.HedgeLoss
 import AFTD.Kb.Tcs.HedgeLossLeOne
 import AFTD.Kb.Tcs.HedgeLossNonneg
 import AFTD.Kb.Tcs.HedgeRegretBound
+import AFTD.Kb.Tcs.HedgeRegretBoundTight
 import AFTD.Kb.Tcs.HedgeWeight
 import AFTD.Kb.Tcs.HedgeWeightPos
 import AFTD.Kb.Tcs.HedgeWeightSucc
 import AFTD.Kb.Tcs.Hn
+import AFTD.Kb.Tcs.HoeffdingLemma
 import AFTD.Kb.Tcs.ImplementsCczLayer
 import AFTD.Kb.Tcs.ImplementsCczLayerZero
+import AFTD.Kb.Tcs.InstFiniteDimensionalComplexSubtypeHnMemSubmodule
+import AFTD.Kb.Tcs.InstFintypePauliString
 import AFTD.Kb.Tcs.IsIsotropic
 import AFTD.Kb.Tcs.IsMatchingSupDisjointEncard
 import AFTD.Kb.Tcs.IsNondegenerate
@@ -1536,6 +1574,7 @@ import AFTD.Kb.Tcs.LineCubicTCountSix
 import AFTD.Kb.Tcs.LineSyndrome
 import AFTD.Kb.Tcs.LineSyndromeEmpty
 import AFTD.Kb.Tcs.LogPotentialStep
+import AFTD.Kb.Tcs.LogPotentialStepTight
 import AFTD.Kb.Tcs.LogPotentialTelescope
 import AFTD.Kb.Tcs.LossSeq
 import AFTD.Kb.Tcs.LossSeqValid
@@ -1601,6 +1640,7 @@ import AFTD.Kb.Tcs.PairEncode
 import AFTD.Kb.Tcs.PairEncodeInjective
 import AFTD.Kb.Tcs.PauliBasis
 import AFTD.Kb.Tcs.PauliBasisToMatrix
+import AFTD.Kb.Tcs.PauliErrorsLe
 import AFTD.Kb.Tcs.PauliMatrix
 import AFTD.Kb.Tcs.PauliNZ
 import AFTD.Kb.Tcs.PauliNZToBasis
@@ -1608,6 +1648,7 @@ import AFTD.Kb.Tcs.PauliNZToBasisNeI
 import AFTD.Kb.Tcs.PauliOp
 import AFTD.Kb.Tcs.PauliOpAdjoint
 import AFTD.Kb.Tcs.PauliString
+import AFTD.Kb.Tcs.PauliStringsExactSupport
 import AFTD.Kb.Tcs.PmAlg
 import AFTD.Kb.Tcs.PmAlgCorrect
 import AFTD.Kb.Tcs.PmAlgCost
