@@ -421,6 +421,17 @@ ADAPT: dict[str, list[tuple[str, str]]] = {
     # As bernoulli_mgf_bound_step1: instance equalities left by `convert`.
     "bernoulli_mgf_bound_step2": [("  convert h using 1\n  field_simp\n  ring", "  convert h using 1 <;> try rfl\n  field_simp\n  ring")],
     "taylorAux_hasDerivAt": [("  convert h5 using 1\n  field_simp\n  ring", "  convert h5 using 1 <;> try rfl\n  field_simp\n  ring")],
+    # On its own module (not the REPL's whole library) the closing simps run
+    # past a million heartbeats; the degree-0 case is spelled out: S = ∅.
+    "Bonami.degree_zero_const": [
+        ("  by_cases h : BooleanAnalysis.fourierCoeff f S = 0 <;> simp +decide [ h ];\n"
+         "  specialize hf S h;\n"
+         "  simp_all +singlePass [ Finset.card_eq_zero ] ;",
+         "  by_cases h : BooleanAnalysis.fourierCoeff f S = 0\n"
+         "  · simp only [h, zero_mul]\n"
+         "  have hS : S = ∅ := Finset.card_eq_zero.mp (Nat.le_zero.mp (hf S h))\n"
+         "  subst hS\n"
+         "  simp [BooleanAnalysis.chiS]")],
     # `deriving Fintype` fails on our Mathlib for any enumeration (its own
     # proof rewrites with `Finset.mem_mk`, which no longer matches): the
     # instance is written out instead, after the type.
