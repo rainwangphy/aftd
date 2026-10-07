@@ -320,6 +320,10 @@ def main() -> int:
           [(a.attrs, a.names) for a in attrs] == [("instance", ["C.fin"]), ("simp", ["Rect.r", "C.fin"])])
 
     print("what may be compiled")
+    from aftd.lean.source import banned_constructs
+    check("a comment that mentions `native_decide` is not code",
+          banned_constructs("theorem t : True := by\n  -- it used native_decide once\n  trivial") == []
+          and banned_constructs("theorem t : 2 + 2 = 4 := by native_decide") != [])
     clean = "theorem t : 1 + 1 = 2 := by norm_num"
     check("an ordinary proof is within budget", li.refusals(clean, 2000, 4000000) == [])
     for code, what in (("#eval IO.println 1", "#eval"), ("run_cmd pure ()", "run_cmd"),

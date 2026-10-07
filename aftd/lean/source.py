@@ -137,7 +137,11 @@ def rename_declaration(source: str, new_name: str) -> str:
 
 
 def banned_constructs(source: str) -> list[str]:
-    return [msg for rx, msg in BANNED if rx.search(source)]
+    """What `source` uses that is not allowed. Comments are not code: a proof
+    whose comment says it no longer needs `native_decide` is not refused for
+    it (and one that does use it is caught here, and by `#print axioms`)."""
+    code = _strip_comments(source)
+    return [msg for rx, msg in BANNED if rx.search(code)]
 
 
 # ------------------------------------------------------------ fingerprints
