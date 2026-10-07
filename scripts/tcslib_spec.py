@@ -358,6 +358,30 @@ ADAPT: dict[str, list[tuple[str, str]]] = {
     "CommunicationComplexity.variational_integral_mul_le_integral_klFun_add_cgf": [
         ("    simpa [mul_sub, mul_assoc, mul_left_comm, mul_comm] using h1.sub h2\n",
          "    convert h1.sub h2 using 2 with x\n    simp only [Pi.sub_apply]; ring\n")],
+    # As sym_form_sub_nondegenerate.
+    "symB_nondegenerate": [(":= by\n  intro u hu\n",
+                            ":= by\n  refine LinearMap.BilinForm.Nondegenerate.ofSeparatingLeft ?_\n  intro u hu\n")],
+    # `open Matrix` in front of it, and Mathlib now has a `Matrix.zpow_neg` too.
+    "jl_failure_bound_of_dim": [("rw [zpow_neg, zpow_ofNat]", "rw [_root_.zpow_neg, zpow_ofNat]")],
+    # simp leaves the two sides with different `Decidable` instances; equal by definition.
+    "SATtoColor.sat3Coloring_litNode": [("| .pos v => simp [sat3Coloring, SatisfiesLiteral]",
+                                         "| .pos v => simp [sat3Coloring, SatisfiesLiteral]; rfl")],
+    # The simp before it now does what this one did, and a simp with nothing to do fails.
+    "ErrorCorrectingCodes.Codeword.prob_leq_ball_size": [("      simp at h_G'inS'\n", "      try simp at h_G'inS'\n")],
+    # `convert` leaves instance equalities (`instAddCommGroup = ..toAddCommGroup`)
+    # it used to close.
+    "bernoulli_mgf_bound_step1": [("  convert h using 1\n  field_simp\n  ring", "  convert h using 1 <;> try rfl\n  field_simp\n  ring")],
+    # `convert` leaves `uf.mergeAll (x :: S) = ..`, equal by definition, and
+    # aesop no longer proves the other; each gets what closes it.
+    "Kruskal.reduce_to_rest": [
+        ("      · convert ih (uf.merge x.u x.v) _ using 1\n        unfold UF.merge; aesop\n",
+         "      · convert ih (uf.merge x.u x.v) _ using 1\n        all_goals first | rfl | (unfold UF.merge; simp [hred])\n")],
+    # simp no longer unfolds `BoolToPM1` (`boolToSign`) to finish the four cases.
+    "BoolBLR.BLR_accept_prob_pm1_aux_h_eq": [
+        ("cases h' : f y <;> simp_all +decide [ lift_pm1 ];",
+         "cases h' : f y <;> simp_all +decide [ lift_pm1 ] <;> norm_num [BooleanAnalysis.boolToSign] at *;"),
+        ("cases h'' : f ( xor_vec x y ) <;> simp_all +decide [ lift_pm1 ];",
+         "cases h'' : f ( xor_vec x y ) <;> simp_all +decide [ lift_pm1 ] <;> norm_num [BooleanAnalysis.boolToSign] at *;")],
     # `deriving Fintype` fails on our Mathlib for any enumeration (its own
     # proof rewrites with `Finset.mem_mk`, which no longer matches): the
     # instance is written out instead, after the type.
