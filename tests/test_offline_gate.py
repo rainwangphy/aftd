@@ -259,6 +259,38 @@ def batches() -> None:
     kb.flush_offline()
     check("an imported definition that does not build is gone", store.by_name("bdef") is None)
 
+    # A failed import that something else in the batch depends on: removing it
+    # first would leave a dependent behind (`remove_node` refuses), so the
+    # dependents are settled first, and the caller sees them first.
+    imp = {"lean_from": {"repo": "x"}, "provenance": "literature", "source": "x"}
+    env.bad = set()
+    chain = (("bd1", ()), ("bd2", ("bd1",)), ("bd3", ("bd2",)), ("bok", ()))
+    for i, (name, deps) in enumerate(chain, 2):
+        # Distinct values: the same statement twice is refused as a duplicate.
+        r = kb.add_declaration(name=name, kind="def", topic="t", statement=f"def {name} : Nat",
+                               body=f":= {i}", depends_on=deps, meta=dict(imp))
+        check(f"{name} waits for its batch", r.ok and kb.queued(r.node.id))
+    env.bad = {"bd1"}
+    try:
+        res = [(n.name, why) for n, why in kb.flush_offline()]
+    except ValueError as e:
+        res = [("raised", str(e))]
+    check("what built comes first, then the failures, dependents first",
+          [n for n, _ in res] == ["bok", "bd3", "bd2", "bd1"])
+    check("a failed import chain leaves no trace",
+          all(store.by_name(n) is None for n in ("bd1", "bd2", "bd3"))
+          and store.by_name("bok").status == "proved")
+
+    for i, (name, deps) in enumerate((("ba1", ()), ("ba2", ("ba1",))), 10):
+        kb.add_declaration(name=name, kind="def", topic="t", statement=f"def {name} : Nat",
+                           body=f":= {i}", depends_on=deps, meta=dict(imp))
+    try:
+        gone = [n.name for n, _ in kb.abandon_offline("stopped")]
+    except ValueError as e:
+        gone = [str(e)]
+    check("an abandoned import chain leaves no trace, dependents first",
+          gone == ["ba2", "ba1"] and store.by_name("ba1") is None and store.by_name("ba2") is None)
+
 
 if __name__ == "__main__":
     sys.exit(main())

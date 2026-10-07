@@ -728,7 +728,11 @@ class KnowledgeBase:
         """Build every queued module in one `lake build`, and settle each node:
         proved if its module built, as before (or gone) if it did not.
 
-        Returns (node, failure report or None) in the order they were queued.
+        Returns (node, failure report or None): what built in the order it was
+        queued, then what failed in the reverse order. A failed import is
+        removed, and a node cannot be removed while something depends on it;
+        whatever in the batch depends on a failed node failed with it and was
+        queued after it, so dependents go first.
         """
         batch = list(self._queued or [])
         if not batch:
@@ -738,32 +742,36 @@ class KnowledgeBase:
         deps = {q.node.id: {d.name for d in self.store.direct_deps(q.node.id)} for q in batch}
         built, output = self._build_batch(mods)
         self._queued = []
-        out: list[tuple[Node, str | None]] = []
+        passed: list[tuple[Queued, None]] = []
+        failures: list[tuple[Queued, str]] = []
         failed: set[str] = set()
         for q, m in zip(batch, mods):
-            why = None
             if m not in built:
                 why = self._offline_report(self._lines_about(m, output) or output)
             elif deps[q.node.id] & failed:
                 # Cannot happen when Lean is right (it imports the failed
                 # module); if it does, it goes with what it was built on.
                 why = "OFFLINE BUILD REJECTED: a module it imports did not build."
-            if why is None:
-                q.passed()
             else:
-                failed.add(q.node.name)
-                self._drop_module(q.node.name)
-                q.failed(why)
-            out.append((q.node, why))
-        return out
-
-    def abandon_offline(self, why: str) -> list[tuple[Node, str]]:
-        """Settle every queued node as failed, building nothing (the run stops)."""
-        batch, self._queued = list(self._queued or []), ([] if self._queued is not None else None)
-        for q in batch:
+                passed.append((q, None))
+                continue
+            failed.add(q.node.name)
+            failures.append((q, why))
+        for q, _ in passed:
+            q.passed()
+        for q, why in reversed(failures):
             self._drop_module(q.node.name)
             q.failed(why)
-        return [(q.node, why) for q in batch]
+        return [(q.node, why) for q, why in passed + failures[::-1]]
+
+    def abandon_offline(self, why: str) -> list[tuple[Node, str]]:
+        """Settle every queued node as failed, building nothing (the run stops).
+        Dependents first, as in `flush_offline`."""
+        batch, self._queued = list(self._queued or []), ([] if self._queued is not None else None)
+        for q in reversed(batch):
+            self._drop_module(q.node.name)
+            q.failed(why)
+        return [(q.node, why) for q in reversed(batch)]
 
     def _build_batch(self, mods: list[str]) -> tuple[set[str], str]:
         """`lake build` the modules together; those that built, and the output."""
