@@ -174,6 +174,11 @@ def main() -> int:
     r2 = add("dvd_b", "theorem dvd_b (a b : ℕ) : Dvd.dvd a b", origin="proposer")
     check("same elaborated type, different notation: refused", r.ok and not r2.ok, r2.reason)
     env.elab = {}
+    imp = {"lean_from": {"repo": "x"}, "provenance": "literature", "source": "x"}
+    r2 = add("live_theirs", "theorem live_theirs (z : ℕ) : z ≤ z + 1", origin="operator:import",
+             meta=dict(imp))
+    check("an imported declaration that reads like ours goes in: it is theirs to have twice",
+          r2.ok and r2.node.meta.get("same_statement_as") == "live", r2.reason)
 
     print("\n[6] a refutation proved in Lean settles the statement as false")
     fls = "theorem fls (n : ℕ) : n < 5"

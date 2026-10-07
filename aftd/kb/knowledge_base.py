@@ -335,6 +335,15 @@ class KnowledgeBase:
         attempted repeats can be measured.
         """
         live = self.memory.live_duplicate(fp, elab)
+        if live is not None and meta.get("lean_from"):
+            # Another project's declaration that reads like one we have: two
+            # files of it may each define `Literal V` the same way, and what
+            # follows uses one of them by name. It is theirs to have twice;
+            # the record says so.
+            meta["same_statement_as"] = live.name
+            self.store.log(origin or "kb", "import_same_statement", None, name=name,
+                           same_as=live.name)
+            live = None
         if live is not None:
             why = (
                 f"this is the statement of `{live.name}` [{live.status}], up to names"
