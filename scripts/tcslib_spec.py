@@ -432,6 +432,8 @@ ADAPT: dict[str, list[tuple[str, str]]] = {
          "  have hS : S = ∅ := Finset.card_eq_zero.mp (Nat.le_zero.mp (hf S h))\n"
          "  subst hS\n"
          "  simp [BooleanAnalysis.chiS]")],
+    # simp now leaves `weight p ≤ t ↔ (support p).card ≤ t`, equal by definition.
+    "card_pauliErrorsLe": [("    exact Nat.lt_succ_iff.symm;\n", "    exact Iff.rfl;\n")],
     # `deriving Fintype` fails on our Mathlib for any enumeration (its own
     # proof rewrites with `Finset.mem_mk`, which no longer matches): the
     # instance is written out instead, after the type.
@@ -458,6 +460,9 @@ TEXT_FIXES = [
     # `zero_le`'s argument is implicit now (`Nat.zero_le`'s is not).
     (r"(?<![\w.'])zero_le _(?![\w'])", "zero_le"),
 ]
+# Names whose meanings Mathlib exchanged: `add_le_add_left h a` is now
+# `b + a ≤ c + a`, which `add_le_add_right` was, and the other way round.
+SWAPS = [("add_le_add_left", "add_le_add_right")]
 
 
 def rename_mathlib(it: dict) -> None:
@@ -472,6 +477,11 @@ def rename_mathlib(it: dict) -> None:
                 it[field_], hit = text, True
         for rx, new in TEXT_FIXES:
             text, n = re.subn(rx, new, it[field_])
+            if n:
+                it[field_], hit = text, True
+        for x, y in SWAPS:
+            pat = rf"(?<![\w'])({re.escape(x)}|{re.escape(y)})(?![\w'])"
+            text, n = re.subn(pat, lambda m: y if m.group(1) == x else x, it[field_])
             if n:
                 it[field_], hit = text, True
     if hit:

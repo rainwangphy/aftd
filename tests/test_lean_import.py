@@ -309,6 +309,11 @@ def main() -> int:
     ren = {"name": "x", "statement": "theorem x : True", "proof": ":= by rw [measureReal_univ_eq_one]; "
            "exact MeasureTheory.measureReal_univ_eq_one", "context_notes": []}
     ts.rename_mathlib(ren)
+    sw = {"name": "y", "statement": "theorem y : True", "proof": ":= (add_le_add_left h a).trans (add_le_add_right h' b)",
+          "context_notes": []}
+    ts.rename_mathlib(sw)
+    check("add_le_add_left and _right, whose meanings Mathlib exchanged, are exchanged",
+          sw["proof"] == ":= (add_le_add_right h a).trans (add_le_add_left h' b)")
     check("a Mathlib lemma renamed since is called by its name of today, namespace kept",
           ren["proof"] == ":= by rw [probReal_univ]; exact MeasureTheory.probReal_univ" and ren["context_notes"])
     from aftd.lean.env import Diagnostic, LeanEnv
