@@ -286,18 +286,43 @@ ADAPT: dict[str, list[tuple[str, str]]] = {
     "BoolBLR.linear_bool_iff_character_aux_h_fx_1": [
         ("    convert (hf ( fun _ => false ) ( fun _ => false )) using 1;\n    simp +decide;\n",
          "    convert (hf ( fun _ => false ) ( fun _ => false )) using 1;\n    · rfl\n    simp +decide;\n")],
+    # The same: `convert` leaves `V_sub (E_c E) = V_sub (univ \\ E)`, equal by definition.
+    "dim_map_r_E": [("      convert ker_r_E E using 1\n", "      convert ker_r_E E using 1\n      rfl\n")],
+    # Mathlib renamed it.
+    "CodingTheory.Johnson.card_filter_add_two": [
+        ("Finset.filter_card_add_filter_neg_card_eq_card", "Finset.card_filter_add_card_filter_not")],
+    # simp now leaves `‖u‖ ^ 2` where it left `⟪u, u⟫_ℝ`.
+    "CodingTheory.Johnson.orthProj_mem_orthogonal": [
+        ("      rw [real_inner_self_eq_norm_sq, hu]; ring\n", "      rw [hu]; ring\n")],
+    # `deriving Fintype` fails on our Mathlib for any enumeration (its own
+    # proof rewrites with `Finset.mem_mk`, which no longer matches): the
+    # instance is written out instead, after the type.
+    "PauliBasis": [("deriving DecidableEq, Fintype, Inhabited", "deriving DecidableEq, Inhabited"),
+                   ("", "\n\ninstance PauliBasis.instFintype : Fintype PauliBasis :=\n  ⟨{.I, .X, .Y, .Z}, by intro x; cases x <;> decide⟩")],
+    # (Its constructors are on the line of its name, so all of it is in the
+    # statement; they move to the body, where the instance follows them.)
+    "PauliNZ": [("inductive PauliNZ | X | Y | Z\nderiving DecidableEq, Fintype, Inhabited", "inductive PauliNZ"),
+                ("", "| X | Y | Z\nderiving DecidableEq, Inhabited\n\n"
+                     "instance PauliNZ.instFintype : Fintype PauliNZ :=\n  ⟨{.X, .Y, .Z}, by intro x; cases x <;> decide⟩")],
 }
 
 
 def adapt(it: dict) -> str:
-    """Apply `ADAPT` to an item; a problem, or ''."""
+    """Apply `ADAPT` to an item; a problem, or ''. `old` is looked for in the
+    statement and the proof or body together; an empty `old` appends `new`
+    to the proof or body (a declaration written here, after it)."""
     field_ = "proof" if "proof" in it else "body"
-    text = it[field_] + "\n"
+    texts = {"statement": it["statement"] + "\n", field_: it.get(field_, "") + "\n"}
     for old, new in ADAPT.get(it["name"], []):
-        if text.count(old) != 1:
-            return f"{it['name']}: adaptation expects {old.strip()!r} once, found {text.count(old)}"
-        text = text.replace(old, new)
-    it[field_] = text[:-1]
+        if not old:
+            texts[field_] = texts[field_].rstrip("\n") + new + "\n"
+            continue
+        n = sum(t.count(old) for t in texts.values())
+        if n != 1:
+            return f"{it['name']}: adaptation expects {old.strip()!r} once, found {n}"
+        k = next(k for k, t in texts.items() if old in t)
+        texts[k] = texts[k].replace(old, new)
+    it["statement"], it[field_] = texts["statement"][:-1], texts[field_][:-1]
     if it["name"] in ADAPT:
         it["context_notes"].append("adapted to our Mathlib")
     return ""
