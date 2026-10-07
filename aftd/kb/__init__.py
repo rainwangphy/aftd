@@ -4,6 +4,7 @@
   knowledge_base.py  the single write path, which keeps every invariant
   curriculum.py      domain -> topic syllabus, coverage targets, references
   open_problems.py   the open-problem list the scout fills and the Proposer draws on
+  memory.py          long-term memory: every attempt, every verdict, every experiment
 """
 
 from .knowledge_base import AddResult, KnowledgeBase

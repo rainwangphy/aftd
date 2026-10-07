@@ -241,7 +241,20 @@ class Orchestrator:
             f"topic {node.topic}, depth {node.depth})"
         )
         self.store.bump_attempts(node.id)
-        run = self._prover().prove(node)
+        cost0 = self.state.cost
+        prover = self._prover()
+        try:
+            run = prover.prove(node)
+        except Exception as e:
+            # An API or REPL failure says nothing about the statement: it is
+            # recorded, but not counted against the node.
+            self.store.update(node.id, attempts=max(0, node.attempts))
+            self.kb.memory.record_attempt(
+                kind="prove", outcome="infra_error", node=node, agent="prover",
+                model=self.cfg.prover.model, effort=self.cfg.prover.effort,
+                failure_class="infra_error", error_excerpt=f"{type(e).__name__}: {e}",
+            )
+            raise
         self.store.log(
             "prover",
             "attempt",
@@ -253,18 +266,23 @@ class Orchestrator:
             kind=(run.result or {}).get("kind") if run.ok else None,
         )
         fresh = self.store.get(node.id) or node
+        kind = (run.result or {}).get("kind") if run.ok else None
+        self._record_prove_attempt(fresh, run, prover.debrief, kind, cost0)
 
-        if run.ok and (run.result or {}).get("kind") == "proved":
+        if kind == "proved":
             self.log(f"  PROVED {node.name}  ({run.turns} turns, {run.elapsed:.0f}s)")
             return "proved"
 
-        if run.ok and (run.result or {}).get("kind") == "decompose":
+        if kind == "decompose":
             self.store.update(node.id, status="stuck")
             self.log(f"  {node.name}: prover escalated -> manager decompose")
             self.run_manager_decompose(fresh, run.result)
             return "decomposed"
 
-        if run.ok and (run.result or {}).get("kind") == "problem":
+        if kind == "problem":
+            if run.result.get("refuted_by"):
+                self.log(f"  {node.name}: REFUTED in Lean by {run.result['refuted_by']}")
+                return "disproved"
             self.store.update(
                 node.id,
                 status="stuck",
@@ -275,6 +293,19 @@ class Orchestrator:
                 f"  {node.name}: prover reported a problem "
                 f"({run.result.get('problem')})"
             )
+            if run.result.get("problem") == "false":
+                # A claim of falsity is checked the way everything else is: its
+                # negation goes into the queue, and proving it settles the matter.
+                try:
+                    res = self.kb.add_refutation(
+                        self.store.get(node.id) or fresh,
+                        explanation=run.result.get("explanation", ""),
+                        origin="orchestrator",
+                    )
+                    if res.ok and res.node:
+                        self.log(f"  queued the negation as {res.node.name}")
+                except ValueError as e:
+                    self.log(f"  could not state the negation of {node.name}: {e}")
             self.run_manager_decompose(self.store.get(node.id) or fresh, run.result)
             return "problem"
 
@@ -288,6 +319,54 @@ class Orchestrator:
         self.store.update(node.id, status="stated")
         self.log(f"  {node.name}: attempt failed ({run.reason}); will retry")
         return "retry"
+
+    _PROBLEM_CLASS = {"false": "false_claimed", "unreachable": "out_of_reach",
+                      "duplicate": "duplicate_of"}
+
+    def _record_prove_attempt(self, node: Node, run, debrief: dict, kind: str | None,
+                              cost0: float) -> None:
+        """Everything this attempt leaves behind, success or failure.
+
+        The approach, the step it stuck on, the routes it ruled out, the last
+        candidate Lean saw and the rows of its raw tool-call trail -- the
+        first-hand record the next attempt, the Manager and the daily report
+        draw on.
+        """
+        result = run.result or {}
+        outcome = {"proved": "proved", "decompose": "decomposed", "problem": "problem"}.get(
+            kind or "", "budget" if "budget" in run.reason else "failed")
+        failure = ""
+        if kind == "problem":
+            failure = ("disproved" if result.get("refuted_by") else
+                       self._PROBLEM_CLASS.get(result.get("problem"), result.get("problem") or ""))
+        elif outcome == "budget":
+            failure = "budget"
+        self.kb.memory.record_attempt(
+            kind="prove",
+            outcome=outcome,
+            node=node,
+            agent="prover",
+            model=self.cfg.prover.model,
+            effort=self.cfg.prover.effort,
+            channel="" if kind == "proved" else "failed_path",
+            failure_class=failure,
+            approach=debrief.get("approach", ""),
+            error_excerpt="" if kind == "proved" else node.last_error[-2000:],
+            lemmas_wanted=debrief.get("lemmas_wanted", []),
+            turns=run.turns,
+            elapsed=run.elapsed,
+            # Exact only when attempts run one at a time.
+            cost_usd=(self.state.cost - cost0) if self.cfg.workers == 1 else 0.0,
+            meta={
+                "stuck_at": debrief.get("stuck_at", ""),
+                "ruled_out": debrief.get("ruled_out", []),
+                "avoids": debrief.get("avoids", ""),
+                "candidate": (debrief.get("candidate") or "")[:8000],
+                "reason": run.reason,
+                "events": list(run.events),
+                "topic": node.topic,
+            },
+        )
 
     def run_manager_decompose(self, node: Node, escalation: dict | None) -> None:
         splits = int(node.meta.get("decompositions", 0))
@@ -313,6 +392,21 @@ class Orchestrator:
             reason=run.reason,
             result=run.result,
             turns=run.turns,
+        )
+        result = run.result or {}
+        self.kb.memory.record_attempt(
+            kind="decompose",
+            outcome=result.get("outcome") or ("failed" if not run.ok else "no_action"),
+            node=self.store.get(node.id) or node,
+            agent="manager",
+            model=self.cfg.manager.model,
+            effort=self.cfg.manager.effort,
+            channel="decision",
+            approach=result.get("summary", ""),
+            turns=run.turns,
+            elapsed=run.elapsed,
+            meta={"added": result.get("added") or [], "events": list(run.events),
+                  "escalation": (escalation or {}).get("plan", ""), "topic": node.topic},
         )
         meta = dict((self.store.get(node.id) or node).meta)
         meta["decompositions"] = splits + 1

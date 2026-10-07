@@ -138,3 +138,175 @@ def rename_declaration(source: str, new_name: str) -> str:
 
 def banned_constructs(source: str) -> list[str]:
     return [msg for rx, msg in BANNED if rx.search(source)]
+
+
+# ------------------------------------------------------------ fingerprints
+# A statement is the same statement whatever it is called and whatever its
+# bound variables are called. The knowledge base used to recognise a repeat only
+# by its name, so a statement retired as false came straight back as
+# `foo_v2` -- or as `foo` again, with `n` renamed `m`. These functions reduce a
+# declaration to a canonical text that is equal for exactly those variations,
+# without Lean: the elaborated-type fingerprint (`LeanEnv.elaborated_type`)
+# catches the notational ones on top.
+
+_IDENT_TOKEN = re.compile(r"[^\W\d][\w'!?₀-₉ₐ-ₜ]*(?:\.[^\W\d][\w'!?₀-₉]*)*")
+_NUMBER_TOKEN = re.compile(r"\d+(?:\.\d+)?")
+_LINE_COMMENT = re.compile(r"--[^\n]*")
+_SIMPLE_IDENT = re.compile(r"[^\W\d][\w'!?₀-₉ₐ-ₜ]*\Z")
+_DECL_HEAD = re.compile(
+    r"((?:@\[[^\]]*\]\s*)*"
+    r"(?:(?:private|protected|noncomputable|partial|unsafe|scoped|local)\s+)*)"
+    r"(theorem|lemma|def|abbrev|instance|structure|class|inductive|opaque)"
+    r"(\s+)([A-Za-z_][A-Za-z0-9_.'!?]*)"
+)
+# What introduces a bound variable inside a type: the quantifiers, the lambdas,
+# and the big operators. The names run up to the comma, the arrow, or the
+# membership/`in` of a big operator.
+_BINDER_INTRO = re.compile(
+    r"(?:∀|∃!|∃|λ|\bfun\b|∑|∏|⋃|⋂|⨆|⨅)\s*((?:[^,↦∈]|=(?!>))*?)\s*(?:,|=>|↦|∈|\bin\b)"
+)
+_GROUP = re.compile(r"[({\[⦃]\s*([^:()\[\]{}⦃⦄]+?)\s*:")
+
+
+def _strip_comments(src: str) -> str:
+    out, i, depth = [], 0, 0
+    while i < len(src):
+        if src.startswith("/-", i):
+            depth += 1
+            i += 2
+            continue
+        if depth and src.startswith("-/", i):
+            depth -= 1
+            i += 2
+            continue
+        if not depth:
+            out.append(src[i])
+        i += 1
+    return _LINE_COMMENT.sub(" ", "".join(out))
+
+
+def _group_names(text: str) -> list[str]:
+    """Names bound by `(a b : T)`-style groups, when every word is a plain name.
+
+    `(x + y : ℝ)` and `(Nat.succ n : ℕ)` are type ascriptions, not binders;
+    treating `Nat.succ` as a bound name would make two different statements
+    canonically equal. A group whose words are not all simple names is skipped.
+    """
+    names = []
+    for m in _GROUP.finditer(text):
+        words = m.group(1).split()
+        if words and all(_SIMPLE_IDENT.match(w) for w in words):
+            names += [w for w in words if w != "_"]
+    return names
+
+
+def bound_names(statement: str) -> list[str]:
+    """Every variable a declaration binds, in order of first appearance.
+
+    Unlike `binder_names` this keeps case and order, because it is used to
+    rename them -- and it is careful about what counts: in the binder region
+    every bracketed group is a binder, in the conclusion only what a
+    quantifier, lambda or big operator introduces.
+    """
+    region = _binder_region(statement)
+    names = _group_names(region)
+    for m in _BINDER_INTRO.finditer(statement):
+        chunk = m.group(1)
+        if _GROUP.search(chunk):
+            names += _group_names(chunk)
+        else:
+            head = chunk.split(":")[0]
+            names += [w for w in head.split() if _SIMPLE_IDENT.match(w) and w != "_"]
+    seen: dict[str, None] = {}
+    for n in names:
+        seen.setdefault(n, None)
+    return list(seen)
+
+
+def canonical_statement(statement: str, body: str = "") -> str:
+    """The declaration as a canonical string: same for renames, re-spacing,
+    comments, a `lemma`/`theorem` swap and alpha-renamed bound variables.
+
+    The body takes part only when given (a definition's body is its content;
+    a theorem's proof is not part of what it claims).
+    """
+    src = _strip_comments(f"{statement.strip()} {body.strip()}".strip())
+    name = ""
+    m = _DECL_HEAD.search(src)
+    if m:
+        name = m.group(4)
+        kw = "theorem" if m.group(2) == "lemma" else m.group(2)
+        src = src[: m.start()] + f"{kw} _" + src[m.end() :]
+    rename = {n: f"x{i}" for i, n in enumerate(bound_names(src), 1)}
+    if name:
+        rename.setdefault(name, "_self")
+    tokens: list[str] = []
+    i = 0
+    while i < len(src):
+        ch = src[i]
+        if ch.isspace():
+            i += 1
+            continue
+        m = _IDENT_TOKEN.match(src, i)
+        if m:
+            tok = m.group(0)
+            head, dot, rest = tok.partition(".")
+            if tok in rename:
+                tok = rename[tok]
+            elif dot and head in rename:
+                tok = f"{rename[head]}.{rest}"
+            tokens.append(tok)
+            i = m.end()
+            continue
+        m = _NUMBER_TOKEN.match(src, i)
+        if m:
+            tokens.append(m.group(0))
+            i = m.end()
+            continue
+        tokens.append(ch)
+        i += 1
+    return " ".join(tokens)
+
+
+def fingerprint(text: str) -> str:
+    import hashlib
+
+    return hashlib.sha256(text.encode()).hexdigest()[:20]
+
+
+def type_fingerprint(elaborated: str) -> str:
+    """The fingerprint of an elaborated type (`LeanEnv.elaborated_type`).
+
+    Lean's output still names the binders it was given, so it is normalised
+    like any statement before it is hashed.
+    """
+    return fingerprint(canonical_statement(f"theorem _ : {elaborated}"))
+
+
+def statement_fingerprint(kind: str, statement: str, body: str = "") -> str:
+    """The text-level fingerprint memory keys on. A definition includes its body."""
+    return fingerprint(
+        canonical_statement(statement, body if kind in DEFINITION_KINDS else "")
+    )
+
+
+def negation_prop(statement: str) -> tuple[str, str]:
+    """`theorem t (n : ℕ) (h : 2 < n) : P n` -> `¬ (∀ (n : ℕ) (h : 2 < n), P n)`.
+
+    Returned as (prefix commands such as `open Foo in`, the proposition).
+
+    What a refutation has to prove. Built here rather than written by the model,
+    so that a Lean-checked refutation is a refutation of *this* statement and not
+    of something nearby.
+    """
+    src = _strip_comments(statement.strip()).rstrip(":=").rstrip()
+    m = _DECL_HEAD.search(src)
+    if not m:
+        raise ValueError("not a declaration")
+    prefix, rest = src[: m.start()].strip(), src[m.end() :]
+    region = _binder_region(rest)
+    if region == rest:
+        raise ValueError("no `:` before the conclusion")
+    binders, concl = region.strip(), rest[len(region) + 1 :].strip()
+    prop = f"¬ (∀ {binders}, {concl})" if binders else f"¬ ({concl})"
+    return prefix, prop

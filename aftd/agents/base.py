@@ -52,6 +52,9 @@ class AgentRun:
     tool_calls: list[tuple[str, dict]] = field(default_factory=list)
     text: str = ""
     elapsed: float = 0.0
+    # The audit-log rows this run wrote: its raw trail of tool calls and
+    # outputs, which memory points at rather than copies.
+    events: tuple[int, int] = (0, 0)
 
 
 class Agent:
@@ -81,8 +84,74 @@ class Agent:
     def tools(self) -> list[Tool]:
         raise NotImplementedError
 
+    def debrief_tool(self) -> Tool | None:
+        """A non-terminal tool that records what was tried, or None.
+
+        When the budget runs out without a terminal call, an agent that has
+        one is asked once more, with only this tool, to say what it tried --
+        otherwise everything it worked out in sixty turns is lost.
+        """
+        return None
+
     # ------------------------------------------------------------- the loop
+    def _last_event(self) -> int:
+        try:
+            return int(self.store.conn.execute(
+                "SELECT COALESCE(MAX(id), 0) FROM events").fetchone()[0])
+        except Exception:
+            return 0
+
     def run(
+        self,
+        user_prompt: str,
+        *,
+        max_turns: int,
+        node_id: str | None = None,
+        extra_context: str = "",
+    ) -> AgentRun:
+        ev0 = self._last_event()
+        out = self._run(user_prompt, max_turns=max_turns, node_id=node_id,
+                        extra_context=extra_context)
+        out.events = (ev0 + 1, self._last_event())
+        return out
+
+    def _debrief(self, messages: list[dict], node_id: str | None, calls: list) -> None:
+        """One last call, offering only the debrief tool. Failures are ignored."""
+        tool = self.debrief_tool()
+        if tool is None or any(name == tool.name for name, _ in calls):
+            return
+        note = {
+            "type": "text",
+            "text": f"[budget] The turn budget is spent and nothing was submitted. "
+            f"Call {tool.name} now: what you tried, the exact step you are stuck "
+            f"on, what you ruled out, which lemmas you wish existed. The next "
+            f"attempt starts from this.",
+        }
+        last = messages[-1]
+        if last["role"] == "user" and isinstance(last["content"], list):
+            last["content"] = [*last["content"], note]
+        elif last["role"] == "user":
+            last["content"] = [{"type": "text", "text": str(last["content"])}, note]
+        else:
+            messages.append({"role": "user", "content": [note]})
+        try:
+            reply = self.llm.call(spec=self.spec, system=self.system_prompt(),
+                                  messages=messages, tools=[tool.spec()], agent=self.name)
+        except Exception as e:
+            self.log(f"{self.name}: debrief call failed: {e}")
+            return
+        for tu in reply.tool_uses:
+            if tu.name == tool.name:
+                calls.append((tu.name, dict(tu.input)))
+                try:
+                    tool.fn(dict(tu.input))
+                except Exception as e:
+                    self.log(f"{self.name}: debrief tool raised: {e}")
+                self.store.log(self.name, "tool_call", node_id, tool=tu.name,
+                               input=_trim(tu.input), output="(debrief)", done=False)
+                return
+
+    def _run(
         self,
         user_prompt: str,
         *,
@@ -150,6 +219,7 @@ class Agent:
                     continue
                 nudges += 1
                 if nudges > 2:
+                    self._debrief(messages, node_id, calls)
                     return AgentRun(
                         False,
                         reason="agent stopped without submitting",
@@ -237,6 +307,7 @@ class Agent:
                     elapsed=time.time() - t0,
                 )
 
+        self._debrief(messages, node_id, calls)
         return AgentRun(
             False,
             reason=f"turn budget exhausted ({max_turns})",

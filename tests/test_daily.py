@@ -233,7 +233,7 @@ def main() -> int:
     from aftd.agents.manager import Manager
 
     rejected = []
-    kb = types.SimpleNamespace(reject=lambda n, r: rejected.append(n.name) or True)
+    kb = types.SimpleNamespace(reject=lambda n, r, **kw: rejected.append(n.name) or True)
     mgr = Manager(cfg, cfg.manager, None, store, kb, None)
     fresh = store.add_node(name="fresh_formalization", kind="theorem", topic="fair_division",
                            statement="theorem fresh_formalization : True", status="stated",

@@ -7,6 +7,7 @@ from typing import Any
 from ..kb import KnowledgeBase, OpenProblems
 from ..kb.open_problems import LINK_ROLES
 from ..lean import DEFINITION_KINDS, name_overreach
+from ..lean.source import negation_prop
 from ..search import Corpus, Retrieval
 from .base import Agent, AgentRun, Tool, ToolOutcome
 from .prompts import PROPOSER_SYSTEM
@@ -14,10 +15,16 @@ from .roundtrip import RoundTrip, RoundTripResult
 from .tools import (
     check_statement_tool,
     compose_decl,
+    experiment_tool,
     lean_check_tool,
     literature_tools,
+    memory_search_tool,
     retrieval_tools,
 )
+
+# Word overlap above which a new statement counts as close to a remembered
+# failure, and has to say how it differs.
+NEAR_FAILURE = 0.5
 
 _STR = {"type": "string"}
 
@@ -96,6 +103,13 @@ STATEMENT_SCHEMA = {
             "description": "1 (routine) to 5 (landmark result)",
         },
         "plan": {**_STR, "description": "optional proof sketch for the Prover"},
+        "avoids": {
+            **_STR,
+            "description": "required when the statement is close to one memory "
+            "records as failed (the task prompt lists them; `memory_search` finds "
+            "more): name that statement and say what is different now and why it "
+            "should succeed where that one did not",
+        },
         "open_problem": {
             **_STR,
             "description": "when this formalizes an entry of the open-problem list: "
@@ -182,6 +196,28 @@ class Proposer(Agent):
             *literature_tools(self.corpus, allow_fetch=self.cfg.papers_fetch),
             lean_check_tool(self.kb.env),
             check_statement_tool(self.kb.env),
+            *self._memory_tools(),
+            Tool(
+                "record_counterexample",
+                "Record that a conjecture you considered is FALSE, with a Lean proof. "
+                "Give the conjecture's signature as you would have submitted it; its "
+                "negation `¬ (∀ <binders>, <conclusion>)` is built for you, and you "
+                "supply only the proof body (e.g. `:= by intro h; have := h 3; "
+                "revert this; decide`). Verified, it goes into memory as disproved, "
+                "with the counterexample, and nobody proposes that conjecture again. "
+                "A false conjecture that stays unrecorded will be proposed again.",
+                {
+                    "type": "object",
+                    "properties": {
+                        "statement": {**_STR, "description": "the conjecture, `theorem name ... : ...`"},
+                        "informal": _STR,
+                        "refutation": {**_STR, "description": "proof body of the negation"},
+                        "counterexample": {**_STR, "description": "the instance, in words"},
+                    },
+                    "required": ["statement", "refutation", "counterexample"],
+                },
+                self._counterexample,
+            ),
             Tool(
                 "submit_statements",
                 "Submit the batch. Each statement is re-checked and inserted into "
@@ -376,6 +412,81 @@ class Proposer(Agent):
             f"{shadowed}, once something here defines it."
         )
 
+    def _memory_tools(self) -> list[Tool]:
+        memory = getattr(self.kb, "memory", None)
+        if memory is None:
+            return []
+        return [
+            memory_search_tool(memory),
+            experiment_tool(memory, self.kb.env, agent=self.name,
+                            topic=getattr(self, "_topic", "")),
+        ]
+
+    def _counterexample(self, a: dict) -> ToolOutcome:
+        statement = (a.get("statement") or "").strip()
+        try:
+            prefix, prop = negation_prop(statement)
+        except ValueError as e:
+            return ToolOutcome(f"Cannot read the conjecture's signature: {e}", is_error=True)
+        proof = (a.get("refutation") or "").strip()
+        if not proof.startswith((":=", "|")):
+            proof = ":= " + proof
+        probe = "_aftd_counterexample"
+        src = f"{prefix + chr(10) if prefix else ''}theorem {probe} : {prop} {proof}"
+        res = self.kb.env.elaborate(src, check_axioms=[probe])
+        if not (res.verified and probe in res.axioms):
+            return ToolOutcome(
+                "The refutation does not verify, so nothing is recorded:\n" + res.report(),
+                is_error=True,
+            )
+        fp = self.kb.memory.record_verdict(
+            verdict="disproved",
+            evidence=f"counterexample: {a.get('counterexample', '')}; Lean proof of "
+            f"`{prop}` {proof}",
+            kind="theorem", statement=statement, informal=a.get("informal", ""),
+            topic=self._topic,
+        )
+        self.kb.memory.record_attempt(
+            kind="experiment", outcome="disproved", fingerprint=fp, agent=self.name,
+            channel="counterexample", approach=a.get("counterexample", ""),
+            meta={"code": src[:8000], "topic": self._topic},
+        )
+        return ToolOutcome(
+            f"Recorded as disproved (fingerprint {fp}); Lean checked the refutation. "
+            f"If the refutation is itself worth having -- a sharp counterexample to "
+            f"something people might believe -- submit it as a theorem too."
+        )
+
+    def _memory_refusal(self, it: dict) -> str:
+        """Close to something that already failed here? Then say how it differs.
+
+        Exact repeats are refused at the write path; this is the near miss --
+        a statement worded like one memory has a verdict on, submitted without
+        a word about what is different this time.
+        """
+        memory = getattr(self.kb, "memory", None)
+        if memory is None:
+            return ""
+        near = memory.near(
+            f"{it.get('informal', '')} {it.get('statement', '')}",
+            topic=it.get("topic") or self._topic, limit=3, min_similarity=NEAR_FAILURE,
+        )
+        if not near:
+            return ""
+        avoids = (it.get("avoids") or "").strip()
+        names = {n for _, row in near for n in row["names"]} | {row["fingerprint"] for _, row in near}
+        if avoids and any(n in avoids for n in names):
+            return ""
+        listing = "; ".join(
+            f"`{'/'.join(row['names'][:2]) or row['fingerprint']}` [{row['verdict']}]: "
+            f"{row['evidence'][:200]}" for _, row in near
+        )
+        return (
+            f"this is close to statements that already failed here -- {listing}. "
+            f"If it is different, say so in `avoids`: name the failed statement and "
+            f"what is different now. Otherwise drop it."
+        )
+
     def _decline(self, a: dict) -> ToolOutcome:
         self._declined = (a.get("reason") or "").strip() or "(no reason given)"
         return ToolOutcome("Recorded.", done=True, result={"declined": self._declined})
@@ -427,6 +538,7 @@ class Proposer(Agent):
                 self._vocabulary_refusal(it)
                 or self._name_refusal(it)
                 or self._open_problem_refusal(it)
+                or self._memory_refusal(it)
             )
             if structural:
                 refused.add(it.get("name", "?"))
@@ -449,6 +561,8 @@ class Proposer(Agent):
                 meta["prior_art"] = it["prior_art"].strip()
             if it.get("plan"):
                 meta["plan"] = it["plan"]
+            if it.get("avoids"):
+                meta["avoids"] = it["avoids"].strip()
             if self._daily:
                 meta["daily"] = self._daily
             problem = self._open_problem(it)
@@ -568,6 +682,26 @@ class Proposer(Agent):
     ) -> AgentRun:
         self._topic = topic
         self._rounds = {}
+        memory = getattr(self.kb, "memory", None)
+        failed = memory.topic_failures_text(
+            topic, focus=f"{frontier}\n{existing}", limit=self.cfg.memory_in_prompt
+        ) if memory else ""
+        experiments = (memory.search_attempts(topic=topic, kinds=("experiment",), limit=5)
+                       if memory else [])
+        memory_block = ""
+        if failed or experiments:
+            memory_block = "\n### From memory: what this topic already tried\n"
+            if failed:
+                memory_block += (
+                    "Statements tried here that did not survive, with the reason. "
+                    "The same statement under any name is refused mechanically; one "
+                    "close to these needs `avoids`, saying what is different now.\n"
+                    f"{failed}\n"
+                )
+            if experiments:
+                memory_block += "\nRecent experiments here (first-hand results):\n" + "\n".join(
+                    memory.attempt_line(a) for a in experiments) + "\n"
+            memory_block += "`memory_search` has the rest.\n"
         guidance_block = (
             f"Manager guidance for this round:\n{guidance}\n" if guidance else ""
         )
@@ -629,13 +763,15 @@ Scope of this topic:
 
 ### Open statements currently waiting to be proved (do not duplicate these)
 {frontier or "(none)"}
-
+{memory_block}
 ### Overall coverage
 {coverage}
 
-Survey the knowledge base and Mathlib, read the sources for how the field states
-what you are about to formalize, type-check every statement with
-`check_statement`, then call `submit_statements`. Aim for a batch that is
+Survey the knowledge base, memory and Mathlib, read the sources for how the
+field states what you are about to formalize, try a conjecture on small cases
+with `experiment` before you state it in general (and `record_counterexample`
+when it fails), type-check every statement with `check_statement`, then call
+`submit_statements`. Aim for a batch that is
 provable in the near term: prefer statements whose dependencies are already
 proved, and when you propose something hard, propose the ladder of lemmas
 beneath it in the same batch with `depends_on` wired up.

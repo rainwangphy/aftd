@@ -54,9 +54,25 @@ already proves is also worth doing when its proof is short and self-contained
 (it gives later results something to build on): state it with
 `provenance: "literature"` and a `source` naming the theorem.
 
+Before stating anything, look it up in memory -- the first-hand record of
+everything tried here, including what failed and what was computed, which the
+knowledge base and the site do not show:
+
+    $AFTD_PYTHON -m aftd memory search "<concept or phrase>"
+    $AFTD_PYTHON -m aftd memory show <node name> --trail
+
+A statement memory has a verdict on (disproved, trivial, a duplicate, retired
+as out of reach...) is refused by `aftd add` under any name, with the reason.
+One the agents failed on is let through for you, since you are the stronger
+prover. To add one that is refused anyway, you need a real reason:
+`--override-memory "<why it is different now>"`, which is recorded.
+
 Insert everything with
 
     $AFTD_PYTHON -m aftd add spec.json --daily
+
+Give each proof an `approach` (a sentence or two on its idea); a proof that
+fails is kept in memory with it, so the next attempt starts from yours.
 
 (`$AFTD_PYTHON -m aftd add --help` lists the fields). Every item goes through
 Lean: the statement must elaborate, a proof must pass `#print axioms` with

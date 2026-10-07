@@ -1,6 +1,6 @@
 # Agent 修订计划：研究级选题 + 长期记忆
 
-> 状态：计划稿，未实现。分支 `agent-revision-plan`，2026-10-07。
+> 状态：P0–P3 已实现（2026-10-07，分支 `agent-revision-plan`），P4–P5 待第 7 节拍板。实施说明见第 8 节。
 
 三个目标：
 
@@ -424,3 +424,34 @@ rethlas 的设定是"人给一个精确的问题，系统去攻"。AFTD 是长�
 4. **重试策略的默认值**：冷却 30 天、知识库增长阈值、最多重试次数——要不要更激进或更保守？
 5. **研究份额** `research_share`：question 和"补基础"之间怎么分预算？
 6. **Claude Code 的两遍是否也受记忆拦截约束**（建议是：拦截一致，但允许 `--override-memory` 并记录理由）。
+
+---
+
+## 8. 实施状态（2026-10-07）
+
+**记忆是第一手资料，是知识库的超集。** 网站上的知识库只有成功的结果；记忆里还有失败、每次尝试的
+思路和最后一版候选证明、实验（小情形计算）的代码与输出、被拒命题的结论和证据，以及每次尝试对应的
+原始工具调用轨迹（`events` 表里的行号区间，不复制）。`memory_search` / `aftd memory search` 同时
+查结论、尝试（含成功的）和实验。
+
+### 已实现
+
+| 阶段 | 内容 | 位置 |
+|---|---|---|
+| P0 | `attempts`、`statement_memory` 两张表；Prover / Manager / `aftd add` 的每次尝试都写（成功也写），含 `approach`、`stuck_at`、`ruled_out`、`lemmas_wanted`、最后一版候选证明、事件区间、成本；轮数用完时 base loop 强制一次 `record_attempt`；`aftd memory backfill` | `kb/store.py`、`kb/memory.py`、`agents/base.py`、`agents/prover.py`、`orchestrator.py`、`cli.py` |
+| P1 | 指纹 1 层（文本规范化 + α-重命名）、2 层（`pp.all` 后的类型）；`add_declaration` 拦截（含与在库节点的命题级去重）；失败分类；重试条件（相关引理被证出 / 更强的 prover / 冷却期满且增长 / 手动 unblock，重试 N 次后冷却翻倍）；`name_taken` 对 rejected 生效 | `lean/source.py`、`lean/env.py`、`kb/knowledge_base.py`、`kb/memory.py` |
+| P2 | Prover 看完整尝试史和"已排除路线"；Proposer 看本 topic 的失败和最近实验，接近历史失败的提案必须填 `avoids` 并点名（机械检查）；Manager 拆分时看拆分史、triage 时看近邻失败，拒绝时给 `verdict`；`memory_search` 工具；`kb_search(include_failed)`；daily 报告"Memory"一节；Claude Code 两遍的说明 | `agents/*.py`、`daily.py`、`scripts/daily_claude_*.md` |
+| P3 | 平凡探针（heartbeat 限制，避免超时重启 REPL）；`experiment` 工具（结果入记忆）；`record_counterexample`（反命题由签名构造，Lean 验证后记 `disproved`）；Prover 报 false 时的 `refutation` 和自动排队的反命题 | `lean/env.py`、`agents/tools.py`、`agents/proposer.py`、`kb/knowledge_base.py` |
+| 2.3.2 | 研究动作清单写进 Proposer 的 system prompt | `agents/prompts.py` |
+
+### 第 7 节问题的暂定默认（可改）
+
+* 问题 3（平凡命题）：`original` 拒；`literature` 直接以已证入库；`lemma` 和挂在 open problem 上的不探测；反命题被自动化证掉则直接入库并判 `disproved`。
+* 问题 4（重试）：`memory_cooldown_days=30`、`memory_growth=0.2`、`memory_max_retries=2`，都在 `config.py`。
+* 问题 6（Claude Code）：拦截一致；Claude Code 算"更强的 prover"，agents 失败过的 `out_of_reach` / `rejected` / `false_claimed` 对它放行；终局结论需 `--override-memory REASON`，理由记在节点上。
+
+### 未做 / 有意不做
+
+* P4（question 层、Referee、文献检索）和 P5（指纹 3 层、lessons、校准）：依赖第 7 节问题 1、2、5。
+* 沙箱 Python 实验：没做。Proposer 读 arXiv 文本，执行模型写的 Python 等于把论文里的提示注入变成代码执行；Lean `#eval` 已经够用于小情形。
+* 依赖 Lean 输出的部分（`pp.all` 类型指纹、`exact?` 的 `Try this: [apply] ...` 解析、反命题构造）由 `tests/test_memory_lean.py` 在真 Lean 上测（需要 Lean 项目，约 3 分钟）。离线 `lake build` 关卡在这些新路径上仍只用桩测过。

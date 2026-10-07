@@ -664,6 +664,13 @@ class Daily:
                    + "]", n.informal, "", "```lean", n.statement, "```"]
             if n.last_error:
                 out += ["", "Last error: " + n.last_error[:800]]
+            mem = self.memory()
+            tried = [a for a in mem.attempts(fingerprint=mem.node_fp(n), node_id=n.id)
+                if a["kind"] in ("prove", "decompose")]
+            if tried:
+                out += ["", f"Recorded attempts ({len(tried)}; `aftd memory show {n.name} "
+                        f"--trail` has each one's candidate and tool calls):"]
+                out += [mem.attempt_line(a) for a in tried[-4:]]
             return out + [""]
 
         unproved = [n for n in self.store.nodes(status=["stated", "stuck"]) if n.kind == "theorem"]
@@ -686,6 +693,7 @@ class Daily:
                 if n.last_error:
                     lines += ["", "Last error: " + n.last_error[:800]]
                 lines.append("")
+        lines += self.memory_section()
         lines += ["## Next in the prove queue", ""]
         for n in self.store.ready_to_prove()[:10]:
             lines.append(f"- `{n.name}` ({n.topic}, {n.attempts} attempt(s)): {n.informal[:160]}")
@@ -693,6 +701,52 @@ class Daily:
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text("\n".join(lines) + "\n")
         return out
+
+    def memory(self):
+        """The store's memory -- also in the publish phase, which runs no agents."""
+        from .kb.memory import Memory
+
+        if getattr(self, "_memory", None) is None or self._memory.store is not self.store:
+            self._memory = Memory(self.cfg, self.store)
+        return self._memory
+
+    def memory_section(self) -> list[str]:
+        """Today in memory: verdicts reached, repeats refused, experiments run.
+
+        The knowledge base shows what succeeded; this is the rest of the day,
+        first-hand, for whoever takes over.
+        """
+        mem = self.memory()
+        conn = self.store.conn
+        verdicts = conn.execute(
+            "SELECT * FROM statement_memory WHERE updated_at >= ? AND verdict != 'settled'"
+            " ORDER BY updated_at", (self.t0,)).fetchall()
+        blocked = conn.execute(
+            "SELECT name, failure_class, error_excerpt FROM attempts WHERE ts >= ?"
+            " AND outcome='blocked' ORDER BY id", (self.t0,)).fetchall()
+        experiments = mem.search_attempts(kinds=("experiment",), limit=200)
+        experiments = [a for a in experiments if a["ts"] >= self.t0]
+        lines = ["## Memory (everything tried today, not only what succeeded)", "",
+                 "`aftd memory search <text>` searches all of it; `aftd memory show <name>` "
+                 "gives one statement's full record. A statement memory refuses is refused "
+                 "under any name; `aftd add --override-memory REASON` goes past it.", ""]
+        if verdicts:
+            lines += ["### Verdicts reached today", ""]
+            for r in verdicts:
+                names = ", ".join(json.loads(r["names"] or "[]")) or r["fingerprint"]
+                lines.append(f"- `{names}` [{r['verdict']}]: {r['evidence'][:300]}")
+            lines.append("")
+        if blocked:
+            lines += [f"### Repeats refused today ({len(blocked)})", ""]
+            for r in blocked[:20]:
+                lines.append(f"- `{r['name']}` [{r['failure_class']}]: "
+                             + " ".join(r["error_excerpt"].split())[:200])
+            lines.append("")
+        if experiments:
+            lines += ["### Experiments run today", ""]
+            lines += [mem.attempt_line(a) for a in experiments[:20]]
+            lines.append("")
+        return lines
 
     # -------------------------------------------------------------- outputs
     def export_list(self) -> None:

@@ -195,8 +195,10 @@ class Retrieval:
         return f"{rel_path} (lines {start}-{start + len(chunk) - 1} of {len(lines)})\n{body}"
 
     # ------------------------------------------------------------------- KB
-    def kb_search(self, query: str, *, max_results: int = 25) -> str:
-        nodes = self.store.search(query, limit=max_results)
+    def kb_search(
+        self, query: str, *, max_results: int = 25, include_failed: bool = False
+    ) -> str:
+        nodes = self.store.search(query, limit=max_results, include_failed=include_failed)
         if not nodes:
             return f"No knowledge-base node matches '{query}'."
         out = []
@@ -205,6 +207,8 @@ class Retrieval:
                 f"- {n.name}  [{n.status}, {n.topic}, kind={n.kind}]\n"
                 f"    {n.informal.strip()[:200]}\n"
                 f"    {n.statement.strip()[:400]}"
+                + (f"\n    retired because: {n.last_error.strip()[:300]}"
+                   if n.status == "rejected" else "")
             )
         return "\n".join(out)
 

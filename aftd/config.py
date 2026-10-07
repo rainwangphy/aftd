@@ -241,6 +241,36 @@ class Config:
     triage_batch: int = 12
     max_decompositions: int = 2  # per node, before it is retired
 
+    # --- long-term memory (see kb/memory.py) ---
+    # Refuse, at the single write path and before any model call, a statement
+    # memory has a verdict on -- whatever it is called now. Off: everything is
+    # still recorded, nothing is refused.
+    memory_gate: bool = True
+    # Also fingerprint a theorem's elaborated type (one REPL call), which sees
+    # through notation the text-level fingerprint does not (`a ∣ b` vs
+    # `Dvd.dvd a b`).
+    memory_elab_fingerprint: bool = True
+    # An out-of-reach statement may come back once this many days have passed
+    # *and* the proved part of the knowledge base has grown by this share --
+    # or earlier, as soon as a related result is proved.
+    memory_cooldown_days: float = 30.0
+    memory_growth: float = 0.2
+    # Each round of this many retries that also failed doubles the cooldown.
+    memory_max_retries: int = 2
+    # Failed statements of its topic shown to the Proposer per call.
+    memory_in_prompt: int = 8
+
+    # --- the triviality probe (an `original`/`literature` theorem only) ---
+    # Before a new research statement goes in, a fixed automation combinator
+    # and `exact?` get one bounded try at it. One they close outright is not a
+    # research question: an `original` one is refused as trivial, either kind
+    # is refused as a duplicate when `exact?` finds the existing lemma, and a
+    # trivial `literature` transcription goes in already proved.
+    trivial_probe: bool = True
+    # Bounded in heartbeats rather than seconds: a wall-clock timeout restarts
+    # the REPL (minutes of `import Mathlib`), a heartbeat limit just fails.
+    trivial_probe_heartbeats: int = 40000
+
     # --- context bounds fed to the prover ---
     max_dep_signatures: int = 40
     max_retrieved_nodes: int = 25

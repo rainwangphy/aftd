@@ -6,7 +6,13 @@ from ..kb import KnowledgeBase, Node
 from ..search import Retrieval
 from .base import Agent, AgentRun, Tool, ToolOutcome
 from .prompts import PROVER_SYSTEM
-from .tools import check_statement_tool, lean_check_tool, retrieval_tools
+from .tools import (
+    check_statement_tool,
+    experiment_tool,
+    lean_check_tool,
+    memory_search_tool,
+    retrieval_tools,
+)
 
 _STR = {"type": "string"}
 
@@ -36,6 +42,15 @@ LEMMA_SCHEMA = {
 }
 
 
+FIRST_HAND = """
+This statement has been tried before; what was tried is above. Do not repeat a
+route listed as ruled out unless you can say what is different this time. If
+the statement is hard, first write the informal proof as a list of facts, and
+pin each one to a Mathlib or knowledge-base lemma (`exact?`, `mathlib_find_decl`)
+or mark it missing -- the missing ones are what `request_decomposition` asks for.
+"""
+
+
 class Prover(Agent):
     name = "prover"
 
@@ -47,6 +62,11 @@ class Prover(Agent):
         self.retrieval = retrieval
         self.node: Node | None = None
         self.attempts_here = 0
+        # What this attempt has to leave behind for the next one, whatever
+        # happens: the approach, where it stuck, what it ruled out, the last
+        # candidate Lean saw. Collected from every terminal tool and from
+        # `record_attempt`.
+        self.debrief: dict = {}
 
     def system_prompt(self) -> str:
         return PROVER_SYSTEM
@@ -56,6 +76,12 @@ class Prover(Agent):
             *retrieval_tools(self.retrieval),
             lean_check_tool(self.kb.env),
             check_statement_tool(self.kb.env),
+            memory_search_tool(self.kb.memory),
+            experiment_tool(
+                self.kb.memory, self.kb.env, agent=self.name,
+                topic=self.node.topic if self.node else "",
+            ),
+            self.debrief_tool(),
             Tool(
                 "submit_proof",
                 "Submit the finished proof of the target statement. It is compiled "
@@ -73,6 +99,11 @@ class Prover(Agent):
                             "description": "optional private lemmas, full "
                             "declarations, placed before the "
                             "target",
+                        },
+                        "approach": {
+                            **_STR,
+                            "description": "the idea of this proof in a sentence or "
+                            "two -- kept in memory whether it verifies or not",
                         },
                     },
                     "required": ["proof"],
@@ -101,8 +132,23 @@ class Prover(Agent):
                             **_STR,
                             "description": "the specific step you could not do",
                         },
+                        "approach": {
+                            **_STR,
+                            "description": "what you tried before escalating, and "
+                            "why each route failed -- the next attempt reads this",
+                        },
+                        "ruled_out": {
+                            "type": "array",
+                            "items": _STR,
+                            "description": "routes shown not to work, one per item",
+                        },
+                        "avoids": {
+                            **_STR,
+                            "description": "when earlier attempts are listed in your "
+                            "context: which of their failures this plan gets around, and how",
+                        },
                     },
-                    "required": ["lemmas", "plan"],
+                    "required": ["lemmas", "plan", "approach"],
                 },
                 self._decompose,
             ),
@@ -129,8 +175,21 @@ class Prover(Agent):
                             "description": "counterexample or precise reason",
                         },
                         "suggested_fix": _STR,
+                        "refutation": {
+                            **_STR,
+                            "description": "kind `false` only: a Lean proof body "
+                            "(`:= by ...`) of the statement's negation, which is "
+                            "built for you as `¬ (∀ <its binders>, <its conclusion>)`. "
+                            "Verified, it settles the statement as false in Lean; "
+                            "without it the claim stays a claim and the negation is "
+                            "queued to be proved",
+                        },
+                        "approach": {
+                            **_STR,
+                            "description": "what you tried and what convinced you",
+                        },
                     },
-                    "required": ["kind", "explanation"],
+                    "required": ["kind", "explanation", "approach"],
                 },
                 self._problem,
             ),
@@ -144,6 +203,9 @@ class Prover(Agent):
         helpers = a.get("helper_lemmas", "") or ""
         if not proof.strip():
             return ToolOutcome("Empty proof.", is_error=True)
+        self.debrief["candidate"] = (f"{helpers.strip()}\n\n" if helpers.strip() else "") + proof.strip()
+        if a.get("approach"):
+            self.debrief["approach"] = a["approach"]
         check = self.kb.verify_proof(self.node, proof, helpers)
         if check.verified:
             if not self.kb.accept_proof(self.node, proof, helpers, check=check):
@@ -167,6 +229,13 @@ class Prover(Agent):
         )
 
     def _decompose(self, a: dict) -> ToolOutcome:
+        self.debrief.update(
+            approach=a.get("approach", ""),
+            stuck_at=a.get("blocked_on", ""),
+            ruled_out=list(a.get("ruled_out") or []),
+            lemmas_wanted=[l.get("name", "") for l in a.get("lemmas", [])],
+            avoids=a.get("avoids", ""),
+        )
         return ToolOutcome(
             "Escalation recorded. The Manager will review these lemmas and add them "
             "to the graph.",
@@ -180,21 +249,73 @@ class Prover(Agent):
         )
 
     def _problem(self, a: dict) -> ToolOutcome:
+        assert self.node is not None
+        self.debrief.update(approach=a.get("approach", ""),
+                            stuck_at=a.get("explanation", ""))
+        refuted = ""
+        if a.get("kind") == "false" and (a.get("refutation") or "").strip():
+            res = self.kb.add_refutation(
+                self.node, a["refutation"], a.get("explanation", ""), origin="prover"
+            )
+            if not res.ok:
+                # Not terminal: a refutation that does not verify is a proof
+                # attempt like any other, and the agent can fix it.
+                return ToolOutcome(
+                    "The refutation did not go through, so nothing is recorded yet:\n"
+                    + res.reason[:4000]
+                    + "\n\nFix it and call report_problem again, or report without "
+                    "`refutation` to leave the negation queued for proof.",
+                    is_error=True,
+                )
+            refuted = res.node.name if res.node else ""
         return ToolOutcome(
-            "Problem report recorded; the Manager will triage this node.",
+            (f"Refuted in Lean: `{refuted}` proves the negation; the statement is "
+             f"recorded as disproved." if refuted else
+             "Problem report recorded; the Manager will triage this node."),
             done=True,
             result={
                 "kind": "problem",
                 "problem": a.get("kind"),
                 "explanation": a.get("explanation", ""),
                 "suggested_fix": a.get("suggested_fix", ""),
+                "refuted_by": refuted,
             },
         )
+
+    def debrief_tool(self) -> Tool:
+        return Tool(
+            "record_attempt",
+            "Leave a record for whoever tries this statement next: the approach you "
+            "took, the exact step you are stuck on, routes you have ruled out, the "
+            "lemmas you wish existed. Does not end your turn -- call it whenever "
+            "your picture changes, and always before the budget runs out.",
+            {
+                "type": "object",
+                "properties": {
+                    "approach": _STR,
+                    "stuck_at": _STR,
+                    "ruled_out": {"type": "array", "items": _STR},
+                    "lemmas_wanted": {"type": "array", "items": _STR},
+                },
+                "required": ["approach"],
+            },
+            self._record,
+        )
+
+    def _record(self, a: dict) -> ToolOutcome:
+        for k in ("approach", "stuck_at"):
+            if a.get(k):
+                self.debrief[k] = a[k]
+        for k in ("ruled_out", "lemmas_wanted"):
+            if a.get(k):
+                self.debrief[k] = list(dict.fromkeys([*self.debrief.get(k, []), *a[k]]))
+        return ToolOutcome("Recorded.")
 
     # ---------------------------------------------------------------- driver
     def prove(self, node: Node) -> AgentRun:
         self.node = node
         self.attempts_here = 0
+        self.debrief = {}
         context = self.kb.prover_context(node)
         prompt = f"""\
 Prove this statement in Lean 4.
@@ -218,5 +339,5 @@ try `exact?` / `apply?` on the goal, and see what `simp` reduces it to. Then bui
 the proof top-down with `sorry` placeholders and fill them in. Finish with
 `submit_proof`, or escalate with `request_decomposition` if a genuinely missing
 lemma blocks you.
-"""
+{FIRST_HAND if node.attempts or 'Earlier attempts' in context else ''}"""
         return self.run(prompt, max_turns=self.cfg.prover_max_turns, node_id=node.id)

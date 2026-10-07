@@ -17,13 +17,28 @@ from .tools import (
     check_statement_tool,
     lean_check_tool,
     literature_tools,
+    memory_search_tool,
     retrieval_tools,
 )
+
+# What a rejection says about the statement, as memory records it. `misnamed`
+# records nothing: the statement is fine under an honest name.
+_VERDICTS = {
+    "duplicate": "duplicate_of",
+    "trivial": "trivial",
+    "vacuous": "vacuous",
+    "ill_formed": "ill_formed",
+    "false": "false_claimed",
+    "out_of_reach": "out_of_reach",
+    "unfaithful": "rejected",
+    "not_worth": "rejected",
+    "misnamed": "",
+}
 
 _STR = {"type": "string"}
 
 
-def _triage_entry(n: Node) -> str:
+def _triage_entry(n: Node, memory=None) -> str:
     """One node as the Manager sees it, round-trip evidence included.
 
     The blind read-back is the most informative line here: it is what the Lean
@@ -64,6 +79,20 @@ def _triage_entry(n: Node) -> str:
         if rt.get("lean_probe"):
             lines.append(f"    Lean's probe: {rt['lean_probe']}")
     lines.append(f"  ```lean\n  {n.statement.strip()}\n  ```")
+    if n.meta.get("retry_of"):
+        lines.append(f"  a RETRY of a statement memory had refused: {n.meta.get('retry_reason', '')}")
+    if memory is not None:
+        near = memory.near(f"{n.informal} {n.statement}", topic=n.topic)
+        if near:
+            lines.append("  close to statements that already failed here:")
+            for sim, row in near:
+                lines.append(
+                    f"    - {'/'.join(row['names'][:2]) or row['fingerprint']} "
+                    f"[{row['verdict']}, overlap {sim:.0%}]: {row['informal'][:160]}"
+                    f" -- {row['evidence'][:200]}"
+                )
+            lines.append("    If it is really one of these again, reject it with that verdict; "
+                         "if it differs, the difference should be visible in its rationale.")
     return "\n".join(lines)
 
 
@@ -115,6 +144,7 @@ class Manager(Agent):
             *literature_tools(self.corpus, allow_fetch=False),
             lean_check_tool(self.kb.env),
             check_statement_tool(self.kb.env),
+            memory_search_tool(self.kb.memory),
             Tool(
                 "add_lemma",
                 "Add a node to the graph. `blocks` lists nodes that should now depend "
@@ -216,6 +246,21 @@ class Manager(Agent):
                         "name": _STR,
                         "status": {"type": "string", "enum": ["rejected", "stated"]},
                         "reason": _STR,
+                        "verdict": {
+                            "type": "string",
+                            "enum": list(_VERDICTS),
+                            "description": "with `rejected`: what is wrong with the "
+                            "statement itself. It is remembered against the "
+                            "statement (not the name), so the same claim under "
+                            "another name is refused later -- `misnamed` records "
+                            "nothing, since the statement is fine under an honest "
+                            "name (prefer `rename_node` for that)",
+                        },
+                        "duplicate_of": {
+                            **_STR,
+                            "description": "with verdict `duplicate`: the node or "
+                            "Mathlib declaration it duplicates",
+                        },
                     },
                     "required": ["name", "status", "reason"],
                 },
@@ -360,7 +405,8 @@ class Manager(Agent):
                 meta = dict(node.meta)
                 meta.pop("open_problem", None)
                 self.store.update(node.id, meta=meta)
-                self.kb.reject(self.store.get(node.id) or node, a.get("reason", ""))
+                self.kb.reject(self.store.get(node.id) or node, self._reason(a),
+                               verdict=self._verdict(a))
                 return ToolOutcome(f"`{node.name}` rejected.")
             if node.meta.get("open_problem"):
                 # Parking is the decomposition budget's call, not a judgement:
@@ -371,12 +417,25 @@ class Manager(Agent):
                     f"is parked automatically when its decomposition budget is spent.",
                     is_error=True,
                 )
-            self.kb.reject(node, a.get("reason", ""))
+            self.kb.reject(node, self._reason(a), verdict=self._verdict(a))
             return ToolOutcome(f"`{node.name}` rejected.")
         self.store.update(
             node.id, status="stated", attempts=0, last_error=a.get("reason", "")
         )
         return ToolOutcome(f"`{node.name}` returned to the prove queue.")
+
+    @staticmethod
+    def _verdict(a: dict) -> str | None:
+        """The memory verdict a rejection carries; None: read it off the reason."""
+        v = a.get("verdict")
+        return _VERDICTS.get(v) if v in _VERDICTS else None
+
+    @staticmethod
+    def _reason(a: dict) -> str:
+        reason = a.get("reason", "")
+        if a.get("verdict") == "duplicate" and a.get("duplicate_of"):
+            reason = f"duplicate of `{a['duplicate_of']}`: {reason}"
+        return reason
 
     def _submit(self, a: dict) -> ToolOutcome:
         return ToolOutcome(
@@ -432,6 +491,7 @@ Last Lean error recorded:
 ```
 {esc}
 {self.kb.prover_context(node)}
+{self.kb.memory.decomposition_history(node)}
 
 {OPEN_DECOMPOSE if node.meta.get("open_problem") else ""}
 Decide what to do. Either
@@ -442,6 +502,11 @@ Decide what to do. Either
   * `set_node_status` it back to `stated` if the failure was incidental and a
     fresh attempt with a hint is the right move.
 
+When you retire it, give the `verdict`: it is remembered against the
+statement, so nobody spends a budget on it again under another name. When you
+add lemmas and earlier decompositions are listed above, each new lemma should
+get around something that failed there -- say what in its `plan`.
+
 Then call `submit_decision`.
 """
         return self.run(prompt, max_turns=self.cfg.manager_max_turns, node_id=node.id)
@@ -450,7 +515,7 @@ Then call `submit_decision`.
         self._parent = None
         self._default_topic = nodes[0].topic if nodes else ""
         self._added = []
-        listing = "\n\n".join(_triage_entry(n) for n in nodes)
+        listing = "\n\n".join(_triage_entry(n, self.kb.memory) for n in nodes)
         prompt = f"""\
 Task: **triage newly proposed statements**.
 
@@ -507,6 +572,11 @@ the missing sanity lemmas with `add_lemma`.
 
 If a statement is fine but its dependency edges are missing, add them with
 `link_dependency`.
+
+When you reject, give the `verdict` -- `duplicate` (and `duplicate_of`),
+`trivial`, `vacuous`, `ill_formed`, `false`, `unfaithful`, `not_worth` -- because
+it is remembered against the statement itself and stops the same claim coming
+back under another name. Only `misnamed` records nothing; prefer renaming.
 
 Each entry carries what the round-trip check found, in both directions: an
 independent reading of the Lean by a model that was not shown the English, and an

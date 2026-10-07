@@ -539,9 +539,14 @@ def cmd_add(args, cfg: Config) -> int:
     source, rationale, plan, open_problem ("OP-n"),
     open_problem_role (statement | negation | partial), prover (agents |
     claude: who should prove it -- the agents' Prover skips statements
-    assigned to claude). An item whose name is already in the knowledge base
-    is only given its proof and/or its prover. A theorem without a proof goes
-    in unproved, marked as such.
+    assigned to claude), approach (what the proof does, or why it failed --
+    kept in memory either way). An item whose name is already in the knowledge
+    base is only given its proof and/or its prover. A theorem without a proof
+    goes in unproved, marked as such.
+
+    Memory applies here as everywhere: a statement already refused (under any
+    name) is refused again, with the reason and what would allow a retry.
+    `--override-memory REASON` goes past it, and the reason is recorded.
     """
     import datetime as dt
 
@@ -600,7 +605,7 @@ def cmd_add(args, cfg: Config) -> int:
                     statement=it.get("statement", ""), body=it.get("body", ""),
                     informal=it.get("informal", ""), doc=it.get("doc", ""),
                     depends_on=it.get("depends_on") or [], interest=float(it.get("interest", 3)),
-                    origin=args.origin, meta=meta,
+                    origin=args.origin, meta=meta, override_memory=args.override_memory or "",
                 )
                 if not res.ok or res.node is None:
                     _p(f"FAILED {name}: {res.reason}")
@@ -624,12 +629,19 @@ def cmd_add(args, cfg: Config) -> int:
                         _p(f"updated {name}")
             if it.get("proof") and node.status != "proved":
                 ok = kb.accept_proof(node, it["proof"], it.get("helpers", ""))
+                why = "" if ok else (kb.last_rejection or kb.verify_proof(
+                    node, it["proof"], it.get("helpers", "")).report())
+                kb.memory.record_attempt(
+                    kind="prove", outcome="proved" if ok else "failed", node=node,
+                    agent=args.origin, channel="" if ok else "failed_path",
+                    approach=it.get("approach", ""), error_excerpt=why[-2000:],
+                    meta={"candidate": (it.get("helpers", "") + "\n\n" + it["proof"]).strip()[:8000],
+                          "topic": node.topic},
+                )
                 if ok:
                     _p(f"proved {name}")
                 else:
                     failures += 1
-                    why = kb.last_rejection or kb.verify_proof(
-                        node, it["proof"], it.get("helpers", "")).report()
                     _p(f"FAILED to prove {name}:\n{why[:3000]}")
         kb.env.shutdown()
     finally:
@@ -768,6 +780,80 @@ def cmd_problems(args, cfg: Config) -> int:
         _p(f"{p.ref} <- {args.value} ({args.role})")
     if cfg.open_problems_md:
         cfg.open_problems_md.write_text(ops.markdown())
+    return 0
+
+
+def cmd_memory(args, cfg: Config) -> int:
+    """The long-term memory: everything tried, not only what succeeded.
+
+    search   statements with a verdict, then attempts and experiments
+    show     one statement (node name or fingerprint): its verdict and every
+             attempt, with the raw tool-call trail of each (`--trail`)
+    unblock  let a refused statement be tried again (give the reason)
+    backfill carry the existing database's history into memory (repeatable)
+    stats    counts by verdict and by attempt outcome
+    """
+    from .kb.memory import Memory
+
+    store = Store(cfg.db_path)
+    mem = Memory(cfg, store)
+    act = args.action
+    if act == "search":
+        _p(mem.search_all(args.query, topic=args.topic, verdict=args.verdict, limit=args.limit))
+        return 0
+    if act == "stats":
+        st = mem.stats()
+        _p("verdicts:")
+        for k, v in sorted(st["verdicts"].items()):
+            _p(f"  {k:<16}{v:>6}")
+        _p("attempts:")
+        for k, v in sorted(st["attempts"].items()):
+            _p(f"  {k:<28}{v:>6}")
+        return 0
+    if act == "backfill":
+        _p(f"backfilled: {mem.backfill()}")
+        return 0
+    if not args.query:
+        _p(f"{act} needs a node name or a fingerprint")
+        return 1
+    node = store.by_name(args.query)
+    fp = mem.node_fp(node) if node else args.query
+    if act == "unblock":
+        if not args.reason:
+            _p("unblock needs --reason")
+            return 1
+        row = mem.get(node.meta.get("retry_of") or fp) if node else mem.get(fp)
+        if row is None or not mem.unblock(row["fingerprint"], args.reason):
+            _p(f"memory has no verdict on {args.query!r}")
+            return 1
+        _p(f"unblocked {row['fingerprint']} ({', '.join(row['names'])}): {args.reason}")
+        return 0
+    row = mem.get(fp)
+    if row is not None:
+        _p(mem.explain(row))
+        _p("")
+    attempts = mem.attempts(fingerprint=fp, node_id=node.id if node else "")
+    if not attempts and row is None:
+        _p(f"nothing in memory about {args.query!r}")
+        return 1
+    for a in attempts:
+        _p(mem.attempt_line(a))
+        m = a["meta"]
+        for k in ("stuck_at", "avoids"):
+            if m.get(k):
+                _p(f"    {k}: {m[k]}")
+        for r in m.get("ruled_out") or []:
+            _p(f"    ruled out: {r}")
+        if args.trail and m.get("candidate"):
+            _p("    last candidate:\n" + "\n".join("      " + l for l in m["candidate"].splitlines()))
+        ev = m.get("events") or []
+        if args.trail and len(ev) == 2 and ev[1] >= ev[0]:
+            for e in store.conn.execute(
+                "SELECT ts, agent, kind, payload FROM events WHERE id BETWEEN ? AND ?"
+                " AND kind='tool_call' ORDER BY id", (ev[0], ev[1])):
+                d = json.loads(e["payload"])
+                _p(f"      [{d.get('tool')}] {json.dumps(d.get('input'))[:300]}")
+                _p(f"        -> {str(d.get('output'))[:300]}")
     return 0
 
 
@@ -1252,7 +1338,25 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--daily", action="store_true", help="count them on today's daily run")
     p.add_argument("--roundtrip", action="store_true", help="also run the round-trip check")
     p.add_argument("--origin", default="operator:claude", help="recorded as the node's origin")
+    p.add_argument("--override-memory", default="", metavar="REASON",
+                   help="add statements memory refuses, recording why")
     p.set_defaults(fn=cmd_add)
+
+    p = sub.add_parser(
+        "memory",
+        help="the long-term memory: what was tried, failed, computed",
+        description=cmd_memory.__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    p.add_argument("action", choices=["search", "show", "unblock", "backfill", "stats"])
+    p.add_argument("query", nargs="?", default="", help="search text, or a node name / fingerprint")
+    p.add_argument("--topic")
+    p.add_argument("--verdict")
+    p.add_argument("--limit", type=int, default=20)
+    p.add_argument("--reason", default="", help="unblock: why it may be tried again")
+    p.add_argument("--trail", action="store_true",
+                   help="show: each attempt's last candidate and raw tool calls")
+    p.set_defaults(fn=cmd_memory)
 
     p = sub.add_parser(
         "provenance",

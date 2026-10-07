@@ -91,6 +91,55 @@ CREATE TABLE IF NOT EXISTS usage (
     cache_read INTEGER NOT NULL DEFAULT 0,
     cache_write INTEGER NOT NULL DEFAULT 0
 );
+
+-- Long-term memory (see kb/memory.py). Every attempt at a statement, never
+-- overwritten: what was tried, how it ended, where it got stuck.
+CREATE TABLE IF NOT EXISTS attempts (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts            REAL NOT NULL,
+    node_id       TEXT,
+    name          TEXT NOT NULL DEFAULT '',
+    fingerprint   TEXT NOT NULL DEFAULT '',
+    agent         TEXT NOT NULL DEFAULT '',
+    model         TEXT NOT NULL DEFAULT '',
+    effort        TEXT NOT NULL DEFAULT '',
+    kind          TEXT NOT NULL,             -- prove | decompose | triage | retire | propose | formalize | experiment
+    channel       TEXT NOT NULL DEFAULT '',  -- failed_path | stuck_point | counterexample | toy_example | decision
+    outcome       TEXT NOT NULL,             -- proved | failed | decomposed | problem | rejected | blocked | budget | infra_error | ...
+    failure_class TEXT NOT NULL DEFAULT '',
+    approach      TEXT NOT NULL DEFAULT '',
+    error_excerpt TEXT NOT NULL DEFAULT '',
+    lemmas_wanted TEXT NOT NULL DEFAULT '[]',
+    turns         INTEGER NOT NULL DEFAULT 0,
+    elapsed       REAL NOT NULL DEFAULT 0,
+    cost_usd      REAL NOT NULL DEFAULT 0,
+    meta          TEXT NOT NULL DEFAULT '{}'
+);
+
+-- What is known about a mathematical statement, whatever it was called: the
+-- verdict that decides whether it may be tried again.
+CREATE TABLE IF NOT EXISTS statement_memory (
+    fingerprint        TEXT PRIMARY KEY,         -- text level, see lean/source.py
+    elab_fp            TEXT NOT NULL DEFAULT '', -- elaborated type, when Lean was available
+    canonical          TEXT NOT NULL DEFAULT '',
+    kind               TEXT NOT NULL DEFAULT 'theorem',
+    statement          TEXT NOT NULL DEFAULT '',
+    informal           TEXT NOT NULL DEFAULT '',
+    topic              TEXT NOT NULL DEFAULT '',
+    names              TEXT NOT NULL DEFAULT '[]',
+    verdict            TEXT NOT NULL,
+    evidence           TEXT NOT NULL DEFAULT '',
+    attempts_total     INTEGER NOT NULL DEFAULT 0,
+    cost_total         REAL NOT NULL DEFAULT 0,
+    kb_size_at_verdict INTEGER NOT NULL DEFAULT 0,
+    seq_at_verdict     INTEGER NOT NULL DEFAULT 0,  -- max proved_seq then
+    strength           TEXT NOT NULL DEFAULT 'agents',
+    retries            INTEGER NOT NULL DEFAULT 0,
+    retry_after        REAL,                        -- NULL: never by the clock alone
+    unblocked          TEXT NOT NULL DEFAULT '',    -- why a maintainer lifted it
+    created_at         REAL NOT NULL,
+    updated_at         REAL NOT NULL
+);
 """
 
 INDEXES = """
@@ -99,6 +148,10 @@ CREATE INDEX IF NOT EXISTS nodes_topic  ON nodes(topic);
 CREATE INDEX IF NOT EXISTS edges_dst ON edges(dst);
 CREATE INDEX IF NOT EXISTS events_node ON events(node_id);
 CREATE INDEX IF NOT EXISTS topics_domain ON topics(domain);
+CREATE INDEX IF NOT EXISTS attempts_fp ON attempts(fingerprint);
+CREATE INDEX IF NOT EXISTS attempts_node ON attempts(node_id);
+CREATE INDEX IF NOT EXISTS memory_elab ON statement_memory(elab_fp);
+CREATE INDEX IF NOT EXISTS memory_topic ON statement_memory(topic);
 """
 
 
@@ -382,12 +435,23 @@ class Store:
             q += f" LIMIT {int(limit)}"
         return [Node.from_row(r) for r in self.conn.execute(q, args)]
 
-    def search(self, query: str, limit: int = 25) -> list[Node]:
+    def search(
+        self, query: str, limit: int = 25, include_failed: bool = False
+    ) -> list[Node]:
+        """Live nodes matching `query`; with `include_failed`, retired ones too.
+
+        Retired nodes are left out by default because most callers want what
+        can be built on. Whoever is about to *propose* wants the opposite as
+        well: what was tried here and did not survive, and why.
+        """
         like = f"%{query}%"
+        statuses = "'stated','proving','proved','stuck'" + (
+            ",'rejected'" if include_failed else ""
+        )
         rows = self.conn.execute(
-            "SELECT * FROM nodes WHERE status IN ('stated','proving','proved','stuck') AND ("
+            f"SELECT * FROM nodes WHERE status IN ({statuses}) AND ("
             " name LIKE ? OR informal LIKE ? OR statement LIKE ? OR topic LIKE ? OR doc LIKE ?)"
-            " ORDER BY (status='proved') DESC, created_at LIMIT ?",
+            " ORDER BY (status='proved') DESC, (status='rejected'), created_at LIMIT ?",
             (like, like, like, like, like, limit),
         )
         return [Node.from_row(r) for r in rows]
@@ -487,9 +551,11 @@ class Store:
         return (row["d"] or "") if row else ""
 
     def name_taken(self, name: str) -> bool:
+        """Retired names count: the column is UNIQUE, and a retired statement
+        coming back under its old name is exactly the repeat memory exists to
+        stop. It used to be let through here and then fail on the constraint."""
         row = self.conn.execute(
-            "SELECT 1 FROM nodes WHERE LOWER(name)=LOWER(?) AND status != 'rejected'",
-            (name,),
+            "SELECT 1 FROM nodes WHERE LOWER(name)=LOWER(?)", (name,)
         ).fetchone()
         return row is not None
 

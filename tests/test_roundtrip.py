@@ -921,6 +921,12 @@ def main() -> int:
         def regenerate_root(self, names):
             self.roots.append(list(names))
 
+        def node_module(self, name):
+            return f"AFTD.Kb.{name}"
+
+        def lake_build(self, targets, timeout=None):
+            return True, "Build completed successfully."
+
     def kb_with(env, prefix):
         st = Store(tmp / f"{prefix}.sqlite3")
         st.upsert_topic("t", domain="tcs", title="T", description="", target=5)

@@ -13,7 +13,13 @@ is in `$AFTD_DAY`; stop starting new work after `$AFTD_DEADLINE` (a Unix time;
 
 Read `logs/daily-$AFTD_DAY.md`, sections "Assigned to Claude Code, not yet
 proved" and "The agents' Prover tried these and failed" (with each one's last
-error). For each, judge whether it is worth your effort: is it true as
+error and recorded attempts), and the "Memory" section. For any statement you
+take on, read its whole record first -- every approach tried, the routes ruled
+out, the last candidate Lean saw and the raw tool calls:
+
+    $AFTD_PYTHON -m aftd memory show <node name> --trail
+
+Do not repeat a route already ruled out unless you know what is different. For each, judge whether it is worth your effort: is it true as
 stated, is a proof within reach, does it move a problem (a list entry's main
 statement or a meaningful partial result counts for more than a side lemma)?
 Most valuable and most tractable first. Prove those; leave the rest unproved
@@ -31,8 +37,12 @@ Submit proofs with
 
     $AFTD_PYTHON -m aftd add spec.json --daily
 
-giving just `name` and `proof` (and `helpers` for auxiliary declarations) for
-a statement already in the knowledge base. Lean decides: the proof must pass
+giving just `name` and `proof` (and `helpers` for auxiliary declarations, and
+`approach` -- the idea of the proof in a sentence or two) for a statement
+already in the knowledge base. A proof that fails is kept in memory with its
+approach, so record attempts you give up on too: submitting your best
+candidate with an honest `approach` is how the next attempt avoids your dead
+end. Lean decides: the proof must pass
 `#print axioms` with only the trusted axioms and the offline build. Try proofs
 in a scratch file first: `lean/AFTD/Scratch/` is git-ignored, and `cd lean &&
 lake env lean AFTD/Scratch/X.lean` checks one against Mathlib and the

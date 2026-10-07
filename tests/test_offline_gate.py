@@ -144,7 +144,7 @@ def main() -> int:
     env.build_ok = False
     seen.clear()
     r = kb.add_declaration(name="def_bad_build", kind="def", topic="t",
-               statement="def def_bad_build : Nat", body=":= 1")
+               statement="def def_bad_build : Nat", body=":= 2")
     check("a definition whose build fails is rejected",
           not r.ok and store.by_name("def_bad_build").status == "rejected")
     env.lake_build = real_build

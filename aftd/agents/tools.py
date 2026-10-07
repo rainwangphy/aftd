@@ -20,11 +20,21 @@ def retrieval_tools(r: Retrieval) -> list[Tool]:
                 "properties": {
                     "query": {**_STR, "description": "substring or keyword"},
                     "max_results": {"type": "integer", "default": 25},
+                    "include_failed": {
+                        "type": "boolean",
+                        "default": False,
+                        "description": "also show retired nodes, with why they were "
+                        "retired -- set it when surveying what to propose",
+                    },
                 },
                 "required": ["query"],
             },
             lambda a: ToolOutcome(
-                r.kb_search(a["query"], max_results=int(a.get("max_results", 25)))
+                r.kb_search(
+                    a["query"],
+                    max_results=int(a.get("max_results", 25)),
+                    include_failed=bool(a.get("include_failed")),
+                )
             ),
         ),
         Tool(
@@ -330,6 +340,98 @@ def check_statement_tool(env: LeanEnv, *, allow_sorry: bool = True) -> Tool:
                 },
             },
             "required": ["name", "statement"],
+        },
+        run,
+    )
+
+
+
+def memory_search_tool(memory) -> Tool:
+    """The first-hand record: what was tried, what failed, what was computed.
+
+    The published knowledge base holds only what succeeded. Memory holds that
+    and everything else -- statements refused or retired and why, every
+    attempt's approach, experiments and their output -- so it is where to look
+    before trying anything that may have been tried.
+    """
+    return Tool(
+        "memory_search",
+        "Search the long-term memory: statements tried here and refused or retired "
+        "(with the reason and evidence), every recorded attempt's approach, and "
+        "earlier experiments with their output. It holds more than the knowledge "
+        "base, which keeps only what succeeded. Search it before proposing or "
+        "trying something that may have been tried.",
+        {
+            "type": "object",
+            "properties": {
+                "query": {**_STR, "description": "substring: a name, a concept, a phrase"},
+                "topic": _STR,
+                "verdict": {
+                    **_STR,
+                    "description": "only statements with this verdict, e.g. "
+                    "disproved, out_of_reach, trivial, duplicate_of",
+                },
+                "max_results": {"type": "integer", "default": 15},
+            },
+            "required": ["query"],
+        },
+        lambda a: ToolOutcome(
+            memory.search_all(
+                a.get("query", ""),
+                topic=a.get("topic") or None,
+                verdict=a.get("verdict") or None,
+                limit=int(a.get("max_results", 15)),
+            )
+        ),
+    )
+
+
+def experiment_tool(memory, env: LeanEnv, *, agent: str, topic: str = "") -> Tool:
+    """`lean_check` whose result is kept: small cases, `#eval`, counterexample hunts.
+
+    Computing before conjecturing is how a researcher finds the right
+    statement -- and a computation nobody recorded is redone by the next agent.
+    """
+
+    def run(a: dict) -> ToolOutcome:
+        code = a.get("code", "")
+        if not code.strip():
+            return ToolOutcome("Empty code.", is_error=True)
+        res = env.elaborate(code, allow_sorry=True)
+        out = res.report(include_info=True)
+        memory.record_attempt(
+            kind="experiment",
+            outcome="ok" if res.ok else "error",
+            name=(a.get("about") or "").strip(),
+            agent=agent,
+            channel=a.get("channel") or "computation",
+            approach=(a.get("question") or "").strip(),
+            meta={"code": code[:8000], "output": out[:8000], "topic": topic},
+        )
+        return ToolOutcome(
+            f"elaborated in {res.elapsed:.2f}s -- {'no errors' if res.ok else 'ERRORS'} "
+            f"(recorded in memory)\n{out}"
+        )
+
+    return Tool(
+        "experiment",
+        "Run a computation in Lean and keep the result in memory: `#eval` on small "
+        "cases of a computable mirror, `decide` on an instance, a search for a "
+        "counterexample. Use it before you conjecture -- to find out whether the "
+        "statement holds for small parameters and what its exact form should be. "
+        "Same Lean as `lean_check`; the difference is that this is recorded.",
+        {
+            "type": "object",
+            "properties": {
+                "question": {**_STR, "description": "what this computation is meant to find out"},
+                "code": {**_STR, "description": "Lean 4 source, no `import` lines"},
+                "channel": {
+                    "type": "string",
+                    "enum": ["toy_example", "counterexample", "computation"],
+                },
+                "about": {**_STR, "description": "the statement or node it concerns, if any"},
+            },
+            "required": ["question", "code"],
         },
         run,
     )

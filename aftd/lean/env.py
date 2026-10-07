@@ -20,13 +20,20 @@ import re
 import subprocess
 import threading
 import time
+import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Iterable, Sequence
 
 from ..config import Config, TRUSTED_AXIOMS
 from .repl import ReplError, ReplPool, ReplResponse, ReplTimeout
-from .source import banned_constructs, module_of, module_suffix
+from .source import (
+    banned_constructs,
+    bound_names,
+    module_of,
+    module_suffix,
+    rename_declaration,
+)
 
 
 @dataclass
@@ -307,6 +314,75 @@ class LeanEnv:
         """True when `name` is not already a Mathlib or knowledge-base declaration."""
         r = self.elaborate(f"#check @{name}")
         return not r.ok
+
+    def elaborated_type(self, statement: str) -> str:
+        """The statement's type as Lean elaborates it, fully explicit (`pp.all`).
+
+        The text-level fingerprint cannot see that `a ∣ b` and `Dvd.dvd a b`
+        are the same claim; the elaborated type can. '' when Lean cannot say
+        (the statement does not elaborate, or its header could not be renamed).
+        """
+        probe = f"_aftd_fp_{uuid.uuid4().hex[:10]}"
+        decl = rename_declaration(statement.strip().rstrip(":=").rstrip(), probe)
+        if probe not in decl:
+            return ""
+        res = self.elaborate(
+            f"{decl} := by sorry\n\nset_option pp.all true in\n#check @{probe}",
+            allow_sorry=True,
+        )
+        if not res.ok:
+            return ""
+        rx = re.compile(rf"^@?{re.escape(probe)}\s*:\s*(.*)\Z", re.S)
+        for d in res.diagnostics:
+            m = rx.match(d.text.strip())
+            if m:
+                return " ".join(m.group(1).split())
+        return ""
+
+    # Tried in order; each either closes the goal or fails, so `first` never
+    # stops on a tactic that merely made progress.
+    TRIVIAL_COMBINATOR = (
+        "by first | (simp_all; done) | omega | decide | linarith | positivity | (aesop; done)"
+    )
+    _NOT_A_LEMMA = frozenset({"fun", "show", "by", "let", "have", "match", "if", "λ"})
+
+    def trivial_probe(self, statement: str, heartbeats: int = 40000) -> tuple[str, str, str] | None:
+        """(verdict, detail, proof) when automation closes the statement outright.
+
+        `verdict` is `duplicate_of` when `exact?` finds an existing lemma that
+        is the statement (`detail` is its name), `trivial` when a fixed tactic
+        combinator or `exact?` closes it some other way. None when neither
+        does within the heartbeat limit -- the usual case for anything worth
+        proving. A proof is only believed when `#print axioms` vouches for it.
+        """
+        name = f"_aftd_triv_{uuid.uuid4().hex[:10]}"
+        decl = rename_declaration(statement.strip().rstrip(":=").rstrip(), name)
+        if name not in decl:
+            return None
+        head = f"set_option maxHeartbeats {int(heartbeats)} in\n{decl}"
+
+        res = self.elaborate(f"{head} := {self.TRIVIAL_COMBINATOR}", check_axioms=[name])
+        if res.verified and name in res.axioms:
+            return "trivial", "closed by a fixed automation combinator", f":= {self.TRIVIAL_COMBINATOR}"
+
+        res = self.elaborate(f"{head} := by exact?", check_axioms=[name])
+        if not (res.verified and name in res.axioms):
+            return None
+        suggestion = ""
+        for d in res.diagnostics:
+            m = re.search(r"Try this:\s*(.+)", d.text, re.S)
+            if m:
+                # Recent Lean tags the suggestion: `Try this: [apply] exact foo`.
+                suggestion = re.sub(r"^\[\w+\]\s*", "", " ".join(m.group(1).split()))
+                break
+        if not suggestion:
+            return None
+        term = re.sub(r"^(exact|refine|apply)\s+", "", suggestion).lstrip("@")
+        lemma = re.match(r"[^\W\d][\w.'₀-₉]*", term)
+        bound = set(bound_names(decl))
+        if lemma and lemma.group(0) not in self._NOT_A_LEMMA and lemma.group(0) not in bound:
+            return "duplicate_of", lemma.group(0), f":= by {suggestion}"
+        return "trivial", f"`exact?` closes it: {suggestion}", f":= by {suggestion}"
 
     # --------------------------------------------------------- materialising
     def node_module(self, name: str) -> str:

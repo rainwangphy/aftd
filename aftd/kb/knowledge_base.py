@@ -21,7 +21,8 @@ from ..lean import (
     name_overreach,
     rename_declaration,
 )
-from ..lean.source import module_suffix
+from ..lean.source import module_suffix, negation_prop, type_fingerprint
+from .memory import Memory, classify_reason
 from .store import Node, Store
 
 _IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_'.]*[A-Za-z0-9_']|[A-Za-z_]")
@@ -84,6 +85,7 @@ class KnowledgeBase:
         self.env = env
         self.log = log or (lambda m: None)
         self.last_rejection = ""
+        self.memory = Memory(cfg, store)
 
     @classmethod
     def open(cls, cfg: Config, store: Store, *, log=None) -> KnowledgeBase:
@@ -125,7 +127,16 @@ class KnowledgeBase:
         origin: str = "",
         meta: dict | None = None,
         verify: bool = True,
+        override_memory: str = "",
+        strength: str = "",
     ) -> AddResult:
+        """Insert a declaration, through every gate.
+
+        `strength` is who will prove it ("agents" or "claude"; by default
+        "claude" for an operator's insertion): a statement the agents failed
+        on may come back for a stronger prover. `override_memory` -- a reason,
+        recorded on the node -- lets an operator past a memory refusal.
+        """
         name = name.strip()
         statement = statement.strip().rstrip(":=").rstrip()
         body = (body or "").strip()
@@ -138,7 +149,23 @@ class KnowledgeBase:
                 False, reason="a topic is required (see the coverage report)"
             )
         if self.store.name_taken(name):
+            old = self.store.by_name(name)
+            if old is not None and old.status == "rejected":
+                return AddResult(
+                    False,
+                    reason=f"'{name}' was retired ({old.last_error[:300] or 'no reason recorded'}); "
+                    f"a retired name is not reused",
+                )
             return AddResult(False, reason=f"'{name}' is already a knowledge-base node")
+        meta = dict(meta or {})
+        strength = strength or ("claude" if origin.startswith("operator") else "agents")
+        fp = self.memory.fingerprint_of(kind, statement, body)
+        meta["fingerprint"] = fp
+        refusal, retry = self._memory_gate(
+            name, fp, "", strength, override_memory, origin, meta
+        )
+        if refusal:
+            return AddResult(False, reason=refusal)
         src_probe = f"{statement} {body}" if body else f"{statement} := by sorry"
         bad = banned_constructs(src_probe)
         if bad:
@@ -163,6 +190,7 @@ class KnowledgeBase:
             dep_nodes.append(n)
 
         is_definition = kind in DEFINITION_KINDS
+        probe = None
         if verify:
             check = self.env.elaborate(
                 src_probe,
@@ -182,6 +210,21 @@ class KnowledgeBase:
                         f"'{name}' already exists in Mathlib; pick another name or reuse it"
                     ),
                 )
+            if not is_definition and self.cfg.memory_elab_fingerprint:
+                elab = self._elab_fp(statement)
+                if elab:
+                    meta["elab_fp"] = elab
+                    if retry is None:
+                        refusal, retry = self._memory_gate(
+                            name, fp, elab, strength, override_memory, origin, meta
+                        )
+                        if refusal:
+                            return AddResult(False, reason=refusal)
+            if not is_definition:
+                probe = self._triviality(name, kind, topic, statement, informal, meta,
+                                         override_memory, origin)
+                if isinstance(probe, str):
+                    return AddResult(False, reason=probe)
 
         status = "proved" if (is_definition and verify) else "stated"
         node = self.store.add_node(
@@ -199,8 +242,10 @@ class KnowledgeBase:
             depth=depth,
             interest=interest,
             origin=origin,
-            meta=meta or {},
+            meta=meta,
         )
+        if retry is not None:
+            self.memory.admit_retry(retry)
         for d in dep_nodes:
             try:
                 self.store.add_edge(d.id, node.id)
@@ -228,7 +273,166 @@ class KnowledgeBase:
             status=status,
             deps=[d.name for d in dep_nodes],
         )
+        if verify and probe is not None:
+            # A trivial transcription of the literature: in, and proved now.
+            fresh = self.store.get(node.id) or node
+            if self.accept_proof(fresh, probe[2]):
+                self.memory.record_attempt(
+                    kind="prove", outcome="proved", node=fresh, agent="trivial_probe",
+                    approach=f"{probe[1]}; proof {probe[2]}",
+                )
         return AddResult(True, node=self.store.get(node.id))
+
+    # ---------------------------------------------------------------- memory
+    def _memory_gate(
+        self, name: str, fp: str, elab: str, strength: str, override: str,
+        origin: str, meta: dict,
+    ) -> tuple[str, str | None]:
+        """(refusal, fingerprint admitted as a retry). Both empty: nothing known.
+
+        A statement already live under another name is refused outright --
+        there is nothing to retry. One memory has a verdict on is refused or
+        admitted by `Memory.check`. Either refusal is recorded, so the rate of
+        attempted repeats can be measured.
+        """
+        live = self.memory.live_duplicate(fp, elab)
+        if live is not None:
+            why = (
+                f"this is the statement of `{live.name}` [{live.status}], up to names"
+                f"{' and notation' if elab else ''}; it is not added twice"
+            )
+            self.memory.record_attempt(
+                kind="propose", outcome="blocked", name=name, fingerprint=fp,
+                agent=origin, failure_class="duplicate_of", error_excerpt=why,
+            )
+            return why, None
+        if not self.cfg.memory_gate:
+            return "", None
+        gate = self.memory.check(
+            fingerprint=fp, elab_fp=elab, strength=strength, override=override
+        )
+        if gate is None:
+            return "", None
+        if not gate.allowed:
+            self.memory.record_attempt(
+                kind="propose", outcome="blocked", name=name, fingerprint=gate.fingerprint,
+                agent=origin, failure_class=gate.verdict, error_excerpt=gate.reason,
+            )
+            self.store.log(origin or "kb", "memory_blocked", None, name=name,
+                           fingerprint=gate.fingerprint, verdict=gate.verdict)
+            return gate.reason, None
+        meta["retry_of"] = gate.fingerprint
+        meta["retry_reason"] = gate.reason
+        if override.strip():
+            meta["memory_override"] = override.strip()
+        self.store.log(origin or "kb", "memory_retry", None, name=name,
+                       fingerprint=gate.fingerprint, verdict=gate.verdict, why=gate.reason)
+        return "", gate.fingerprint
+
+    def _elab_fp(self, statement: str) -> str:
+        fn = getattr(self.env, "elaborated_type", None)
+        if fn is None:
+            return ""
+        try:
+            text = fn(statement)
+        except Exception as e:  # a fingerprint is an aid, never a gate failure
+            self.log(f"kb: elaborated-type fingerprint failed: {e}")
+            return ""
+        return type_fingerprint(text) if text else ""
+
+    def _triviality(
+        self, name: str, kind: str, topic: str, statement: str, informal: str,
+        meta: dict, override: str, origin: str,
+    ) -> str | tuple[str, str, str] | None:
+        """Refusal text, a (verdict, detail, proof) to prove it with, or None.
+
+        Only a research statement is probed -- an `original` or `literature`
+        theorem not tied to an open problem. A lemma is meant to be easy, and an
+        open problem that automation closes is a finding, not a refusal.
+        """
+        prov = (meta.get("provenance") or "").strip()
+        fn = getattr(self.env, "trivial_probe", None)
+        if (
+            not self.cfg.trivial_probe
+            or fn is None
+            or override.strip()
+            or prov not in ("original", "literature")
+            or meta.get("open_problem_id")
+        ):
+            return None
+        try:
+            hit = fn(statement, self.cfg.trivial_probe_heartbeats)
+        except Exception as e:
+            self.log(f"kb: triviality probe failed: {e}")
+            return None
+        if hit is None:
+            return None
+        verdict, detail, proof = hit
+        if meta.get("refutes"):
+            # An easy refutation is the best kind: in, and proved on the spot.
+            meta["trivial_probe"] = detail
+            return hit
+        if verdict == "trivial" and prov == "literature":
+            meta["trivial_probe"] = detail
+            return hit
+        evidence = (
+            f"`exact?` proves it with the existing `{detail}` ({proof})"
+            if verdict == "duplicate_of"
+            else f"{detail} ({proof})"
+        )
+        self.memory.record_verdict(
+            verdict=verdict, evidence=evidence, kind=kind, statement=statement,
+            informal=informal, topic=topic, name=name, fingerprint=meta["fingerprint"],
+            elab_fp=meta.get("elab_fp", ""),
+        )
+        self.memory.record_attempt(
+            kind="propose", outcome="blocked", name=name, fingerprint=meta["fingerprint"],
+            agent=origin, failure_class=verdict, error_excerpt=evidence,
+        )
+        if verdict == "duplicate_of":
+            return (
+                f"not a new result: `exact?` closes it with the existing `{detail}`. "
+                f"Use `{detail}` instead of restating it."
+            )
+        return (
+            f"not a research statement: {detail}. A statement automation closes on "
+            f"its own adds nothing; propose the harder thing this was a step toward."
+        )
+
+    def add_refutation(self, node: Node, proof: str = "", explanation: str = "",
+                       origin: str = "prover") -> AddResult:
+        """State -- and, given a proof, prove -- that `node` is false.
+
+        The negation is built from the node's own signature (`negation_prop`),
+        never written by the model, so a proof of it refutes exactly this
+        statement. Once it is proved, `accept_proof` records the original as
+        disproved; until then the original is only claimed false.
+        """
+        prefix, prop = negation_prop(node.statement)
+        new = f"not_{node.name}"
+        i = 2
+        while self.store.name_taken(new):
+            new, i = f"not_{node.name}_{i}", i + 1
+        stmt = f"{prefix}\ntheorem {new} : {prop}" if prefix else f"theorem {new} : {prop}"
+        deps = [d.name for d in self.store.direct_deps(node.id) if d.status == "proved"]
+        res = self.add_declaration(
+            name=new, kind="theorem", topic=node.topic, statement=stmt,
+            informal=f"The statement `{node.name}` is false: {explanation.strip() or node.informal}",
+            depends_on=deps, depth=node.depth, interest=node.interest, origin=origin,
+            meta={"provenance": "original", "source": f"refutes `{node.name}`",
+                  "refutes": node.name, "rationale": explanation.strip()},
+        )
+        if res.ok and res.node is not None and proof.strip():
+            fresh = self.store.get(res.node.id) or res.node
+            if fresh.status == "proved":
+                # The triviality probe already proved it on the way in.
+                return AddResult(True, node=fresh)
+            if self.accept_proof(fresh, proof):
+                return AddResult(True, node=self.store.get(res.node.id))
+            return AddResult(False, node=res.node,
+                             reason="the refutation is stated but its proof did not verify:\n"
+                             + (self.last_rejection or self.verify_proof(res.node, proof).report()))
+        return res
 
     # ------------------------------------------------------- dependency edges
     def _record_used_nodes(self, node: Node, source: str) -> list[str]:
@@ -356,7 +560,33 @@ class KnowledgeBase:
             elapsed=check.elapsed,
             axioms=check.axioms,
         )
+        proved = self.store.get(node.id) or node
+        for fp in {proved.meta.get("fingerprint"), proved.meta.get("retry_of")} - {None, ""}:
+            if self.memory.get(fp) is not None:
+                self.memory.settle(fp)
+        if proved.meta.get("refutes"):
+            self._disproved(proved)
         return True
+
+    def _disproved(self, refutation: Node) -> None:
+        """`refutation` proves another node's negation: that node is false, in Lean."""
+        target = self.store.by_name(refutation.meta["refutes"])
+        if target is None:
+            return
+        why = f"its negation is proved in Lean as `{refutation.name}`"
+        self.memory.record_verdict(verdict="disproved", evidence=why, node=target,
+                                   fingerprint=target.meta.get("retry_of") or "")
+        if target.status in ("proved", "rejected"):
+            return
+        if target.meta.get("open_problem"):
+            # Not "needs help": settled, the other way. Out of the queue.
+            meta = dict(target.meta)
+            meta["parked"] = True
+            meta["disproved_by"] = refutation.name
+            self.store.update(target.id, status="stuck", last_error=why, meta=meta)
+            self.store.log("kb", "node_disproved", target.id, name=target.name, by=refutation.name)
+        else:
+            self.reject(target, why, agent="kb", verdict="")
 
     def offline_check(self, node: Node) -> str | None:
         """Build the node's module with `lake build`; the failure report, or None."""
@@ -553,8 +783,15 @@ class KnowledgeBase:
         return AddResult(True, node=fresh)
 
     # ------------------------------------------------------------- retiring
-    def reject(self, node: Node, reason: str, agent: str = "manager") -> bool:
+    def reject(
+        self, node: Node, reason: str, agent: str = "manager", verdict: str | None = None
+    ) -> bool:
         """Retire a node. Returns False when it was parked instead.
+
+        What the retirement says about the statement is remembered against its
+        fingerprint (`verdict`, read off `reason` when not given; '' records
+        nothing), so the same statement under another name is caught on the
+        way back in.
 
         An open problem is not wrong for being out of reach: retiring it as
         `rejected` would tell the site's readers the statement was refused. It
@@ -566,11 +803,21 @@ class KnowledgeBase:
             meta["parked"] = True
             self.store.update(node.id, status="stuck", last_error=reason, meta=meta)
             self.store.log(agent, "node_parked", node.id, name=node.name, reason=reason)
+            self.memory.record_attempt(kind="retire", outcome="parked", node=node,
+                                       agent=agent, error_excerpt=reason)
             return False
         self.store.update(node.id, status="rejected", last_error=reason)
         self.env.remove_node_file(node.name)
         self.env.regenerate_root([n.name for n in self.store.nodes(status="proved")])
         self.store.log(agent, "node_rejected", node.id, name=node.name, reason=reason)
+        verdict = classify_reason(reason) if verdict is None else verdict
+        self.memory.record_attempt(kind="retire", outcome="rejected", node=node, agent=agent,
+                                   failure_class=verdict, error_excerpt=reason)
+        if verdict:
+            strength = "claude" if node.meta.get("assigned_prover") == "claude" else "agents"
+            self.memory.record_verdict(verdict=verdict, evidence=reason, node=node,
+                                       fingerprint=node.meta.get("retry_of") or "",
+                                       strength=strength)
         return True
 
     # -------------------------------------------------------------- context
@@ -609,7 +856,10 @@ class KnowledgeBase:
             parts.append("### Proof plan recorded when this node was created")
             parts.append(str(node.meta["plan"]))
             parts.append("")
-        if node.last_error:
+        history = self.memory.history_text(node)
+        if history:
+            parts.append(history)
+        if node.last_error and node.last_error[:200] not in history:
             parts.append("### What went wrong on the previous attempt")
             parts.append(node.last_error[:3000])
         return "\n".join(parts)

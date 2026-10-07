@@ -37,6 +37,9 @@ game theory & economics、physics。加一个新 domain 就是在 `aftd/kb/curri
 | **建边即查环** | `Store.add_edge` 拒绝任何会形成环的边，DAG 永远是 DAG。 |
 | **两层覆盖度驱动选题** | 每个 topic 有 `target`；调度器在**激活的 domain 内**按 `deficit / (1 + open)` 选下一个 topic，并对最近用过的 topic 降权。"覆盖所有相关领域"是机械保证的，不是靠祈祷。 |
 | **Manager triage** | 新命题定期复审：重复、平凡、真空（vacuous）、与数学不符的直接拒掉。**新定义**尤其重点审——一个错的 `NP` 定义会让下游全部"证明"变得毫无意义。 |
+| **长期记忆，机械拦截** | 知识库（和网站）只留成功的结果；记忆是第一手记录，比它多：每一次尝试（成功或失败）的思路、卡住的那一步、排除的路线、最后一版候选证明和原始工具调用轨迹，每一次实验（`#eval`/`decide` 小情形）的代码和输出，以及每条被拒命题的结论。命题按**指纹**认（去掉名字、α-重命名绑定变量、去注释；能用 Lean 时再加 elaborate 后的类型），所以换名字、换变量名重提同一条命题，在唯一写入口 `add_declaration` 处、任何模型调用之前就被拒，并附上原因和"满足什么才能重试"。`disproved`/`vacuous`/`trivial`/`duplicate_of` 永不重试；`out_of_reach` 等在相关引理被证出、换更强的 prover（Claude Code）、或冷却期满且知识库增长后放行。`aftd memory search/show` 查询。 |
+| **证伪由 Lean 判** | Prover 认为命题为假时，反命题由命题自己的签名机械构造（`¬ (∀ 绑定变量, 结论)`），证出来才记为 `disproved`；没证出来就把反命题排进队列。 |
+| **平凡探针** | `original`/`literature` 定理入库前，固定的自动化组合和 `exact?` 在 heartbeat 限制内各试一次：`exact?` 直接找到现成引理的按重复拒；`original` 被自动化证掉的按平凡拒；平凡的 `literature` 转录直接以已证入库。 |
 | **定义必须带 sanity 引理** | 提示词强制要求：新定义要附带"确实有对象满足它 / 确实有对象不满足它"的引理；Mathlib 里已有的概念必须直接复用，不许私自重新定义。 |
 
 ---
@@ -147,6 +150,13 @@ python3 -m aftd scout                        # 只读论文：最近几天的 ar
 python3 -m aftd scout --arxiv 2610.01024     # 只读指定的论文
 python3 -m aftd problems                     # open problem 清单
 python3 -m aftd problems show OP-4
+
+# 长期记忆：试过的、失败的、算过的（比知识库多）
+python3 -m aftd memory search "pumping"       # 结论 + 尝试 + 实验
+python3 -m aftd memory show some_node --trail # 一条命题的全部记录，含候选证明和工具调用
+python3 -m aftd memory unblock some_node --reason "..."
+python3 -m aftd memory backfill               # 把已有数据库的历史补进记忆（可重复）
+python3 -m aftd add spec.json --override-memory "为什么这次不一样"
 
 # 忠实性抽查：Lean 读回自然语言，英文再形式化回 Lean，两边比对
 python3 -m aftd audit --domain tcs --write
