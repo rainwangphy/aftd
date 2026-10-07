@@ -93,6 +93,14 @@ class Config:
     offline_gate: bool = True
     offline_gate_timeout: int = 1200
     max_heartbeats: int = 1000000  # Lean default is 200000; 0 = unlimited
+    # --- `aftd import`: Lean proofs written elsewhere, compiled here ---
+    # The compute an import may cost. Over budget is refused before Lean runs:
+    # more non-blank lines than this, or a `set_option maxHeartbeats` above
+    # this (0 = unlimited is always refused). The elaboration gets
+    # `import_check_timeout` seconds; the offline build `offline_gate_timeout`.
+    import_max_lines: int = 2000
+    import_max_heartbeats: int = 4000000
+    import_check_timeout: int = 600
     max_rec_depth: int = 4000
     # Applied at REPL startup. Must match `lean/lakefile.toml` [leanOptions], or
     # the REPL could accept a proof that the offline `lake build` rejects.

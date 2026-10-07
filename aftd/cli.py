@@ -552,11 +552,18 @@ def cmd_add(args, cfg: Config) -> int:
     name) is refused again, with the reason and what would allow a retry.
     `--override-memory REASON` goes past it, and the reason is recorded.
     """
+    items = json.loads(_read_arg(args.spec if args.spec.startswith("@") else "@" + args.spec))
+    return _add_items(items, args, cfg)
+
+
+def _add_items(items: list[dict], args, cfg: Config) -> int:
+    """`aftd add` on a list of items; `aftd import` gives it items that carry
+    `lean_from`, whose proof must compile here before anything is stored."""
     import datetime as dt
+    from dataclasses import replace
 
     from .daily import DirLock
 
-    items = json.loads(_read_arg(args.spec if args.spec.startswith("@") else "@" + args.spec))
     store = Store(cfg.db_path)
     ops = OpenProblems(store)
     slot = DirLock(cfg.kb_slot_prefix, "Lean slot", cfg.daily_slot_wait_hours * 3600, _p)
@@ -564,14 +571,72 @@ def cmd_add(args, cfg: Config) -> int:
         _p("no free Lean slot")
         return 1
     failures = 0
+    batch = max(1, getattr(args, "batch", 1) or 1)
+    # What to do once a queued node's batch is built: name, item, freshness.
+    waiting: dict[str, tuple[str, dict, bool]] = {}
+
+    def finish_proof(name: str, it: dict, node, fresh: bool, ok: bool, why: str,
+                     record: bool = True) -> None:
+        nonlocal failures
+        if record:
+            kb.memory.record_attempt(
+                kind="prove", outcome="proved" if ok else "failed", node=node,
+                agent=args.origin, channel="" if ok else "failed_path",
+                approach=it.get("approach", "") or (
+                    f"imported from {node.meta['lean_from'].get('url') or node.meta['lean_from'].get('repo')}"
+                    if node.meta.get("lean_from") else ""),
+                error_excerpt=why[-2000:],
+                meta={"candidate": (it.get("helpers", "") + "\n\n" + it["proof"]).strip()[:8000],
+                      "topic": node.topic},
+            )
+        if ok:
+            _p(f"proved {name}")
+            return
+        failures += 1
+        _p(f"FAILED to prove {name}:\n{why[:3000]}")
+        stored = store.get(node.id)
+        if stored is not None and stored.meta.get("lean_from") and fresh:
+            # Only what our own `lake build` accepts goes in. The
+            # statement was elaborated in the REPL, which has the
+            # whole knowledge base loaded; its module, built on
+            # its own, did not pass. Nothing of it stays, so a
+            # fixed import can bring it in.
+            store.remove_node(node.id)
+            _p(f"   {name}: nothing stored")
+        elif stored is not None and stored.meta.get("lean_from"):
+            # Stated before this import, but not with their proof:
+            # the record of whose Lean it is goes, and the agents
+            # leave it alone.
+            m = {k: v for k, v in stored.meta.items() if k != "lean_from"}
+            m.update(assigned_prover="claude", import_failed=why[-500:])
+            store.update(node.id, meta=m)
+
+    def settle(results, record: bool = True) -> None:
+        nonlocal failures
+        for node, why in results:
+            name, it, fresh = waiting.pop(node.id)
+            if it.get("proof"):
+                finish_proof(name, it, node, fresh, why is None, why or "", record=record)
+            elif why is None:
+                _p(f"added {name} [proved]")
+            else:
+                failures += 1
+                _p(f"FAILED {name}: {why[:3000]}")
+
     try:
         kb = KnowledgeBase.open(cfg, store, log=lambda m: _p("   " + m))
         kb.env.ensure_ready()
+        if batch > 1:
+            kb.defer_offline()
         rt = RoundTrip(cfg, make_llm(cfg, log=_p), store, log=_p, env=kb.env) if args.roundtrip else None
         day = dt.date.today().isoformat()
         for it in items:
+            if kb.n_queued >= batch:
+                _p(f"building {kb.n_queued} module(s) together")
+                settle(kb.flush_offline())
             name = it.get("name", "").strip()
             node = store.by_name(name)
+            fresh = node is None
             if node is None:
                 problem = ops.get(it["open_problem"]) if it.get("open_problem") else None
                 if it.get("open_problem") and problem is None:
@@ -581,6 +646,8 @@ def cmd_add(args, cfg: Config) -> int:
                 role = it.get("open_problem_role") or "statement"
                 meta = {k: it[k].strip() for k in ("provenance", "source", "rationale", "plan")
                         if isinstance(it.get(k), str) and it[k].strip()}
+                if isinstance(it.get("lean_from"), dict):
+                    meta["lean_from"] = it["lean_from"]
                 why = provenance.check(meta)
                 if why:
                     _p(f"FAILED {name}: {why}")
@@ -602,6 +669,17 @@ def cmd_add(args, cfg: Config) -> int:
                     meta.update(open_problem_id=problem.id, open_problem_role=role)
                     if role in ("statement", "negation"):
                         meta.update(open_problem=True, max_decompositions=6)
+                if meta.get("lean_from") and it.get("proof"):
+                    # Someone else's proof is compiled before anything is stored:
+                    # one that does not build here leaves no trace in the queue.
+                    pre = kb.check_source(it.get("statement", ""), it["proof"],
+                                          it.get("helpers", ""), timeout=cfg.import_check_timeout)
+                    if not pre.verified:
+                        _p(f"FAILED {name}: the imported proof does not compile here"
+                           + (f" (over import_check_timeout, {cfg.import_check_timeout}s)"
+                              if pre.timed_out else "") + f"\n{pre.report()[:3000]}")
+                        failures += 1
+                        continue
                 if rt is not None:
                     lean = (it["statement"].strip() if it.get("kind", "theorem") == "theorem"
                             else f"{it['statement'].strip()} {it.get('body', '').strip()}")
@@ -626,6 +704,10 @@ def cmd_add(args, cfg: Config) -> int:
                 node = res.node
                 if problem is not None:
                     ops.link(problem.id, name, role)
+                if kb.queued(node.id):
+                    waiting[node.id] = (name, it, fresh)
+                    _p(f"added {name} [queued for the batch build]")
+                    continue
                 _p(f"added {name} [{node.status}]")
             else:
                 meta = dict(node.meta)
@@ -639,27 +721,180 @@ def cmd_add(args, cfg: Config) -> int:
                     node = store.get(node.id)
                     if "proof" not in it:
                         _p(f"updated {name}")
+                if isinstance(it.get("lean_from"), dict) and it.get("proof"):
+                    if node.status == "proved":
+                        _p(f"{name} is already proved here; its proof is not replaced")
+                        continue
+                    why = provenance.check({**node.meta, "lean_from": it["lean_from"]})
+                    if why:
+                        _p(f"FAILED {name}: {why}")
+                        failures += 1
+                        continue
+                    # Only on the candidate: the store gets it with the proof.
+                    node = replace(node, meta={**node.meta, "lean_from": it["lean_from"]})
+            pre = None
+            if it.get("proof") and node.status != "proved" and node.meta.get("lean_from"):
+                pre = kb.check_source(node.statement, it["proof"], it.get("helpers", ""),
+                                      timeout=cfg.import_check_timeout)
             if it.get("proof") and node.status != "proved":
-                ok = kb.accept_proof(node, it["proof"], it.get("helpers", ""))
+                ok = kb.accept_proof(node, it["proof"], it.get("helpers", ""), check=pre)
+                if ok and kb.queued(node.id):
+                    waiting[node.id] = (name, it, fresh)
+                    _p(f"queued {name} for the batch build")
+                    continue
                 why = "" if ok else (kb.last_rejection or kb.verify_proof(
                     node, it["proof"], it.get("helpers", "")).report())
-                kb.memory.record_attempt(
-                    kind="prove", outcome="proved" if ok else "failed", node=node,
-                    agent=args.origin, channel="" if ok else "failed_path",
-                    approach=it.get("approach", ""), error_excerpt=why[-2000:],
-                    meta={"candidate": (it.get("helpers", "") + "\n\n" + it["proof"]).strip()[:8000],
-                          "topic": node.topic},
-                )
-                if ok:
-                    _p(f"proved {name}")
-                else:
-                    failures += 1
-                    _p(f"FAILED to prove {name}:\n{why[:3000]}")
+                finish_proof(name, it, node, fresh, ok, why)
+        if kb.n_queued:
+            _p(f"building {kb.n_queued} module(s) together")
+            settle(kb.flush_offline())
         kb.env.shutdown()
     finally:
+        if waiting:
+            # Stopped before their batch was built: nothing of them counts, and
+            # memory is not told they failed, since they were never tried.
+            settle(kb.abandon_offline("the run stopped before its batch was built"),
+                   record=False)
         slot.release()
     _p(f"{len(items) - failures} of {len(items)} done")
     return 1 if failures else 0
+
+
+def cmd_import(args, cfg: Config) -> int:
+    """Bring in Lean proofs written by someone else, say exactly where they come
+    from, and compile them here.
+
+    The spec is a JSON list. Each item is an `aftd add` item (name, kind,
+    topic, statement, proof, helpers, informal, provenance, source, ...) plus
+    where its Lean comes from:
+
+      repo     the repository URL, as cited (https://github.com/owner/name)
+      commit   the full 40-hex commit the files are read at
+      path     the file the declaration is in (or `paths`, a list)
+      from     the original's name, when ours differs: "Foo.bar", or a map
+               {our name: their name} covering helpers too ("@path:line"
+               for a declaration Lean named, such as an anonymous instance)
+      context  the file context written out in front of the declaration as
+               `cmd in` lines (`open`, `variable`, ...); each must be in the
+               cited file, and making it explicit does not count as a change
+      clone    optional: a local clone to read from instead of GitHub
+      authors, license   optional: read from the file header and the
+               repository's LICENSE; given ones must agree with LICENSE
+
+    Code then finds each declaration we compile in the cited files and records
+    it as verbatim, adapted (with the diff) or added here; the main one must be
+    there. Provenance defaults to `literature` with the repository as source;
+    an import is never `original`. The files are read, never run: metaprograms
+    (`#eval`, `run_cmd`, `elab`, `initialize`, ...) are refused before Lean sees
+    them, and so is anything over the budget (`import_max_lines`,
+    `import_max_heartbeats`, `import_check_timeout`).
+
+    The proof is then compiled against our Lean and Mathlib: in the REPL with
+    its axioms checked, before anything is stored, then its module with
+    `lake build`, before it counts as proved. A proof
+    written for another Mathlib often needs adapting; adapt it in the spec, and
+    the diff shows on the result's page. `--estimate` does everything but Lean:
+    fetch, compare, license, budget. `--batch N` checks each proof in the REPL
+    as it comes, but builds up to N modules in one `lake build`: a fresh `lean`
+    here spends minutes loading Mathlib, and in one build only the first does.
+    A module that does not build takes what imports it along; nothing of them
+    is kept.
+    """
+    import datetime as dt
+    import re
+
+    from .kb import lean_import as li
+    from .kb.knowledge_base import proof_source
+
+    items = json.loads(_read_arg(args.spec if args.spec.startswith("@") else "@" + args.spec))
+    lean_dir = Path(cfg.lean_dir)
+    toolchain = (lean_dir / "lean-toolchain").read_text().strip()
+    rev = re.search(r'name = "mathlib"[^\[]*?rev = "([^"]+)"', (lean_dir / "lakefile.toml").read_text(), re.S)
+    against = f"{toolchain}, Mathlib {rev.group(1) if rev else '?'}"
+    cache = Path(cfg.db_path).parent / "imports"
+    day = dt.date.today().isoformat()
+    ready, failures = [], 0
+    for it in items:
+        name = (it.get("name") or "").strip()
+        try:
+            kind = it.get("kind", "theorem")
+            if kind in DEFINITION_KINDS:
+                if it.get("helpers"):
+                    raise li.ImportRefused("a definition is imported on its own, without helpers")
+                ours = f"{it.get('statement', '').strip()} {it.get('body', '').strip()}"
+            elif not it.get("proof"):
+                raise li.ImportRefused("no `proof`: an import brings someone's proof")
+            else:
+                ours = proof_source(it.get("statement", ""), it["proof"], it.get("helpers", ""))
+            why = li.refusals(ours, cfg.import_max_lines, cfg.import_max_heartbeats)
+            if why:
+                raise li.ImportRefused("; ".join(why))
+            paths = it.get("paths") or ([it["path"]] if it.get("path") else [])
+            src = li.fetch(it.get("repo", ""), it.get("commit", ""), paths,
+                           clone=it.get("clone", ""), cache=cache)
+            renames = it.get("from") or {}
+            if isinstance(renames, str):
+                renames = {name: renames}
+            context = [c for c in it.get("context") or [] if isinstance(c, str)]
+            gone = li.missing_context(src, context)
+            if gone:
+                raise li.ImportRefused(f"context not in {', '.join(src.files)}: {gone[0][:200]}")
+            decls = li.compare(src, ours, renames, context)
+            main = next((d for d in decls if d["name"] == name), None)
+            if main is None:
+                raise li.ImportRefused(f"the statement does not declare `{name}`")
+            if main["status"] == "added":
+                raise li.ImportRefused(
+                    f"`{renames.get(name, name)}` is not declared in {', '.join(src.files)} at "
+                    f"{src.commit[:12]}; name the original with `from`")
+            copyright_, authors = li.header_of(src.files[main["path"]])
+            authors = (it.get("authors") or authors).strip()
+            if not authors:
+                raise li.ImportRefused(f"no `Authors:` line in {main['path']}; give `authors`")
+            found = li.license_of(src.license_text)
+            lic = (it.get("license") or found).strip()
+            if it.get("license") and found and it["license"].strip() != found:
+                raise li.ImportRefused(f"`license` says {it['license']}, the LICENSE at "
+                                       f"{src.commit[:12]} is {found}")
+            if not lic:
+                raise li.ImportRefused(
+                    "no license found at that commit, and code without one may not be "
+                    "republished; if the authors allowed it, give `license` and --license-note")
+            if lic not in li.PERMISSIVE and not args.license_note:
+                raise li.ImportRefused(
+                    f"{lic} is not one of {', '.join(li.PERMISSIVE)}: the module is republished "
+                    "in the public repository; --license-note says why that is allowed")
+            lf = li.record(src, decls, authors=authors, copyright=copyright_, license=lic,
+                           compiled_against=against, date=day,
+                           license_note=args.license_note if lic not in li.PERMISSIVE else "")
+        except li.ImportRefused as e:
+            _p(f"FAILED {name or '(no name)'}: {e}")
+            failures += 1
+            continue
+        lines = len([l for l in ours.splitlines() if l.strip()])
+        _p(f"{name}: {lf['url'] or src.repo}")
+        _p(f"   by {authors} ({lic}); {lines} lines; {li.summary(lf)}")
+        if src.toolchain and src.toolchain != toolchain:
+            _p(f"   written for {src.toolchain}, compiled here against {against}")
+        for d in decls:
+            where = f"{d['from']} ({d['path']}:{d['line']})" if d.get("from") else ""
+            _p(f"   {d['status']:9s} {d['name']}  {where}")
+            if d.get("diff") and (args.estimate or args.show_diff):
+                print("\n".join("      " + l for l in d["diff"].splitlines()))
+        item = {k: v for k, v in it.items()
+                if k not in ("repo", "commit", "path", "paths", "from", "clone", "authors", "license",
+                             "context", "context_notes")}
+        item.setdefault("provenance", "literature")
+        if item["provenance"] == "literature" and not item.get("source"):
+            item["source"] = f"{src.repo}, `{main['from']}` ({main['path']} at {src.commit[:12]})"
+        item["lean_from"] = lf
+        ready.append(item)
+    if args.estimate:
+        _p(f"{len(ready)} of {len(items)} ready to compile; nothing was compiled (--estimate)")
+        return 1 if failures else 0
+    if not ready:
+        return 1
+    return 1 if (_add_items(ready, args, cfg) or failures) else 0
 
 
 def cmd_provenance(args, cfg: Config) -> int:
@@ -1353,6 +1588,27 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--override-memory", default="", metavar="REASON",
                    help="add statements memory refuses, recording why")
     p.set_defaults(fn=cmd_add)
+
+    p = sub.add_parser(
+        "import",
+        help="Lean proofs written by someone else: cite them exactly, compile them here",
+        description=cmd_import.__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    p.add_argument("spec", help="JSON file with a list of imports")
+    p.add_argument("--estimate", action="store_true",
+                   help="fetch, compare, check license and budget; no Lean")
+    p.add_argument("--show-diff", action="store_true", help="print the diff of adapted declarations")
+    p.add_argument("--license-note", default="", metavar="WHY",
+                   help="import under a license that is not permissive (or none), recording why")
+    p.add_argument("--daily", action="store_true", help="count them on today's daily run")
+    p.add_argument("--roundtrip", action="store_true", help="also run the round-trip check")
+    p.add_argument("--origin", default="operator:import", help="recorded as the node's origin")
+    p.add_argument("--batch", type=int, default=1, metavar="N",
+                   help="build up to N modules in one `lake build` (each still checked on its own)")
+    p.add_argument("--override-memory", default="", metavar="REASON",
+                   help="add statements memory refuses, recording why")
+    p.set_defaults(fn=cmd_import)
 
     p = sub.add_parser(
         "memory",

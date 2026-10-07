@@ -488,6 +488,20 @@ class LeanEnv:
             if d.is_dir():
                 (d / stem).unlink(missing_ok=True)
 
+    def olean_path(self, module: str) -> Path:
+        return self.root / ".lake" / "build" / "lib" / "lean" / (module.replace(".", "/") + ".olean")
+
+    def clear_build(self, module: str) -> None:
+        """Remove what `lake build` wrote for `module` (olean, ilean, trace, ...)."""
+        o = self.olean_path(module)
+        if o.parent.is_dir():
+            for f in o.parent.glob(f"{o.stem}.*"):
+                f.unlink(missing_ok=True)
+
+    def built(self, module: str) -> bool:
+        """Whether `module` has an `.olean`; Lean writes none for a module with an error."""
+        return self.olean_path(module).exists()
+
     def regenerate_root(self, names: Sequence[str]) -> Path:
         by_domain: dict[str, list[str]] = {}
         for n in names:

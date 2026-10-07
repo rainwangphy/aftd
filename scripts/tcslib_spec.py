@@ -1,0 +1,568 @@
+"""Write an `aftd import` spec for results of TCSlib, with everything they need.
+
+TCSlib (https://github.com/Shilun-Allan-Li/tcslib) ships `dep_graph.json`, a
+declaration-level dependency graph read off its build. Given the results to
+bring in, this takes their dependency closure in TCSlib, in dependency order,
+and writes one spec item per declaration:
+
+* the declaration made self-contained: the file context it was elaborated in
+  (`open`, `variable`, `include`, `omit`, `universe`, `set_option`, local
+  attributes and notation, in force at that point) goes in front as `cmd in`
+  lines, so Lean applies the same rules to it as in the original file; the
+  namespace goes into the name; `private` goes, since every node is its own
+  module; `noncomputable section` becomes `noncomputable` on the definition;
+* `depends_on`: its direct dependencies in the closure;
+* where it comes from: repository, commit, file, original name;
+* topic, provenance (`literature` for the results asked for and every
+  definition, `lemma` for the rest) and the informal statement from TCSlib's
+  own dataset where it has one.
+
+The clone is read as data; nothing in it is run. `aftd import` then compares
+each item with the original, and the compiler has the last word.
+
+    python3 scripts/tcslib_spec.py CLONE NAMES.txt -o spec.json [--fold]
+"""
+
+from __future__ import annotations
+
+import argparse
+import gzip
+import json
+import re
+import subprocess
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from aftd.kb.lean_import import _DECL, _chunks  # noqa: E402
+from aftd.lean.source import _strip_comments  # noqa: E402
+
+REPO = "https://github.com/Shilun-Allan-Li/tcslib"
+PRIV = re.compile(r"_private\.[\w.]+?\.0\.")
+
+# TCSlib module prefix -> our topic. The longest matching prefix wins.
+TOPICS = {
+    "TCSlib.ErrorCorrectingCodes": "information",
+    "TCSlib.ErrorCorrectingCodes.QuantumHamming": "quantum",
+    "TCSlib.ErrorCorrectingCodes.QuantumSingleton": "quantum",
+    "TCSlib.ErrorCorrectingCodes.QuantumCodes": "quantum",
+    "TCSlib.BooleanAnalysis": "combinatorics",
+    "TCSlib.BooleanAnalysis.ArrowTheorem": "social_choice",
+    "TCSlib.BooleanAnalysis.BLR": "interactive",
+    "TCSlib.BooleanAnalysis.LMN": "circuits",
+    "TCSlib.BooleanAnalysis.Switching": "circuits",
+    "TCSlib.BooleanAnalysis.SwitchingLemma": "circuits",
+    "TCSlib.CommunicationComplexity": "communication",
+    "TCSlib.CommunicationComplexity.NewmanTheorem.Pinsker": "information",
+    "TCSlib.CommunicationComplexity.NewmanTheorem.KLDivergence": "information",
+    "TCSlib.CommunicationComplexity.NewmanTheorem.TVDistance": "information",
+    "TCSlib.CommunicationComplexity.NewmanTheorem.Entropy": "information",
+    "TCSlib.GraphTheory": "graphs",
+    "TCSlib.LearningTheory": "learning",
+    "TCSlib.LearningTheory.Minimax": "equilibria",
+    "TCSlib.LearningTheory.JohnsonLindenstrauss": "concentration",
+    "TCSlib.Cryptography": "cryptography",
+    "TCSlib.Complexity": "complexity_basics",
+    "TCSlib.Complexity.NPReductions": "np_completeness",
+}
+
+
+def topic_of(module: str) -> str:
+    best = max((p for p in TOPICS if module == p or module.startswith(p + ".")), key=len)
+    return TOPICS[best]
+
+
+# ------------------------------------------------------------------ the graph
+class Graph:
+    def __init__(self, root: Path):
+        mods = json.loads((root / "dep_graph.json").read_text())["modules"]
+        self.imports = {m: v.get("directImports", []) for m, v in mods.items()}
+        self.decl: dict[str, tuple[str, str, dict]] = {}  # name -> (module, raw, info)
+        for m, v in mods.items():
+            for raw, x in v["declarations"].items():
+                self.decl[PRIV.sub("", raw)] = (m, raw, x)
+        self._reach: dict[str, set[str]] = {}
+
+    def resolve(self, name: str) -> str | None:
+        """A dependency's declaration: a constructor, projection or auxiliary
+        definition belongs to the declaration whose name prefixes it."""
+        name = PRIV.sub("", name)
+        while name:
+            if name in self.decl:
+                return name
+            if "." not in name:
+                return None
+            name = name.rsplit(".", 1)[0]
+        return None
+
+    def reach(self, mod: str) -> set[str]:
+        if mod not in self._reach:
+            seen, stack = set(), list(self.imports.get(mod, []))
+            while stack:
+                m = stack.pop()
+                if m not in seen:
+                    seen.add(m)
+                    stack += self.imports.get(m, [])
+            self._reach[mod] = seen
+        return self._reach[mod]
+
+    def possible(self, name: str, dep: str) -> bool:
+        """The graph is read off .ilean usage ranges, which sometimes credit a
+        reference to the wrong declaration: keep only what Lean could allow,
+        an earlier declaration of the same file or one of an imported module."""
+        m, _, x = self.decl[name]
+        dm, _, dx = self.decl[dep]
+        if dm == m:
+            return dx["startLine"] < x["startLine"]
+        return dm in self.reach(m)
+
+    def direct(self, name: str) -> list[str]:
+        out: list[str] = []
+        for d in self.decl[name][2]["deps"]:
+            if d["module"].startswith("TCSlib"):
+                r = self.resolve(d["name"])
+                if r and r != name and r not in out and self.possible(name, r):
+                    out.append(r)
+        return out
+
+    def closure(self, names) -> set[str]:
+        seen, stack = set(), list(names)
+        while stack:
+            n = stack.pop()
+            if n not in seen:
+                seen.add(n)
+                stack += self.direct(n)
+        return seen
+
+    def topo(self, names) -> list[str]:
+        names, out, done = set(names), [], set()
+
+        def visit(n):
+            if n in done:
+                return
+            done.add(n)
+            for d in self.direct(n):
+                if d in names:
+                    visit(d)
+            out.append(n)
+
+        for n in sorted(names, key=lambda n: (self.decl[n][0], self.decl[n][2]["startLine"])):
+            visit(n)
+        return out
+
+    def path(self, name: str) -> str:
+        return self.decl[name][0].replace(".", "/") + ".lean"
+
+
+# ------------------------------------------------------------ the file context
+_CTX = re.compile(
+    r"(?:open|variable|include|omit|universe|set_option|attribute|"
+    r"(?:local|scoped)\s+(?:notation|infix|infixl|infixr|prefix|postfix|instance)|"
+    r"notation|infix|infixl|infixr|prefix|postfix)\b"
+)
+_SCOPE = re.compile(
+    r"(?:@\[[^\]]*\]\s*)?(?:(?:public|noncomputable)\s+)*(namespace|section)\b\s*([\w.]*)"
+)
+
+
+@dataclass
+class Scope:
+    kind: str  # file | namespace | section
+    name: str = ""
+    noncomputable: bool = False
+    context: list[str] = field(default_factory=list)
+
+
+@dataclass
+class Decl:
+    line: int  # 1-based line of the first line of the chunk
+    end: int
+    text: str  # the chunk: doc comment, attributes, `... in` prefixes, declaration
+    namespace: list[str]
+    context: list[str]
+    noncomputable: bool
+
+
+def read_file(text: str) -> list[Decl]:
+    """Every declaration chunk of a file, with the context it was elaborated in."""
+    scopes = [Scope("file")]
+    out: list[Decl] = []
+    chunks = _chunks(text)
+    for i, (line, chunk) in enumerate(chunks):
+        end = (chunks[i + 1][0] - 1) if i + 1 < len(chunks) else len(text.splitlines())
+        code = _strip_comments(chunk).strip()
+        if not code:
+            continue
+        m = _SCOPE.match(code)
+        if m:
+            nc = "noncomputable" in code[: m.start(1)]
+            scopes.append(Scope(m.group(1), m.group(2), nc or scopes[-1].noncomputable))
+            continue
+        if re.match(r"end\b", code):
+            if len(scopes) > 1:
+                scopes.pop()
+            continue
+        d = _DECL.search(code)
+        anon = re.search(r"^(?:@\[[^\]]*\]\s*)*(?:\w+\s+)*instance\b", code, re.M)
+        if not d and not anon and _CTX.match(code) and not re.search(r"\bin\s*\Z", code):
+            # A file-wide `maxHeartbeats 0` (no limit) is not carried over: the
+            # budget refuses it, and a proof that needs more says so by failing.
+            if not re.match(r"set_option\s+(?:synthInstance\.)?maxHeartbeats\s+0\b", code):
+                scopes[-1].context.append(code)
+            continue
+        if d and d.group(1) != "example" or anon:
+            ns = [s.name for s in scopes if s.kind == "namespace" and s.name]
+            out.append(Decl(line, end, chunk, ns, [c for s in scopes for c in s.context],
+                            any(s.noncomputable for s in scopes)))
+    return out
+
+
+# --------------------------------------------------------------- rewriting
+_DOC = re.compile(r"\A\s*/--(.*?)-/\s*", re.S)
+_HEAD = re.compile(
+    r"^((?:[ \t]*@\[[^\]]*\][ \t]*\n?)*[ \t]*)"
+    r"((?:(?:private|protected|public|noncomputable|nonrec|unsafe|partial|scoped|local)\s+)*)"
+    r"(theorem|lemma|def|abbrev|instance|structure|class|inductive|opaque)\b"
+    r"((?:\s*\([^)]*\))?)"  # `instance (priority := low)`
+    r"\s*([A-Za-z_][A-Za-z0-9_.'!?]*)?",
+    re.M,
+)
+KINDS = {"lemma": "theorem", "theorem": "theorem", "def": "def", "abbrev": "abbrev",
+         "instance": "instance", "structure": "structure", "class": "class",
+         "inductive": "inductive", "opaque": "def"}
+
+
+def split_decl(src: str, is_def: bool) -> tuple[str, str]:
+    """(header, body): the body starts at the `:=`, `where` or first `|` at
+    bracket depth 0 that ends the signature."""
+    depth, i, n = 0, 0, len(src)
+    while i < n:
+        c = src[i]
+        if src.startswith("--", i):
+            i = src.find("\n", i)
+            i = n if i < 0 else i
+            continue
+        if src.startswith("/-", i):
+            j, d = i + 2, 1
+            while j < n and d:
+                if src.startswith("/-", j):
+                    d, j = d + 1, j + 2
+                elif src.startswith("-/", j):
+                    d, j = d - 1, j + 2
+                else:
+                    j += 1
+            i = j
+            continue
+        if c in "([{⦃⟨":
+            depth += 1
+        elif c in ")]}⦄⟩":
+            depth -= 1
+        elif depth == 0:
+            if src.startswith(":=", i):
+                return src[:i].rstrip(), src[i:].strip()
+            if re.match(r"where\b", src[i:]) and (i == 0 or not (src[i - 1].isalnum() or src[i - 1] in "_.'")):
+                return src[:i].rstrip(), src[i:].strip()
+            if c == "|" and src[src.rfind("\n", 0, i) + 1: i].strip() == "" and "\n" in src[:i]:
+                # A match arm opening a line: an equation-style body.
+                return src[:i].rstrip(), src[i:].strip()
+        i += 1
+    return src.rstrip(), ""
+
+
+def comment_spans(src: str) -> list[tuple[int, int]]:
+    """(start, end) of every comment, block comments nested as Lean nests them."""
+    out, i, n = [], 0, len(src)
+    while i < n:
+        if src.startswith("--", i):
+            j = src.find("\n", i)
+            j = n if j < 0 else j
+            out.append((i, j))
+            i = j
+        elif src.startswith("/-", i):
+            j, depth = i + 2, 1
+            while j < n and depth:
+                if src.startswith("/-", j):
+                    depth, j = depth + 1, j + 2
+                elif src.startswith("-/", j):
+                    depth, j = depth - 1, j + 2
+                else:
+                    j += 1
+            out.append((i, j))
+            i = j
+        else:
+            i += 1
+    return out
+
+
+def rewrite(d: Decl, name: str, short: str, anonymous: bool,
+            context: list[str] | None = None) -> tuple[str, str, str, str, list[str]]:
+    """(kind, statement, body, doc, notes): the chunk made self-contained,
+    with `context` (default: the file's) written out in front."""
+    text = d.text
+    notes = []
+    doc = ""
+    spans = comment_spans(text)
+    h = next((m for m in _HEAD.finditer(text) if not any(a <= m.start(3) < b for a, b in spans)), None)
+    if h is None:
+        raise ValueError("no declaration head")
+    # The doc comment right before the head (after any `... in` prefixes)
+    # goes into the node's doc, where `Node.source` puts it back.
+    before = text[: h.start()].rstrip()
+    for a, b in spans:
+        if b == len(before) and text.startswith("/--", a):
+            doc = " ".join(text[a + 3: b - 2].split())
+            text = text[:a] + text[h.start():]
+            break
+    spans = comment_spans(text)
+    h = next(m for m in _HEAD.finditer(text) if not any(a <= m.start(3) < b for a, b in spans))
+    attrs, mods, kw, prio, declared = h.groups()
+    kind = KINDS[kw]
+    mods_l = mods.split()
+    if "private" in mods_l:
+        mods_l.remove("private")
+        notes.append("private")
+    if d.noncomputable and kind in ("def", "abbrev", "instance") and "noncomputable" not in mods_l:
+        mods_l.insert(0, "noncomputable")
+        notes.append("noncomputable section")
+    if anonymous or declared is None or declared in (":",):
+        head = f"{attrs}{' '.join(mods_l) + ' ' if mods_l else ''}{kw}{prio} {name}"
+        notes.append("instance named")
+        rest_from = h.end(4)
+    else:
+        head = f"{attrs}{' '.join(mods_l) + ' ' if mods_l else ''}{kw}{prio} {name}"
+        rest_from = h.end(5)
+    decl = text[: h.start()] + head + text[rest_from:]
+    if declared and declared != name and not anonymous:
+        notes.append("namespace in the name")
+    ctx = "".join(f"{c} in\n" for c in (d.context if context is None else context))
+    is_def = kind != "theorem"
+    stmt, body = split_decl(decl, is_def)
+    return kind, (ctx + stmt).strip(), body, doc, notes
+
+
+# ------------------------------------------------- notation and namespaces
+# A notation command cannot go in front as `cmd in`: Lean parses `cmd in decl`
+# whole before it runs `cmd`, so the declaration cannot use the new token, and
+# a `scoped` one needs a namespace. Every node is its own module, so the few
+# declarations that use TCSlib's notation get it unfolded (recorded as
+# adapted, with the diff), and the notation commands are left out.
+_NOTATION = re.compile(
+    r"(?:@\[[^\]]*\]\s*)?(?:(?:local|scoped)\s+)?(?:notation|infix|infixl|infixr|prefix|postfix)\b"
+)
+# The tokens of TCSlib's notations, to catch a use left folded.
+_TOKENS = ("⟫_𝔹", "χ_[", "̂(", "≤ₚ")
+_CLOSE = {"(": ")", "[": "]", "{": "}", "⟨": "⟩", "⟪": "⟫"}
+
+
+def _group(s: str, i: int) -> int:
+    """The index just past the bracket group opening at s[i]."""
+    stack = []
+    for j in range(i, len(s)):
+        if s[j] in _CLOSE:
+            stack.append(_CLOSE[s[j]])
+        elif stack and s[j] == stack[-1]:
+            stack.pop()
+            if not stack:
+                return j + 1
+    raise ValueError(f"unbalanced {s[i]!r}")
+
+
+def _split_top(s: str, sep: str = ",") -> list[str]:
+    out, depth, start = [], 0, 0
+    for j, c in enumerate(s):
+        if c in _CLOSE:
+            depth += 1
+        elif c in _CLOSE.values():
+            depth -= 1
+        elif c == sep and depth == 0:
+            out.append(s[start:j])
+            start = j + 1
+    return out + [s[start:]]
+
+
+def _arg(t: str) -> str:
+    """`t` as an argument: in parentheses unless it is one atom already."""
+    t = t.strip()
+    if re.fullmatch(r"[\w.'₀-₉]+", t) or (t[:1] in _CLOSE and _group(t, 0) == len(t)):
+        return t
+    return f"({t})"
+
+
+def _unfold_code(s: str) -> str:
+    # χ_[S]  ->  (BooleanAnalysis.chiS S)
+    while (i := s.find("χ_[")) >= 0:
+        j = _group(s, i + 2)
+        s = f"{s[:i]}(BooleanAnalysis.chiS {_arg(s[i + 3:j - 1])}){s[j:]}"
+    # ⟪f, g⟫_𝔹  ->  (BooleanAnalysis.innerProduct f g)
+    while (k := s.find("⟫_𝔹")) >= 0:
+        i = s.rfind("⟪", 0, k)
+        while _group(s, i) != k + 1:
+            i = s.rfind("⟪", 0, i)
+        a, b = _split_top(s[i + 1:k])
+        s = f"{s[:i]}(BooleanAnalysis.innerProduct {_arg(a)} {_arg(b)}){s[k + 4:]}"
+    # f̂(S)  ->  (BooleanAnalysis.fourierCoeff f S), f an identifier
+    while (m := re.search(r"([A-Za-z_][\w.'₀-₉]*)\s*̂\(", s)):
+        j = _group(s, m.end() - 1)
+        s = f"{s[:m.start()]}(BooleanAnalysis.fourierCoeff {m.group(1)} {_arg(s[m.end():j - 1])}){s[j:]}"
+    return s
+
+
+def unfold_notation(text: str) -> str:
+    """TCSlib's notation in the code (not the comments) of `text`, unfolded."""
+    out, at = [], 0
+    for a, b in comment_spans(text):
+        out += [_unfold_code(text[at:a]), text[a:b]]
+        at = b
+    return "".join(out + [_unfold_code(text[at:])])
+
+
+def folded(text: str) -> list[str]:
+    code = _strip_comments(text)
+    return [t for t in _TOKENS if t in code]
+
+
+def namespaces(names) -> set[str]:
+    out = set()
+    for n in names:
+        parts = n.split(".")
+        out.update(".".join(parts[:k]) for k in range(1, len(parts)))
+    return out
+
+
+def fit_context(context: list[str], have: set[str], tcs_only: set[str]) -> list[str]:
+    """The context a declaration can be elaborated in on its own: without
+    notation commands, and with `open` leaving out TCSlib namespaces that
+    nothing it imports declares (Lean refuses to open an unknown namespace)."""
+    out = []
+    for c in context:
+        if _NOTATION.match(c):
+            continue
+        m = re.fullmatch(r"open\s+(scoped\s+)?((?:[\w.']+\s*)+)", c.strip())
+        if m:
+            keep = [x for x in m.group(2).split() if x not in tcs_only or x in have]
+            if not keep:
+                continue
+            c = f"open {m.group(1) or ''}{' '.join(keep)}"
+        out.append(c)
+    return out
+
+
+# ------------------------------------------------------------------- the spec
+def informal_index(root: Path) -> tuple[dict, dict]:
+    rows = [json.loads(l) for l in gzip.open(root / "dataset/tcslib_theorems.jsonl.gz", "rt")]
+    thms, defs = {}, {}
+    for r in rows:
+        thms[r["lean_name"]] = (r.get("title") or "", r.get("statement_informal") or "")
+        raw = r.get("definitions") or []
+        if isinstance(raw, str):
+            try:
+                import ast
+                raw = ast.literal_eval(raw)
+            except (ValueError, SyntaxError):
+                raw = []
+        for x in raw:
+            if isinstance(x, dict) and x.get("id"):
+                defs.setdefault(x["id"], (x.get("title") or "", x.get("informal") or ""))
+    return thms, defs
+
+
+def git_authors(root: Path, commit: str, path: str, text: str) -> str:
+    """'' when the file names its authors (`aftd import` reads that line);
+    otherwise who committed to it up to `commit`, first author first, by
+    name only, said to come from the git history."""
+    if re.search(r"^\s*Authors?\s*:", text[:3000], re.M):
+        return ""
+    r = subprocess.run(["git", "-C", str(root), "log", "--reverse", "--no-merges",
+                        "--format=%an", commit, "--", path], capture_output=True, text=True)
+    names = list(dict.fromkeys(n.strip() for n in r.stdout.splitlines() if n.strip()))
+    return f"{', '.join(names)} (from the file's git history)" if names else ""
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("clone", help="a clone of TCSlib, read as data")
+    ap.add_argument("names", help="file with the results to bring in, one Lean name per line")
+    ap.add_argument("-o", "--out", required=True)
+    ap.add_argument("--commit", help="default: the clone's HEAD")
+    args = ap.parse_args()
+    root = Path(args.clone)
+    commit = args.commit or subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"],
+                                           capture_output=True, text=True, check=True).stdout.strip()
+    g = Graph(root)
+    wanted = [l.split("#")[0].strip() for l in Path(args.names).read_text().splitlines()]
+    wanted = [w for w in wanted if w]
+    unknown = [w for w in wanted if w not in g.decl]
+    if unknown:
+        print("not in dep_graph.json:", ", ".join(unknown), file=sys.stderr)
+        return 1
+    order = g.topo(g.closure(wanted))
+    # Namespaces only TCSlib declares: opening one needs a declaration in it
+    # among what the node imports. Ones Mathlib has too are always there.
+    theirs = {d["name"] for _, _, x in g.decl.values() for d in x["deps"]
+              if not d["module"].startswith("TCSlib")}
+    tcs_only = namespaces(g.decl) - namespaces(theirs)
+    thms, defs = informal_index(root)
+    files: dict[str, list[Decl]] = {}
+    authors: dict[str, str] = {}
+    items, problems = [], []
+    for name in order:
+        module, raw, info = g.decl[name]
+        path = g.path(name)
+        if path not in files:
+            files[path] = read_file((root / path).read_text())
+        line = info["startLine"] + 1  # .ilean lines count from 0
+        at = [d for d in files[path] if d.line <= line <= d.end]
+        if len(at) != 1:
+            problems.append(f"{name}: {len(at)} chunks at {path}:{line}")
+            continue
+        d = at[0]
+        short = name.rsplit(".", 1)[-1]
+        h = _HEAD.search(_DOC.sub("", d.text, count=1))
+        anonymous = bool(h) and h.group(3) == "instance" and not h.group(5)
+        context = fit_context(d.context, namespaces(g.closure([name]) - {name}), tcs_only)
+        try:
+            kind, stmt, body, doc, notes = rewrite(d, name, short, anonymous, context)
+            stmt, body = unfold_notation(stmt), unfold_notation(body)
+        except (ValueError, KeyError) as e:
+            problems.append(f"{name}: {e}")
+            continue
+        left = folded(stmt + "\n" + body)
+        if left:
+            problems.append(f"{name}: notation left folded: {' '.join(left)}")
+        if path not in authors:
+            authors[path] = git_authors(root, commit, path, (root / path).read_text())
+        title, words = thms.get(name, ("", ""))
+        if not words and name in defs:
+            title, words = defs[name]
+        result = name in wanted
+        item = {
+            "name": name, "kind": kind, "topic": topic_of(module),
+            "statement": stmt, "doc": doc,
+            "informal": (words or title or doc or name).strip(),
+            "depends_on": [x for x in g.direct(name) if x in set(order)],
+            "repo": REPO, "commit": commit, "path": path,
+            **({"authors": authors[path]} if authors[path] else {}),
+            "from": {name: f"@{path}:{line}"} if anonymous else {},
+            "provenance": "literature" if (result or kind != "theorem") else "lemma",
+            "source": (f"{title}, as formalized in TCSlib (`{name}`)" if result and title
+                       else f"TCSlib, `{name}`"),
+            "context": context,
+            "context_notes": notes,
+        }
+        if kind == "theorem":
+            item["proof"] = body
+        else:
+            item["body"] = body
+        items.append(item)
+    Path(args.out).write_text(json.dumps(items, ensure_ascii=False, indent=1))
+    print(f"{len(items)} items ({sum(1 for i in items if i['name'] in wanted)} results asked for) "
+          f"from {len({i['path'] for i in items})} files -> {args.out}")
+    for p in problems:
+        print("PROBLEM", p, file=sys.stderr)
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

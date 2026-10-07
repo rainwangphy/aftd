@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, replace
-from typing import Sequence
+from typing import Callable, Sequence
 
 from ..config import Config
 from ..lean import (
@@ -23,7 +23,7 @@ from ..lean import (
 )
 from ..lean.source import module_suffix, negation_prop, type_fingerprint
 from .memory import Memory, classify_reason
-from .store import Node, Store
+from .store import Node, Store, join_body
 
 _IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_'.]*[A-Za-z0-9_']|[A-Za-z_]")
 
@@ -33,6 +33,15 @@ class AddResult:
     ok: bool
     node: Node | None = None
     reason: str = ""
+
+
+@dataclass
+class Queued:
+    """A node whose module waits for the batch's `lake build` (`defer_offline`)."""
+
+    node: Node  # as it will stand once built: its proof, its meta
+    passed: Callable[[], None]
+    failed: Callable[[str], None]
 
 
 def doc_text(doc: str) -> str:
@@ -50,6 +59,15 @@ def doc_text(doc: str) -> str:
     if doc.startswith("/--") and doc.endswith("-/"):
         doc = doc[3:-2].strip()
     return doc
+
+
+def proof_source(statement: str, proof: str, helpers: str = "") -> str:
+    """Helpers, then the statement with its proof: what Lean checks."""
+    proof = proof.strip()
+    if not proof.startswith((":=", "where", "|")):
+        proof = ":= " + proof
+    decl = join_body(statement.strip(), proof)
+    return f"{helpers.strip()}\n\n{decl}" if helpers.strip() else decl
 
 
 OPEN_PROBLEM_NOTE = """\
@@ -86,6 +104,9 @@ class KnowledgeBase:
         self.log = log or (lambda m: None)
         self.last_rejection = ""
         self.memory = Memory(cfg, store)
+        # None: each module is built when its node is accepted. A list: the
+        # modules waiting for `flush_offline`, in the order they were accepted.
+        self._queued: list[Queued] | None = None
 
     @classmethod
     def open(cls, cfg: Config, store: Store, *, log=None) -> KnowledgeBase:
@@ -107,8 +128,14 @@ class KnowledgeBase:
 
     # ------------------------------------------------------------- REPL feed
     def committed_log(self) -> list[tuple[str, str]]:
-        """Ordered (node_id, Lean source) for every proved node -- the REPL replay."""
-        return [(n.id, n.source()) for n in self.store.proved_in_order()]
+        """Ordered (node_id, Lean source) for every proved node -- the REPL replay.
+
+        Nodes waiting for their batch's build come last, in the order they were
+        accepted, so what comes after them in the batch can use them. Once they
+        are proved they are in the same place, and the session keeps going.
+        """
+        log = [(n.id, n.source()) for n in self.store.proved_in_order()]
+        return log + [(q.node.id, q.node.source()) for q in self._queued or []]
 
     # ------------------------------------------------------------- insertion
     def add_declaration(
@@ -166,7 +193,7 @@ class KnowledgeBase:
         )
         if refusal:
             return AddResult(False, reason=refusal)
-        src_probe = f"{statement} {body}" if body else f"{statement} := by sorry"
+        src_probe = join_body(statement, body) if body else f"{statement} := by sorry"
         bad = banned_constructs(src_probe)
         if bad:
             return AddResult(False, reason="; ".join(bad))
@@ -257,12 +284,24 @@ class KnowledgeBase:
         if status == "proved":
             self._record_used_nodes(node, node.source())
             fresh = self.store.get(node.id) or node
-            offline = self._offline_gate(fresh)
+
+            def passed() -> None:
+                self.store.update(node.id, status="proved")
+                self.env.regenerate_root([n.name for n in self.store.nodes(status="proved")])
+
+            def failed(why: str) -> None:
+                if meta.get("lean_from"):
+                    # Someone else's definition that does not build here
+                    # leaves no trace, like an imported proof that does not
+                    # compile: its name is not retired, and a fixed import
+                    # can bring it in.
+                    self.store.remove_node(node.id)
+                else:
+                    self.store.update(node.id, status="rejected", last_error=why)
+
+            offline = self._gate(fresh, passed, failed)
             if offline is not None:
-                self.store.update(node.id, status="rejected", last_error=offline)
                 return AddResult(False, reason=offline)
-            self.store.update(node.id, status="proved")
-            self.env.regenerate_root([n.name for n in self.store.nodes(status="proved")])
         self.store.log(
             origin or "kb",
             "node_added",
@@ -374,7 +413,9 @@ class KnowledgeBase:
             return hit
         if verdict == "trivial" and prov == "literature":
             meta["trivial_probe"] = detail
-            return hit
+            # An imported proof is proved with its own Lean, or the record of
+            # whose Lean it is would be false.
+            return None if meta.get("lean_from") else hit
         evidence = (
             f"`exact?` proves it with the existing `{detail}` ({proof})"
             if verdict == "duplicate_of"
@@ -498,16 +539,15 @@ class KnowledgeBase:
     # -------------------------------------------------------------- proving
     def verify_proof(self, node: Node, proof: str, helpers: str = "") -> CheckResult:
         """Elaborate a candidate proof against the current environment."""
-        proof = proof.strip()
-        if not proof.startswith((":=", "where", "|")):
-            proof = ":= " + proof
-        source = (
-            f"{helpers.strip()}\n\n{node.statement.strip()} {proof}"
-            if helpers.strip()
-            else f"{node.statement.strip()} {proof}"
-        )
-        names = declared_names(source)
-        return self.env.elaborate(source, check_axioms=names)
+        return self.check_source(node.statement, proof, helpers)
+
+    def check_source(
+        self, statement: str, proof: str, helpers: str = "", timeout: int | None = None
+    ) -> CheckResult:
+        """Elaborate a statement with its proof and helpers, checking the axioms
+        of everything it declares. Nothing is stored."""
+        source = proof_source(statement, proof, helpers)
+        return self.env.elaborate(source, check_axioms=declared_names(source), timeout=timeout)
 
     def accept_proof(
         self,
@@ -537,35 +577,43 @@ class KnowledgeBase:
             self.log(
                 f"kb: {node.name} also uses {', '.join(added)}; recorded the edge(s)"
             )
-        offline = self._offline_gate(candidate)
-        if offline is not None:
-            self.store.update(node.id, last_error=offline)
+        before = candidate.status
+
+        def passed() -> None:
+            self.store.update(
+                node.id,
+                proof=proof,
+                status="proved",
+                last_error="",
+                axioms=", ".join(sorted({a for v in check.axioms.values() for a in v})),
+                meta=meta,
+            )
+            self.env.regenerate_root([n.name for n in self.store.nodes(status="proved")])
+            self.store.log(
+                "kb",
+                "node_proved",
+                node.id,
+                name=node.name,
+                elapsed=check.elapsed,
+                axioms=check.axioms,
+            )
+            proved = self.store.get(node.id) or node
+            for fp in {proved.meta.get("fingerprint"), proved.meta.get("retry_of")} - {None, ""}:
+                if self.memory.get(fp) is not None:
+                    self.memory.settle(fp)
+            if proved.meta.get("refutes"):
+                self._disproved(proved)
+
+        def failed(why: str) -> None:
+            self.store.update(node.id, status=before, last_error=why)
             self.store.log("kb", "offline_rejected", node.id, name=node.name)
-            self.last_rejection = offline
+            self.last_rejection = why
+
+        if self._gate(candidate, passed, failed) is not None:
             return False
-        self.store.update(
-            node.id,
-            proof=proof,
-            status="proved",
-            last_error="",
-            axioms=", ".join(sorted({a for v in check.axioms.values() for a in v})),
-            meta=meta,
-        )
-        self.env.regenerate_root([n.name for n in self.store.nodes(status="proved")])
-        self.store.log(
-            "kb",
-            "node_proved",
-            node.id,
-            name=node.name,
-            elapsed=check.elapsed,
-            axioms=check.axioms,
-        )
-        proved = self.store.get(node.id) or node
-        for fp in {proved.meta.get("fingerprint"), proved.meta.get("retry_of")} - {None, ""}:
-            if self.memory.get(fp) is not None:
-                self.memory.settle(fp)
-        if proved.meta.get("refutes"):
-            self._disproved(proved)
+        if self.queued(node.id):
+            # Out of the provers' queue until its batch is built.
+            self.store.update(node.id, status="proposed")
         return True
 
     def _disproved(self, refutation: Node) -> None:
@@ -595,8 +643,10 @@ class KnowledgeBase:
         ok, output = self.env.lake_build(
             [self.env.node_module(node.name)], timeout=self.cfg.offline_gate_timeout
         )
-        if ok:
-            return None
+        return None if ok else self._offline_report(output)
+
+    @staticmethod
+    def _offline_report(output: str) -> str:
         errors = "\n".join(l for l in output.splitlines() if "error" in l)
         return (
             "OFFLINE BUILD REJECTED: the REPL accepted this proof but `lake build` "
@@ -628,6 +678,139 @@ class KnowledgeBase:
             except OSError as e:
                 self.log(f"kb: could not remove the module of {node.name}: {e}")
         return offline
+
+    def _gate(
+        self, node: Node, passed: Callable[[], None], failed: Callable[[str], None]
+    ) -> str | None:
+        """Build `node`'s module, then call `passed()` or `failed(why)`; the
+        failure report, or None.
+
+        In a batch (`defer_offline`) the module is only written, and
+        `flush_offline` calls one of the two once the batch is built.
+        """
+        if self._queued is None:
+            offline = self._offline_gate(node)
+            if offline is None:
+                passed()
+            else:
+                failed(offline)
+            return offline
+        deps = [d.name for d in self.store.direct_deps(node.id)]
+        try:
+            self.env.write_node_file(node, deps)
+        except Exception as e:
+            why = f"OFFLINE BUILD DID NOT RUN, so this is not a proof: {type(e).__name__}: {e}"
+            self._drop_module(node.name)
+            failed(why)
+            return why
+        self._queued.append(Queued(node, passed, failed))
+        return None
+
+    def defer_offline(self) -> None:
+        """Build modules in batches from now on: an accepted node waits, out of
+        the provers' queue, until `flush_offline` builds its module.
+
+        Every fresh `lean` process here waits minutes for the endpoint scanner
+        to pass Mathlib's files, and in one `lake build` only the first one
+        does, so a batch costs about what one module did.
+        """
+        if self.cfg.offline_gate and self._queued is None:
+            self._queued = []
+
+    def queued(self, node_id: str) -> bool:
+        return any(q.node.id == node_id for q in self._queued or [])
+
+    @property
+    def n_queued(self) -> int:
+        return len(self._queued or [])
+
+    def flush_offline(self) -> list[tuple[Node, str | None]]:
+        """Build every queued module in one `lake build`, and settle each node:
+        proved if its module built, as before (or gone) if it did not.
+
+        Returns (node, failure report or None) in the order they were queued.
+        """
+        batch = list(self._queued or [])
+        if not batch:
+            return []
+        mods = [self.env.node_module(q.node.name) for q in batch]
+        # Read now: a failed import is removed with its edges.
+        deps = {q.node.id: {d.name for d in self.store.direct_deps(q.node.id)} for q in batch}
+        built, output = self._build_batch(mods)
+        self._queued = []
+        out: list[tuple[Node, str | None]] = []
+        failed: set[str] = set()
+        for q, m in zip(batch, mods):
+            why = None
+            if m not in built:
+                why = self._offline_report(self._lines_about(m, output) or output)
+            elif deps[q.node.id] & failed:
+                # Cannot happen when Lean is right (it imports the failed
+                # module); if it does, it goes with what it was built on.
+                why = "OFFLINE BUILD REJECTED: a module it imports did not build."
+            if why is None:
+                q.passed()
+            else:
+                failed.add(q.node.name)
+                self._drop_module(q.node.name)
+                q.failed(why)
+            out.append((q.node, why))
+        return out
+
+    def abandon_offline(self, why: str) -> list[tuple[Node, str]]:
+        """Settle every queued node as failed, building nothing (the run stops)."""
+        batch, self._queued = list(self._queued or []), ([] if self._queued is not None else None)
+        for q in batch:
+            self._drop_module(q.node.name)
+            q.failed(why)
+        return [(q.node, why) for q in batch]
+
+    def _build_batch(self, mods: list[str]) -> tuple[set[str], str]:
+        """`lake build` the modules together; those that built, and the output."""
+        timeout = max(self.cfg.offline_gate_timeout, self.cfg.lake_build_timeout)
+        for m in mods:
+            # So that an `.olean` afterwards is one this build wrote: Lean writes
+            # none for a module with an error.
+            self.env.clear_build(m)
+        try:
+            ok, output = self.env.lake_build(mods, timeout=timeout)
+        except Exception as e:
+            ok, output = False, f"OFFLINE BUILD DID NOT RUN: {type(e).__name__}: {e}"
+        if ok:
+            return set(mods), output
+        have = [m for m in mods if self.env.built(m)]
+        if have:
+            # Asked again for just those: nothing to build if they did, and a
+            # pass is `lake build` itself saying so.
+            try:
+                again, _ = self.env.lake_build(have, timeout=timeout)
+            except Exception:
+                again = False
+            if again:
+                return set(have), output
+        # Could not tell which built: one at a time, dependencies first.
+        built = set()
+        for m in mods:
+            try:
+                one, text = self.env.lake_build([m], timeout=self.cfg.offline_gate_timeout)
+            except Exception as e:
+                one, text = False, f"{type(e).__name__}: {e}"
+            if one:
+                built.add(m)
+            else:
+                output += "\n" + text
+        return built, output
+
+    @staticmethod
+    def _lines_about(module: str, output: str) -> str:
+        path = module.replace(".", "/") + ".lean"
+        return "\n".join(l for l in output.splitlines() if path in l or module in l)
+
+    def _drop_module(self, name: str) -> None:
+        try:
+            self.env.remove_node_file(name)
+        except OSError as e:
+            self.log(f"kb: could not remove the module of {name}: {e}")
 
     def materialise(self, node: Node) -> None:
         """Write the node's Lean module and refresh the project root import list."""

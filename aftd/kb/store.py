@@ -179,6 +179,22 @@ _DECL_KEYWORD = re.compile(
 )
 
 
+def join_body(stmt: str, body: str) -> str:
+    """`stmt body`, except an equation-style body (`| pat => ...` arms over
+    several lines) starts on a line of its own, indented like its other
+    arms. Lean wants every arm at a column no less than the first one, so
+    the first arm cannot sit at the end of the signature line while the rest
+    are on lines of their own. Constructors of an inductive have no such
+    rule, and stay where they are."""
+    m = _DECL_KEYWORD.search(re.sub(r"/-.*?-/", "", stmt, flags=re.S))
+    if (body.startswith("|") and "\n" in body
+            and not (m and m.group(1).endswith(("structure", "class", "inductive")))):
+        arms = [l for l in body.splitlines()[1:] if l.lstrip().startswith("|")]
+        indent = len(arms[0]) - len(arms[0].lstrip()) if arms else 2
+        return f"{stmt}\n{' ' * indent}{body}"
+    return f"{stmt} {body}"
+
+
 @dataclass
 class Node:
     id: str
@@ -233,11 +249,11 @@ class Node:
             m = _DECL_KEYWORD.search(stmt)
             if m and m.start(1) > 0:
                 head, tail = stmt[: m.start(1)].rstrip(), stmt[m.start(1) :]
-                decl = f"{head}\n{doc}\n{tail} {body}"
+                decl = join_body(f"{head}\n{doc}\n{tail}", body)
             else:
-                decl = f"{doc}\n{stmt} {body}"
+                decl = join_body(f"{doc}\n{stmt}", body)
         else:
-            decl = f"{stmt} {body}"
+            decl = join_body(stmt, body)
         # Helper lemmas the prover supplied alongside the proof are part of what
         # Lean verified, so they are part of the source. Leaving them out makes
         # the proof reference names that do not exist -- which does not show up
@@ -414,6 +430,16 @@ class Store:
             c.execute(
                 f"UPDATE nodes SET {sets} WHERE id=?", (*fields.values(), node_id)
             )
+
+    def remove_node(self, node_id: str) -> None:
+        """Take out a node that should never have been stored, with its edges.
+        Only for a node nothing depends on yet; anything that failed on its
+        merits is rejected instead, which keeps its name retired."""
+        with self.tx() as c:
+            if c.execute("SELECT 1 FROM edges WHERE src=?", (node_id,)).fetchone():
+                raise ValueError(f"{node_id} has dependents")
+            c.execute("DELETE FROM edges WHERE dst=?", (node_id,))
+            c.execute("DELETE FROM nodes WHERE id=?", (node_id,))
 
     def bump_attempts(self, node_id: str) -> int:
         with self.tx() as c:

@@ -1,0 +1,499 @@
+"""Lean proofs written by someone else: where each line came from, and whether
+we can afford to compile it.
+
+An import cites one or more files of another project at a fixed commit -- the
+repository URL, the full 40-hex commit, the paths -- and gives the Lean as it
+goes into the knowledge base: statement, proof, helpers, the same fields
+`aftd add` takes. It is compiled here, against our Lean and Mathlib, through
+the same gates as anything else (REPL, `#print axioms`, offline `lake build`).
+Their build is never trusted, and their project is never built.
+
+What the operator says about the source is not taken on trust either. Code
+finds every declaration we compile in the cited files, by name, and compares
+the two with comments and whitespace ignored, so the record says which are
+*verbatim*, which were *adapted* (the diff is kept, for the reader), and which
+were *added here*. Authors come from the file's copyright header, the license
+from the repository's LICENSE at that commit; the published module keeps both.
+
+The cited files are data. Elaborating Lean can run code (`#eval`, `run_cmd`,
+`initialize`, a custom `elab`), so an import that defines or runs any
+metaprogram is refused before Lean sees it, as is anything over the compute
+budget: more lines than `import_max_lines`, or a `set_option maxHeartbeats`
+above `import_max_heartbeats` (0, unlimited, is always refused).
+"""
+
+from __future__ import annotations
+
+import difflib
+import re
+import subprocess
+import urllib.error
+import urllib.request
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from ..lean.source import _strip_comments
+
+COMMIT = re.compile(r"[0-9a-f]{40}\Z")
+_GITHUB = re.compile(r"https?://github\.com/([\w.-]+)/([\w.-]+?)(?:\.git)?/?\Z")
+
+# Licenses that let the module be republished in the public repository, as
+# long as the copyright notice goes with it. Anything else needs a reason.
+PERMISSIVE = ("Apache-2.0", "MIT", "BSD-2-Clause", "BSD-3-Clause", "ISC",
+              "CC0-1.0", "Unlicense", "CC-BY-4.0")
+LICENSE_FILES = ("LICENSE", "LICENSE.md", "LICENSE.txt", "LICENCE", "COPYING")
+
+# Elaborating these runs code, or defines syntax whose elaboration runs code.
+UNSAFE = [
+    (re.compile(r"^\s*#(eval|exit|print\s+prefix|run)\b", re.M), "`#eval`-style commands"),
+    (re.compile(r"\brun_(cmd|tac|elab|meta)\b"), "`run_cmd`/`run_tac`/`run_elab`"),
+    (re.compile(r"^\s*(builtin_)?initialize\b", re.M), "`initialize`"),
+    (re.compile(r"^\s*(?:@\[[^\]]*\]\s*)?(?:(?:local|scoped)\s+)?"
+                r"(elab|elab_rules|macro|macro_rules|syntax|declare_syntax_cat)\b", re.M),
+     "new syntax or elaborators (`elab`, `macro`, `syntax`)"),
+    (re.compile(r"@\[[^\]]*\b(extern|export|init|implemented_by|command_elab|term_elab|tactic)\b"),
+     "attributes that attach code (`extern`, `init`, `*_elab`)"),
+    (re.compile(r"\bunsafe\b"), "`unsafe`"),
+    (re.compile(r"\bIO\b"), "`IO`"),
+]
+_HEARTBEATS = re.compile(r"set_option\s+(?:synthInstance\.)?maxHeartbeats\s+(\d+)")
+
+# What starts a command. Lean reads command boundaries off keywords, not
+# columns: a statement may go on at column 0, and a whole namespace may be
+# indented. A line opening with one of these, no deeper than the command
+# before it, starts the next command. Last on the list: the commands of
+# well-known problem collections (Compfiles' `problem`, `determine`, `snip`,
+# `problem_file`).
+_COMMAND = re.compile(
+    r"(?:@\[|/--|/-!|#[a-z]"
+    r"|(?:private|protected|public|noncomputable|nonrec|partial|unsafe|scoped|local)\s"
+    r"|(?:theorem|lemma|def|abbrev|instance|structure|class|inductive|axiom|opaque|example"
+    r"|namespace|section|end|open|variable|universe|set_option|attribute|export|notation"
+    r"|infix|infixl|infixr|prefix|postfix|macro|macro_rules|syntax|elab|elab_rules|import"
+    r"|mutual|include|omit|module|initialize|builtin_initialize|declare_syntax_cat"
+    r"|problem|determine|snip|problem_file)\b)"
+)
+# A declaration keyword cannot occur inside a proof, so it starts a command
+# at any indentation (some files indent one declaration under another).
+_DECL_START = re.compile(
+    r"(?:(?:private|protected|public|noncomputable|nonrec|partial|unsafe)\s+)*"
+    r"(?:theorem|lemma|def|abbrev|instance|structure|class|inductive|example)\b"
+)
+# Declarations, with the modifiers of the module system (`public`) and the
+# declaration commands of well-known problem collections (Compfiles'
+# `problem` and `determine`), which are read as `theorem` and `def`.
+_DECL = re.compile(
+    r"^[ \t]*(?:@\[[^\]]*\][ \t]*\n?[ \t]*)*"
+    r"(?:(?:private|protected|public|noncomputable|nonrec|unsafe|partial|scoped|local)\s+)*"
+    r"(theorem|lemma|problem|def|determine|abbrev|instance|structure|class|inductive|axiom"
+    r"|opaque|example)\s+([A-Za-z_][A-Za-z0-9_.'!?]*)",
+    re.M,
+)
+_ALIASES = [(re.compile(r"\b(lemma|problem)\b"), "theorem"), (re.compile(r"\bdetermine\b"), "def"),
+            (re.compile(r"\bpublic\s+"), ""), (re.compile(r"@\[expose\]\s*"), "")]
+
+
+class ImportRefused(Exception):
+    """The import cannot go ahead; the message says why."""
+
+
+@dataclass
+class Block:
+    name: str  # as declared
+    qualified: str  # with the enclosing namespaces
+    path: str
+    line: int  # 1-based, of the declaration's first line
+    text: str
+
+
+@dataclass
+class Source:
+    """The cited files at the cited commit, read but never run."""
+
+    repo: str
+    commit: str
+    files: dict[str, str]  # path -> text
+    license_text: str = ""
+    toolchain: str = ""
+    blocks: list[Block] = field(default_factory=list)
+
+
+# ------------------------------------------------------------------ fetching
+def _github(repo: str) -> tuple[str, str] | None:
+    m = _GITHUB.match(repo.strip())
+    return (m.group(1), m.group(2)) if m else None
+
+
+def permalink(repo: str, commit: str, path: str, line: int = 0) -> str:
+    """The cited file at the commit, on GitHub; '' for any other host."""
+    gh = _github(repo)
+    if not gh:
+        return ""
+    return f"https://github.com/{gh[0]}/{gh[1]}/blob/{commit}/{path}" + (f"#L{line}" if line else "")
+
+
+def _safe_path(path: str) -> str:
+    p = path.strip().lstrip("/")
+    if not p or ".." in Path(p).parts:
+        raise ImportRefused(f"path {path!r} is not a path inside the repository")
+    return p
+
+
+def _read(repo: str, commit: str, path: str, clone: str, cache: Path) -> str | None:
+    """One file at the commit: from the cache, a local clone, or GitHub."""
+    cached = cache / commit / path
+    if cached.is_file():
+        return cached.read_text()
+    text = None
+    if clone:
+        r = subprocess.run(["git", "-C", clone, "show", f"{commit}:{path}"],
+                           capture_output=True, text=True)
+        if r.returncode == 0:
+            text = r.stdout
+        elif "does not exist" not in r.stderr and "exists on disk, but not in" not in r.stderr:
+            raise ImportRefused(f"git show {commit[:12]}:{path} in {clone}: {r.stderr.strip()[:300]}")
+    else:
+        gh = _github(repo)
+        if not gh:
+            raise ImportRefused(f"{repo} is not a GitHub URL; give `clone`, a local clone of it")
+        url = f"https://raw.githubusercontent.com/{gh[0]}/{gh[1]}/{commit}/{path}"
+        try:
+            with urllib.request.urlopen(url, timeout=60) as resp:
+                text = resp.read().decode()
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                raise ImportRefused(f"fetching {url}: {e}") from e
+        except urllib.error.URLError as e:
+            raise ImportRefused(f"fetching {url}: {e.reason}; give `clone`, a local clone") from e
+    if text is not None:
+        cached.parent.mkdir(parents=True, exist_ok=True)
+        cached.write_text(text)
+    return text
+
+
+def fetch(repo: str, commit: str, paths: list[str], *, clone: str = "", cache: Path) -> Source:
+    commit = commit.strip().lower()
+    if not COMMIT.match(commit):
+        raise ImportRefused(
+            f"commit {commit!r} is not a full 40-hex commit; a branch or a tag moves, "
+            "and the citation has to point at what was compiled")
+    if not paths:
+        raise ImportRefused("no `path`: name the file the proof is in")
+    clone = str(Path(clone).expanduser()) if clone else ""
+    cache = cache / re.sub(r"[^\w.-]+", "_", repo.strip().split("://")[-1])
+    files = {}
+    for p in map(_safe_path, paths):
+        text = _read(repo, commit, p, clone, cache)
+        if text is None:
+            raise ImportRefused(f"{p} does not exist at {commit[:12]} in {repo}")
+        files[p] = text
+    src = Source(repo=repo.strip(), commit=commit, files=files)
+    for name in LICENSE_FILES:
+        text = _read(repo, commit, name, clone, cache)
+        if text:
+            src.license_text = text
+            break
+    src.toolchain = (_read(repo, commit, "lean-toolchain", clone, cache) or "").strip()
+    for p, text in files.items():
+        src.blocks += blocks(text, p)
+    return src
+
+
+# ------------------------------------------------------------------- parsing
+def _prefix_only(chunk: str) -> bool:
+    """A doc comment, attributes, or `cmd in` prefixes, with no declaration
+    yet: the start of the command that follows."""
+    code = _strip_comments(chunk).strip()
+    if _DECL.search(code):
+        return False
+    if not code:
+        return chunk.lstrip().startswith("/--")
+    return bool(re.search(r"(?:\bin|@\[[^\]]*\])\s*\Z", code))
+
+
+def _chunks(text: str) -> list[tuple[int, str]]:
+    """Top-level commands as (first line, text). A doc comment, attribute or
+    `open … in` prefix is kept with the command it belongs to."""
+    lines = text.splitlines()
+    starts = [0]
+    head = 0  # indentation of the current command's first line
+    depth = 0  # inside a block comment: its lines start nothing
+    for i, ln in enumerate(lines):
+        body = ln.lstrip()
+        indent = len(ln) - len(body)
+        if not depth and body and _COMMAND.match(body) and (
+            i == 0 or indent <= head or _DECL_START.match(body)
+        ):
+            if i:
+                starts.append(i)
+            head = indent
+        depth = max(0, depth + ln.count("/-") - ln.count("-/"))
+    out: list[tuple[int, str]] = []
+    pending: tuple[int, str] | None = None
+    for a, b in zip(starts, starts[1:] + [len(lines)]):
+        chunk = "\n".join(lines[a:b]).rstrip()
+        if pending is not None:
+            a, chunk = pending[0], pending[1] + "\n" + chunk
+            pending = None
+        if _prefix_only(chunk):
+            pending = (a, chunk)
+            continue
+        out.append((a + 1, chunk))
+    if pending is not None:
+        out.append((pending[0] + 1, pending[1]))
+    return out
+
+
+def blocks(text: str, path: str = "") -> list[Block]:
+    """Every declaration in a Lean file, with the namespace it is declared in."""
+    out: list[Block] = []
+    scopes: list[tuple[str, str]] = []  # ("namespace" | "section", name)
+    for line, chunk in _chunks(text):
+        code = _strip_comments(chunk).strip()
+        m = re.match(r"(?:@\[[^\]]*\]\s*)?(?:(?:public|noncomputable)\s+)*(namespace|section)\b\s*([\w.]*)", code)
+        if m:
+            scopes.append((m.group(1), m.group(2)))
+            continue
+        m = re.match(r"end\b\s*([\w.]*)", code)
+        if m:
+            if scopes:
+                scopes.pop()
+            continue
+        d = _DECL.search(code)
+        if not d and re.match(r"(?:@\[[^\]]*\]\s*)*(?:\w+\s+)*instance\b", code):
+            # An anonymous instance: Lean names it; it is cited by its line.
+            out.append(Block(name="", qualified="", path=path, line=line, text=chunk))
+            continue
+        if not d or d.group(1) == "example":
+            continue
+        name = d.group(2)
+        ns = [n for kind, n in scopes if kind == "namespace" and n]
+        qual = name[len("_root_."):] if name.startswith("_root_.") else ".".join([*ns, name])
+        at = _DECL.search(chunk)
+        decl_line = line + (chunk[: at.start(2)].count("\n") if at else 0)
+        out.append(Block(name=name, qualified=qual, path=path, line=decl_line, text=chunk))
+    return out
+
+
+def _normal(text: str, name: str) -> str:
+    """What has to agree for two declarations to be the same text: no comments,
+    no layout, `lemma` read as `theorem`, and the name set aside. `private`
+    and `noncomputable` are set aside too: each node is a module of its own,
+    and neither changes what is proved."""
+    s = _strip_comments(text)
+    for rx, to in _ALIASES:
+        s = rx.sub(to, s)
+    s = re.sub(r"\b(private|noncomputable)\s+(?!section\b)", "", s)
+    # The name, and its last component: a recursive definition calls itself
+    # by its short name inside its namespace.
+    for n in dict.fromkeys(x for x in (name, name.rsplit(".", 1)[-1]) if x):
+        s = re.sub(rf"(?<![\w.']){re.escape(n)}(?![\w'])", "†", s)
+    s = re.sub(r"\binstance(\s*\([^)]*\))?\s+†", r"instance\1", s)
+    return " ".join(s.split())
+
+
+def _flat(text: str) -> str:
+    return " ".join(_strip_comments(text).split())
+
+
+_OPEN = re.compile(r"open\s+(scoped\s+)?((?:[\w.']+\s*)+?)\s*(?:\bin\b\s*)?\Z")
+
+
+def _opens(text: str) -> list[tuple[bool, list[str]]]:
+    """Each plain `open [scoped] A B ...` command of a file: (scoped, names)."""
+    out = []
+    for line in _strip_comments(text).splitlines():
+        m = _OPEN.match(line.strip())
+        if m:
+            out.append((bool(m.group(1)), m.group(2).split()))
+    return out
+
+
+def missing_context(src: Source, context: list[str]) -> list[str]:
+    """The context commands that appear in none of the cited files. An `open`
+    may leave out namespaces of the original line: one that nothing imported
+    here declares cannot be opened, and opening less is not a change."""
+    files = [_flat(t) for t in src.files.values()]
+    opens = [o for t in src.files.values() for o in _opens(t)]
+
+    def found(c: str) -> bool:
+        if any(_flat(c) in f for f in files):
+            return True
+        m = _OPEN.match(_flat(c))
+        if not m:
+            return False
+        want = m.group(2).split()
+        return any(sc == bool(m.group(1)) and _subseq(want, names) for sc, names in opens)
+
+    return [c for c in context if not found(c)]
+
+
+def _subseq(want: list[str], names: list[str]) -> bool:
+    it = iter(names)
+    return all(w in it for w in want)
+
+
+def find(src: Source, name: str) -> Block | None:
+    """The declaration called `name` in the cited files: by qualified name,
+    else by the name as declared, else by the last component. `@path:line`
+    is the declaration at that line, for one Lean named (an anonymous
+    instance)."""
+    m = re.match(r"@(.+):(\d+)\Z", name)
+    if m:
+        at = [b for b in src.blocks if b.path == m.group(1) and b.line <= int(m.group(2))]
+        return max(at, key=lambda b: b.line) if at else None
+    for key in ("qualified", "name"):
+        hits = [b for b in src.blocks if getattr(b, key) == name]
+        if len(hits) == 1:
+            return hits[0]
+    hits = [b for b in src.blocks if b.qualified.endswith("." + name) or b.qualified == name]
+    return hits[0] if len(hits) == 1 else None
+
+
+def compare(src: Source, ours: str, renames: dict[str, str],
+            context: list[str] | tuple = ()) -> list[dict]:
+    """For each declaration in `ours`: where it is in the cited files, and
+    whether it is verbatim, adapted (with the diff) or added here.
+
+    `context` is the file context the import writes out in front of the
+    declaration (`open … in`, `variable … in`): the commands in force where
+    the original stands. Making it explicit is not a change, so it is set
+    aside before comparing -- only those commands, in that order; that each
+    appears in the cited files is `missing_context`'s to check."""
+    prefix = "".join(f"{_flat(c)} in " for c in context)
+    out = []
+    for _, chunk in _chunks(ours):
+        d = _DECL.search(_strip_comments(chunk))
+        if not d or d.group(1) == "example":
+            continue
+        name = d.group(2)
+        theirs_name = renames.get(name, name)
+        b = find(src, theirs_name)
+        rec = {"name": name}
+        if b is None:
+            rec["status"] = "added"
+            out.append(rec)
+            continue
+        rec.update({"from": b.qualified or theirs_name, "path": b.path, "line": b.line})
+        mine = _normal(chunk, name)
+        if prefix and mine.startswith(prefix):
+            mine = mine[len(prefix):]
+        if mine == _normal(b.text, b.name):
+            rec["status"] = "verbatim"
+        else:
+            rec["status"] = "adapted"
+            diff = difflib.unified_diff(
+                [l.rstrip() for l in b.text.splitlines()],
+                [l.rstrip() for l in chunk.splitlines()],
+                f"{b.path}:{b.line} ({b.qualified})", "as compiled here", lineterm="", n=1)
+            rec["diff"] = "\n".join(diff)[:6000]
+        out.append(rec)
+    return out
+
+
+# ----------------------------------------------------------- who and what
+def license_of(text: str) -> str:
+    """The SPDX id of a LICENSE file, for the licenses we recognise; ''."""
+    t = " ".join(text.split())
+    if "Apache License" in t and "Version 2.0" in t:
+        return "Apache-2.0"
+    if "Permission is hereby granted, free of charge" in t:
+        return "MIT"
+    if "Redistribution and use in source and binary forms" in t:
+        return "BSD-3-Clause" if "Neither the name" in t else "BSD-2-Clause"
+    if "Permission to use, copy, modify, and/or distribute this software" in t:
+        return "ISC"
+    if "CC0 1.0" in t:
+        return "CC0-1.0"
+    if "free and unencumbered software released into the public domain" in t:
+        return "Unlicense"
+    if "Attribution 4.0 International" in t:
+        return "CC-BY-4.0"
+    return ""
+
+
+_COPYRIGHT = re.compile(r"Copyright \(c\)[^\n]*")
+_AUTHORS = re.compile(r"^\s*Authors?\s*:\s*(.+?)\s*$", re.M)
+
+
+def header_of(text: str) -> tuple[str, str]:
+    """(copyright line, authors) from a Mathlib-style file header."""
+    head = text[:3000]
+    c = _COPYRIGHT.search(head)
+    a = _AUTHORS.search(head)
+    return (c.group(0).strip().rstrip(".") + "." if c else "",
+            a.group(1).rstrip(".") if a else "")
+
+
+# ------------------------------------------------------------------ budget
+def refusals(ours: str, max_lines: int, max_heartbeats: int) -> list[str]:
+    """Why `ours` may not be elaborated here: code that runs, or over budget."""
+    code = _strip_comments(ours)
+    why = [f"it uses {msg}, which run code when Lean elaborates them"
+           for rx, msg in UNSAFE if rx.search(code)]
+    n = len([l for l in ours.splitlines() if l.strip()])
+    if max_lines and n > max_lines:
+        why.append(f"{n} lines, over the budget of {max_lines} (import_max_lines)")
+    for m in _HEARTBEATS.finditer(code):
+        hb = int(m.group(1))
+        if hb == 0 or (max_heartbeats and hb > max_heartbeats):
+            why.append(f"`{m.group(0)}`: {'unlimited' if hb == 0 else hb} heartbeats, over the "
+                       f"budget of {max_heartbeats} (import_max_heartbeats)")
+    return why
+
+
+# ------------------------------------------------------------------ record
+def record(src: Source, decls: list[dict], *, authors: str, copyright: str,
+           license: str, compiled_against: str, date: str, license_note: str = "") -> dict:
+    """`meta["lean_from"]`: everything the module header and the site say."""
+    rec = {
+        "repo": src.repo,
+        "commit": src.commit,
+        "paths": list(src.files),
+        "url": permalink(src.repo, src.commit, next(iter(src.files))),
+        "authors": authors,
+        "copyright": copyright,
+        "license": license,
+        "toolchain": src.toolchain,
+        "compiled_against": compiled_against,
+        "imported": date,
+        "decls": decls,
+    }
+    if license_note:
+        rec["license_note"] = license_note
+    return rec
+
+
+def summary(lf: dict) -> str:
+    """'2 verbatim, 1 adapted, 1 added here'."""
+    n: dict[str, int] = {}
+    for d in lf.get("decls") or []:
+        n[d.get("status", "")] = n.get(d.get("status", ""), 0) + 1
+    parts = [f"{n[k]} {'added here' if k == 'added' else k}"
+             for k in ("verbatim", "adapted", "added") if n.get(k)]
+    return ", ".join(parts)
+
+
+def line(lf: dict) -> str:
+    """One sentence for the module header: whose Lean this is, and under what terms."""
+    where = lf.get("url") or f"{lf.get('repo', '')} at {lf.get('commit', '')}, {', '.join(lf.get('paths') or [])}"
+    s = f"Lean proof by {lf.get('authors') or 'unknown authors'}, from {where}"
+    if lf.get("copyright"):
+        s += f" ({lf['copyright'].rstrip('.')}"
+        s += f", {lf['license']})" if lf.get("license") else ")"
+    elif lf.get("license"):
+        s += f" ({lf['license']})"
+    s += f"; {summary(lf)}" if summary(lf) else ""
+    return s + "; compiled here."
+
+
+def check(lf: dict) -> str:
+    """Why a `lean_from` record does not say enough, or ''."""
+    for k in ("repo", "commit", "authors", "license"):
+        if not str(lf.get(k) or "").strip():
+            return f"an imported proof needs `{k}` in its source record"
+    if not COMMIT.match(lf["commit"]):
+        return "an imported proof is cited at a full 40-hex commit"
+    if not any(d.get("status") in ("verbatim", "adapted") for d in lf.get("decls") or []):
+        return "nothing in it was found in the cited files"
+    return ""

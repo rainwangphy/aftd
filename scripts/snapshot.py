@@ -123,6 +123,8 @@ def snapshot(cfg: Config, funding_path: Path) -> dict:
                 "proved_at": round(n.updated_at),
                 "provenance": meta.get("provenance") or "",
                 "citation": (meta.get("source") or meta.get("citation") or "").strip(),
+                # Whose Lean it is, when it was written elsewhere (aftd/kb/lean_import.py).
+                "lean_from": meta.get("lean_from") or None,
                 "reading": (rt.get("reading") or "").strip(),
                 "roundtrip": rt.get("verdict") or "",
                 "explanation": explanation(n),
