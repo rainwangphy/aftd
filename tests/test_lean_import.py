@@ -293,6 +293,12 @@ def main() -> int:
                          ["Outer", "Inner"], {"Outer", "Outer.Rect"}) == ["open Outer.Rect"])
     attrs = []
     ts.read_file(QUX, attrs)
+    unproved = [{"name": "a", "statement": "theorem a : True", "proof": ":= by sorry", "depends_on": []},
+                {"name": "b", "statement": "theorem b : True", "proof": ":= a", "depends_on": ["a"]},
+                {"name": "c", "statement": "def c : ℕ", "body": ":= 1 -- not sorry", "depends_on": []}]
+    kept, gone = ts.drop_unproved(unproved)
+    check("what has a `sorry` upstream is left out, with what depends on it",
+          [i["name"] for i in kept] == ["c"] and gone == ["a", "b"])
     check("global attributes are not file context",
           [(a.attrs, a.names) for a in attrs] == [("instance", ["C.fin"]), ("simp", ["Rect.r", "C.fin"])])
 

@@ -244,6 +244,7 @@ def read_file(text: str, attrs_out: list[GlobalAttr] | None = None) -> list[Decl
 
 
 # --------------------------------------------------------------- rewriting
+_NONCOMPUTABLE = re.compile(r"ℝ≥0∞|\bENNReal\b|\bPMF\b|\bMeasure\b|\bvolume\b|∫|\bℙ\b")
 _DOC = re.compile(r"\A\s*/--(.*?)-/\s*", re.S)
 _HEAD = re.compile(
     r"^((?:[ \t]*@\[[^\]]*\][ \t]*\n?)*[ \t]*)"
@@ -356,6 +357,14 @@ def rewrite(d: Decl, name: str, short: str, anonymous: bool,
     if d.noncomputable and kind in ("def", "abbrev", "instance") and "noncomputable" not in mods_l:
         mods_l.insert(0, "noncomputable")
         notes.append("noncomputable section")
+    elif (kind in ("def", "abbrev", "instance") and "noncomputable" not in mods_l
+          and _NONCOMPUTABLE.search(_strip_comments(text))):
+        # Newer Lean has more of Mathlib's measure theory noncomputable (the
+        # `AddCommMonoid` of `ℝ≥0∞`), and refuses to compile a definition
+        # TCSlib's Lean compiled. `noncomputable` changes nothing proved, and
+        # the comparison sets it aside.
+        mods_l.insert(0, "noncomputable")
+        notes.append("noncomputable")
     if anonymous or declared is None or declared in (":",):
         head = f"{attrs}{' '.join(mods_l) + ' ' if mods_l else ''}{kw}{prio} {name}"
         notes.append("instance named")
@@ -488,6 +497,62 @@ def fit_context(context: list[str], have: set[str], tcs_only: set[str],
             c = f"open {m.group(1) or ''}{' '.join(keep)}"
         out.append(c)
     return out
+
+
+_IDENT = re.compile(r"(?<![\w.'])@?([A-Za-z_][\w'!?]*(?:\.[A-Za-z_][\w'!?]*)*)")
+
+
+def text_deps(items: list[dict], g: Graph) -> list[dict]:
+    """Dependencies the graph missed. It is read off `.ilean` usage ranges,
+    which leave out some references (KKL_balanced uses lowDegree_approx in a
+    tactic block; the graph does not say so). A name in the source that
+    Lean would resolve to another item -- as written, or under a namespace
+    the declaration stands in or opens -- is a dependency, when Lean could
+    allow it (an earlier declaration of the file, or an imported module's).
+    Returns the items again, dependencies first."""
+    names = {it["name"] for it in items}
+    for it in items:
+        # Where Lean looks, in order: the namespaces the name stands in,
+        # innermost first, then the root, then what the context opens. The
+        # first that has the name is what it means.
+        parts = it["name"].split(".")[:-1]
+        spaces = [".".join(parts[:k]) for k in range(len(parts), 0, -1)] + [""]
+        for c in it["context"]:
+            m = re.fullmatch(r"open\s+(?:scoped\s+)?((?:[\w.']+\s*)+)", c.strip())
+            if m:
+                spaces += m.group(1).split()
+        code = _strip_comments(it["statement"] + "\n" + (it.get("proof") or it.get("body") or ""))
+        for t in set(_IDENT.findall(code)):
+            n = next((f"{sp}.{t}" if sp else t for sp in spaces
+                      if (f"{sp}.{t}" if sp else t) in names), None)
+            if (n and n != it["name"] and n not in it["depends_on"]
+                    and g.possible(it["name"], n)):
+                it["depends_on"].append(n)
+    done, out, by_name = set(), [], {it["name"]: it for it in items}
+
+    def visit(it):
+        if it["name"] in done:
+            return
+        done.add(it["name"])
+        for d in it["depends_on"]:
+            visit(by_name[d])
+        out.append(it)
+
+    for it in items:
+        visit(it)
+    return out
+
+
+def drop_unproved(items: list[dict]) -> tuple[list[dict], list[str]]:
+    """Without what has a `sorry` in TCSlib, and what depends on it: the
+    knowledge base takes only what Lean verified, so they could never go in,
+    and checking them costs a REPL round each. Returns (kept, left out)."""
+    gone: set[str] = set()
+    for it in items:  # dependencies first
+        code = _strip_comments(it["statement"] + "\n" + (it.get("proof") or it.get("body") or ""))
+        if re.search(r"(?<![\w.])sorry\b", code) or any(d in gone for d in it["depends_on"]):
+            gone.add(it["name"])
+    return [it for it in items if it["name"] not in gone], [it["name"] for it in items if it["name"] in gone]
 
 
 def attach_attributes(items: list[dict], attrs: dict[str, list[GlobalAttr]], g: Graph) -> list[str]:
@@ -639,6 +704,11 @@ def main() -> int:
         else:
             item["body"] = body
         items.append(item)
+    items = text_deps(items, g)
+    items, unproved = drop_unproved(items)
+    for n in unproved:
+        print(f"left out, `sorry` in TCSlib: {n}" + (" (a result asked for)" if n in wanted else ""),
+              file=sys.stderr)
     problems += attach_attributes(items, attrs, g)
     Path(args.out).write_text(json.dumps(items, ensure_ascii=False, indent=1))
     print(f"{len(items)} items ({sum(1 for i in items if i['name'] in wanted)} results asked for) "
