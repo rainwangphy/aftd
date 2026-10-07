@@ -140,6 +140,21 @@ CREATE TABLE IF NOT EXISTS statement_memory (
     created_at         REAL NOT NULL,
     updated_at         REAL NOT NULL
 );
+
+-- Answers the Recaller gave (agents/recall.py), reused while memory is
+-- unchanged: `stamp` is what memory looked like when the answer was written.
+CREATE TABLE IF NOT EXISTS recall_cache (
+    key        TEXT PRIMARY KEY,
+    stamp      TEXT NOT NULL,
+    question   TEXT NOT NULL DEFAULT '',
+    scope      TEXT NOT NULL DEFAULT '{}',
+    found      INTEGER NOT NULL DEFAULT 0,
+    answer     TEXT NOT NULL DEFAULT '',
+    cites      TEXT NOT NULL DEFAULT '[]',
+    turns      INTEGER NOT NULL DEFAULT 0,
+    subcalls   INTEGER NOT NULL DEFAULT 0,
+    created_at REAL NOT NULL
+);
 """
 
 INDEXES = """

@@ -19,6 +19,7 @@ from typing import Any
 from .agents.manager import Manager
 from .agents.proposer import Proposer
 from .agents.prover import Prover
+from .agents.referee import Referee
 from .agents.roundtrip import RoundTrip
 from .agents.scout import Scout, last_scout_run
 from .config import Config
@@ -117,6 +118,8 @@ class Orchestrator:
             corpus=self.corpus,
             roundtrip=self.roundtrip,
             problems=self.problems,
+            referee=(Referee(self.cfg, self.cfg.referee or self.cfg.verifier, self.llm, self.log)
+                     if self.cfg.question_scoring else None),
         )
 
     def _prover(self) -> Prover:

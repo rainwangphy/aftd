@@ -651,6 +651,11 @@ class Memory:
         if a["kind"] == "experiment":
             lines.append(f"    code: {_one_line(a['meta'].get('code', ''), 300)}")
             lines.append(f"    output: {_one_line(a['meta'].get('output', ''), 400)}")
+        elif a["kind"] == "question":
+            m = a["meta"]
+            lines.append(f"    score {m.get('score', '?')} {m.get('scores', {})}; "
+                         f"{m.get('axis', '?')} of `{m.get('baseline', '?')}`: "
+                         f"{_one_line(m.get('informal') or m.get('statement', ''), 240)}")
         elif a["error_excerpt"]:
             lines.append(f"    stopped at: {_one_line(a['error_excerpt'], 240)}")
         return "\n".join(lines)

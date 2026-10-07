@@ -311,6 +311,7 @@ import AFTD.Kb.GameTheoryEconomics.IsPureNashEquilibrium
 import AFTD.Kb.GameTheoryEconomics.IsQaPool
 import AFTD.Kb.GameTheoryEconomics.IsSenderOptimalScheme
 import AFTD.Kb.GameTheoryEconomics.IsSimpleGame
+import AFTD.Kb.GameTheoryEconomics.IsSinglePeaked
 import AFTD.Kb.GameTheoryEconomics.IsStableMatching
 import AFTD.Kb.GameTheoryEconomics.IsStableMatchingOfNoStrictPreference
 import AFTD.Kb.GameTheoryEconomics.IsSubmodular

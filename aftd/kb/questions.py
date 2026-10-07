@@ -50,11 +50,13 @@ def needs_axis(kind: str, meta: dict[str, Any]) -> bool:
     )
 
 
-def check_axis(kb, *, name: str, kind: str, statement: str, item: dict[str, Any],
-               meta: dict[str, Any]) -> str:
-    """Refusal text, or '' -- and on '' the axis fields are written into `meta`."""
-    if not needs_axis(kind, meta):
-        return ""
+def check_pitch(kb, *, item: dict[str, Any], meta: dict[str, Any]) -> tuple[str, str]:
+    """The checks that need no Lean statement: the three fields, and a baseline that stands.
+
+    Returns (refusal, baseline statement or name to probe against); on no
+    refusal the axis fields are written into `meta`. Used on a pitched question
+    before it is scored, and again by `check_axis` once it is formalized.
+    """
     axis = (item.get("axis") or "").strip()
     baseline = (item.get("baseline") or "").strip()
     delta = (item.get("delta") or "").strip()
@@ -65,29 +67,38 @@ def check_axis(kb, *, name: str, kind: str, statement: str, item: dict[str, Any]
             f"{', '.join(missing)}. `baseline` is the known result it starts from (a "
             f"knowledge-base node, a Mathlib name, or a cited theorem); `axis` is one of "
             f"{', '.join(AXES)}; `delta` says exactly what changed."
-        )
+        ), ""
     meta.update(axis=axis, baseline=baseline, delta=delta)
 
-    base_stmt = ""
     node = kb.store.by_name(baseline)
     if node is not None:
         if node.status == "rejected":
-            return f"the baseline `{baseline}` was retired; build on something that stands"
+            return f"the baseline `{baseline}` was retired; build on something that stands", ""
         if node.kind != "theorem":
             meta["axis_check"] = "baseline is a definition; not probed"
-            return ""
-        base_stmt = node.statement
-    elif _IDENT.match(baseline):
+            return "", ""
+        return "", node.statement
+    if _IDENT.match(baseline):
         free = getattr(kb.env, "name_is_free", None)
         if free is not None and free(baseline):
             return (
                 f"the baseline `{baseline}` is neither a knowledge-base node nor a Lean "
                 f"constant. Name an existing result, or cite it in words (paper and theorem)."
-            )
-        base_stmt = baseline
-    else:
-        meta["axis_check"] = "baseline cited, not in Lean; not probed"
+            ), ""
+        return "", baseline
+    meta["axis_check"] = "baseline cited, not in Lean; not probed"
+    return "", ""
+
+
+def check_axis(kb, *, name: str, kind: str, statement: str, item: dict[str, Any],
+               meta: dict[str, Any]) -> str:
+    """Refusal text, or '' -- and on '' the axis fields are written into `meta`."""
+    if not needs_axis(kind, meta):
         return ""
+    why, base_stmt = check_pitch(kb, item=item, meta=meta)
+    if why or not base_stmt:
+        return why
+    axis, baseline = meta["axis"], meta["baseline"]
 
     implies = getattr(kb.env, "implies", None)
     if implies is None or not kb.cfg.question_axis_probe:

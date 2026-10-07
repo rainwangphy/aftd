@@ -444,6 +444,7 @@ rethlas 的设定是"人给一个精确的问题，系统去攻"。AFTD 是长�
 | P3 | 平凡探针（heartbeat 限制，避免超时重启 REPL）；`experiment` 工具（结果入记忆）；`record_counterexample`（反命题由签名构造，Lean 验证后记 `disproved`）；Prover 报 false 时的 `refutation` 和自动排队的反命题 | `lean/env.py`、`agents/tools.py`、`agents/proposer.py`、`kb/knowledge_base.py` |
 | 2.3.2 | 研究动作清单写进 Proposer 的 system prompt | `agents/prompts.py` |
 | 2.3.2' | **选题沿明确维度变化（按维护者意见）**：每条 `original` 定理必须给出 `baseline`（知识库节点 / Mathlib 名 / 文献定理）、`axis`（新的建模假设、新的场景、更强的结果、逆命题/刻画、定量化、紧性、桥、边界）和 `delta`（具体改了什么）。基线在 Lean 里时机械检查：基线能直接推出的"新问题"按推论拒；声称更强却被基线推出的按"不更强"拒；新命题能推出基线则标"已验证更强"；判不了的放行并标给 triage | `kb/questions.py`、`lean/env.py`（`implies`）、`agents/proposer.py`、`cli.py` |
+| 2.3.5（部分） | **先评选、后形式化（按维护者意见）**：Proposer 先用 `pitch_questions` 用文字提 `question_candidates`（默认 4）条 `original` 问题（问题陈述、`baseline`/`axis`/`delta`、`rationale`、可选的证明思路和小情形结果），不写 Lean。零成本检查（三字段、基线存在、名字没被占、近似历史失败需 `avoids`）之后，独立的 Referee 一次调用并排打分（significance、novelty、depth、tractability，1–5），看不到 Proposer 自填的 `interest`/`difficulty`，能看到本 topic 已有结果、记忆里的失败和以前的评审。加权几何平均合成，任一维为 1 即否决；轴标错 ×0.85，同一基线的第二条 ×0.85。前 `question_keep`（默认 2）条且 ≥ `question_min_score`（2.8）的获批；**只有获批的问题才能形式化**——`submit_statements` 拒收未获批的 `original` 定理，轴字段以获批时的为准，表述与获批问题词面重合度过低的按"换了问题"拒；Lean 的基线推出探针、平凡探针、往返验证照旧在形式化之后做。只为落选题服务的 lemma 一并丢弃。落选、获批入库、获批后被知识库拒、获批但没形式化完，四种结局都进记忆（`attempts.kind = question`），下次 Proposer 和 Referee 都看得到。同一次调用内可按评语改了再提，评审轮数有上限；Referee 调用失败时前几条按顺序获批并标给 triage。Referee 模型 `referee`（默认用 verifier 的）。第一版（形式化之后再打分）的试跑：两个 topic 共 $0.84，否决 4 条明显平凡的、收 2 条，但 Proposer 把轮数花在形式化全部候选上，只交了一次，"按评语修改"没发生——这是改成先评选的原因。先评选版的试跑（$1.03）：algebraic_complexity 2 题获批，形式化 5 次 `check_statement` + 1 次提交，2 题 + 2 个引理一次全过往返；social_choice 首轮 4 条全未过线，按评语改了再提，中位投票者定理 2.55→3.00 获批（修改回路第一次真正发生），但第 42 轮才获批，形式化到第 55 轮因辅助引理命名被拒而没进库。两处随之修改：(1) 过了约 1/3 轮数还没提问题，调研类工具的每个结果后面都附提醒（两次试跑都是第 38 轮才提）；(2) Referee 认定问题本身就是已知定理时填 `known_theorem`，一律不批，并提示改按 `literature` 带出处提交——中位投票者定理就是 Black 1948，不该占 original 名额。第四次试跑（$1.05）：social_choice 第 21 轮就提问题，中位投票者定理被认作已知定理、改按 literature（Black 1948）入库；第二轮获批 `droop_monroe_satisfies_droop_pjr_plus_general`（3.48：sig 4 nov 4 dep 4 tra 2），去掉 (k+1)∣n，对应 arXiv:2508.00811 表 1 的开放问题，Lean 验证比基线强——第一条研究级的题。algebraic_complexity 0 条：5 条被认作已知定理（Frobenius–König、Schwartz 1980 原式等），其余 ≤ 2.30，评审轮数用完即结束，已知定理没机会进库。随后又改两处（未再试跑）：认出已知定理时`pitch_questions` 不结束调用、提示按 literature 提交；提醒后再过 6 次工具调用仍未提问题，调研类工具关闭直到提问题 | `agents/referee.py`、`agents/proposer.py`、`kb/questions.py`（`check_pitch`）、`orchestrator.py`、`config.py`、`agents/manager.py` |
 
 ### 真实知识库试跑（2026-10-07）
 
@@ -468,6 +469,56 @@ rethlas 的设定是"人给一个精确的问题，系统去攻"。AFTD 是长�
   "already proved"，Prover 信了，用未构建的模块，被离线构建拒——现在未证依赖会明确标出；Prover
   prompt 里的 "Previous attempts on this node" 在拆分后归零，和下面的尝试史矛盾，已删（尝试史为准）。
 * 试跑新增的 10 个节点（8 个提案 + 2 个拆分引理，全是 `stated`）留在知识库里。
+
+### 记忆召回：按 RLM 的做法读记忆（2026-10-07，第 1、2 步）
+
+记忆只增不减，而它进 prompt 的方式都是固定切片：`history_text` 最近 8 条、`topic_failures_text`
+Jaccard 前 8 条、`near()` 只扫最近 500 条、`memory_search` 是 `LIKE` 子串；`events` 里每次运行的
+原始轨迹没有任何 agent 读得到。借 Recursive Language Models（github.com/alexzhang13/rlm）的做法：
+记忆不贴进 prompt，留在数据库里，由一个 agent 写 Python 去读，只把带引用的答案带回来。
+
+* `agents/recall.py`：`MemoryRecall.ask(question, topic=, node=) -> Recall | None`。`Recaller` 是本包
+  普通的 agent（同一个工具循环、轮数上限、审计日志），工具只有 `python` 和 `submit_recall`。REPL 里有
+  `sql()`（只读连接 `mode=ro` + `query_only`）、`trail(attempt_id)`（按 `meta.events` 读运行轨迹）、
+  `llm_query` / `llm_query_batched`（走 aftd 自己的 `LLM`，计费照常进 `usage`）、`fingerprint()`。
+* 机械约束：引用的 `#id` / 指纹必须在库里，否则拒收；`found=true` 却无引用拒收；答案长度上限；
+  子调用次数和单次长度有上限；单个 cell 有时限（子调用时间不计）；SQL 有进度中断。
+* 代码执行：`import` 白名单，去掉 `open/exec/eval/getattr/...`，执行前用 AST 拒绝 `_` 开头的属性和
+  帧/代码对象属性（`gi_frame`、`f_back`、`tb_frame`…）。记忆文本里可能带着 agent 从论文读来的内容，
+  这是防它变成代码执行的那道关；但它仍是进程内 `exec`，不是 OS 级沙箱。
+* 缓存：`recall_cache` 表，键是（问题, scope），只在 `stamp`（最大 attempt id、最新 verdict 时间、
+  已证节点数）不变时复用。
+* 为什么不直接用 `rlms` 包：它的 Anthropic client 只计 token 不计钱（`max_budget` 不生效），不走
+  `on_usage`；没有 thinking、prompt caching、refusal fallback；结束协议是解析 ```` ```repl ```` 块 +
+  `answer["ready"]`，和"agent 必须调工具结束"不一致；依赖 openai / google-genai / portkey / pytest。
+  借了它的思路和提示词（"做编排者，不要自己读全文"）。
+* 门控 `Memory.check()` 不调用召回，仍是确定性规则。`memory_recall=True`：Prover / Proposer / Manager
+  都有 `memory_ask` 工具（`agents/tools.py`），每次 agent 调用最多问 `memory_ask_per_run=3` 次，超过就让它
+  用 `memory_search`；prompt 里的记忆文本（`history_text` 等）不变。
+* 评测：`scripts/recall_eval.json`（18 题，16 题有已知答案、2 题记忆里什么都没有），
+  `scripts/eval_recall.py` 比较"词面"（agent 今天看到的：`memory_search` + topic 失败列表 + `near`）
+  和召回。
+
+**评测结果（2026-10-07，gemini-3.8-flash，attempts 239 条、verdict 7 条）**：
+
+| | 词面（今天） | 召回 |
+|---|---|---|
+| 目标命中（16 题、29 个目标） | 18/29（62%） | 28/29（97%） |
+| 记忆里没有的 2 题 | 无法弃答 | 2/2 正确答 found=false |
+| 每题 | 0 次模型调用 | 10–20 轮，1–4 分钟，$0.03–0.14 |
+
+* 赢在措辞不同的题上：`infra`（"REPL 重放失败"）0/2 → 2/2，`maxcut`（名字里是 `strong_equilibrium`）
+  0/3 → 2/3，`tcount`（问 "non-Clifford gates"）0/4 → 4/4。词面现在不差，主要因为每个 topic 只有几条
+  失败，`topic_failures_text` 等于把全部列出来；记忆一大这个优势就没了。
+* 第一轮 12 轮上限时 4 题没交答案（不是没找到，是轮数用完），已改成 20 轮、提示"每个 cell 多做几件事"、
+  预算用完时再给一次 `submit_recall_now`（拒收过的 `submit_recall` 不占这次机会）；答案上限 4000 →
+  6000 字（Catch-Up 那题读全了，因超长 33 字被拒后轮数用完）。上表的召回数是 12 轮跑的 14 题 + 改后重跑的 4 题。
+* 模型一次都没用 `llm_query`：现在的规模 SQL 直接读得完。子调用要等记忆大到读不完时才有意义。
+* 代价是延迟：Prover 每次尝试前等 1–4 分钟不可接受，所以第 4 步必须靠阈值 + 缓存，或者在后台预先算好。
+
+第 3 步已接上（daily 尚未跑过）：看 `usage` 表里 `recall` / `recall.sub` 的调用频率和花费。第 4 步：在
+渲染出来的记忆文本超过阈值时，用召回替换 `history_text` / `topic_failures_text`，Manager triage 的
+`near()` 改成 Jaccard 粗筛 + 一次 `llm_query` 判断。
 
 ### 第 7 节问题的暂定默认（可改）
 

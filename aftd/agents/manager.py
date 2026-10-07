@@ -17,6 +17,7 @@ from .tools import (
     check_statement_tool,
     lean_check_tool,
     literature_tools,
+    memory_ask_tools,
     memory_search_tool,
     retrieval_tools,
 )
@@ -61,6 +62,14 @@ def _triage_entry(n: Node, memory=None) -> str:
             f"  a variation of `{n.meta.get('baseline')}` along {n.meta['axis']}: "
             f"{n.meta.get('delta', '')}"
             + (f" [Lean: {n.meta['axis_check']}]" if n.meta.get("axis_check") else "")
+        )
+    rv = n.meta.get("review")
+    if rv:
+        lines.append(
+            f"  referee: NOT SCORED ({rv['error']})" if rv.get("error") else
+            f"  referee: {rv.get('score')} {rv.get('scores', {})} -- {rv.get('comment', '')}"
+            + (f" [axis should be {rv.get('axis_better') or 'different'}]"
+               if rv.get("axis_ok") is False else "")
         )
     if n.meta.get("prior_art"):
         lines.append(f"  claims no prior art, having searched: {n.meta['prior_art']}")
@@ -151,6 +160,7 @@ class Manager(Agent):
             lean_check_tool(self.kb.env),
             check_statement_tool(self.kb.env),
             memory_search_tool(self.kb.memory),
+            *memory_ask_tools(self, topic=self._default_topic),
             Tool(
                 "add_lemma",
                 "Add a node to the graph. `blocks` lists nodes that should now depend "

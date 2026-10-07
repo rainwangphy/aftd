@@ -93,6 +93,13 @@ class Agent:
         """
         return None
 
+    def debrief_note(self, tool_name: str) -> str:
+        """What the last call is told when the budget ran out with nothing submitted."""
+        return (f"[budget] The turn budget is spent and nothing was submitted. "
+                f"Call {tool_name} now: what you tried, the exact step you are stuck "
+                f"on, what you ruled out, which lemmas you wish existed. The next "
+                f"attempt starts from this.")
+
     # ------------------------------------------------------------- the loop
     def _last_event(self) -> int:
         try:
@@ -120,13 +127,7 @@ class Agent:
         tool = self.debrief_tool()
         if tool is None or any(name == tool.name for name, _ in calls):
             return
-        note = {
-            "type": "text",
-            "text": f"[budget] The turn budget is spent and nothing was submitted. "
-            f"Call {tool.name} now: what you tried, the exact step you are stuck "
-            f"on, what you ruled out, which lemmas you wish existed. The next "
-            f"attempt starts from this.",
-        }
+        note = {"type": "text", "text": self.debrief_note(tool.name)}
         last = messages[-1]
         if last["role"] == "user" and isinstance(last["content"], list):
             last["content"] = [*last["content"], note]

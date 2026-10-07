@@ -6,12 +6,13 @@ from typing import Any
 
 from ..kb import KnowledgeBase, OpenProblems
 from ..kb.open_problems import LINK_ROLES
-from ..kb.questions import AXES, check_axis
+from ..kb.questions import AXES, check_axis, check_pitch, needs_axis
 from ..lean import DEFINITION_KINDS, name_overreach
-from ..lean.source import negation_prop
+from ..lean.source import negation_prop, statement_fingerprint
 from ..search import Corpus, Retrieval
 from .base import Agent, AgentRun, Tool, ToolOutcome
 from .prompts import PROPOSER_SYSTEM
+from .referee import Referee, Review, rank
 from .roundtrip import RoundTrip, RoundTripResult
 from .tools import (
     check_statement_tool,
@@ -19,6 +20,7 @@ from .tools import (
     experiment_tool,
     lean_check_tool,
     literature_tools,
+    memory_ask_tools,
     memory_search_tool,
     retrieval_tools,
 )
@@ -26,6 +28,9 @@ from .tools import (
 # Word overlap above which a new statement counts as close to a remembered
 # failure, and has to say how it differs.
 NEAR_FAILURE = 0.5
+# Word overlap below which a formalized question is no longer the question
+# that was approved: sharpening the wording is fine, swapping the question not.
+QUESTION_DRIFT = 0.25
 
 _STR = {"type": "string"}
 
@@ -154,6 +159,49 @@ STATEMENT_SCHEMA = {
 }
 
 
+PITCH_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "name": {**_STR, "description": "the lower_snake_case name the theorem will have"},
+        "informal": {
+            **_STR,
+            "description": "the question, stated precisely in the terminology the "
+            "literature uses: every hypothesis, the exact conclusion. This is what is "
+            "scored, and what the formalization must then say.",
+        },
+        "axis": {"type": "string", "enum": list(AXES),
+                 "description": "; ".join(f"{k}: {v}" for k, v in AXES.items())},
+        "baseline": {
+            **_STR,
+            "description": "the known result it is a variation of -- a knowledge-base "
+            "node name, a Mathlib name, or a cited theorem ('arXiv:2601.01234 Thm 3')",
+        },
+        "delta": {**_STR, "description": "exactly what changed relative to the baseline"},
+        "rationale": {
+            **_STR,
+            "description": "who would care about the answer, and why the baseline's proof "
+            "does not already give it",
+        },
+        "source": {**_STR, "description": "what anchors the concepts (corpus path, arXiv id)"},
+        "plan": {**_STR, "description": "how one might prove it (or refute it), briefly"},
+        "evidence": {**_STR, "description": "small cases you computed with `experiment`, if any"},
+        "avoids": {
+            **_STR,
+            "description": "required when it is close to a statement memory records as "
+            "failed: name it and say what is different now",
+        },
+    },
+    "required": ["name", "informal", "axis", "baseline", "delta", "rationale"],
+}
+
+
+def _overlap(a: str, b: str) -> float:
+    """Jaccard overlap of the words (three letters or more) of two texts."""
+    wa = {w for w in "".join(c.lower() if c.isalnum() else " " for c in a).split() if len(w) > 2}
+    wb = {w for w in "".join(c.lower() if c.isalnum() else " " for c in b).split() if len(w) > 2}
+    return len(wa & wb) / len(wa | wb) if wa and wb else 0.0
+
+
 class Proposer(Agent):
     name = "proposer"
 
@@ -169,10 +217,20 @@ class Proposer(Agent):
         corpus: Corpus | None = None,
         roundtrip: RoundTrip | None = None,
         problems: OpenProblems | None = None,
+        referee: Referee | None = None,
     ):
         super().__init__(cfg, spec, llm, store, log)
         self.kb = kb
         self.problems = problems
+        # Scores the original questions of a batch; only the best go in.
+        self.referee = referee
+        self._kept: dict[str, Review] = {}  # name -> review, slot held this call
+        self._kept_items: dict[str, tuple[dict, dict]] = {}  # name -> (item, axis meta)
+        self._dead: dict[str, str] = {}  # approved, then refused once formalized
+        self._inserted: set[str] = set()
+        self._reviewed: dict[str, tuple[str, Review]] = {}  # name -> (statement, review)
+        self._score_rounds = 0
+        self._existing = ""
         self.retrieval = retrieval
         self.corpus = corpus or Corpus(cfg.papers_dir)
         self.roundtrip = roundtrip
@@ -212,7 +270,26 @@ class Proposer(Agent):
                     self._decline,
                 )
             )
-        return [
+        if self._scoring() and self._formalizing is None:
+            extra.append(
+                Tool(
+                    "pitch_questions",
+                    "Pitch candidate `original` questions in words, before formalizing "
+                    "any of them. A referee scores them blind against each other and "
+                    "against what this topic holds; only the approved ones may then be "
+                    "formalized and submitted. You get the scores and the critique back "
+                    "and can pitch revised or new candidates while slots remain.",
+                    {
+                        "type": "object",
+                        "properties": {
+                            "questions": {"type": "array", "items": PITCH_SCHEMA, "minItems": 1},
+                        },
+                        "required": ["questions"],
+                    },
+                    self._pitch,
+                )
+            )
+        return self._pitch_reminders([
             *extra,
             *retrieval_tools(self.retrieval),
             *literature_tools(self.corpus, allow_fetch=self.cfg.papers_fetch),
@@ -262,7 +339,43 @@ class Proposer(Agent):
                 },
                 self._submit,
             ),
-        ]
+        ])
+
+    # Tools that do not move a pitch forward; past the pitch point, each of
+    # their results carries a reminder. The prompt asking for an early pitch
+    # was not enough: a cheap model surveyed for 37 of 48 turns.
+    _PITCH_EXEMPT = ("pitch_questions", "submit_statements", "record_counterexample",
+                     "report_unformalizable", "experiment", "check_statement")
+
+    # Tool calls past the pitch point during which survey tools still answer,
+    # with the reminder; after that they are closed until the pitch. Reminders
+    # alone moved the pitch only from turn 38 to turn 33.
+    PITCH_GRACE = 6
+
+    def _pitch_reminders(self, tools: list[Tool]) -> list[Tool]:
+        if not self._scoring() or self._formalizing is not None:
+            return tools
+        due = max(8, self.cfg.proposer_max_turns // 3)
+
+        def wrap(t: Tool) -> Tool:
+            def fn(a: dict, _inner=t.fn) -> ToolOutcome:
+                pitched = any(n == "pitch_questions" for n, _ in self.tool_calls)
+                if not pitched and len(self.tool_calls) > due + self.PITCH_GRACE:
+                    return ToolOutcome(
+                        f"[pitch] Survey tools are closed until you pitch: call "
+                        f"`pitch_questions` with your best {self.cfg.question_candidates} "
+                        f"candidates now. They reopen as soon as you have.", is_error=True)
+                out = _inner(a)
+                if not pitched and len(self.tool_calls) > due:
+                    out.content = (
+                        f"{out.content}\n\n[pitch] {len(self.tool_calls)} tool calls and no "
+                        f"pitch yet. Call `pitch_questions` now with your best "
+                        f"{self.cfg.question_candidates} candidates; look up details for the "
+                        f"formalization after they are approved.")
+                return out
+            return Tool(t.name, t.description, t.schema, fn)
+
+        return [t if t.name in self._PITCH_EXEMPT else wrap(t) for t in tools]
 
     # ------------------------------------------------------------------ tool
     def _round_trip(self, it: dict) -> tuple[RoundTripResult | None, str]:
@@ -448,6 +561,7 @@ class Proposer(Agent):
             return []
         return [
             memory_search_tool(memory),
+            *memory_ask_tools(self, topic=getattr(self, "_topic", "")),
             experiment_tool(memory, self.kb.env, agent=self.name,
                             topic=getattr(self, "_topic", "")),
         ]
@@ -547,11 +661,231 @@ class Proposer(Agent):
             )
         return ""
 
+    # ------------------------------------------------------- choosing by score
+    def _scoring(self) -> bool:
+        return self.referee is not None and bool(self.cfg.question_scoring)
+
+    def _candidate(self, it: dict, m: dict) -> dict[str, Any]:
+        """What the Referee sees of one pitch -- not the Proposer's self-assessment."""
+        c = {k: it.get(k, "") for k in ("name", "informal", "rationale", "source", "plan",
+                                        "evidence")}
+        c.update({k: m.get(k, "") for k in ("axis", "baseline", "delta", "axis_check")})
+        store = getattr(self.kb, "store", None)
+        base = store.by_name(c["baseline"]) if store is not None and c["baseline"] else None
+        if base is not None:
+            c["baseline_statement"] = base.statement
+        return c
+
+    def _referee_context(self) -> str:
+        parts = []
+        if self._existing:
+            parts.append(f"## What this topic already holds (proved)\n{self._existing[:8000]}")
+        memory = getattr(self.kb, "memory", None)
+        if memory is not None:
+            failed = memory.topic_failures_text(self._topic, limit=self.cfg.memory_in_prompt)
+            if failed:
+                parts.append(f"## Tried in this topic and lost\n{failed}")
+            prior = memory.search_attempts(topic=self._topic, kinds=("question",), limit=10)
+            if prior:
+                parts.append("## Questions reviewed in this topic before (outcome, score, critique)\n"
+                             + "\n".join(memory.attempt_line(q) for q in prior))
+        return "\n\n".join(parts)
+
+    def _record_question(self, it: dict, m: dict, review: Review, outcome: str,
+                         node=None) -> None:
+        """Every scored question goes into memory, kept or not, with its review."""
+        memory = getattr(self.kb, "memory", None)
+        if memory is None:
+            return
+        kind, statement = it.get("kind", "theorem"), it.get("statement", "")
+        try:
+            memory.record_attempt(
+                kind="question", outcome=outcome, node=node, name=it.get("name", ""),
+                fingerprint="" if node is not None or not statement
+                else statement_fingerprint(kind, statement),
+                agent="referee", model=getattr(self.referee.spec, "model", ""),
+                approach=review.comment,
+                meta={"topic": self._topic, "statement": statement,
+                      "informal": it.get("informal", ""),
+                      **{k: m[k] for k in ("axis", "baseline", "delta") if m.get(k)},
+                      **review.to_meta()},
+            )
+        except Exception as e:
+            self.log(f"proposer: could not record question {it.get('name')}: {e}")
+
+    def _pitch(self, a: dict) -> ToolOutcome:
+        """Score pitched questions before any is formalized; approve the best."""
+        rejected: list[tuple[str, str]] = []
+        passed: list[tuple[dict, dict]] = []
+        store = getattr(self.kb, "store", None)
+        for it in a.get("questions") or []:
+            it = {**it, "kind": "theorem", "provenance": "original"}
+            name = (it.get("name") or "").strip()
+            if not name or not (it.get("informal") or "").strip():
+                rejected.append((name or "?", "a pitch needs a `name` and the question in `informal`"))
+                continue
+            if name in self._kept:
+                rejected.append((name, "already approved: formalize it and submit it"))
+                continue
+            if name in self._dead:
+                rejected.append((name, f"approved earlier, then refused once formalized: "
+                                       f"{self._dead[name]}"))
+                continue
+            if store is not None and store.by_name(name) is not None:
+                rejected.append((name, f"`{name}` is taken in the knowledge base; pick another name"))
+                continue
+            m = {"provenance": "original"}
+            why = ""
+            if store is not None:
+                why, _ = check_pitch(self.kb, item=it, meta=m)
+            why = why or self._memory_refusal(it)
+            if why:
+                rejected.append((name, why))
+                continue
+            passed.append((it, m))
+        board, refused = self._choose(passed)
+        rejected += refused
+        lines = []
+        if rejected:
+            lines.append(f"Not approved {len(rejected)}:")
+            lines += [f"  {n}: {why}" for n, why in rejected]
+        if board:
+            lines.append(board)
+        done = False
+        if self._kept:
+            lines.append(
+                f"Approved so far: {', '.join(self._kept)}. Formalize exactly these -- the "
+                f"question as pitched, wording sharpened if needed but not changed -- with "
+                f"`check_statement`, and submit them (with the lemmas beneath them) through "
+                f"`submit_statements`, using the same names. Do not formalize the others.")
+        elif self._score_rounds >= self.cfg.question_score_rounds:
+            known = [n for n, (_, r) in self._reviewed.items() if r.known_theorem]
+            lines.append("No question was approved and the scoring budget of this call is "
+                         "spent. The reviews are recorded in memory for the next call.")
+            if known:
+                lines.append(
+                    f"The referee identified known theorems: {', '.join(known)}. Formalize "
+                    f"them as `literature`, citing the source it gave, and submit them.")
+            # A covered topic has nothing else to do in this call -- unless a
+            # known theorem turned up, which is worth having as literature.
+            done = self._need_original and not known
+        else:
+            lines.append("Nothing approved yet. Revise along the critique, or pitch better "
+                         "candidates.")
+        return ToolOutcome("\n".join(lines), done=done,
+                           result={"approved": list(self._kept), "accepted": self._accepted})
+
+    def _choose(self, passed: list[tuple[dict, dict]]) -> tuple[str, list[tuple[str, str]]]:
+        """Score pitched questions together; approve the best into the call's slots.
+
+        Returns the score board and the (name, reason) of those not approved.
+        One pitched again unchanged keeps its score. The Referee failing to run
+        is no verdict on the questions: the first ones are approved, flagged.
+        """
+        refused: list[tuple[str, str]] = []
+        if not passed:
+            return "", refused
+        keep, floor = self.cfg.question_keep, self.cfg.question_min_score
+        slots = keep - len(self._kept)
+        if slots <= 0:
+            return "", [(it.get("name", "?"), f"this call already has {len(self._kept)} approved "
+                         f"question(s) ({', '.join(self._kept)}); formalize those instead")
+                        for it, _ in passed]
+
+        def key(it: dict) -> str:
+            return " ".join((it.get("informal") or "").split())
+
+        to_score = [(it, m) for it, m in passed
+                    if self._reviewed.get(it.get("name"), ("", None))[0] != key(it)]
+        scored_now: set[str] = set()
+        if to_score and self._score_rounds >= self.cfg.question_score_rounds:
+            refused += [(it.get("name", "?"), "not scored: the scoring budget of this call is spent")
+                        for it, _ in to_score]
+            names = {n for n, _ in refused}
+            passed = [(it, m) for it, m in passed if it.get("name") not in names]
+        elif to_score:
+            self._score_rounds += 1
+            reviews = self.referee.score(
+                topic=self._topic, candidates=[self._candidate(it, m) for it, m in to_score],
+                context=self._referee_context(),
+            )
+            if all(r.error for r in reviews):
+                for (it, m), r in zip(to_score[:slots], reviews):
+                    self._kept[it.get("name")] = r
+                    self._kept_items[it.get("name")] = (it, m)
+                refused += [(it.get("name", "?"), f"the referee could not run ({reviews[0].error}); "
+                             f"only the first {slots} are approved, unscored")
+                            for it, _ in to_score[slots:]]
+                return (f"Referee unavailable ({reviews[0].error}): the first {slots} "
+                        f"question(s) are approved unscored, flagged for triage."), refused
+            for (it, m), r in zip(to_score, reviews):
+                if r.error:
+                    continue
+                self._reviewed[it.get("name")] = (key(it), r)
+                scored_now.add(r.name)
+                self.store.log("referee", "review", None, name=r.name, topic=self._topic,
+                               **r.to_meta())
+
+        pool = [(it, m, self._reviewed[it.get("name")][1]) for it, m in passed
+                if it.get("name") in self._reviewed]
+        refused += [(it.get("name", "?"), "the referee did not review it; pitch it again")
+                    for it, _ in passed if it.get("name") not in self._reviewed]
+        ranked = rank([r for _, _, r in pool],
+                      baselines={it.get("name"): m.get("baseline", "") for it, m, _ in pool})
+        by_name = {it.get("name"): (it, m) for it, m, _ in pool}
+        chosen = [r.name for r in ranked if r.score >= floor and not r.veto][:slots]
+        lines = [f"Referee scores, blind (sig/nov/dep/tra, 1-5, combined by weighted "
+                 f"geometric mean; a 1 anywhere vetoes): the best {slots} at {floor:.1f} "
+                 f"or above are approved."]
+        for i, r in enumerate(ranked, 1):
+            mark = "APPROVED" if r.name in chosen else (
+                "vetoed" if r.veto else "below the bar" if r.score < floor else "outranked")
+            lines.append(f"  {i}. [{mark}] {r.line()}")
+        for r in ranked:
+            it, m = by_name[r.name]
+            if r.name in chosen:
+                self._kept[r.name] = r
+                self._kept_items[r.name] = (it, m)
+                continue
+            outcome = ("vetoed" if r.veto else "below_bar" if r.score < floor
+                       else "outranked")
+            if r.name in scored_now:
+                self._record_question(it, m, r, outcome)
+        return "\n".join(lines), refused
+
+    def _approval_refusal(self, it: dict) -> str:
+        """An original question is formalized only once approved, and as approved.
+
+        The approved axis fields replace whatever the submission says, so the
+        Lean probe checks the relation the referee scored.
+        """
+        name = (it.get("name") or "").strip()
+        pitch = self._kept_items.get(name)
+        if pitch is None:
+            if name in self._reviewed:
+                r = self._reviewed[name][1]
+                return (f"`{name}` was pitched but not approved ({r.score:.2f}: {r.comment}); "
+                        f"it is not formalized")
+            return ("an `original` question is pitched and scored before it is formalized: "
+                    "call `pitch_questions` with it first")
+        pitched, _ = pitch
+        for k in ("axis", "baseline", "delta"):
+            it[k] = pitched.get(k, "")
+        informal = it.get("informal") or ""
+        if _overlap(informal, pitched.get("informal", "")) < QUESTION_DRIFT:
+            return (f"this is not the question that was approved as `{name}`. Formalize the "
+                    f"pitched question -- \"{pitched.get('informal', '').strip()[:300]}\" -- "
+                    f"sharpening the wording if needed, or pitch the new one.")
+        return ""
+
     def _submit(self, a: dict) -> ToolOutcome:
         items = _dependency_order(a.get("statements") or [])
         topic = self._topic
         accepted, rejected = [], []
         refused: set[str] = set()
+        unapproved: set[str] = set()  # original questions that were not approved
+        # 1. The gates that cost nothing, on every item.
+        passed: list[tuple[dict, dict]] = []
         for it in items:
             # A statement built on one refused in this batch cannot be inserted,
             # so do not spend a round trip finding that out.
@@ -577,6 +911,13 @@ class Proposer(Agent):
             axis_meta = {"provenance": (it.get("provenance") or "").strip()}
             if it.get("open_problem"):
                 axis_meta["open_problem_id"] = it["open_problem"]
+            if self._scoring() and needs_axis(it.get("kind", "theorem"), axis_meta):
+                why = self._approval_refusal(it)
+                if why:
+                    refused.add(it.get("name", "?"))
+                    unapproved.add(it.get("name", "?"))
+                    rejected.append((it.get("name", "?"), why))
+                    continue
             if self.kb is not None and getattr(self.kb, "store", None) is not None:
                 why = check_axis(self.kb, name=it.get("name", ""), kind=it.get("kind", "theorem"),
                                  statement=it.get("statement", ""), item=it, meta=axis_meta)
@@ -584,10 +925,40 @@ class Proposer(Agent):
                     refused.add(it.get("name", "?"))
                     rejected.append((it.get("name", "?"), why))
                     continue
+            passed.append((it, axis_meta))
+
+        # 2. A step toward questions that were not approved serves nothing.
+        needed_by: dict[str, list[str]] = {}
+        for it in items:
+            for d in it.get("depends_on") or []:
+                needed_by.setdefault(d, []).append(it.get("name", "?"))
+        # Users come after what they use, so walking backwards settles chains.
+        dropped = set(unapproved)
+        for it in reversed(items):
+            users = needed_by.get(it.get("name", "?")) or []
+            if users and all(u in dropped for u in users):
+                dropped.add(it.get("name", "?"))
+
+        # 3. The round trip and the insert, for what is left.
+        for it, axis_meta in passed:
+            name = it.get("name", "?")
+            if name in refused:
+                continue
+            gone = [d for d in it.get("depends_on") or [] if d in refused]
+            if gone:
+                refused.add(name)
+                rejected.append((name, f"depends on {', '.join(gone)}, which was refused "
+                                 f"in this batch; resubmit after fixing it"))
+                continue
+            if name in dropped:
+                refused.add(name)
+                rejected.append((name, f"dropped with {', '.join(needed_by.get(name) or [])}: "
+                                 f"it was a step toward what was not approved"))
+                continue
             rt, refusal = self._round_trip(it)
             if refusal:
-                refused.add(it.get("name", "?"))
-                rejected.append((it.get("name", "?"), refusal))
+                refused.add(name)
+                rejected.append((name, refusal))
                 continue
             meta = {
                 "difficulty": it.get("difficulty", "medium"),
@@ -606,6 +977,12 @@ class Proposer(Agent):
             for k in ("axis", "baseline", "delta", "axis_check"):
                 if axis_meta.get(k):
                     meta[k] = axis_meta[k]
+            review = self._kept.get(name)
+            if review is not None:
+                meta["review"] = review.to_meta()
+                pitched = self._kept_items[name][0].get("informal", "").strip()
+                if pitched != (it.get("informal") or "").strip():
+                    meta["question"] = pitched  # as scored, before formalization
             if self._daily:
                 meta["daily"] = self._daily
             problem = self._open_problem(it)
@@ -644,10 +1021,21 @@ class Proposer(Agent):
             )
             if not (res.ok and res.node):
                 refused.add(it.get("name", "?"))
+                if review is not None:
+                    # Refused by the knowledge base (trivial, a duplicate, a
+                    # memory verdict): nothing to fix, so the slot is free again,
+                    # and the question is not pitched again in this call.
+                    self._kept.pop(name, None)
+                    self._kept_items.pop(name, None)
+                    self._dead[name] = res.reason
+                    self._record_question(it, axis_meta, review, "refused_formalized")
             if res.ok and res.node:
                 accepted.append((res.node, rt))
                 if meta.get("axis"):
                     self._got_original = True
+                if review is not None:
+                    self._inserted.add(name)
+                    self._record_question(it, axis_meta, review, "kept", node=res.node)
                 if problem is not None and self.problems is not None:
                     self.problems.link(problem.id, res.node.name, role)
             else:
@@ -674,7 +1062,9 @@ class Proposer(Agent):
                 "Nothing was accepted. Fix the problems above and call "
                 "submit_statements again."
             )
-        self._accepted = [
+        # Everything this call has inserted, not just this submission: a call
+        # that saves part of a batch and ends on its budget still added it.
+        self._accepted += [
             {
                 "id": n.id,
                 "name": n.name,
@@ -697,7 +1087,11 @@ class Proposer(Agent):
                     f"not in the knowledge base yet: fix the refused statements and "
                     f"resubmit only those (the main one first)."
                 )
-        if done and self._need_original and not self._got_original:
+        # With no question approved and no scoring left, insisting on one would
+        # only burn the rest of the call.
+        scoring_spent = (self._scoring() and not self._kept
+                         and self._score_rounds >= self.cfg.question_score_rounds)
+        if done and self._need_original and not self._got_original and not scoring_spent:
             # A covered topic gains nothing from more transcription. Without
             # this, a cheap model fills every batch with textbook statements:
             # the prompt asking for one original question was not enough.
@@ -706,7 +1100,10 @@ class Proposer(Agent):
                 "The accepted declarations are saved. This topic has met its coverage "
                 "target, so the call is not done until it contains at least one "
                 "`original` question: a result proved here (or in the sources) moved "
-                "along one axis, with `baseline`, `axis` and `delta`. Submit it now."
+                "along one axis, with `baseline`, `axis` and `delta`. "
+                + ("Formalize and submit the approved one(s) now." if self._kept else
+                   "Pitch candidates with `pitch_questions`." if self._scoring() else
+                   "Submit it now.")
             )
         return ToolOutcome(
             "\n".join(lines),
@@ -739,6 +1136,10 @@ class Proposer(Agent):
         self._topic = topic
         self._rounds = {}
         self._got_original = False
+        self._kept, self._reviewed, self._score_rounds = {}, {}, 0
+        self._kept_items, self._inserted, self._dead = {}, set(), {}
+        self._existing = existing
+        self._accepted = []
         self._need_original = self.cfg.require_original_when_covered and self._covered(topic)
         memory = getattr(self.kb, "memory", None)
         failed = memory.topic_failures_text(
@@ -746,8 +1147,10 @@ class Proposer(Agent):
         ) if memory else ""
         experiments = (memory.search_attempts(topic=topic, kinds=("experiment",), limit=5)
                        if memory else [])
+        reviewed = ([q for q in memory.search_attempts(topic=topic, kinds=("question",), limit=8)]
+                    if memory and self._scoring() else [])
         memory_block = ""
-        if failed or experiments:
+        if failed or experiments or reviewed:
             memory_block = "\n### From memory: what this topic already tried\n"
             if failed:
                 memory_block += (
@@ -759,6 +1162,11 @@ class Proposer(Agent):
             if experiments:
                 memory_block += "\nRecent experiments here (first-hand results):\n" + "\n".join(
                     memory.attempt_line(a) for a in experiments) + "\n"
+            if reviewed:
+                memory_block += (
+                    "\nQuestions the referee scored here before, with its critique -- "
+                    "learn what it rewards, and do not resubmit the weak ones:\n"
+                    + "\n".join(memory.attempt_line(q) for q in reviewed) + "\n")
             memory_block += "`memory_search` has the rest.\n"
         guidance_block = (
             f"Manager guidance for this round:\n{guidance}\n" if guidance else ""
@@ -828,7 +1236,7 @@ Scope of this topic:
 Survey the knowledge base, memory and Mathlib, read the sources for how the
 field states what you are about to formalize, {'This topic has met its coverage target: the batch must include at least one `original` question, and the call does not end without one. ' if self._need_original else ''}For every `original` theorem pick
 its `baseline` from what this topic already holds (above) or from the sources,
-move it along one `axis`, and say the `delta`. Try it on small cases with
+move it along one `axis`, and say the `delta`.{self._scoring_note()} Try it on small cases with
 `experiment` before you state it in general (and `record_counterexample` when
 it fails), type-check every statement with `check_statement`, then call
 `submit_statements`. Aim for a batch that is
@@ -840,7 +1248,40 @@ Expect the round-trip check to send some of them back. Leave yourself the turns
 to fix and resubmit -- that exchange is where the formalization actually gets
 right, and anything still unsubmitted when the budget runs out is discarded.
 """
-        return self.run(prompt, max_turns=self.cfg.proposer_max_turns)
+        run = self.run(prompt, max_turns=self.cfg.proposer_max_turns)
+        if self._accepted and not (run.result or {}).get("accepted"):
+            # Ended on its budget after a partial save: the count must say so.
+            run.result = {**(run.result or {}), "accepted": list(self._accepted)}
+        for name, review in self._kept.items():
+            if name not in self._inserted and name in self._kept_items:
+                # Kept on its score but never got in (the round trip sent it
+                # back and the call ended): the next call should see it.
+                it, m = self._kept_items[name]
+                self._record_question(it, m, review, "kept_unfinished")
+        return run
+
+    def _scoring_note(self) -> str:
+        if not self._scoring():
+            return ""
+        c, k = self.cfg.question_candidates, self.cfg.question_keep
+        early = max(8, self.cfg.proposer_max_turns // 3)
+        return f"""
+
+**Original questions are chosen before they are formalized.** Pitch {c}
+candidates in words with `pitch_questions` -- each precise enough to be scored
+and formalized, as different from each other as you can make them (different
+baselines, different axes) -- within your first {early} turns or so: survey
+enough to pitch well, not more. A referee scores them blind -- significance,
+novelty, depth, tractability, against what this topic already holds -- and
+approves the best {k} scoring at least {self.cfg.question_min_score:.1f} of 5. It
+cannot see your `interest`; it reads your `rationale`, so make the case there:
+who would care, and why the baseline's proof does not already give it. A
+question that follows from known results in a line or two, or that everyone in
+the area knows, scores 1 on novelty, and any 1 is a veto. You get the scores
+and the critique back; revise or pitch anew while slots remain. Then formalize
+**only the approved questions**, under the names you pitched, and submit them
+with the lemmas beneath them -- an `original` theorem that was not approved is
+refused. The rest of your turns are for getting the formalization right."""
 
     def formalize(self, problem, *, paper_path: str = "", day: str = "",
                   topic_title: str = "", mathlib_hint: str = "") -> AgentRun:
@@ -856,6 +1297,7 @@ right, and anything still unsubmitted when the budget runs out is discarded.
         self._formalizing = problem
         self._daily = day
         self._declined = ""
+        self._accepted = []
         quote = f"\nThe paper's words:\n> {problem.quote}\n" if problem.quote else ""
         why = f"\nWhy it is open: {problem.rationale}\n" if problem.rationale else ""
         paper = (

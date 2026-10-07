@@ -386,6 +386,61 @@ def memory_search_tool(memory) -> Tool:
     )
 
 
+def memory_ask_tools(agent, *, topic: str = "") -> list[Tool]:
+    """`memory_ask` for this agent's run when recall is on (`memory_recall`), else []."""
+    cfg = agent.cfg
+    if not getattr(cfg, "memory_recall", False):
+        return []
+    from .recall import MemoryRecall
+
+    recall = MemoryRecall(cfg, agent.store, agent.llm, log=agent.log)
+    return [memory_ask_tool(recall, topic=topic, limit=cfg.memory_ask_per_run)]
+
+
+def memory_ask_tool(recall, *, topic: str = "", limit: int = 0) -> Tool:
+    """A question to memory, answered by the Recaller (agents/recall.py).
+
+    `memory_search` matches words; this reads -- the same idea worded
+    differently, the trail of a run, a failure that bears on a new statement.
+    It costs model calls and a minute or more, so it is for what a search did
+    not settle, and `limit` caps it per agent run (0: no cap).
+    """
+    used = [0]
+
+    def run(a: dict) -> ToolOutcome:
+        q = (a.get("question") or "").strip()
+        if not q:
+            return ToolOutcome("Empty question.", is_error=True)
+        if limit and used[0] >= limit:
+            return ToolOutcome(f"memory_ask is limited to {limit} question(s) per call and "
+                               f"they are used; use memory_search.", is_error=True)
+        used[0] += 1
+        rec = recall.ask(q, topic=(a.get("topic") or topic or None))
+        if rec is None:
+            return ToolOutcome("Recall failed this time; use memory_search instead.",
+                               is_error=True)
+        return ToolOutcome(rec.render())
+
+    return Tool(
+        "memory_ask",
+        "Ask long-term memory a question in words -- e.g. 'has anything like this "
+        "statement failed before, and why', 'what did earlier attempts at X get "
+        "stuck on'. A reader goes through the records (attempts, verdicts, run "
+        "trails), including ones worded differently from your question, and answers "
+        "with citations. Slower and costlier than memory_search: use it when a "
+        "search did not settle the question.",
+        {
+            "type": "object",
+            "properties": {
+                "question": _STR,
+                "topic": {**_STR, "description": "a hint, not a limit"},
+            },
+            "required": ["question"],
+        },
+        run,
+    )
+
+
 def experiment_tool(memory, env: LeanEnv, *, agent: str, topic: str = "") -> Tool:
     """`lean_check` whose result is kept: small cases, `#eval`, counterexample hunts.
 

@@ -10,6 +10,7 @@ from .tools import (
     check_statement_tool,
     experiment_tool,
     lean_check_tool,
+    memory_ask_tools,
     memory_search_tool,
     retrieval_tools,
 )
@@ -77,6 +78,7 @@ class Prover(Agent):
             lean_check_tool(self.kb.env),
             check_statement_tool(self.kb.env),
             memory_search_tool(self.kb.memory),
+            *memory_ask_tools(self, topic=self.node.topic if self.node else ""),
             experiment_tool(
                 self.kb.memory, self.kb.env, agent=self.name,
                 topic=self.node.topic if self.node else "",

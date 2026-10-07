@@ -55,6 +55,15 @@ class Config:
     # open problems. Unset means the Proposer's model -- it is the Proposer's
     # reading, and the Proposer is who later draws on the list.
     scout: ModelSpec | None = None
+    # Scores the Proposer's candidate questions (agents/referee.py). Unset means
+    # the verifier's model. A different model family from the Proposer's is
+    # better: a model is a lenient judge of what it would have proposed itself.
+    referee: ModelSpec | None = None
+    # Answers questions about long-term memory by code over it (agents/recall.py).
+    # Unset means the verifier's model; its sub-calls (`recall_sub`) default to
+    # the same model without thinking and with a short answer.
+    recall: ModelSpec | None = None
+    recall_sub: ModelSpec | None = None
 
     # Opt into server-side refusal fallbacks (harmless if the API rejects it:
     # the client retries once without the beta and remembers).
@@ -260,6 +269,21 @@ class Config:
     # Failed statements of its topic shown to the Proposer per call.
     memory_in_prompt: int = 8
 
+    # --- recall: reading memory by code, not by pasting it (agents/recall.py) ---
+    # On: Prover, Proposer and Manager get the `memory_ask` tool. In
+    # `scripts/eval_recall.py` (2026-10-07) it found 28 of 29 targets against
+    # 18 for word matching, at $0.03-0.14 and one to four minutes a question.
+    # The deterministic texts above are what every prompt still shows.
+    memory_recall: bool = True
+    memory_ask_per_run: int = 3  # memory_ask questions per agent run, 0 = no cap
+    memory_recall_max_turns: int = 20  # Recaller tool-calling turns per question
+    memory_recall_subcalls: int = 24  # llm_query calls per question
+    memory_recall_sub_chars: int = 200_000  # one sub-call's prompt
+    memory_recall_rows: int = 200  # rows one sql() call returns
+    memory_recall_output_chars: int = 8000  # REPL output shown per cell
+    memory_recall_cell_seconds: float = 30.0  # one cell's own time, sub-calls excluded
+    memory_recall_answer_chars: int = 6000
+
     # --- the triviality probe (an `original`/`literature` theorem only) ---
     # Before a new research statement goes in, a fixed automation combinator
     # and `exact?` get one bounded try at it. One they close outright is not a
@@ -277,6 +301,24 @@ class Config:
     # until it has added an original question (baseline + axis + delta).
     require_original_when_covered: bool = True
 
+    # --- choosing questions by score (agents/referee.py) ---
+    # The Proposer submits several candidate original questions; the Referee
+    # scores them blind, side by side, and only the best go on to the round
+    # trip and into the knowledge base. Off: every candidate that passes the
+    # gates goes in, as before.
+    question_scoring: bool = True
+    question_candidates: int = 4  # original candidates asked for per call
+    question_keep: int = 2  # at most this many kept per call
+    # On the 1..5 scale of the weighted geometric mean: 3 is "a natural
+    # variation people in the topic would note, with a plausible route".
+    question_min_score: float = 2.8
+    # Referee calls per Proposer call: the first batch plus revisions.
+    question_score_rounds: int = 3
+    question_weights: dict = field(
+        default_factory=lambda: {"significance": 0.35, "novelty": 0.25, "depth": 0.2,
+                                 "tractability": 0.2}
+    )
+
     # --- context bounds fed to the prover ---
     max_dep_signatures: int = 40
     max_retrieved_nodes: int = 25
@@ -288,7 +330,8 @@ class Config:
         if p.exists():
             raw: dict[str, Any] = json.loads(p.read_text())
             for key, val in raw.items():
-                if key in {"manager", "proposer", "prover", "verifier", "interpreter", "scout"}:
+                if key in {"manager", "proposer", "prover", "verifier", "interpreter", "scout",
+                           "referee", "recall", "recall_sub"}:
                     setattr(cfg, key, ModelSpec(**val))
                 elif key in {"root", "lean_dir", "db_path", "log_dir", "papers_dir"}:
                     setattr(cfg, key, Path(val).expanduser())
