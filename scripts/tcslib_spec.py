@@ -88,12 +88,23 @@ class Graph:
         # declarations (`ThreeSATToClique.Assignment`). Those of the
         # source are added, with no dependencies of their own beyond what
         # their text names (`refs`).
+        # `@[simp]` lemmas, with the names in their statement: `simp` uses
+        # them without naming them, so the graph does not have them.
+        self.simp: dict[str, set[str]] = {}
+        self.types: set[str] = set()  # structures, classes, inductives
         for m in mods:
             f = root / (m.replace(".", "/") + ".lean")
             if m.startswith("TCSlib") and f.is_file():
                 for b in blocks(f.read_text()):
                     if b.qualified and b.qualified not in self.decl:
                         self.decl[b.qualified] = (m, b.qualified, {"startLine": b.line - 1, "deps": []})
+                    head = _strip_comments(b.text)
+                    d = _DECL.search(head)
+                    if b.qualified and d and d.group(1) in ("structure", "class", "inductive"):
+                        self.types.add(b.qualified)
+                    if b.qualified and d and re.search(r"@\[[^\]]*\bsimp\b", head[: d.start(1)]):
+                        sig = head[d.end(2):].split(":=")[0]
+                        self.simp[b.qualified] = set(_IDENT.findall(sig))
 
     def resolve(self, name: str) -> str | None:
         """A dependency's declaration: a constructor, projection or auxiliary
@@ -251,6 +262,45 @@ def read_file(text: str, attrs_out: list[GlobalAttr] | None = None) -> list[Decl
             out.append(Decl(line, end, chunk, ns, [c for s in scopes for c in s.context],
                             any(s.noncomputable for s in scopes)))
     return out
+
+
+# ------------------------------------------------------------- adaptations
+# Proofs written for TCSlib's Lean and Mathlib (v4.25) that do not compile on
+# ours, with the smallest change that makes them: (old, new) in the proof or
+# body, each `old` occurring exactly once. The import records the item as
+# adapted, with the diff. Each was checked with `lake env lean` against the
+# modules of its dependencies.
+ADAPT: dict[str, list[tuple[str, str]]] = {
+    # simp no longer unfolds `boolToSign` to close `boolToSign true + boolToSign false = 0`.
+    "BooleanAnalysis.sum_chiS": [("    simp [hi]\n", "    simp [hi, boolToSign]\n")],
+    # `simpa` no longer sees through `leafRectangles` to `leafRectanglesAux`.
+    "CommunicationComplexity.Deterministic.Protocol.leafRectangles_cover": [
+        ("(by simpa using aux_cover", "(by simpa [leafRectangles] using aux_cover")],
+    # `simp [rnDensity]` does not unfold it unapplied; the two sides are equal by definition.
+    "CommunicationComplexity.integrable_rnDensity": [("  simpa [rnDensity] using\n", "  exact\n")],
+    # `simpa` no longer sees `Fin.tail f` as `fun i => f i.succ`; `exact` does, by definition.
+    "CommunicationComplexity.Deterministic.FiniteMessage.Protocol.completeTreeAlice_run": [
+        ("simpa [Function.comp] using (Fin.cons_self_tail (fun i => query i x))",
+         "exact Fin.cons_self_tail (fun i => query i x)")],
+    # `convert` no longer closes `f (fun _ => false) = f (xor_vec ..)` by `rfl` itself.
+    "BoolBLR.linear_bool_iff_character_aux_h_fx_1": [
+        ("    convert (hf ( fun _ => false ) ( fun _ => false )) using 1;\n    simp +decide;\n",
+         "    convert (hf ( fun _ => false ) ( fun _ => false )) using 1;\n    · rfl\n    simp +decide;\n")],
+}
+
+
+def adapt(it: dict) -> str:
+    """Apply `ADAPT` to an item; a problem, or ''."""
+    field_ = "proof" if "proof" in it else "body"
+    text = it[field_] + "\n"
+    for old, new in ADAPT.get(it["name"], []):
+        if text.count(old) != 1:
+            return f"{it['name']}: adaptation expects {old.strip()!r} once, found {text.count(old)}"
+        text = text.replace(old, new)
+    it[field_] = text[:-1]
+    if it["name"] in ADAPT:
+        it["context_notes"].append("adapted to our Mathlib")
+    return ""
 
 
 # --------------------------------------------------------------- rewriting
@@ -532,6 +582,20 @@ def refs(it: dict, universe: set[str], g: Graph) -> list[str]:
     return out
 
 
+def simp_lemmas(it: dict, used: list[str], g: Graph) -> list[str]:
+    """The `@[simp]` lemmas `simp` could use in `it`: visible to it (`possible`)
+    and about a function it uses -- not merely a type it mentions, which
+    would bring in every lemma about `Protocol`."""
+    used = [u for u in used if u not in g.types]
+    out = []
+    for lemma, names in g.simp.items():
+        if (lemma != it["name"] and lemma in g.decl
+                and any(u == t or u.endswith("." + t) for t in names for u in used)
+                and g.possible(it["name"], lemma)):
+            out.append(lemma)
+    return out
+
+
 def text_deps(items: list[dict], g: Graph) -> list[dict]:
     """Dependencies the graph missed. It is read off `.ilean` usage ranges,
     which leave out some references (KKL_balanced uses lowDegree_approx in a
@@ -542,7 +606,8 @@ def text_deps(items: list[dict], g: Graph) -> list[dict]:
     Returns the items again, dependencies first."""
     names = {it["name"] for it in items}
     for it in items:
-        for n in refs(it, names, g):
+        used = refs(it, set(g.decl), g) + it["depends_on"]
+        for n in refs(it, names, g) + [x for x in simp_lemmas(it, used, g) if x in names]:
             if n not in it["depends_on"]:
                 it["depends_on"].append(n)
     done, out, by_name = set(), [], {it["name"]: it for it in items}
@@ -731,13 +796,18 @@ def main() -> int:
             if n not in made:
                 made[n] = make(n)
         items = [made[n] for n in g.topo(closure) if made[n]]
-        extra = {n for it in items for n in refs(it, set(g.decl), g)} - closure
+        extra = set()
+        for it in items:
+            used = refs(it, set(g.decl), g)
+            extra |= set(used) | set(simp_lemmas(it, used + it["depends_on"], g))
+        extra -= closure
         if not extra:
             break
         closure |= g.closure(extra)
     have = {it["name"] for it in items}
     for it in items:
         it["depends_on"] = [x for x in it["depends_on"] if x in have]
+    problems += [p for p in map(adapt, items) if p]
     items = text_deps(items, g)
     items, unproved = drop_unproved(items)
     for n in unproved:

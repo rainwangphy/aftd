@@ -299,6 +299,11 @@ def main() -> int:
     kept, gone = ts.drop_unproved(unproved)
     check("what has a `sorry` upstream is left out, with what depends on it",
           [i["name"] for i in kept] == ["c"] and gone == ["a", "b"])
+    item = {"name": "BooleanAnalysis.sum_chiS", "proof": ":= by\n    simp [hi]", "context_notes": []}
+    check("an adaptation applies where its text is", ts.adapt(item) == ""
+          and item["proof"].endswith("simp [hi, boolToSign]") and item["context_notes"])
+    moved = {"name": "BooleanAnalysis.sum_chiS", "proof": ":= by simp", "context_notes": []}
+    check("... and is a problem where it is not, rather than skipped", "expects" in ts.adapt(moved))
     check("global attributes are not file context",
           [(a.attrs, a.names) for a in attrs] == [("instance", ["C.fin"]), ("simp", ["Rect.r", "C.fin"])])
 
