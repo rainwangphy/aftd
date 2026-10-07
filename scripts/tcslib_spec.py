@@ -304,9 +304,6 @@ ADAPT: dict[str, list[tuple[str, str]]] = {
          "    convert (hf ( fun _ => false ) ( fun _ => false )) using 1;\n    · rfl\n    simp +decide;\n")],
     # The same: `convert` leaves `V_sub (E_c E) = V_sub (univ \\ E)`, equal by definition.
     "dim_map_r_E": [("      convert ker_r_E E using 1\n", "      convert ker_r_E E using 1\n      rfl\n")],
-    # Mathlib renamed it.
-    "CodingTheory.Johnson.card_filter_add_two": [
-        ("Finset.filter_card_add_filter_neg_card_eq_card", "Finset.card_filter_add_card_filter_not")],
     # simp now leaves `‖u‖ ^ 2` where it left `⟪u, u⟫_ℝ`.
     "CodingTheory.Johnson.orthProj_mem_orthogonal": [
         ("      rw [real_inner_self_eq_norm_sq, hu]; ring\n", "      rw [hu]; ring\n")],
@@ -378,6 +375,7 @@ ADAPT: dict[str, list[tuple[str, str]]] = {
 # component; a namespace written before it stays). Same statement.
 RENAMES = {
     "measureReal_univ_eq_one": "probReal_univ",
+    "filter_card_add_filter_neg_card_eq_card": "card_filter_add_card_filter_not",
 }
 
 
