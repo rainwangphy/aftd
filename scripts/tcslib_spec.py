@@ -92,6 +92,12 @@ class Graph:
         # them without naming them, so the graph does not have them.
         self.simp: dict[str, set[str]] = {}
         self.types: set[str] = set()  # structures, classes, inductives
+        # Instances, with the names in their type: like simp lemmas, they
+        # are used without being named (`MeasureSpace (CoinTape n)` comes
+        # from `coinTapeMeasure`), so the graph does not have them either.
+        self.instances: dict[str, set[str]] = {}
+        by_line: dict[tuple[str, int], str] = {
+            (mm, x["startLine"] + 1): n for n, (mm, _, x) in self.decl.items()}
         for m in mods:
             f = root / (m.replace(".", "/") + ".lean")
             if m.startswith("TCSlib") and f.is_file():
@@ -102,6 +108,16 @@ class Graph:
                     d = _DECL.search(head)
                     if b.qualified and d and d.group(1) in ("structure", "class", "inductive"):
                         self.types.add(b.qualified)
+                    inst = re.search(r"(?:^|\s)instance\b", head[: d.start(2)] if d else head)
+                    if inst:
+                        # An anonymous one is in the graph under the name Lean
+                        # gave it, at its line.
+                        name = b.qualified or next(
+                            (by_line[(m, ln)] for ln in range(b.line, b.line + head.count("\n") + 1)
+                             if (m, ln) in by_line), "")
+                        sig = head[inst.end():].split(":=")[0].split(" where")[0]
+                        if name:
+                            self.instances[name] = set(_IDENT.findall(sig.split(":", 1)[-1]))
                     if b.qualified and d and re.search(r"@\[[^\]]*\bsimp\b", head[: d.start(1)]):
                         sig = head[d.end(2):].split(":=")[0]
                         self.simp[b.qualified] = set(_IDENT.findall(sig))
@@ -700,6 +716,18 @@ def simp_lemmas(it: dict, used: list[str], g: Graph) -> list[str]:
     return out
 
 
+def instances(it: dict, used: list[str], g: Graph) -> list[str]:
+    """The TCSlib instances `it` could be using: visible to it, and about a
+    constant -- a type included -- that it uses."""
+    out = []
+    for inst, names in g.instances.items():
+        if (inst != it["name"] and inst in g.decl
+                and any(u == t or u.endswith("." + t) for t in names for u in used)
+                and g.possible(it["name"], inst)):
+            out.append(inst)
+    return out
+
+
 def text_deps(items: list[dict], g: Graph) -> list[dict]:
     """Dependencies the graph missed. It is read off `.ilean` usage ranges,
     which leave out some references (KKL_balanced uses lowDegree_approx in a
@@ -711,7 +739,8 @@ def text_deps(items: list[dict], g: Graph) -> list[dict]:
     names = {it["name"] for it in items}
     for it in items:
         used = refs(it, set(g.decl), g) + it["depends_on"]
-        for n in refs(it, names, g) + [x for x in simp_lemmas(it, used, g) if x in names]:
+        implicit = simp_lemmas(it, used, g) + instances(it, used, g)
+        for n in refs(it, names, g) + [x for x in implicit if x in names]:
             if n not in it["depends_on"]:
                 it["depends_on"].append(n)
     done, out, by_name = set(), [], {it["name"]: it for it in items}
@@ -904,7 +933,8 @@ def main() -> int:
         extra = set()
         for it in items:
             used = refs(it, set(g.decl), g)
-            extra |= set(used) | set(simp_lemmas(it, used + it["depends_on"], g))
+            extra |= (set(used) | set(simp_lemmas(it, used + it["depends_on"], g))
+                      | set(instances(it, used + it["depends_on"], g)))
         extra -= closure
         if not extra:
             break
