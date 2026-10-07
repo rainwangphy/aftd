@@ -5,7 +5,7 @@ import AFTD.Prelude
 
 Topic: communication   Node: 9e8cad380673
 
-Provenance: formalization of a published result. Source: TCSlib, `CommunicationComplexity.FiniteMeasureSpace`. Lean proof by Lucy Horowitz, Timothe Kasriel, Mihir Singhal, from https://github.com/Shilun-Allan-Li/tcslib/blob/c8a02591b1e51faa8cb90dd30cfe2d6a2d5032ea/TCSlib/CommunicationComplexity/NewmanTheorem/FiniteProbabilitySpace.lean (Copyright (c) 2026 Lucy Horowitz, Timothe Kasriel, and Mihir Singhal. All rights reserved, Apache-2.0); 1 verbatim; compiled here.
+Provenance: formalization of a published result. Source: TCSlib, `CommunicationComplexity.FiniteMeasureSpace`. Lean proof by Lucy Horowitz, Timothe Kasriel, Mihir Singhal, from https://github.com/Shilun-Allan-Li/tcslib/blob/c8a02591b1e51faa8cb90dd30cfe2d6a2d5032ea/TCSlib/CommunicationComplexity/NewmanTheorem/FiniteProbabilitySpace.lean (Copyright (c) 2026 Lucy Horowitz, Timothe Kasriel, and Mihir Singhal. All rights reserved, Apache-2.0); 3 verbatim; compiled here.
 
 A typeclass for a measurable space $\Omega$ that is simultaneously finite (carries a
 \texttt{Fintype} instance) and discrete (every subset is measurable).  It deliberately
@@ -23,3 +23,7 @@ class CommunicationComplexity.FiniteMeasureSpace (Ω : Type*) [MeasurableSpace �
     Fintype Ω
   discrete :
     DiscreteMeasurableSpace Ω
+
+attribute [instance] CommunicationComplexity.FiniteMeasureSpace.fintype
+
+attribute [instance] CommunicationComplexity.FiniteMeasureSpace.discrete

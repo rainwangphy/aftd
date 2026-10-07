@@ -5,7 +5,7 @@ import AFTD.Prelude
 
 Topic: communication   Node: e7e0d7dc197d
 
-Provenance: formalization of a published result. Source: TCSlib, `CommunicationComplexity.Deterministic.OneWay.Protocol`. Lean proof by Lucy Horowitz, Timothe Kasriel, Mihir Singhal, from https://github.com/Shilun-Allan-Li/tcslib/blob/c8a02591b1e51faa8cb90dd30cfe2d6a2d5032ea/TCSlib/CommunicationComplexity/DeterministicCC/OneWay.lean (Copyright (c) 2026 Lucy Horowitz, Timothe Kasriel, and Mihir Singhal. All rights reserved, Apache-2.0); 1 verbatim; compiled here.
+Provenance: formalization of a published result. Source: TCSlib, `CommunicationComplexity.Deterministic.OneWay.Protocol`. Lean proof by Lucy Horowitz, Timothe Kasriel, Mihir Singhal, from https://github.com/Shilun-Allan-Li/tcslib/blob/c8a02591b1e51faa8cb90dd30cfe2d6a2d5032ea/TCSlib/CommunicationComplexity/DeterministicCC/OneWay.lean (Copyright (c) 2026 Lucy Horowitz, Timothe Kasriel, and Mihir Singhal. All rights reserved, Apache-2.0); 2 verbatim; compiled here.
 
 A one-way deterministic communication protocol for inputs $x \in X$, $y \in Y$, and
 output type $\alpha$ is a structure consisting of a finite, nonempty \emph{message
@@ -30,3 +30,5 @@ structure CommunicationComplexity.Deterministic.OneWay.Protocol (X Y α : Type*)
   send : X → Message
   /-- Bob's local decoder from received message and Bob's input. -/
   decode : Message → Y → α
+
+attribute [instance] CommunicationComplexity.Deterministic.OneWay.Protocol.instFintypeMessage CommunicationComplexity.Deterministic.OneWay.Protocol.instNonemptyMessage
