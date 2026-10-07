@@ -130,8 +130,24 @@ class Graph:
         self._unfold_closure(defs_src)
 
     def _unfold_closure(self, defs_src: dict[str, str]) -> None:
-        direct = {n: {r for d in self.decl[n][2]["deps"] if (r := self.resolve(d["name"])) in defs_src and r != n}
-                  for n in defs_src if n in self.decl}
+        """For each definition, the TCSlib constants (types included) it is
+        made of, transitively: the graph's references, and the names its
+        source resolves to, Lean's way (its own namespaces, innermost first,
+        then the root). The graph misses some in types: `MixedStrategy n`
+        in finiteLowerValue."""
+        direct = {}
+        for n in defs_src:
+            if n not in self.decl:
+                continue
+            refs_ = {r for d in self.decl[n][2]["deps"] if (r := self.resolve(d["name"]))}
+            parts = n.split(".")[:-1]
+            for t in set(_IDENT.findall(defs_src[n])):
+                c = next((".".join(parts[:k] + [t]) for k in range(len(parts), -1, -1)
+                          if ".".join(parts[:k] + [t]) in self.decl), None)
+                if c:
+                    refs_.add(c)
+            refs_.discard(n)
+            direct[n] = refs_
         for n in direct:
             seen, stack = set(), list(direct[n])
             while stack:
@@ -771,8 +787,8 @@ def simp_lemmas(it: dict, used: list[str], g: Graph) -> list[str]:
     """The `@[simp]` lemmas `simp` could use in `it`: visible to it (`possible`)
     and about a function it uses -- not merely a type it mentions, which
     would bring in every lemma about `Protocol`."""
+    used = list(used) + [d for u in used for d in g.unfolds.get(u, ())]
     used = [u for u in used if u not in g.types]
-    used += [d for u in used for d in g.unfolds.get(u, ())]
     out = []
     for lemma, names in g.simp.items():
         if (lemma != it["name"] and lemma in g.decl
@@ -784,7 +800,9 @@ def simp_lemmas(it: dict, used: list[str], g: Graph) -> list[str]:
 
 def instances(it: dict, used: list[str], g: Graph) -> list[str]:
     """The TCSlib instances `it` could be using: visible to it, and about a
-    constant -- a type included -- that it uses."""
+    constant -- a type included -- that it uses, or that a definition it
+    uses is made of (`finiteLowerValue` is a sup over `MixedStrategy n`)."""
+    used = list(used) + [d for u in used for d in g.unfolds.get(u, ())]
     out = []
     for inst, names in g.instances.items():
         if (inst != it["name"] and inst in g.decl
