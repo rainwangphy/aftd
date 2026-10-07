@@ -248,8 +248,14 @@ class ReplSession:
         return self._send(payload, timeout=timeout)
 
     def commit(self, node_id: str, source: str, *, timeout: int = 600) -> ReplResponse:
-        """Apply a proved declaration so later checks can use it."""
-        r = self.run(source, timeout=timeout)
+        """Apply a proved declaration so later checks can use it.
+
+        It goes in as a section of its own, so what it scopes -- `open`,
+        `variable`, `set_option`, local notation -- ends with it, as its module
+        ends for `lake build`. Otherwise one node's `open Finset` stays in force
+        for every check after it, and a name that is unambiguous in its own
+        module (`expect`) is ambiguous here."""
+        r = self.run(f"section\n{source}\nend", timeout=timeout)
         if r.has_error or r.env is None:
             return r
         self.kb_env = r.env
