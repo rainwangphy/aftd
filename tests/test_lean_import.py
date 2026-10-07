@@ -306,6 +306,16 @@ def main() -> int:
     moved = {"name": "BooleanAnalysis.sum_chiS", "statement": "lemma BooleanAnalysis.sum_chiS : True",
              "proof": ":= by simp", "context_notes": []}
     check("... and is a problem where it is not, rather than skipped", "expects" in ts.adapt(moved))
+    ren = {"name": "x", "statement": "theorem x : True", "proof": ":= by rw [measureReal_univ_eq_one]; "
+           "exact MeasureTheory.measureReal_univ_eq_one", "context_notes": []}
+    ts.rename_mathlib(ren)
+    check("a Mathlib lemma renamed since is called by its name of today, namespace kept",
+          ren["proof"] == ":= by rw [probReal_univ]; exact MeasureTheory.probReal_univ" and ren["context_notes"])
+    from aftd.lean.env import Diagnostic, LeanEnv
+    ax = LeanEnv._axioms([Diagnostic("information", 1, 0, "'A.ball'_disjoint' depends on axioms: [propext]"),
+                          Diagnostic("information", 2, 0, "'B.f'' does not depend on any axioms")])
+    check("`#print axioms` is read for a name with a prime in it",
+          ax == {"A.ball'_disjoint": ["propext"], "B.f'": []}, str(ax))
     check("global attributes are not file context",
           [(a.attrs, a.names) for a in attrs] == [("instance", ["C.fin"]), ("simp", ["Rect.r", "C.fin"])])
 

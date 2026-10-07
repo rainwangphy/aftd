@@ -307,6 +307,27 @@ ADAPT: dict[str, list[tuple[str, str]]] = {
 }
 
 
+# Mathlib lemmas renamed since TCSlib's version, old -> new (last
+# component; a namespace written before it stays). Same statement.
+RENAMES = {
+    "measureReal_univ_eq_one": "probReal_univ",
+}
+
+
+def rename_mathlib(it: dict) -> None:
+    """Apply `RENAMES` to an item's statement and proof or body."""
+    hit = False
+    for field_ in ("statement", "proof", "body"):
+        if field_ not in it:
+            continue
+        for old, new in RENAMES.items():
+            text, n = re.subn(rf"(?<![\w'])((?:[\w']+\.)*){re.escape(old)}(?![\w'])", rf"\g<1>{new}", it[field_])
+            if n:
+                it[field_], hit = text, True
+    if hit:
+        it["context_notes"].append("Mathlib names of today")
+
+
 def adapt(it: dict) -> str:
     """Apply `ADAPT` to an item; a problem, or ''. `old` is looked for in the
     statement and the proof or body together; an empty `old` appends `new`
@@ -555,6 +576,27 @@ def namespaces(names) -> set[str]:
     return out
 
 
+def qualify(x: str, parts: list[str], tcs_ns: set[str]) -> str:
+    """The namespace `open x` meant inside namespace `parts`: the innermost
+    `parts[:k].x` that exists, else `x` itself."""
+    if x.startswith("_root_."):
+        return x
+    return next((f"{'.'.join(parts[:k])}.{x}" for k in range(len(parts), 0, -1)
+                 if f"{'.'.join(parts[:k])}.{x}" in tcs_ns), x)
+
+
+def qualify_opens(stmt: str, namespace: list[str], tcs_ns: set[str]) -> str:
+    """The same for the declaration's own `open ... in` prefixes, which are
+    part of its text (so the import records it as adapted, with the diff)."""
+    parts = ".".join(namespace).split(".") if namespace else []
+
+    def one(m):
+        return (f"open {m.group(1) or ''}"
+                + " ".join(qualify(x, parts, tcs_ns) for x in m.group(2).split()) + " in")
+
+    return re.sub(r"^open\s+(scoped\s+)?((?:[\w.']+[ \t]*)+?)[ \t]+in$", one, stmt, flags=re.M)
+
+
 def fit_context(context: list[str], have: set[str], tcs_only: set[str],
                 namespace: list[str] = (), tcs_ns: set[str] = frozenset()) -> list[str]:
     """The context a declaration can be elaborated in on its own: without
@@ -570,12 +612,7 @@ def fit_context(context: list[str], have: set[str], tcs_only: set[str],
             continue
         m = re.fullmatch(r"open\s+(scoped\s+)?((?:[\w.']+\s*)+)", c.strip())
         if m:
-            names = []
-            for x in m.group(2).split():
-                if not x.startswith("_root_."):
-                    x = next((f"{'.'.join(parts[:k])}.{x}" for k in range(len(parts), 0, -1)
-                              if f"{'.'.join(parts[:k])}.{x}" in tcs_ns), x)
-                names.append(x)
+            names = [qualify(x, parts, tcs_ns) for x in m.group(2).split()]
             keep = [x for x in names if x not in tcs_only or x in have]
             if not keep:
                 continue
@@ -781,6 +818,7 @@ def main() -> int:
         try:
             kind, stmt, body, doc, notes = rewrite(d, name, short, anonymous, context)
             stmt, body = unfold_notation(stmt), unfold_notation(body)
+            stmt = qualify_opens(stmt, d.namespace, tcs_ns)
         except (ValueError, KeyError) as e:
             problems.append(f"{name}: {e}")
             return None
@@ -832,6 +870,8 @@ def main() -> int:
     have = {it["name"] for it in items}
     for it in items:
         it["depends_on"] = [x for x in it["depends_on"] if x in have]
+    for it in items:
+        rename_mathlib(it)
     problems += [p for p in map(adapt, items) if p]
     items = text_deps(items, g)
     items, unproved = drop_unproved(items)
