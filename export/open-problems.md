@@ -1,10 +1,34 @@
 # Open problems
 
-Generated 2026-10-06 19:57 from the knowledge base (`aftd problems export`). 89 entries; the scout has screened 144 papers and read 13 in full.
+Generated 2026-10-07 17:24 from the knowledge base (`aftd problems export`). 99 entries; the scout has screened 190 papers and read 18 in full.
 
 *stated*: the source poses it (the quote is checked against the text). *proposed*: raised by the scout from what the source proves. Only a Lean proof settles an entry here.
 
-## Open (44)
+## Open (48)
+
+### OP-97 · Border rank lower bounds beyond 3n for explicit tensors
+
+- **topic** algebraic_complexity · **origin** stated · **tractability** 2/5 · **interest** 5/5
+- **source** arXiv:2610.08504, Sec. 1.2, open question (i) — *Explicit tensors beyond the linear flattening barrier*
+
+Does there exist a polynomial-time explicit family of tensors $T_n \in (\mathbb{C}^n)^{\otimes 3}$ and a constant $c > 0$ such that the border rank $\underline{\mathrm{R}}(T_n) \geq (3 + c)n$ for all sufficiently large $n$? (Alternatively, does there exist an explicit family whose tensor rank $\mathrm{R}(T_n) \geq (3 + c)n$?)
+
+> Can we find explicit tensors of border rank (or even, tensor rank) greater than $3n$ ? This will require techniques beyond the method of border substitution + linear flattenings on the restricted tensors, such as border apolarity [ 18 , 19 ] or the recently introduced Kronecker-Young flattenings [ 20 ] .
+
+*Why:* The paper achieves border rank 3n - 11n^{3/4} for an explicit tensor using border substitution combined with Koszul flattenings on restrictions. However, because linear flattenings cannot prove border rank bounds beyond 2n - 1, this specific combination of methods hits a barrier at 3n, leaving border rank (or tensor rank) lower bounds of (3+ε)n open.
+
+*In Lean:* In Lean, the border rank $\underline{\mathrm{R}}(T)$ of a tensor $T \in (\mathbb{C}^n)^{\otimes 3}$ is defined as the minimal integer $r$ such that $T$ lies in the topological closure (using the standard topology on `Fin n → Fin n → Fin n → ℂ`) of the set of tensors of tensor rank at most $r$. An explicit family can be formalized as a sequence of tensors $T_n$ with rational or Gaussian integer coordinates specified by an explicit polynomial-time algorithm in $n$. The statement asserts the existence of an explicit family $T_n$ and constant $c > 0$ such that for all large $n$, $T_n$ does not belong to the closure of rank-$(\lfloor (3+c)n \rfloor)$ tensors.
+
+### OP-92 · Exponent of log n in the query complexity of Tarski fixed points
+
+- **topic** algorithms · **origin** stated · **tractability** 2/5 · **interest** 4/5
+- **source** arXiv:2610.07055, Abstract — *Tarski Fixed Points in Quasi-FPT Queries*
+
+Let $n, k \ge 1$ be integers, and let $[n]^k = \{1, \dots, n\}^k$ be equipped with the componentwise partial order ($x \preceq y$ if and only if $x_i \le y_i$ for all $i \in \{1,\dots,k\}$). A map $f: [n]^k \to [n]^k$ is monotone if $x \preceq y \implies f(x) \preceq f(y)$. By Tarski's fixed point theorem, every monotone map on $[n]^k$ has at least one fixed point $x$ with $f(x) = x$. In the black-box query model, an algorithm is given $n$ and $k$ and query access to an unknown monotone function $f$, where each query at $x \in [n]^k$ returns $f(x)$. Let $\operatorname{Tarski}(n,k)$ denote the deterministic query complexity (minimum worst-case number of queries) required to find a fixed point of $f$. For every $k \ge 3$, the query complexity satisfies $\Omega((\log n)^{\frac{1}{2}\lceil \log_2 k\rceil}) \le \operatorname{Tarski}(n,k) \le O(5^k (\log n)^{\lceil \log_2 k\rceil})$. What is the exact exponent $\alpha(k)$ of $\log n$ in $\operatorname{Tarski}(n,k)$ as $n \to \infty$ for fixed $k \ge 3$; that is, what is $\lim_{n \to \infty} \frac{\log \operatorname{Tarski}(n,k)}{\log \log n}$?
+
+> We show that both of the previous upper and lower bounds were far from tight: for every $k\geq 3$, \[ \Omega\left((\log n)^{\frac{1}{2}\lceil \log k\rceil}\right)\le \operatorname{Tarski}(n,k)\le O\left(5^k(\log n)^{\lceil \log k\rceil}\right). \] Succinctly, up to the fixed-parameter factor of $5^k$, the complexity is settled at $(\log n)^{\Theta(\log k )}$.
+
+*In Lean:* In Lean 4 / Mathlib, the grid lattice [n]^k is `Fin k → Fin n` with the pointwise order `Pi.hasLe`. Monotone maps are `OrderHom (Fin k → Fin n) (Fin k → Fin n)`, and fixed points are given by `Function.IsFixedPt f x`. A deterministic query algorithm can be formalized as a decision tree over oracle queries `x : Fin k → Fin n` returning `f x`, terminating with a verified fixed point. Small finite instances (e.g. n=2, 3) are finite search trees whose optimal depth can be computed by exhaustive search with `decide`. Asymptotics require defining the minimax query depth over all monotone functions.
 
 ### OP-88 · Universal Constant for General-to-Internal Collage System Conversion
 
@@ -343,6 +367,19 @@ Let $\mathcal{G} = (G_t)_{t \ge 1}$ be a temporal graph on a finite vertex set $
 
 *In Lean:* In Lean 4 / Mathlib, define a temporal graph on a finite vertex type `V` (with `Fintype V`, `n = Fintype.card V`) as a sequence `G : ℕ → SimpleGraph V`. Define `AlwaysConnected G` as `∀ t, (G t).Connected`. Define the underlying graph as the supremum/union `⨆ t, G t` and require its maximum degree to be at most `Δ`. A temporal walk is a sequence `w : Fin (l + 1) → V` such that for each `t < l`, `w (t + 1) = w t ∨ (G t).Adj (w t) (w (t + 1))`. An exploration from `v₀` is a temporal walk starting at `v₀` whose range contains all vertices of `V`. The exploration time is the minimum such `l`. Finite instances (small `n`, small `Δ`, and time horizon up to `n^2`) can be modeled as reachability in an explicit transition graph and solved computationally using `decide`.
 
+### OP-94 · Optimal Exponent for Sequential Binary Calibration
+
+- **topic** learning · **origin** stated · **tractability** 2/5 · **interest** 4/5
+- **source** arXiv:2610.07623, Sec. 1, paragraph before Sec. 1.1 — *Explicit Asymptotic Bounds for Sequential Calibration Beyond $T^{2/3}$*
+
+In sequential binary forecasting over horizon $T \ge 1$, at each round $t \in \{1, \dots, T\}$, the forecaster outputs a probability prediction $p_t \in [0, 1]$ and an adversary simultaneously chooses a binary outcome $y_t \in \{0, 1\}$. For each $p \in [0, 1]$, let $n_T(p) = \sum_{t=1}^T \mathbf{1}\{p_t = p\}$ and $m_T(p) = \sum_{t=1}^T y_t \mathbf{1}\{p_t = p\}$. The cumulative $\ell_1$-calibration error is $\mathrm{CalErr}(T) = \sum_{p \in [0, 1]} |m_T(p) - p \cdot n_T(p)|$. What is the infimum of exponents $\gamma \in [1/2, 2/3]$ such that there exists a randomized forecaster strategy satisfying $\mathbb{E}[\mathrm{CalErr}(T)] = O(T^\gamma)$ against every online adversary? In particular, does there exist a forecaster achieving expected calibration error $O(T^c)$ for some constant $c \le 0.6$?
+
+> This motivates the quantitative question: how much can the exponent $2/3$ be reduced in the sequential calibration problem?
+
+*Why:* Foster and Vohra (1998) proved an O(T^{2/3}) bound. Dagan et al. (2025) proved O(T^{2/3 - η}) for an unspecified η > 0. This paper gives the first explicit exponent O(T^{0.662942288}). Meanwhile, the best known lower bound from Qiao and Valiant (2021) is Ω(T^{1/2}), leaving open the true optimal exponent.
+
+*In Lean:* In Lean 4, formalize the sequential calibration game as a repeated game between a forecaster and an adversary over horizon T : ℕ. A forecaster strategy is a sequence of conditional probability distributions on a finite discretization P ⊆ [0, 1] given the history ((p_i, y_i))_{i < t}, and an adversary chooses y_t ∈ {0, 1} given the history. CalErr(T) is the sum over p ∈ P of |m_T(p) - p * n_T(p)|. The problem asks for the existence of a forecaster achieving 𝔼[CalErr(T)] ≤ C * T^c for all adversaries and all T, for some c ≤ 0.6. Mathlib has foundations of measure theory and discrete random variables (MeasureTheory), but repeated games, adversarial online forecasting, and minimax theorems for sequential games would need to be built.
+
 ### OP-24 · Maximum number of stable matchings
 
 - **topic** matching_markets · **origin** stated · **tractability** 2/5 · **interest** 4/5
@@ -512,7 +549,33 @@ A Condorcet domain on the alternative set $[n]=\{1,\dots,n\}$ is a set $D$ of li
 
 *In Lean:* Linear orders on `Fin n` as `Equiv.Perm (Fin n)` (rank functions). `IsCondorcetDomain (D : Finset (Equiv.Perm (Fin n))) : Prop` via the never-condition on every 3-subset (decidable). Define `f n := (Finset.univ.filter IsCondorcetDomain).sup Finset.card` (noncomputable in practice for n=9). Open: `f 9 = ?`; partial statements `492 ≤ f 9` (by explicit certificate) are checkable with `decide`/`native_decide` on an explicit domain.
 
-## Formalized (a Lean statement exists, not yet settled) (24)
+### OP-91 · Optimal Approximation Ratio for Non-Monotone Submodular Maximization under a Matroid Constraint
+
+- **topic** submodular · **origin** proposed · **tractability** 2/5 · **interest** 5/5
+- **source** arXiv:2610.07387, after Theorem 1.1 — *Stronger Hardness for Submodular Maximization Subject to a Matroid Constraint*
+
+Consider the problem of maximizing an arbitrary non-negative submodular set function f : 2^N → ℝ_{≥ 0} subject to a matroid constraint M = (N, I), given value-oracle access to f and independence-oracle access to I. The state-of-the-art polynomial-time algorithm achieves an approximation ratio of 0.401, while this paper proves that no sub-exponential time value-oracle algorithm can achieve an approximation ratio strictly exceeding 8/17 ≈ 0.470588. What is the supremum of all α ∈ [0, 1] such that there exists a randomized polynomial-time algorithm in the value-oracle model that outputs an independent set S ∈ I satisfying E[f(S)] ≥ α max_{T ∈ I} f(T) for every non-negative submodular function f and matroid M? In particular, does there exist a polynomial-time algorithm achieving an approximation ratio α ≥ 0.45?
+
+*Why:* A recent algorithmic work (STOC 2024, arXiv:2405.00632) gave a 0.401-approximation polynomial-time algorithm for maximizing a non-negative, non-monotone submodular function subject to a matroid constraint. On the hardness side, this paper establishes that no algorithm making sub-exponentially many value-oracle queries can achieve a (8/17 + ε)-approximation for any constant ε > 0, where 8/17 ≈ 0.470588. This narrows the long-standing gap between algorithmic guarantees and oracle hardness, but leaves open whether the true optimal polynomial-time approximation ratio in the value-oracle model lies strictly above 0.401, or whether the upper bound of 8/17 can be matched.
+
+*In Lean:* In Mathlib, defining query-complexity or oracle algorithms requires formalizing an oracle computation model (e.g., interactive query trees of depth polynomial in |N|). For a fixed ground set size n = |N| and a fixed query bound q, the optimal approximation ratio achievable by q-query algorithms against all non-negative submodular functions can be expressed as a minimax game between the algorithm and an adversary. Alternatively, continuous relaxation algorithms (such as continuous greedy followed by contention resolution) can be analyzed directly in Lean by formalizing differential equations on multilinear extensions and rounding schemes over matroid base polytopes.
+
+## Formalized (a Lean statement exists, not yet settled) (30)
+
+### OP-96 · Linear flattening barrier for border rank in even dimensions
+
+- **topic** algebraic_complexity · **origin** stated · **tractability** 3/5 · **interest** 4/5
+- **source** arXiv:2610.08504, Sec. 1.2, open question (ii) — *Explicit tensors beyond the linear flattening barrier*
+
+For an even integer $n \geq 4$, let $\Pi(n) = \sup \{ \mathrm{Pot}(L) : L : (\mathbb{C}^n)^{\otimes 3} \to \mathrm{Mat}_{u,v}(\mathbb{C}) \text{ is a nonzero linear map} \}$ be the optimal potency of a linear flattening, where $\mathrm{Pot}(L) = \frac{\max_T \mathrm{rank}(L(T))}{\max_{x,y,z \in \mathbb{C}^n} \mathrm{rank}(L(x \otimes y \otimes z))}$. The linear flattening method yields a nontrivial polynomial equation vanishing on the border rank variety $\sigma_r \subseteq (\mathbb{C}^n)^{\otimes 3}$ if and only if $r \leq \lceil \Pi(n) \rceil - 1$. Since $2n - 2 \leq \Pi(n) \leq 2n - 2 + \frac{2}{n+1}$, the maximum integer $r$ is either $2n-3$ or $2n-2$. Is the largest $r$ for which the linear flattening method can yield nontrivial equations for $\sigma_r$ equal to $2n-3$ or $2n-2$? Equivalently, is $\Pi(n) > 2n - 2$ for any even $n \geq 4$?
+
+> For an even integer $n$ , what is the largest $r$ for which the linear flattening method can yield nontrivial equations for $\sigma_{r}$ ? By Corollary 1.3 , $r\in\{2n-3,2n-2\}$ .
+
+*Why:* For odd n, the paper proves that the optimal potency is exactly 2n - 2 + 2/(n+1), which allows the central Koszul flattening to yield equations for border rank r = 2n - 2. For even n, Koszul flattenings achieve r = 2n - 3, while the linear flattening upper bound is 2n - 2 + 2/(n+1), leaving open whether r can reach 2n - 2.
+
+*In Lean:* In Lean, an order-3 tensor space over ℂ can be represented as `Fin n → Fin n → Fin n → ℂ` (or `(EuclideanSpace ℂ (Fin n)) ⊗[ℂ] (EuclideanSpace ℂ (Fin n)) ⊗[ℂ] (EuclideanSpace ℂ (Fin n))`). A linear flattening is a linear map `L : (Fin n → Fin n → Fin n → ℂ) →ₗ[ℂ] Matrix (Fin u) (Fin v) ℂ`. The rank of `L(x ⊗ y ⊗ z)` and `L(T)` can be formulated via `Matrix.rank`. Potency is `(⨆ T, (Matrix.rank (L T) : ℝ)) / (⨆ (x y z : Fin n → ℂ), (Matrix.rank (L (tensorProduct x y z)) : ℝ))`. The question asks whether for even `n ≥ 4`, the supremum over all linear flattenings exceeds `2 * n - 2`. For n = 4, testing whether a specific flattening can exceed potency 6 or whether polynomial equations for border rank 6 can arise from linear flattenings could be investigated computationally or symbolically.
+
+*Nodes:* `linear_flattening_potency_le` (partial), `linear_flattening_potency_gt_even_exists` (statement)
 
 ### OP-1 · Existence of a 22-multiplication algorithm for 3x3 matrix multiplication over ℤ
 
@@ -542,6 +605,19 @@ Is the tensor rank of 3x3 matrix multiplication over the finite field F2 equal t
 
 *Nodes:* `matrix3_tensor_rank_f2_le_22` (statement), `matrix3_tensor_rank_f2_ge_22` (partial), `matrix3_tensor_rank_f2_le_23` (partial), `matrix3_tensor_rank_f2_dichotomy` (partial), `matrix3_tensor_rank_not_le_22_iff_ge_23` (partial), `matrix3_tensor_rank_le_of_surjective` (partial), `matrix3_tensor_rank_zmod2_le_of_int` (partial), `matrix3_tensor_rank_zmod2_le_22` (statement), `matrix3_tensor_rank_zmod2_ge_22` (partial)
 
+### OP-93 · Query complexity of five-dimensional Tarski fixed points
+
+- **topic** algorithms · **origin** proposed · **tractability** 3/5 · **interest** 3/5
+- **source** arXiv:2610.07055, Sec. 1, after Theorem 2 and Theorem 3 — *Tarski Fixed Points in Quasi-FPT Queries*
+
+Let $n \ge 1$ and consider the grid $[n]^5$ under the componentwise partial order. Let $\operatorname{Tarski}(n,5)$ denote the deterministic query complexity of finding a fixed point of an unknown monotone map $f: [n]^5 \to [n]^5$ in the black-box model. It is known that $\operatorname{Tarski}(n,5) = O(\log^3 n)$ and $\operatorname{Tarski}(n,5) = \Omega(\log^2 n)$. Is $\operatorname{Tarski}(n,5) = O(\log^2 n)$, or does it require $\Omega(\log^3 n)$ queries?
+
+*Why:* For dimensions $k \le 4$, the deterministic query complexity of finding a Tarski fixed point on $[n]^k$ is known to be $\Theta(\log^2 n)$. Theorem 2 yields an upper bound of $O(\log^3 n)$ for $k=5$ (since $1 + \lceil \log_2((5+2)/3) \rceil = 3$), while Theorem 3 and prior work give an $\Omega(\log^2 n)$ lower bound. Thus $k=5$ is the smallest dimension where the power of $\log n$ remains unsettled between quadratic and cubic.
+
+*In Lean:* In Lean 4, formalize the decision tree model for oracle functions `(Fin 5 → Fin n) → (Fin 5 → Fin n)` that preserve `≤`. The query complexity for fixed small $n$ is computable via game tree / minimax search over posets of valid responses. Formalizing whether the asymptotic query complexity is bounded by $C (\log n)^2$ involves proving existence of adaptive querying strategies recursively partitioning the grid.
+
+*Nodes:* `tarski_query_complexity_one_le_log` (partial), `tarski_query_complexity_five_le_log_sq` (statement)
+
 ### OP-73 · The Catch-Up conjecture
 
 - **topic** combinatorial_games · **origin** stated · **tractability** 2/5 · **interest** 3/5
@@ -554,6 +630,32 @@ Catch-Up is played on a finite set S of positive integers: player 1 first remove
 *Why:* When N(N + 1)/2 is odd no draw is possible, since the totals differ by an odd amount (proved in the source). For even N(N + 1)/2 the source computed optimal play up to N = 20 (all draws) and explored N = 23, 24, 27, 28 by Monte-Carlo tree search without contradiction.
 
 *Nodes:* `catch_up_value_icc_eq_draw_of_even_triangular` (statement), `catch_up_value_icc_ne_draw_of_odd_triangular` (partial), `catch_up_value_icc_eleven` (partial), `catch_up_value_icc_eight` (partial)
+
+### OP-99 · Equality of List Chromatic and Chromatic Numbers for Two Strongly Base-Orderable Matroids
+
+- **topic** combinatorics · **origin** stated · **tractability** 3/5 · **interest** 4/5
+- **source** arXiv:2610.07318, Sec. 3, Question 3.2 — *A note on the list chromatic number of two matroids*
+
+A matroid $M = (E, \mathcal{I})$ is strongly base-orderable if for every pair of bases $B_1, B_2$ of $M$, there exists a bijection $\varphi : B_1 \to B_2$ such that for every subset $X \subseteq B_1$, $(B_1 \setminus X) \cup \varphi(X)$ is a basis of $M$. For two strongly base-orderable matroids $M_1, M_2$ on a common finite ground set $E$, does the common list chromatic number $\chi_\ell(M_1, M_2)$ always equal the common chromatic number $\chi(M_1, M_2)$? (It is known that $\chi(M_1, M_2) = \max\{\chi(M_1), \chi(M_2)\}$, and the case $\chi(M_1, M_2) \le 2$ has $\chi_\ell(M_1, M_2) = \chi(M_1, M_2)$; the question is open for $\chi(M_1, M_2) \ge 3$.)
+
+> The strongly base-orderable setting remains open beyond two colors. Davies and McDiarmid’s theorem determines the common chromatic number in this class [ 7 ] , and Corollary 2.3 gives the list analogue when that number is two.
+
+*In Lean:* In Lean 4, strong base-orderability is defined on `M : Matroid α` by `def IsStronglyBaseOrderable (M : Matroid α) : Prop := ∀ B₁ B₂, M.IsBase B₁ → M.IsBase B₂ → ∃ φ : B₁ ≃ B₂, ∀ X : Set B₁, M.IsBase ((B₁ \ (X : Set α)) ∪ (φ '' X))`. With `commonChromaticNumber` and `commonListChromaticNumber` defined as the minimum sizes of independent partitions and list colorings respectively, the problem is formalized as: `∀ (α : Type) [Finite α] (M₁ M₂ : Matroid α) (h : M₁.E = M₂.E), IsStronglyBaseOrderable M₁ → IsStronglyBaseOrderable M₂ → commonListChromaticNumber M₁ M₂ = commonChromaticNumber M₁ M₂`. The first open case is `commonChromaticNumber M₁ M₂ = 3`. Small cases for explicit matroids on small ground sets are decidable by finite exhaustive search.
+
+*Nodes:* `matroid_common_colorable_of_list_colorable` (partial), `matroid_common_list_colorable_one_of_colorable_one` (partial), `matroid_sbo_common_list_colorable_two` (partial), `matroid_sbo_common_list_chromatic_eq` (statement)
+
+### OP-98 · Bounded Additive Gap Between List Chromatic and Chromatic Numbers of Two Matroids
+
+- **topic** combinatorics · **origin** stated · **tractability** 2/5 · **interest** 4/5
+- **source** arXiv:2610.07318, Sec. 3, Question 3.1 — *A note on the list chromatic number of two matroids*
+
+Let $M_1 = (E, \mathcal{I}_1)$ and $M_2 = (E, \mathcal{I}_2)$ be two finite loopless matroids on the same ground set $E$. A common coloring of $(M_1, M_2)$ is a partition of $E$ into sets that are independent in both $M_1$ and $M_2$; the common chromatic number $\chi(M_1, M_2)$ is the minimum number of colors in such a coloring. Given list assignments $L(e)$ for each $e \in E$, an $L$-coloring is a coloring $c : E \to \bigcup_{e \in E} L(e)$ with $c(e) \in L(e)$ for all $e \in E$ such that each color class $c^{-1}(\gamma)$ is independent in both $M_1$ and $M_2$. The common list chromatic number $\chi_\ell(M_1, M_2)$ is the minimum integer $k$ such that an $L$-coloring exists whenever $|L(e)| \ge k$ for all $e \in E$. Is there a universal constant $C$ such that $\chi_\ell(M_1, M_2) \le \chi(M_1, M_2) + C$ for every pair of finite matroids on a common ground set? In particular, does $\chi_\ell(M_1, M_2) \le \chi(M_1, M_2) + 1$ always hold?
+
+> Is there a constant $C$ such that $\chi_{\ell}(M_{1},M_{2})\leq\chi(M_{1},M_{2})+C$ for every pair of matroids $M_{1},M_{2}$ ? In particular, does $\chi_{\ell}(M_{1},M_{2})\leq\chi(M_{1},M_{2})+1$ always hold?
+
+*In Lean:* In Lean 4, matroids on a type `α` are represented by `Matroid α` from `Mathlib.Combinatorics.Matroid.Basic`. One defines the common chromatic number `commonChromaticNumber (M₁ M₂ : Matroid α) : ℕ` as the minimum cardinality of a partition of the ground set `M₁.E` into subsets independent in both `M₁` and `M₂` (for `M₁.E = M₂.E`). One defines `commonListChromaticNumber (M₁ M₂ : Matroid α) : ℕ` as the minimum `k : ℕ` such that for every list assignment `L : α → Finset C` with `# (L e) ≥ k` for all `e ∈ M₁.E`, there exists a choice function `c : (e : α) → e ∈ M₁.E → L e` such that for every color `γ : C`, `{e ∈ M₁.E | c e = γ}` is independent in both `M₁` and `M₂`. The problem asks whether `∃ C : ℕ, ∀ (α : Type) [Finite α] (M₁ M₂ : Matroid α) (h : M₁.E = M₂.E), commonListChromaticNumber M₁ M₂ ≤ commonChromaticNumber M₁ M₂ + C`, and specifically whether `C = 1` holds. Small finite cases can be checked by SAT solvers or finite search.
+
+*Nodes:* `matroid_common_list_colorable_two_not_of_colorable_two` (partial), `matroid_common_list_chromatic_additive_gap_bounded` (statement)
 
 ### OP-44 · Weakly consecutive sequences begin or end with 1
 
@@ -702,6 +804,19 @@ Let $\mathcal{G} = (G_t)_{t \ge 1}$ be a temporal graph on a set $V$ of $n$ vert
 
 *Nodes:* `temporal_connected_explore_sq` (partial), `temporal_path_snapshots_explore_n_log_n` (statement)
 
+### OP-95 · Optimal Asymptotic Bound for Sign-Preservation-with-Reuse Game
+
+- **topic** learning · **origin** proposed · **tractability** 2/5 · **interest** 3/5
+- **source** arXiv:2610.07623, Theorem 4.1 and Remark 6.2 — *Explicit Asymptotic Bounds for Sequential Calibration Beyond $T^{2/3}$*
+
+In the sign-preservation-with-reuse (SPR) game on $n$ cells and $t$ rounds, an empty cell is chosen each round by the pointer; the labeler may delete any negative signs to its left and any positive signs to its right, and then places a sign $\pm 1$ in that cell. Let $\mathrm{opt}(n, t)$ be the number of signs remaining at the end under optimal play. What is the supremum of $\varepsilon > 0$ such that $\mathrm{opt}(n, n) = O(n^{1 - \varepsilon})$? In particular, does the labeler have a strategy guaranteeing $\mathrm{opt}(n, n) = O(n^{1/2})$?
+
+*Why:* The paper establishes that opt(n, t) ≤ K n^α t^β with ε = 1 - α - β ≈ 0.03428, but Remark 6.2 shows that the two-phase recursive labeling analysis is bottlenecked near this value. The fundamental limit of the sign-preservation-with-reuse game on n cells and n rounds remains open between Ω(n^{1/2}) and O(n^{0.9657}).
+
+*In Lean:* In Lean 4, the SPR game can be defined as an inductive game on board states in (Fin n → Option Bool) with t rounds remaining. The minimax value opt(n, t) for small n, t (e.g. n, t ≤ 6) is finite and decidable by backward induction via a computable mirror. The asymptotic question concerns proving or refuting the existence of labeler strategies achieving opt(n, n) ≤ C * n^{1/2} for some constant C.
+
+*Nodes:* `spr_opt_two_two` (partial), `spr_opt_diag_le_sqrt` (statement)
+
 ### OP-43 · The Shield-Core conjecture for stable marriage
 
 - **topic** matching_markets · **origin** stated · **tractability** 2/5 · **interest** 3/5
@@ -833,6 +948,19 @@ Let $N$ be a finite nonempty set of $n$ voters and $C$ a finite set of candidate
 *In Lean:* Voters `Fin n`, candidates `Fin m`, profile `P : Fin n → (Fin m ≃ Fin m)` (position ranking) or `Fin n → LinearOrder (Fin m)`. Define `IsCWS P S : Prop := ∀ a ∉ S, 2 * (Finset.univ.filter fun v => ∀ b ∈ S, prefers P v a b).card < n`. Conjecture: `∀ n m (P : Profile n m), 0 < n → ∃ S : Finset (Fin m), S.card ≤ 3 ∧ IsCWS P S`. The known lower bound is a decidable finite certificate (an explicit election where every 2-set fails), well suited to `decide`/`native_decide`.
 
 *Nodes:* `condorcet_dimension_le_three_of_le_four` (partial), `condorcet_dimension_le_three` (statement)
+
+### OP-90 · Existence of a Submodular Matroid Instance with Symmetry Gap Strictly Below 8/17
+
+- **topic** submodular · **origin** proposed · **tractability** 3/5 · **interest** 4/5
+- **source** arXiv:2610.07387, after Corollary 3.4 — *Stronger Hardness for Submodular Maximization Subject to a Matroid Constraint*
+
+Let N be a finite ground set, and let F ⊆ 2^N be the family of independent sets of a matroid on N. Let P(F) = conv{1_S | S ∈ F} ⊆ [0,1]^N be the matroid polytope. Let f : 2^N → ℝ_{≥ 0} be a non-negative submodular set function, and let F_ext : [0, 1]^N → ℝ_{≥ 0} be its multilinear extension, defined by F_ext(x) = ∑_{S ⊆ N} f(S) ∏_{i ∈ S} x_i ∏_{j ∉ S} (1 - x_j). Suppose there exists a subgroup G ≤ Sym(N) such that the instance is strongly symmetric: for all S ⊆ N and σ ∈ G, f(σ(S)) = f(S), and S ∈ F ↔ S' ∈ F whenever E_{σ ∈ G}[1_{σ(S)}] = E_{σ ∈ G}[1_{σ(S')}]. Define the symmetrization x_bar = (1 / |G|) ∑_{σ ∈ G} σ(x), and the symmetry gap γ(f, F, G) = (max_{x ∈ P(F)} F_ext(x_bar)) / (max_{x ∈ P(F)} F_ext(x)). Does there exist a finite ground set N, a matroid constraint F ⊆ 2^N, a non-negative submodular function f : 2^N → ℝ_{≥ 0}, and a symmetry group G ≤ Sym(N) such that the instance is strongly symmetric and has symmetry gap γ(f, F, G) < 8/17?
+
+*Why:* The paper shows that for any l >= 1 and weights w_1 = w_2 = 6/17, the constructed strongly symmetric instance (f, F) has symmetry gap at most 8/17 + O(1/l), where 8/17 ≈ 0.4706. Through the symmetry gap framework (SIAM J. Comput. 2013), this establishes an inapproximability factor of 8/17 + ε in the value-oracle model for submodular maximization subject to a matroid (and even cardinality or simplified partition matroid) constraint, improving the 15-year-old bound of approximately 0.478 (SODA 2011). The paper explains in Appendix A that w_1 = w_2 = 6/17 is optimal for this particular family of gadgets, and notes that automated exploration across small candidate geometries was needed to discover this instance. However, it remains open whether 8/17 is the absolute infimum symmetry gap achievable by any strongly symmetric instance with a matroid constraint, or whether an alternative gadget or geometry can achieve a symmetry gap strictly less than 8/17.
+
+*In Lean:* In Mathlib, submodular set functions can be defined on `Finset α → ℝ`, multilinear extensions are multilinear polynomials on `Fin n → ℝ`, and matroids are available in `Mathlib.Combinatorics.Matroid.Basic` (with independence defined via `M.Indep`). The symmetry gap is a ratio of the supremum of F on symmetrized points in the matroid base polytope to the supremum on the whole polytope. For fixed small ground sets N and fixed symmetry groups G, optimizing f over the cone of submodular functions subject to strong symmetry can be formulated as a finite-dimensional linear or convex program, which is amenable to computational search and certificate verification.
+
+*Nodes:* `matroid_symmetry_gap_le_one` (partial), `matroid_symmetry_gap_lt_eight_seventeenths` (statement)
 
 ## Reported solved in the literature (not checked here) (1)
 
