@@ -445,7 +445,7 @@ _HEAD = re.compile(
     r"^((?:[ \t]*@\[[^\]]*\][ \t]*\n?)*[ \t]*)"
     r"((?:(?:private|protected|public|noncomputable|nonrec|unsafe|partial|scoped|local)\s+)*)"
     r"(theorem|lemma|def|abbrev|instance|structure|class|inductive|opaque)\b"
-    r"((?:\s*\([^)]*\))?)"  # `instance (priority := low)`
+    r"((?:\s*\(\s*priority\s*:=[^)]*\))?)"  # `instance (priority := low)`, not a binder
     r"\s*([A-Za-z_][A-Za-z0-9_.'!?]*)?",
     re.M,
 )
