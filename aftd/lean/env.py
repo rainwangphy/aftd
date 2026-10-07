@@ -311,8 +311,13 @@ class LeanEnv:
         return self._finish(resp, check_axioms, time.time() - t0, allow_sorry)
 
     def name_is_free(self, name: str) -> bool:
-        """True when `name` is not already a Mathlib or knowledge-base declaration."""
-        r = self.elaborate(f"#check @{name}")
+        """True when `name` is not already a Mathlib or knowledge-base declaration.
+
+        `#print` resolves only constants. `#check @A.b` also accepts field
+        notation on a constant `A`: with `def DecisionTree : ℕ → Type`, it
+        elaborates `DecisionTree.eval` as `Function.eval DecisionTree`, and a
+        free name was reported as taken by Mathlib."""
+        r = self.elaborate(f"#print {name}")
         return not r.ok
 
     def elaborated_type(self, statement: str) -> str:
