@@ -157,8 +157,139 @@ def main() -> int:
     check("with the gate off the REPL verdict stands",
           kb2.accept_proof(c, ":= trivial", check=verified) is True)
 
+    batches()
+
     print(f"\n{'ALL PASSED' if FAILS == 0 else f'{FAILS} FAILURE(S)'}")
     return 1 if FAILS else 0
+
+
+class BatchEnv(StubEnv):
+    """`lake build` of several modules: those named in `bad` fail, and so does
+    whatever imports them; Lean writes an `.olean` only for what built."""
+
+    def __init__(self, store):
+        super().__init__()
+        self.store = store
+        self.bad: set[str] = set()
+        self.oleans: set[str] = set()
+        self.calls: list[list[str]] = []
+
+    def clear_build(self, module):
+        self.oleans.discard(module)
+
+    def built(self, module):
+        return module in self.oleans
+
+    def lake_build(self, targets, timeout=None):
+        self.calls.append(list(targets))
+        ok = True
+        for m in targets:
+            name = m.removeprefix("AFTD.Kb.")
+            node = self.store.by_name(name)
+            deps = {d.name for d in self.store.direct_deps(node.id)} if node else set()
+            if name in self.bad or any(f"AFTD.Kb.{d}" not in self.oleans for d in deps if d in self.files):
+                ok = False
+            else:
+                self.oleans.add(m)
+        return ok, "Build completed successfully." if ok else (
+            "\n".join(f"error: AFTD/Kb/{b}.lean:3:6: unknown identifier" for b in self.bad))
+
+
+def batches() -> None:
+    print("batches")
+    store = Store(Path(tempfile.mkdtemp()) / "kb.sqlite3")
+    env = BatchEnv(store)
+    kb = KnowledgeBase(Config(), store, env)
+    verified = CheckResult(ok=True, verified=True, axioms={"t": ["propext"]})
+
+    def add(name, deps=()):
+        n = store.add_node(name=name, kind="theorem", topic="t",
+                           statement=f"theorem {name} : True", status="stated")
+        for d in deps:
+            store.add_edge(store.by_name(d).id, n.id)
+        return n
+
+    kb.defer_offline()
+    a, b = add("ba"), add("bb", ["ba"])
+    check("a queued proof is accepted", kb.accept_proof(a, ":= trivial", check=verified))
+    kb.accept_proof(b, ":= trivial", check=verified)
+    check("nothing is built yet", env.calls == [])
+    check("a queued node is not proved, and out of the provers' queue",
+          store.get(a.id).status == "proposed" and store.get(a.id).proof == "")
+    check("the REPL replays queued nodes, in order, after the proved ones",
+          [i for i, _ in kb.committed_log()][-2:] == [a.id, b.id])
+    res = kb.flush_offline()
+    check("one `lake build` for the batch", env.calls == [["AFTD.Kb.ba", "AFTD.Kb.bb"]])
+    check("each built node is proved, with its proof",
+          all(why is None for _, why in res)
+          and all(store.get(n.id).status == "proved" and store.get(n.id).proof for n in (a, b)))
+    check("the queue is empty", kb.n_queued == 0)
+
+    env.calls.clear()
+    c, d, e = add("bc"), add("bd", ["bc"]), add("be")
+    for n in (c, d, e):
+        kb.accept_proof(n, ":= trivial", check=verified)
+    env.bad = {"bc"}
+    res = dict((n.name, why) for n, why in kb.flush_offline())
+    check("what built is proved", store.get(e.id).status == "proved" and res["be"] is None)
+    check("the second build asks only for what built", env.calls[1] == ["AFTD.Kb.be"])
+    check("what failed is not proved, and back as it was",
+          store.get(c.id).status == "stated" and store.get(c.id).proof == "")
+    check("its build error is its failure", "unknown identifier" in (res["bc"] or ""))
+    check("what imports it fails with it", res["bd"] is not None and store.get(d.id).status == "stated")
+    check("their modules are removed", not {"bc", "bd"} & env.files and "be" in env.files)
+
+    env.bad = set()
+    f = add("bf")
+    kb.accept_proof(f, ":= trivial", check=verified)
+    gone = kb.abandon_offline("stopped")
+    check("an abandoned batch builds nothing and proves nothing",
+          [n.name for n, _ in gone] == ["bf"] and store.get(f.id).status == "stated"
+          and "bf" not in env.files)
+
+    # An imported definition whose batch build fails leaves no trace.
+    kb.env.elaborate = lambda *a, **k: CheckResult(ok=True, verified=True, axioms={})
+    kb.env.name_is_free = lambda name: True
+    r = kb.add_declaration(name="bdef", kind="def", topic="t", statement="def bdef : Nat",
+                           body=":= 1", meta={"lean_from": {"repo": "x"}, "provenance": "literature",
+                                               "source": "x"})
+    check("a definition waits for its batch", r.ok and kb.queued(r.node.id)
+          and store.by_name("bdef").status == "proposed")
+    env.bad = {"bdef"}
+    kb.flush_offline()
+    check("an imported definition that does not build is gone", store.by_name("bdef") is None)
+
+    # A failed import that something else in the batch depends on: removing it
+    # first would leave a dependent behind (`remove_node` refuses), so the
+    # dependents are settled first, and the caller sees them first.
+    imp = {"lean_from": {"repo": "x"}, "provenance": "literature", "source": "x"}
+    env.bad = set()
+    chain = (("bd1", ()), ("bd2", ("bd1",)), ("bd3", ("bd2",)), ("bok", ()))
+    for i, (name, deps) in enumerate(chain, 2):
+        # Distinct values: the same statement twice is refused as a duplicate.
+        r = kb.add_declaration(name=name, kind="def", topic="t", statement=f"def {name} : Nat",
+                               body=f":= {i}", depends_on=deps, meta=dict(imp))
+        check(f"{name} waits for its batch", r.ok and kb.queued(r.node.id))
+    env.bad = {"bd1"}
+    try:
+        res = [(n.name, why) for n, why in kb.flush_offline()]
+    except ValueError as e:
+        res = [("raised", str(e))]
+    check("what built comes first, then the failures, dependents first",
+          [n for n, _ in res] == ["bok", "bd3", "bd2", "bd1"])
+    check("a failed import chain leaves no trace",
+          all(store.by_name(n) is None for n in ("bd1", "bd2", "bd3"))
+          and store.by_name("bok").status == "proved")
+
+    for i, (name, deps) in enumerate((("ba1", ()), ("ba2", ("ba1",))), 10):
+        kb.add_declaration(name=name, kind="def", topic="t", statement=f"def {name} : Nat",
+                           body=f":= {i}", depends_on=deps, meta=dict(imp))
+    try:
+        gone = [n.name for n, _ in kb.abandon_offline("stopped")]
+    except ValueError as e:
+        gone = [str(e)]
+    check("an abandoned import chain leaves no trace, dependents first",
+          gone == ["ba2", "ba1"] and store.by_name("ba1") is None and store.by_name("ba2") is None)
 
 
 if __name__ == "__main__":
