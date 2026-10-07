@@ -67,4 +67,6 @@ claude_pass() {
     print "driver: agents only"
     "$AFTD_PYTHON" -m aftd daily
   fi
-} >> logs/daily.log 2>&1
+# zsh reads a script as it runs: exit on this line, so an edit to this file
+# during a run is never read from a stale offset after the block finishes.
+} >> logs/daily.log 2>&1; exit
