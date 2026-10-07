@@ -434,6 +434,12 @@ ADAPT: dict[str, list[tuple[str, str]]] = {
          "  simp [BooleanAnalysis.chiS]")],
     # simp now leaves `weight p ≤ t ↔ (support p).card ≤ t`, equal by definition.
     "card_pauliErrorsLe": [("    exact Nat.lt_succ_iff.symm;\n", "    exact Iff.rfl;\n")],
+    # `Matrix` has its own `Fintype` now, which `Fintype.card_fun` does not match;
+    # the count goes through the function type it is.
+    "ErrorCorrectingCodes.Codeword.gv_bound": [
+        ("    simp only [Matrix, Fintype.card_fun, Fintype.card_fin]; ring\n",
+         "    rw [show Fintype.card (Matrix (Fin n) (Fin k) α) = Fintype.card (Fin n → Fin k → α) from\n"
+         "      Fintype.card_congr (Equiv.refl _)]\n    simp only [Fintype.card_fun, Fintype.card_fin]; ring\n")],
     # `deriving Fintype` fails on our Mathlib for any enumeration (its own
     # proof rewrites with `Finset.mem_mk`, which no longer matches): the
     # instance is written out instead, after the type.
