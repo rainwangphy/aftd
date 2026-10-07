@@ -382,6 +382,12 @@ ADAPT: dict[str, list[tuple[str, str]]] = {
          "cases h' : f y <;> simp_all +decide [ lift_pm1 ] <;> norm_num [BooleanAnalysis.boolToSign] at *;"),
         ("cases h'' : f ( xor_vec x y ) <;> simp_all +decide [ lift_pm1 ];",
          "cases h'' : f ( xor_vec x y ) <;> simp_all +decide [ lift_pm1 ] <;> norm_num [BooleanAnalysis.boolToSign] at *;")],
+    # `BilinForm.finrank_orthogonal` no longer takes `IsRefl`.
+    "dim_orth_inter": [("LinearMap.BilinForm.finrank_orthogonal a_1 a W", "LinearMap.BilinForm.finrank_orthogonal a_1 W")],
+    "finrank_sym_orth": [("      (symB_isRefl (n:=n) (p:=p))\n", "")],
+    # As bernoulli_mgf_bound_step1: instance equalities left by `convert`.
+    "bernoulli_mgf_bound_step2": [("  convert h using 1\n  field_simp\n  ring", "  convert h using 1 <;> try rfl\n  field_simp\n  ring")],
+    "taylorAux_hasDerivAt": [("  convert h5 using 1\n  field_simp\n  ring", "  convert h5 using 1 <;> try rfl\n  field_simp\n  ring")],
     # `deriving Fintype` fails on our Mathlib for any enumeration (its own
     # proof rewrites with `Finset.mem_mk`, which no longer matches): the
     # instance is written out instead, after the type.
