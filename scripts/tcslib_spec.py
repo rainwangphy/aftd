@@ -36,7 +36,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from aftd.kb.lean_import import _DECL, _chunks, project_options  # noqa: E402
+from aftd.kb.lean_import import _DECL, _chunks, blocks, project_options  # noqa: E402
 from aftd.lean.source import _strip_comments  # noqa: E402
 
 REPO = "https://github.com/Shilun-Allan-Li/tcslib"
@@ -84,6 +84,16 @@ class Graph:
             for raw, x in v["declarations"].items():
                 self.decl[PRIV.sub("", raw)] = (m, raw, x)
         self._reach: dict[str, set[str]] = {}
+        # The graph is read off `.ilean` files, and leaves out some
+        # declarations (`ThreeSATToClique.Assignment`). Those of the
+        # source are added, with no dependencies of their own beyond what
+        # their text names (`refs`).
+        for m in mods:
+            f = root / (m.replace(".", "/") + ".lean")
+            if m.startswith("TCSlib") and f.is_file():
+                for b in blocks(f.read_text()):
+                    if b.qualified and b.qualified not in self.decl:
+                        self.decl[b.qualified] = (m, b.qualified, {"startLine": b.line - 1, "deps": []})
 
     def resolve(self, name: str) -> str | None:
         """A dependency's declaration: a constructor, projection or auxiliary
@@ -502,6 +512,26 @@ def fit_context(context: list[str], have: set[str], tcs_only: set[str],
 _IDENT = re.compile(r"(?<![\w.'])@?([A-Za-z_][\w'!?]*(?:\.[A-Za-z_][\w'!?]*)*)")
 
 
+def refs(it: dict, universe: set[str], g: Graph) -> list[str]:
+    """The declarations of `universe` that `it`'s source names, resolved as
+    Lean resolves them -- the namespaces it stands in, innermost first, then
+    the root, then what its context opens; the first that has the name --
+    and that Lean could allow it to use."""
+    parts = it["name"].split(".")[:-1]
+    spaces = [".".join(parts[:k]) for k in range(len(parts), 0, -1)] + [""]
+    for c in it["context"]:
+        m = re.fullmatch(r"open\s+(?:scoped\s+)?((?:[\w.']+\s*)+)", c.strip())
+        if m:
+            spaces += m.group(1).split()
+    code = _strip_comments(it["statement"] + "\n" + (it.get("proof") or it.get("body") or ""))
+    out = []
+    for t in sorted(set(_IDENT.findall(code))):
+        n = next((f"{sp}.{t}" if sp else t for sp in spaces if (f"{sp}.{t}" if sp else t) in universe), None)
+        if n and n != it["name"] and n not in out and g.possible(it["name"], n):
+            out.append(n)
+    return out
+
+
 def text_deps(items: list[dict], g: Graph) -> list[dict]:
     """Dependencies the graph missed. It is read off `.ilean` usage ranges,
     which leave out some references (KKL_balanced uses lowDegree_approx in a
@@ -512,21 +542,8 @@ def text_deps(items: list[dict], g: Graph) -> list[dict]:
     Returns the items again, dependencies first."""
     names = {it["name"] for it in items}
     for it in items:
-        # Where Lean looks, in order: the namespaces the name stands in,
-        # innermost first, then the root, then what the context opens. The
-        # first that has the name is what it means.
-        parts = it["name"].split(".")[:-1]
-        spaces = [".".join(parts[:k]) for k in range(len(parts), 0, -1)] + [""]
-        for c in it["context"]:
-            m = re.fullmatch(r"open\s+(?:scoped\s+)?((?:[\w.']+\s*)+)", c.strip())
-            if m:
-                spaces += m.group(1).split()
-        code = _strip_comments(it["statement"] + "\n" + (it.get("proof") or it.get("body") or ""))
-        for t in set(_IDENT.findall(code)):
-            n = next((f"{sp}.{t}" if sp else t for sp in spaces
-                      if (f"{sp}.{t}" if sp else t) in names), None)
-            if (n and n != it["name"] and n not in it["depends_on"]
-                    and g.possible(it["name"], n)):
+        for n in refs(it, names, g):
+            if n not in it["depends_on"]:
                 it["depends_on"].append(n)
     done, out, by_name = set(), [], {it["name"]: it for it in items}
 
@@ -636,7 +653,6 @@ def main() -> int:
     if unknown:
         print("not in dep_graph.json:", ", ".join(unknown), file=sys.stderr)
         return 1
-    order = g.topo(g.closure(wanted))
     # Namespaces only TCSlib declares: opening one needs a declaration in it
     # among what the node imports. Ones Mathlib has too are always there.
     theirs = {d["name"] for _, _, x in g.decl.values() for d in x["deps"]
@@ -647,8 +663,10 @@ def main() -> int:
     files: dict[str, list[Decl]] = {}
     attrs: dict[str, list[GlobalAttr]] = {}
     authors: dict[str, str] = {}
-    items, problems = [], []
-    for name in order:
+    problems: list[str] = []
+    made: dict[str, dict | None] = {}
+
+    def make(name: str) -> dict | None:
         module, raw, info = g.decl[name]
         path = g.path(name)
         if path not in files:
@@ -658,7 +676,7 @@ def main() -> int:
         at = [d for d in files[path] if d.line <= line <= d.end]
         if len(at) != 1:
             problems.append(f"{name}: {len(at)} chunks at {path}:{line}")
-            continue
+            return None
         d = at[0]
         short = name.rsplit(".", 1)[-1]
         h = _HEAD.search(_DOC.sub("", d.text, count=1))
@@ -675,7 +693,7 @@ def main() -> int:
             stmt, body = unfold_notation(stmt), unfold_notation(body)
         except (ValueError, KeyError) as e:
             problems.append(f"{name}: {e}")
-            continue
+            return None
         left = folded(stmt + "\n" + body)
         if left:
             problems.append(f"{name}: notation left folded: {' '.join(left)}")
@@ -689,7 +707,7 @@ def main() -> int:
             "name": name, "kind": kind, "topic": topic_of(module),
             "statement": stmt, "doc": doc,
             "informal": (words or title or doc or name).strip(),
-            "depends_on": [x for x in g.direct(name) if x in set(order)],
+            "depends_on": g.direct(name),
             "repo": REPO, "commit": commit, "path": path,
             **({"authors": authors[path]} if authors[path] else {}),
             "from": {name: f"@{path}:{line}"} if anonymous else {},
@@ -703,7 +721,23 @@ def main() -> int:
             item["proof"] = body
         else:
             item["body"] = body
-        items.append(item)
+        return item
+
+    # The closure, and what the source names that the graph left out of it
+    # (`ThreeSATToClique.Assignment`, used in a type), until nothing is new.
+    closure = g.closure(wanted)
+    while True:
+        for n in closure:
+            if n not in made:
+                made[n] = make(n)
+        items = [made[n] for n in g.topo(closure) if made[n]]
+        extra = {n for it in items for n in refs(it, set(g.decl), g)} - closure
+        if not extra:
+            break
+        closure |= g.closure(extra)
+    have = {it["name"] for it in items}
+    for it in items:
+        it["depends_on"] = [x for x in it["depends_on"] if x in have]
     items = text_deps(items, g)
     items, unproved = drop_unproved(items)
     for n in unproved:
