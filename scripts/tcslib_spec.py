@@ -294,6 +294,39 @@ ADAPT: dict[str, list[tuple[str, str]]] = {
     # simp now leaves `‖u‖ ^ 2` where it left `⟪u, u⟫_ℝ`.
     "CodingTheory.Johnson.orthProj_mem_orthogonal": [
         ("      rw [real_inner_self_eq_norm_sq, hu]; ring\n", "      rw [hu]; ring\n")],
+    # `convert` leaves goals equal by definition, which it used to close.
+    "BoolBLR.BLR_completeness_aux_h_lift_linear": [
+        ("  convert BoolToPM1_xor ( f x ) ( f y ) using 1;\n",
+         "  convert BoolToPM1_xor ( f x ) ( f y ) using 1 <;> try rfl\n")],
+    "CodingTheory.Johnson.alpha_lt_one_of_hd1": [
+        ("  convert h_sqrt_lt_one using 1\n  simp [Real.sqrt_one]",
+         "  convert h_sqrt_lt_one using 1\n  · rfl\n  simp [Real.sqrt_one]")],
+    # `rw` cannot reach the `range` under the binder; `simp only` can.
+    "krawtchouk_generating_function": [
+        ("rw [ Finset.range_eq_Ico, Finset.sum_Ico_Ico_comm ];",
+         "simp only [Finset.range_eq_Ico]; rw [ Finset.sum_Ico_Ico_comm ];")],
+    # As in orthProj_mem_orthogonal: simp already leaves `‖w‖ ^ 2`.
+    "CodingTheory.Johnson.normalized_orthProj_injective": [
+        ("rw [real_inner_self_eq_norm_sq, hw]; ring", "rw [hw]; ring")],
+    # The measure on the product is `volume` on one side, `Measure.pi` on the other.
+    "CommunicationComplexity.FiniteProbabilitySpace.integral_comp_eval": [
+        ("  simpa [ν, hmap.map_eq] using h1", "  simpa [ν, hmap.map_eq, MeasureTheory.volume_pi] using h1")],
+    # `BilinForm.Nondegenerate` was "separating on the left"; it is now both
+    # sides, and for a finite free module the left side gives it.
+    "sym_form_sub_nondegenerate": [
+        (":= by\n      intro v hv\n",
+         ":= by\n      refine LinearMap.BilinForm.Nondegenerate.ofSeparatingLeft ?_\n      intro v hv\n")],
+    # `SimpleGraph.symm` and `.loopless` are now `Std.Symm` and `Std.Irrefl`,
+    # structures around the functions they were.
+    "ThreeSATToClique.toCliqueGraph": [
+        ("  symm u v := by\n", "  symm := ⟨fun u v => by\n"),
+        ("exact ⟨hne.symm, by rwa [literalsConflict_symm] at hnc⟩\n",
+         "exact ⟨hne.symm, by rwa [literalsConflict_symm] at hnc⟩⟩\n"),
+        ("  loopless u := by simp", "  loopless := ⟨fun u => by simp⟩")],
+    "NAEtoColor.ReductionGraph": [("  symm _ _ h := ⟨h.1.symm, h.2.symm⟩", "  symm := ⟨fun _ _ h => ⟨h.1.symm, h.2.symm⟩⟩"),
+         ("  loopless := fun _ h => h.1 rfl", "  loopless := ⟨fun _ h => h.1 rfl⟩")],
+    "SATtoColor.ReductionGraph": [("  symm _ _ h := ⟨h.1.symm, h.2.symm⟩", "  symm := ⟨fun _ _ h => ⟨h.1.symm, h.2.symm⟩⟩"),
+         ("  loopless := fun _ h => h.1 rfl", "  loopless := ⟨fun _ h => h.1 rfl⟩")],
     # `deriving Fintype` fails on our Mathlib for any enumeration (its own
     # proof rewrites with `Finset.mem_mk`, which no longer matches): the
     # instance is written out instead, after the type.
