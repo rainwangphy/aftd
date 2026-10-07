@@ -92,10 +92,14 @@ class Graph:
         # them without naming them, so the graph does not have them.
         self.simp: dict[str, set[str]] = {}
         self.types: set[str] = set()  # structures, classes, inductives
+        # What a definition is made of, transitively (`BoolToPM1` is
+        # `boolToSign`): `simp` that unfolds it meets those, and their lemmas.
+        self.unfolds: dict[str, set[str]] = {}
         # Instances, with the names in their type: like simp lemmas, they
         # are used without being named (`MeasureSpace (CoinTape n)` comes
         # from `coinTapeMeasure`), so the graph does not have them either.
         self.instances: dict[str, set[str]] = {}
+        defs_src: dict[str, str] = {}
         by_line: dict[tuple[str, int], str] = {
             (mm, x["startLine"] + 1): n for n, (mm, _, x) in self.decl.items()}
         for m in mods:
@@ -108,6 +112,8 @@ class Graph:
                     d = _DECL.search(head)
                     if b.qualified and d and d.group(1) in ("structure", "class", "inductive"):
                         self.types.add(b.qualified)
+                    if b.qualified and d and d.group(1) in ("def", "abbrev"):
+                        defs_src[b.qualified] = head
                     inst = re.search(r"(?:^|\s)instance\b", head[: d.start(2)] if d else head)
                     if inst:
                         # An anonymous one is in the graph under the name Lean
@@ -121,6 +127,19 @@ class Graph:
                     if b.qualified and d and re.search(r"@\[[^\]]*\bsimp\b", head[: d.start(1)]):
                         sig = head[d.end(2):].split(":=")[0]
                         self.simp[b.qualified] = set(_IDENT.findall(sig))
+        self._unfold_closure(defs_src)
+
+    def _unfold_closure(self, defs_src: dict[str, str]) -> None:
+        direct = {n: {r for d in self.decl[n][2]["deps"] if (r := self.resolve(d["name"])) in defs_src and r != n}
+                  for n in defs_src if n in self.decl}
+        for n in direct:
+            seen, stack = set(), list(direct[n])
+            while stack:
+                x = stack.pop()
+                if x not in seen:
+                    seen.add(x)
+                    stack += direct.get(x, ())
+            self.unfolds[n] = seen
 
     def resolve(self, name: str) -> str | None:
         """A dependency's declaration: a constructor, projection or auxiliary
@@ -349,8 +368,6 @@ ADAPT: dict[str, list[tuple[str, str]]] = {
     "orth_inter_eq_orth_sub_image": [
         ("  simp +decide [ symB, LinearMap.BilinForm.IsOrtho ];\n",
          "  try simp +decide [ symB, LinearMap.BilinForm.IsOrtho ];\n")],
-    # Mathlib made `zero_le`'s argument implicit.
-    "CommunicationComplexity.Internal.cdf_mono": [("  · exact zero_le _\n", "  · exact zero_le\n")],
     # simp no longer proves `castSucc` injective on its own to use card_image_of_injective.
     "Bonami.degree_avgLast": [("simp_all +decide [Finset.card_image_of_injective, Function.Injective]", "simp_all +decide [Finset.card_image_of_injective _ (Fin.castSucc_injective _)]")],
     "Bonami.degree_diffLast": [("simp_all +decide [Finset.card_image_of_injective, Function.Injective]", "simp_all +decide [Finset.card_image_of_injective _ (Fin.castSucc_injective _)]")],
@@ -406,7 +423,14 @@ ADAPT: dict[str, list[tuple[str, str]]] = {
 RENAMES = {
     "measureReal_univ_eq_one": "probReal_univ",
     "filter_card_add_filter_neg_card_eq_card": "card_filter_add_card_filter_not",
+    # The primed one (an a.e. bound) is the unprimed one now.
+    "bdd_mul'": "bdd_mul",
 }
+# Changes of signature that are the same text change everywhere.
+TEXT_FIXES = [
+    # `zero_le`'s argument is implicit now (`Nat.zero_le`'s is not).
+    (r"(?<![\w.'])zero_le _(?![\w'])", "zero_le"),
+]
 
 
 def rename_mathlib(it: dict) -> None:
@@ -417,6 +441,10 @@ def rename_mathlib(it: dict) -> None:
             continue
         for old, new in RENAMES.items():
             text, n = re.subn(rf"(?<![\w'])((?:[\w']+\.)*){re.escape(old)}(?![\w'])", rf"\g<1>{new}", it[field_])
+            if n:
+                it[field_], hit = text, True
+        for rx, new in TEXT_FIXES:
+            text, n = re.subn(rx, new, it[field_])
             if n:
                 it[field_], hit = text, True
     if hit:
@@ -744,6 +772,7 @@ def simp_lemmas(it: dict, used: list[str], g: Graph) -> list[str]:
     and about a function it uses -- not merely a type it mentions, which
     would bring in every lemma about `Protocol`."""
     used = [u for u in used if u not in g.types]
+    used += [d for u in used for d in g.unfolds.get(u, ())]
     out = []
     for lemma, names in g.simp.items():
         if (lemma != it["name"] and lemma in g.decl
