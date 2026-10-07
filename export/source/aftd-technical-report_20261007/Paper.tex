@@ -1,0 +1,458 @@
+\documentclass{article} % For LaTeX2e
+\usepackage[preprint]{diga}
+\usepackage[T1]{fontenc}
+
+\usepackage{microtype}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{tabularx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit}
+
+\hypersetup{colorlinks=true, citecolor=SMUGold, linkcolor=SMUBlue, urlcolor=SMUBlue}
+
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\title{AFTD: An Open Programme for Auto-Formalizing Theoretical Domains}
+
+\author{AFTD Project \\
+\texttt{https://github.com/rainwangphy/aftd-platform}}
+
+\begin{document}
+
+\maketitle
+\lhead{AFTD technical report \textperiodcentered{} 7 October 2026}
+
+\begin{abstract}
+AFTD (Auto-Formalizing Theoretical Domains) is a system in which language-model agents build a library of machine-checked mathematics in Lean~4 and Mathlib. Its design rests on four rules.
+\begin{itemize}
+\item \emph{Lean is the only judge.} A declaration counts as proved only when it elaborates in a persistent Lean REPL, \texttt{\#print axioms} reports nothing beyond \texttt{propext}, \texttt{Classical.choice} and \texttt{Quot.sound}, and its module builds offline with \texttt{lake build}. Only then is it written down as proved.
+\item \emph{The scheduler is not a model.} Deterministic code decides what to work on, when to split a node, when to give up and what may be tried again. The agents only supply judgement: what to ask, how to prove it and how to decompose it.
+\item \emph{One node is one declaration.} Results live in a dependency DAG whose nodes are single Lean declarations, so the prover's context stays bounded as the library grows.
+\item \emph{Faithfulness is checked apart from correctness.} Every new statement passes a two-way round trip between Lean and English, in which each direction is done blind.
+\end{itemize}
+This second version of the report covers what was added in the three days after the first: a daily research cycle that reads new papers into a list of open problems and splits the work between cheap agents and a frontier coding agent; a long-term memory that records every attempt and refuses, by code, a statement already known to fail; a Referee that scores research questions before anyone formalizes them; provenance labels that say whose each result is; and the import of Lean proofs from other projects, pinned to a commit and recompiled here. As of 7 October 2026 the library holds 1{,}025 verified declarations (653 theorems and lemmas, 372 definitions), about 27{,}700 lines of Lean, across 25 topics in four domains. With the same gate, the system and its operator have answered or partly answered 36 questions from the literature; four of the answers are errata to printed claims.
+\end{abstract}
+
+\section{Introduction}
+
+A language model can write a convincing proof of a false statement. In research mathematics this is the central obstacle to using such models: checking a long informal argument costs an expert about as much as writing it. Interactive theorem provers remove the obstacle for correctness. If Lean accepts a proof, the statement follows from the axioms, whoever wrote the proof.
+
+Two problems remain. The first is \emph{faithfulness}. Lean guarantees that a proof proves its signature, not that the signature says what its English caption claims. A swapped quantifier, a reversed implication or a definition that happens to equal \texttt{True} all type-check and yield a machine-verified false theorem. This is worse than no proof, because it looks like progress. The second is \emph{control}. An agent that runs for days drifts. It retries the same failing proof, rewrites definitions that already exist in Mathlib, or quietly proves a weaker statement than the one it was given.
+
+The first version of this report (4 October 2026) described how AFTD addresses both with mechanism rather than prompting. Running the system every day since then exposed two further problems. Agents \emph{forget}: a statement retired on Monday came back on Wednesday under another name, and a prover's third attempt saw only the last error of its second. And agents \emph{ask small questions}: left to themselves, they propose what a textbook would contain, because what is provable soon is what their prompt rewarded. This version describes the system as it stands on 7 October 2026. Our contributions are:
+\begin{itemize}
+\item an architecture in which a deterministic scheduler, a single-writer knowledge base and a three-stage Lean gate surround the LLM agents, so that no model output can mark anything as proved (\S\ref{sec:arch});
+\item a faithfulness gate that translates every statement in both directions, each translation blind to the other side, and lets Lean decide equivalence where it can, with a control run against tactics that prove goals on their own (\S\ref{sec:faith});
+\item a pipeline for research-grade questions: a question is pitched in words, named against a baseline result, scored blind by a separate Referee, and formalized only if approved, with Lean probes that refuse corollaries and trivialities (\S\ref{sec:questions});
+\item a long-term memory that keeps the first-hand record of every attempt and experiment, recognises a statement under renaming, and blocks repeats at the knowledge base's only write path, before any model call (\S\ref{sec:memory});
+\item provenance labels for every result, and an import path for Lean written elsewhere that checks the claimed source by code (\S\ref{sec:provenance});
+\item a daily research cycle and a public site whose reports and news refuse any claim that Lean has not checked (\S\ref{sec:daily}, \S\ref{sec:beyond});
+\item a record of what the system has produced: 1{,}025 verified declarations and Lean-checked answers to 36 questions from papers published between 2007 and 2026 (\S\ref{sec:results});
+\item an account of the failure modes we met and the mechanical rule each one produced (\S\ref{sec:lessons}).
+\end{itemize}
+
+\section{Design principles}\label{sec:principles}
+
+\paragraph{Only Lean says ``proved''.} Every route into the \texttt{proved} state goes through one function of the knowledge base. That function elaborates the declaration, checks its axioms and builds its module offline, and it writes the status only after all three pass. Agents can propose, argue and request decompositions, but they cannot write a status. The same rule governs everything we publish. A result found by numerical search, a hand proof, or a claim in a paper is called \emph{computed}, \emph{stated} or \emph{conjectured} until Lean accepts it. The rule bars \texttt{sorry} (it appears as \texttt{sorryAx}), \texttt{native\_decide} (it appears as \texttt{Lean.ofReduceBool}) and any axiom an agent declares.
+
+\paragraph{Judgement from models, control from code.} Language models are good at proposing statements, writing tactic proofs and seeing how a hard lemma might split. They are poor at budgeting, at noticing that they are going in circles, and at grading their own ideas. AFTD gives each agent a narrow job and a terminal tool, such as \texttt{submit\_proof} or \texttt{request\_decomposition}, and keeps every decision about scheduling, retries and termination in ordinary code that reads the DAG and the memory.
+
+\paragraph{Small units of work.} Each node of the DAG is one Lean declaration with its own module. The prover sees the target statement, the \emph{signatures} of its direct dependencies (not their proofs) and retrieved Mathlib lemmas. As a result the prompt hardly grows as the library goes from ten nodes to a thousand.
+
+\paragraph{Reuse before invention.} A private restatement of a concept that Mathlib or the library already has cuts every later theorem off from the existing lemmas about that concept, and everything built on it inherits the problem silently. New definitions are therefore allowed only with a literature source, or with evidence that the proposer searched both Mathlib and the library in the same call.
+
+\paragraph{Memory is first-hand, and code enforces it.} The published library shows only what succeeded. The memory holds more: every attempt with its approach and the point where it stuck, the last candidate proof, every experiment with its code and output, and a verdict with evidence on every refused statement. A rule such as ``do not retry a disproved statement'' is not a sentence in a prompt; it is a check in the write path.
+
+\paragraph{Say whose result it is.} A formalization of a published theorem is valuable, but it is not a discovery, and a reader must be able to tell the two apart at a glance. Every result carries one of four labels (\S\ref{sec:provenance}), and every public text is checked against those labels.
+
+\section{Architecture}\label{sec:arch}
+
+\begin{figure}[t]
+\begin{center}
+\begin{tikzpicture}[
+  font=\small,
+  box/.style={draw=SMUBlue, rounded corners=2pt, align=center, minimum height=0.95cm, inner sep=3pt, fill=SMUBlue!4},
+  gate/.style={draw=SMUGold, thick, rounded corners=2pt, align=center, minimum height=0.95cm, inner sep=3pt, fill=SMUGold!8},
+  arr/.style={-{Stealth[length=2mm]}, thick, SMUBlue!80},
+  lab/.style={font=\scriptsize, fill=white, inner sep=1pt}
+]
+\node[box, minimum width=6.2cm] (orch) at (0,0) {\textbf{Orchestrator} (deterministic code)\\ picks topic and node; budgets; splits or parks};
+\node[box, minimum width=2.4cm] (scout) at (5.0,0) {\textbf{Scout}\\ open-problem list};
+\node[box, minimum width=2.5cm] (prop) at (-4.8,-1.9) {\textbf{Proposer}\\ pitches, states};
+\node[box, minimum width=2.5cm] (ref) at (-1.55,-1.9) {\textbf{Referee}\\ scores blind};
+\node[box, minimum width=2.5cm] (prov) at (1.55,-1.9) {\textbf{Prover}\\ one node at a time};
+\node[box, minimum width=2.5cm] (man) at (4.65,-1.9) {\textbf{Manager}\\ triage, decomposition};
+\node[gate, minimum width=2.5cm] (rt) at (-4.8,-3.6) {\textbf{Round trip}\\ Lean $\leftrightarrow$ English};
+\node[gate, minimum width=2.9cm] (probe) at (-1.4,-3.6) {\textbf{Probes}\\ baseline, triviality};
+\node[box, minimum width=11.8cm] (kb) at (0,-5.3) {\textbf{Knowledge base} (the only writer)\\ unique names $\cdot$ acyclic edges $\cdot$ nothing \texttt{proved} without Lean $\cdot$ no known failure re-entered};
+\node[box, minimum width=3.5cm] (db) at (-4.15,-7.0) {\textbf{SQLite}\\ nodes, edges, events};
+\node[gate, minimum width=3.5cm] (mem) at (0,-7.0) {\textbf{Memory}\\ attempts, verdicts};
+\node[gate, minimum width=3.5cm] (lean) at (4.15,-7.0) {\textbf{Lean gate}\\ REPL, axioms, \texttt{lake build}};
+\draw[arr] (scout) -- (orch);
+\draw[arr] ([xshift=0.5cm]orch.south west) -- (prop.north);
+\draw[arr] (orch) -- (prov);
+\draw[arr] ([xshift=-0.5cm]orch.south east) -- (man.north);
+\draw[arr, {Stealth[length=2mm]}-{Stealth[length=2mm]}] (prop) -- node[lab, above=2pt]{pitch} (ref);
+\draw[arr] (prop) -- node[lab]{\texttt{submit\_statements}} (rt);
+\draw[arr] (rt) -- (probe);
+\draw[arr] (probe) -- (probe |- kb.north);
+\draw[arr] (prov) -- node[lab, pos=0.45]{\texttt{submit\_proof}} (prov |- kb.north);
+\draw[arr] (man) -- node[lab, pos=0.45]{add lemmas, reject} (man |- kb.north);
+\draw[arr] (prov.east) -- (man.west);
+\draw[arr] (db |- kb.south) -- (db);
+\draw[arr] (mem |- kb.south) -- (mem);
+\draw[arr] (lean |- kb.south) -- (lean);
+\end{tikzpicture}
+\end{center}
+\caption{Components of AFTD. Gold boxes are gates. The round trip checks that a statement means what its English says; the probes check that an original statement is neither a corollary of its baseline nor provable by automation; the memory refuses a statement already known to fail; the Lean gate checks that a proof proves its statement. Only the knowledge base writes to the store, and only through the Lean gate can a node become \texttt{proved}. The Interpreter and the Recaller, which only read, are not drawn.}\label{fig:arch}
+\end{figure}
+
+Figure~\ref{fig:arch} shows the components. The implementation is about 20{,}000 lines of Python with one third-party dependency (the Anthropic SDK); other model providers are reached over plain HTTP.
+
+\subsection{Knowledge base and DAG}
+
+The store is a SQLite database. A node records a Lean name, a kind (\texttt{theorem}, \texttt{def}, \texttt{structure}, \ldots), a topic, the Lean statement and proof, an English statement, a status (\texttt{stated}, \texttt{proved}, \texttt{stuck}, \texttt{rejected}), a depth, an attempt count and metadata such as provenance, round-trip verdicts and the statement's fingerprint. Edges are dependencies. A single class, \texttt{KnowledgeBase}, is the only writer and keeps these invariants:
+\begin{itemize}
+\item names are unique, including the names of rejected nodes;
+\item adding an edge that would close a cycle is refused, so the graph stays a DAG;
+\item a node becomes \texttt{proved} only through \texttt{accept\_proof}, which runs the Lean gate;
+\item a new statement whose fingerprint matches a known failure is refused unless its retry condition holds (\S\ref{sec:memory});
+\item dependency edges are read from the accepted proof text, including names reached by dot notation, because a module's imports are generated from its edges.
+\end{itemize}
+Every agent action, verdict and token count is logged as an event, which makes runs auditable and lets the orchestrator recover claims after a crash. Agents, the command-line insertion path (\texttt{aftd add}), the Lean importer and the frontier coding agent all go through the same class, so every gate applies to every writer.
+
+\subsection{The Lean gate}
+
+\paragraph{A persistent REPL.} Starting \texttt{lake env lean} and importing Mathlib takes 57--90 seconds. A prover loop of 60 tool calls would then take an hour. AFTD instead keeps \texttt{leanprover-community/repl} processes alive and chains environments:
+\begin{itemize}
+\item $\mathit{base}$ is the environment after \texttt{import Mathlib};
+\item $\mathit{kb}$ is $\mathit{base}$ plus every proved node, replayed in topological order;
+\item a candidate proof is elaborated on $\mathit{kb}$ and the resulting environment is discarded;
+\item an accepted proof is committed, and $\mathit{kb}$ moves forward.
+\end{itemize}
+After the first import, a check takes 5--60\,ms. The replay log only grows at its tail, so a restarted REPL reaches the same environment.
+
+\paragraph{Axiom check.} After elaboration the gate runs \texttt{\#print axioms} on every declared name and rejects anything outside \texttt{propext}, \texttt{Classical.choice} and \texttt{Quot.sound}.
+
+\paragraph{Offline build, before the status.} The REPL is a session, and a session can be more permissive than a clean build. A proof that restated a \texttt{match} from a definition and rewrote with it passed in the REPL, where both used the same matcher, but failed in a fresh build, which generates a new matcher. So \texttt{accept\_proof} also writes the node's module and runs \texttt{lake build} on it. In the first version the node was marked proved first and retracted if the build failed. That left a window, the length of the build, in which an unchecked proof stood in the store as proved, and the window became permanent when the cleanup itself crashed (\S\ref{sec:lessons}). Now the module is built first and the node is marked proved only on a pass; a build that raises counts as a failure. Definitions inserted from the command line and renamed nodes go through the same gate. The REPL applies exactly the options in \texttt{lakefile.toml} (heartbeats, recursion depth, \texttt{autoImplicit=false}); a test enforces this, so the two checks agree. The command \texttt{aftd verify} rebuilds the whole library from the modules on disk, independently of the REPL.
+
+\subsection{Agents}
+
+All agents share one tool loop and differ in their tools and terminal actions.
+\begin{itemize}
+\item \textbf{Proposer.} It works on a topic chosen by the scheduler and submits statements with a declared provenance: \emph{literature} statements transcribe a known result and cite it, \emph{lemma} statements are steps toward a named target, and \emph{original} statements are its own. Original questions now go through a pitch-and-review step before any Lean is written (\S\ref{sec:questions}). Tools include Mathlib search by name and by regular expression, library search, a local paper corpus (\texttt{paper\_search}, \texttt{paper\_read}, \texttt{paper\_fetch} for arXiv), \texttt{lean\_check}, the memory (\texttt{memory\_search}), an \texttt{experiment} tool that evaluates small cases in Lean and records the result, and \texttt{record\_counterexample}.
+\item \textbf{Referee.} It scores the Proposer's pitched questions side by side, blind to the Proposer's own ratings (\S\ref{sec:questions}).
+\item \textbf{Prover.} It proves one node per attempt, with a budget of 60 tool turns, and sees every earlier attempt on the node, including the routes already ruled out. When a node is too hard, it does not hide the failure or prove something weaker. It calls \texttt{request\_decomposition} with the lemmas it needs, already type-checked, and a plan for assembling them. When it believes a statement false, it reports the problem with a refutation, which is queued as a Lean statement of its own. Every terminal action carries a debrief: the approach, where it stuck, and what is ruled out.
+\item \textbf{Manager.} It owns the DAG. It reviews new statements and rejects duplicates and trivial, vacuous or unfaithful ones, each with a verdict that goes into memory. It reviews requested decompositions, sees the node's earlier splits and their fate, adds the lemmas and sets the direction for the next round. Definitions get the closest review, since a wrong definition voids everything built on it. A new definition must come with sanity lemmas showing that some object satisfies it and some object does not.
+\item \textbf{Interpreter} and \textbf{Recaller}, which only read, are described in \S\ref{sec:beyond} and \S\ref{sec:memory}.
+\end{itemize}
+
+\subsection{Scheduling}
+
+The curriculum has two levels, domain and topic. There are seven domains (theoretical computer science, optimisation, probability and statistics, logic and foundations, game theory and economics, physics, number theory) and 52 topics. Each topic has a target number of results, a description, canonical references and a hint about where Mathlib already covers the area. Within the active domains, the orchestrator picks the topic that maximises
+\[ \frac{\mathit{deficit}}{1+\mathit{open}}\cdot\frac{1}{\mathit{penalty}}, \]
+where \emph{deficit} is the gap to the target, \emph{open} counts unproved nodes and \emph{penalty} down-weights recently used topics. When proof-ready nodes exist, a prover takes one. When the frontier is thin, the proposer runs. Triage runs periodically. A stuck node is decomposed until it hits the hard caps \texttt{max\_depth} and \texttt{max\_decompositions}, and is then retired rather than split forever. Nodes that encode an open problem are the exception. They are parked when their budget runs out, never retired or rejected, and they leave the proof queue until someone adds new lemmas below them.
+
+\subsection{Models and providers}
+
+The agent loop does not depend on the provider; the choice is made in one factory function. Back-ends exist for Anthropic models (streaming, adaptive thinking, prompt caching), Gemini (the raw response parts, including \texttt{thoughtSignature}, are stored verbatim so multi-turn tool use keeps its reasoning) and DeepSeek. The autonomous runs reported here used mostly \texttt{gemini-3.8-flash} (8{,}666 of 9{,}508 logged model calls), with some \texttt{deepseek-flash} and \texttt{gemini-3.1-pro-preview}. The frontier coding agent of the daily cycle and of operator mode is Claude, run from Claude Code. Several provers can run in parallel on independent nodes, each with its own REPL; one REPL takes 3.5--6\,GB of memory.
+
+\section{The faithfulness gate}\label{sec:faith}
+
+Lean can only certify that a proof matches a signature. A separate gate checks, before a statement enters the DAG, that the signature matches its English. Both directions are needed. Back-translation (Lean to English) catches Lean that says something other than its caption, but it cannot catch a caption so vague that every reading agrees with it. Forward formalisation (English to Lean) catches that case, because a vague caption gives a different formalisation.
+
+\paragraph{Lean to English.} A model that does not see the English reads only the Lean statement and the bodies of the library definitions it uses, unfolded two levels deep. It writes down what the statement asserts. Unfolding matters: \texttt{IsRegular L} is just a name until its body is shown, and a version of \texttt{IsRegular} that happens to equal \texttt{True} is exactly what this check is for. A second call compares the reading with the proposer's English on quantifier order, implication direction, hypotheses, domain, strength of bounds and vacuity. The verdict is \emph{faithful}, \emph{imprecise} or \emph{mismatch}.
+
+\paragraph{English to Lean.} A model that does not see the proposer's Lean writes its own signature from the English and the available definitions, and lists every point the English left open. Lean then tries to derive each signature from the other. Only if Lean cannot decide does a model compare the two, with the verdict \emph{equivalent}, \emph{weaker}, \emph{stronger} or \emph{different}.
+
+\paragraph{The Lean probe and its control.} The probe has two tiers (Table~\ref{tab:probe}).
+\begin{itemize}
+\item \emph{Definitional tier.} It uses \texttt{exact h}, \texttt{intros; exact h} and \texttt{apply h}. These succeed only when the goal matches the hypothesis up to definitional equality, so they cannot ignore the hypothesis, and no control is needed. This tier covers the common case of one proposition written two ways.
+\item \emph{Search tier.} It uses \texttt{solve\_by\_elim}, \texttt{tauto}, \texttt{simp\_all} and \texttt{aesop}. These can prove a goal outright, and then a ``derivation'' shows nothing. Each search is therefore paired with a control run without the hypothesis, and a result is discarded if the control also succeeds.
+\end{itemize}
+The control is not hypothetical. During development, \texttt{aesop} proved both $\exists m\in\mathbb N,\ n\le m$ and $\exists m\in\mathbb N,\ n<m$ outright, so a probe without the control judged them equivalent. The same probe, exposed as \texttt{LeanEnv.implies}, now also serves the baseline check of \S\ref{sec:questions}.
+
+\begin{table}[h]
+\begin{center}
+\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Two signatures} & \textbf{Probe} & \textbf{Final verdict} \\
+\midrule
+$(n:\mathbb N) : n+0=n$ \;vs.\; $(m:\mathbb N) : m+0=m$ & equivalent (defeq) & equivalent \\
+$(n:\mathbb N) : n+0=n$ \;vs.\; $\forall n:\mathbb N,\ n+0=n$ & equivalent (defeq) & equivalent \\
+$\exists m,\ n\le m$ \;vs.\; $\exists m,\ n<m$ & unknown (control fires) & weaker (model) \\
+$\forall w\,\exists p,\ \ldots$ \;vs.\; $\exists p\,\forall w,\ \ldots$ & unknown & model decides \\
+\bottomrule
+\end{tabular}
+\end{center}
+\caption{Behaviour of the Lean equivalence probe. When the probe proves equivalence, the comparison model is not called.}\label{tab:probe}
+\end{table}
+
+\paragraph{Outcomes.} A statement is inserted only if both directions pass. An \emph{imprecise} English reading is accepted, but the stored English is replaced by the verified reading; the original is kept in metadata. A \emph{mismatch}, a vacuous statement, or a \emph{weaker}, \emph{stronger} or \emph{different} forward verdict sends the statement back to the proposer with the blind texts attached, for at most three rounds. An \emph{unknown} or an error does not count as failure; the statement is inserted with a flag for triage, since absence of evidence is not evidence of a mismatch. A batch is checked in dependency order, and a statement built on one refused in the same batch is refused without a round trip. The command \texttt{aftd audit} re-runs the round trip on nodes already in the library.
+
+\paragraph{Mechanical checks before any model call.} Two common errors are rejected for free, before any model is called.
+\begin{itemize}
+\item \emph{Names must not lie.} Researchers browse the library by name, so a name is a claim about content. A theorem named \texttt{p\_subset\_np\_inter\_conp} whose binders are \texttt{(P NP : Language $\alpha$ $\to$ Prop)} holds for any two predicates: \texttt{NP} has been quantified away. A word in a name that is a bound variable of the statement is rejected mechanically. The round trip cannot see this error, because the Lean and the English agree with each other and only the name disagrees with both. A name that borrows a named theorem it is not (\texttt{konig\_\ldots} for a statement that is not K\"onig's) is left to the manager.
+\item \emph{Search before you define.} An \emph{original} definition is rejected unless the same call ran a Mathlib search and a library search. A \emph{literature} definition must cite a real source.
+\end{itemize}
+
+\section{Research-grade questions}\label{sec:questions}
+
+The faithfulness gate makes sure a statement says what it claims. It says nothing about whether the claim is worth making. In the first version, the Proposer's standard for an interesting statement was ``a theorem someone would teach, cite, or need''; a textbook theorem meets it. It was asked for four statements per call that were provable in the near term, and it graded its own interest and difficulty. The result was a library of sound but unambitious statements. Four changes, added on 7 October, address this.
+
+\paragraph{A question names what it varies.} Every original theorem must give a \emph{baseline} (a library node, a Mathlib name or a theorem in the literature), an \emph{axis} along which it departs from the baseline (a new modelling assumption, a new setting, a stronger result, a converse or characterization, a quantitative version, tightness, a bridge between topics, or a boundary case), and a \emph{delta} saying what changed. When the baseline is in Lean, \texttt{LeanEnv.implies} probes the relation. A ``new'' statement that the baseline implies is refused as a corollary; a statement labelled \emph{stronger} that the baseline implies is refused as not stronger; a statement that implies the baseline is marked as a verified strengthening; anything undecided passes with a flag for triage.
+
+\paragraph{Pitch, then referee, then formalize.} The Proposer first pitches a few original questions (four by default) in words, with \texttt{pitch\_questions}: the question, its baseline, axis and delta, a rationale, and optionally a proof idea and small-case evidence. After free checks (the three fields are present, the baseline exists, the name is free, a question close to a past failure says how it differs), a separate Referee scores all candidates side by side on significance, novelty, depth and tractability, from 1 to 5. The Referee does not see the Proposer's self-ratings; it does see the topic's existing results, the memory's failures and earlier reviews. Scores are combined by a weighted geometric mean (weights $0.35, 0.25, 0.2, 0.2$), so one weak dimension pulls a candidate down, and a 1 on any dimension is a veto. A mislabelled axis and a second question on the same baseline each cost a factor of $0.85$. If the Referee recognises the question as a known theorem, it is never approved as original; the Proposer is told to submit it as \emph{literature}, with its source. Only the best two candidates scoring at least $2.8$ are approved, and only approved questions may be formalized: \texttt{submit\_statements} refuses an unapproved original theorem, and one whose wording drifts too far from the approved question. Every outcome---not approved, kept, refused once formalized, approved but unfinished---goes into memory, where the next Proposer call and the next Referee see it.
+
+\paragraph{A triviality probe.} Before an original or literature theorem enters the DAG, the gate tries to close it with a fixed automation combinator and with \texttt{exact?}, under a small heartbeat limit. If \texttt{exact?} finds an existing lemma that is the statement, the verdict is \emph{duplicate of} that lemma; if automation closes it otherwise, \emph{trivial}. An original theorem with either verdict is refused, and a literature theorem is inserted already proved. A proof is only believed when \texttt{\#print axioms} vouches for it.
+
+\paragraph{Experiment before conjecture.} The \texttt{experiment} tool evaluates small cases in Lean and records the code and output in memory. When a small case refutes a conjecture, \texttt{record\_counterexample} builds the negation from the statement's signature, proves it in Lean, and records the original as \emph{disproved}. We chose Lean over a Python sandbox on purpose: the Proposer reads arXiv text, and executing model-written Python would turn a prompt injection in a paper into code execution.
+
+\paragraph{First trials.} Five trial runs on the real knowledge base, about one dollar each with \texttt{gemini-3.8-flash}, show both the mechanism working and its limits. The Referee recorded 50 verdicts on pitched questions: 35 vetoed, 9 below the bar and 6 approved. In social choice, it approved a generalisation of Droop-PJR+ for the Droop Monroe rule without the divisibility hypothesis $(k+1)\mid n$, scored $3.48$, which corresponds to an open case in the table of arXiv:2508.00811; Lean confirmed it is stronger than its baseline. It is stated, not yet proved. It also recognised the median voter theorem as Black's 1948 result, which then went in as literature. In algebraic complexity, across three review rounds, eight of twelve candidates were known theorems (Minc, Valiant, Alon 1999, DeMillo--Lipton, and others) and the rest scored at most $1.76$. The system now says plainly that a cheap model could not find a new question in that topic, and spends the call formalizing the known results instead. Three faults remain that no probe sees: a ``bridge'' that is the baseline plus one Mathlib lemma (the probe gives \texttt{implies} only the baseline as a premise), an axis labelled \emph{stronger} for a result incomparable with its baseline, and an original statement whose source is ``folklore''.
+
+\section{Long-term memory}\label{sec:memory}
+
+Before this version, the record of a failure was one field, \texttt{last\_error}, overwritten on every attempt and truncated to a few thousand characters. Library search filtered out rejected nodes, the name check ignored them, and deduplication was by name only. A retired statement could come back under its old name, and certainly under a new one.
+
+\paragraph{What is stored.} Two tables hold the memory. \texttt{attempts} records every attempt by every writer, successful or not: proofs, decompositions, triage verdicts, formalizations, pitched questions and experiments. Each record has the agent and model, the outcome and a failure class, the approach, the point where it stuck, the routes ruled out, the lemmas it wanted, the last candidate proof, the cost, and the range of events in the raw tool-call log. When a prover runs out of turns without calling a terminal tool, the loop forces one final \texttt{record\_attempt}, so the debrief is never lost. \texttt{statement\_memory} holds one verdict per statement: \emph{disproved}, \emph{out of reach}, \emph{unformalizable}, \emph{trivial}, \emph{duplicate}, \emph{vacuous}, \emph{ill-formed}, or \emph{false claimed} (reported false, but the negation is not yet proved), each with evidence and every name the statement has had. A backfill command recovers what the old event log allows. On 7 October the memory held 292 attempt records and 7 verdicts.
+
+\paragraph{The same statement under another name.} A statement is recognised by two fingerprints. The first is textual: the declaration name and docstring are dropped, whitespace normalised, and bound variables renamed in order of appearance. The second is semantic: the declaration's elaborated type, printed with \texttt{pp.all} and normalised the same way, which identifies \texttt{a $\mid$ b} with \texttt{Dvd.dvd a b} and different ways of writing implicit arguments. Both are exact hashes; recognising statements that are equivalent but not identical is left to future work.
+
+\paragraph{Blocking, and when to try again.} The check sits in \texttt{add\_declaration}, the knowledge base's only write path, before any model call. A statement whose fingerprint has a terminal verdict (disproved, vacuous, ill-formed, trivial, duplicate) is refused with the evidence. A statement that is out of reach or unformalizable is refused unless a retry condition holds: a lemma it wanted, or a node sharing its constants, has since been proved; a stronger prover is trying; a maintainer has unblocked it; or 30 days have passed and the library has grown by 20\%. Two failed retries double the cooldown. The frontier coding agent counts as a stronger prover, so what the cheap agents gave up on is open to it, but overriding a terminal verdict requires an explicit reason, stored on the node.
+
+\paragraph{How memory reaches the agents.} The Prover sees every earlier attempt on its node, the most recent in full and older ones in a line, and a list of routes already ruled out. The Proposer sees the topic's failures and recent experiments; a proposal close to a past failure must name it in an \texttt{avoids} field and say what is different, which code checks. The Manager sees a node's split history when decomposing and the failures near each candidate when triaging. The daily report for the frontier coding agent has a memory section, and \texttt{aftd memory search} gives it the same view.
+
+\paragraph{Recall by code.} The fixed slices above---the last eight attempts, the eight most similar failures by word overlap, a substring search---will lose records as the memory grows, and no agent could read the raw tool-call trails at all. Following Recursive Language Models \citep{zhang2025recursive}, a Recaller agent answers a question about memory by writing Python against it rather than reading it: it has a read-only SQL connection, a function that fetches an attempt's raw trail, and model sub-calls, and it must return an answer whose every cited record exists. Model-written code runs in-process under an import allow-list and an AST filter, which guards against memory text that came from a paper; it is not an operating-system sandbox. On an evaluation of 18 questions over 239 attempt records, recall found 28 of 29 target records, against 18 of 29 for the word matching the agents used before, and correctly answered ``nothing recorded'' on both questions with no answer. Its wins came where the wording differed: a question about ``non-Clifford gates'' for records about T-counts, or ``REPL replay failed'' for infrastructure errors. Each answer cost \$0.03--0.14 and took one to four minutes, too slow to run before every proof attempt, so agents call it as a tool (\texttt{memory\_ask}, at most three times per run) and the prompt slices stay as they are.
+
+\section{Provenance and imported Lean}\label{sec:provenance}
+
+\paragraph{Four labels.} Every result says what kind of result it is. A \emph{literature} result formalizes a published theorem or definition and credits its source. An \emph{original} result is stated here---mostly an answer to an open question---and cites its related work. An \emph{erratum} refutes a published claim and names the claim. A \emph{lemma} is a step toward another node. The insertion path refuses a new item without a valid label, and without a source for literature and errata. Each module carries a \texttt{Provenance:} line in its header, and the site shows the label as a badge with the citation row named for what it is: \emph{Formalizes}, \emph{Related work} or \emph{Corrects}. A news entry that announces only formalizations must say so.
+
+An audit against the source papers labelled every proved node: 535 lemmas, 397 literature, 85 original and 8 errata. It corrected some of our own claims. The Catch-Up draws for $N\le11$ and the theorem that an odd total admits no draw, which the first version of this report listed as a partial answer, were already in the 2015 paper \citep{isaksen2015catchup}; they are formalizations, and the two news entries that announced them now carry a dated correction. Conversely, the Shield-Core upper bound is ours. The special cases of published lemmas that our proofs needed are labelled as formalizations, and their helper steps as lemmas.
+
+\paragraph{Lean written elsewhere.} \texttt{aftd import} brings in Lean proofs from other projects. The source is pinned to a full 40-hex commit, never a branch or tag. The Lean is compiled here, against our Lean and Mathlib, through the same gates as anything else; the other project is never built and its build is never trusted. What the importer claims about the source is checked by code: each declaration we compile is located by name in the cited file and compared with comments and whitespace ignored, so the record says which are \emph{verbatim}, which were \emph{adapted} (the diff is kept and published), and which were \emph{added here}. A declaration's file context (\texttt{open}, \texttt{variable}, local notation) is reproduced as a \texttt{cmd in} prefix that must occur in the original file and does not count as a change. Authors come from the file's header and the license from the repository's LICENSE at that commit; only permissive licenses are accepted without a written reason, since the modules are republished. The cited files are data: an import that defines or runs a metaprogram (\texttt{\#eval}, \texttt{run\_cmd}, \texttt{initialize}, \texttt{elab}, \texttt{macro}, \texttt{@[extern]}, \texttt{IO}, \texttt{unsafe}) is refused before Lean sees it, as is anything over a line or heartbeat budget. Imported results keep their provenance label (never \emph{original}) and add a second layer, ``who wrote the Lean'', shown on the site with a link to each declaration's line at that commit. A script derives import specifications for TCSlib \citep{tcslib} from its own Lean-computed dependency graph; the closure of the results we selected is 853 declarations. The first three (Boolean cubes and Boolean functions, and the unanimity step of Arrow's theorem) are in the library; the rest wait on compute.
+
+\section{The daily research cycle}\label{sec:daily}
+
+\texttt{aftd daily} runs one day of research, split by strength between cheap agents and a frontier coding agent (Claude Code, run headless).
+\begin{enumerate}
+\item \emph{Read} (agents). The scout reads the day's arXiv papers in five categories (\texttt{cs.GT}, \texttt{econ.TH}, \texttt{cs.DS}, \texttt{cs.CC}, \texttt{cs.DM}) and conference papers found through the arXiv comment field, screens them, and adds their open problems to the list (\S\ref{sec:beyond}). It sends two API queries a day and backs off on throttling.
+\item \emph{State} (frontier agent). Claude Code states the most promising problems in Lean, with their partial results, through the same gates (\texttt{aftd add -{}-daily}), and assigns each theorem a prover: routine ones to the agents, ones that need a real idea to itself.
+\item \emph{Prove} (agents). The Prover works the whole ready queue, today's statements first, skipping those assigned to Claude Code. The Proposer also poses a few batches from what the library already holds.
+\item \emph{Take back} (frontier agent). Claude Code gets back what it kept and what the agents failed on, with the last error, proves what it judges worth it, and leaves the rest open. A statement it finds false gets a separate refutation.
+\item \emph{Publish}. A news entry, a commit of exactly the day's own files, and an update of the public site. Explanations follow in a separate update, so they do not hold back the results.
+\end{enumerate}
+Each phase is a separate process with its own budget; the day's start is recorded as an event, so each phase counts the day's work and nobody else's. A statement posed on an earlier day counts on the day it is proved. Triage does not re-review the frontier agent's statements, because a weaker reader second-guessing a stronger formalization did harm.
+
+The cycle has run three times. The first run (4 October) spent most of its budget round-tripping statements whose base definition had just been refused, which produced the batch-order rule of \S\ref{sec:faith}. On 6 October the agents read 10 papers, listed 16 open problems, stated 7 of them and posed 4 more, and 52 theorems were proved, with 7 of the day's statements left open; the agents' part cost \$4.01. Over the three days, 103 declarations from daily runs were proved, among them a formalization of a 23-product bilinear algorithm for $3\times3$ matrices over any commutative ring, and a lower bound of $2n+1$ on the T-count of the line cubic form, met for $n=5$ and $6$. In all, the scout has screened 144 papers and read 13 in full.
+
+\section{Reading and publishing}\label{sec:beyond}
+
+\paragraph{Interpreter.} The round trip states \emph{what} a theorem says. The interpreter explains \emph{why} it holds: a proof idea, then steps, each placed next to the lines of Lean it covers. It is the one output of the system that is not machine-checked, and it is always labelled as a reading aid. Three measures keep it grounded.
+\begin{itemize}
+\item It sees what Lean sees. The proof is re-elaborated with the REPL's \texttt{allTactics} option to recover the hypotheses and goal before every tactic, and every library lemma the proof cites is passed through \texttt{\#check}, so the model reads real types rather than guessing from names.
+\item Its output is checked mechanically. Cited line ranges must exist and appear in order, every tactic must be covered by some step, and every lemma the explanation mentions must occur in the source. A lemma that is not in the proof is the usual sign of an invented argument. Failing explanations go back to the model, and after the last round they are stored with a visible flag.
+\item It is tied to the source. An explanation stores a hash of the Lean source and is withdrawn when the node is renamed or re-proved.
+\end{itemize}
+Replaying a thousand declarations into a fresh REPL before the first explanation took about ten minutes, and on 6 October forty explanations ran past two hours. The explain step now builds the library with \texttt{lake build} (usually seconds, since every module was built on acceptance), starts three REPLs with \texttt{import AFTD}, and lets them share a queue. The compiled environment serves only the explanations; nothing is verified in it.
+
+\paragraph{Scout and the open-problem list.} The scout writes list entries of two kinds. A \emph{stated} entry is a problem a paper poses; its quotation must appear verbatim in the full text, after normalising case, punctuation and whitespace, with at least six words, so a paraphrase is rejected. A \emph{proposed} entry is the scout's own question suggested by the paper; it must carry a rationale, and each paper may yield at most two. The list is kept apart from the DAG, because a sentence like ``we do not know whether \ldots'' is not yet a Lean statement. Statuses other than \emph{open}, \emph{reported solved} and \emph{dropped} are derived from the library: an entry with a linked node is \emph{formalized}, and it is \emph{settled in Lean} only when a node linked as the statement or its negation is proved. A node that answers a special case, one half or the small cases is linked as \emph{partial} and settles nothing. The list now has 89 entries: 21 from the scout, 36 well-known open problems in economics and computation that we curated and checked open on 6 October, the 31 questions our own Lean results answer, and one more added by the operator. Of the 89, 20 are settled in Lean, 24 are stated in Lean but not proved, 44 are open and one is reported solved elsewhere.
+
+\paragraph{Summary reports.} Weekly and monthly reports are written by the interpreter's model from computed material: the theorems whose first acceptance falls in the period, grouped by source paper, with their provenance. The prose is checked before it is kept. It may name nothing Lean did not accept in the period. Every arXiv number, theorem reference and number in it, in digits or spelled out, must occur in the material. A formalization is reported as ``Formalized'', never as a highlight, and an erratum as ``Disproved''. Abbreviations need a definition from the material, and a guessed expansion is refused. Author names, hype and priority claims are refused. A second model call then reads every card against the material, and problems it backs with an exact quote go back to the writer. The report is laid out in layers so a reader can stop at any of them: a one-minute summary with a scoreboard by outcome, one result told as a story for an outsider, and one card per result with \emph{Before} and \emph{Now} side by side. A Chinese version of the short layers is translated from the checked English and checked again (every result in order, only the English numbers, no names); if it fails, the English report is published alone. The first weekly report (week 40) covers 175 theorems accepted that week from 18 papers: 51 new, 3 errata, 30 formalizations and 91 helper lemmas.
+
+\paragraph{Public site.} A separate public repository, generated from the private one by one command, hosts the site at \url{https://rainwangphy.github.io/aftd-platform/}. Every declaration has a permanent page with its statement, proof, provenance, dependencies, dependants and axioms; unproved statements appear in their topic as dashed cards outside the verified counts. Before committing, the publish step runs the public CI's checks: every declaration has a module, every module is imported by the root file, and every import exists. The site build fails if a news entry of kind \emph{proof} or a summary report names a declaration that is not a theorem in the snapshot with clean axioms, so nothing reaches the public as ``proved'' without Lean. The \emph{Open Problems} page shows the list grouped by where each problem stands in Lean (settled, stated with the prover stuck, stated and not yet proved, not yet stated), with community submissions under the same statuses. Outsiders submit problems through GitHub issue forms; submissions are only counted, not shown, until a maintainer accepts them, and submitted Lean is displayed as text but never elaborated, since elaboration can run code. An experimental \emph{Chat with Knowledgebase} page runs entirely in the reader's browser on the reader's own API key (Gemini, Claude, OpenAI, DeepSeek or OpenRouter); the model reads the library through two tools answered in the page, links every entry it uses and keeps statuses exact. AFTD runs no server behind it, and the key goes only to the provider the reader picks.
+
+\section{Operating modes}\label{sec:modes}
+
+AFTD runs in three modes that share the knowledge base, the gates and the memory.
+
+\paragraph{Autonomous mode.} The orchestrator runs the agents over the curriculum (\texttt{aftd run}, with optional hour and cost budgets). This mode built the TCS and physics parts of the library and the textbook layer of game theory.
+
+\paragraph{Daily mode.} The cycle of \S\ref{sec:daily}, in which the agents and the frontier coding agent split each day's work.
+
+\paragraph{Operator mode.} A frontier coding agent (Claude, run from Claude Code) acts as a research operator over the same library. For a target paper or problem, it surveys the literature for explicitly stated open questions, checks that each is still open, runs numerical searches (exact linear programs, SAT, simulated annealing, brute force) for counterexamples or patterns, finds a human-readable argument, and writes the Lean development. It inserts the development through the same \texttt{KnowledgeBase} API, so every node passes every gate like any agent's node. Afterwards it writes a technical note with a standalone Lean file and, if the result is Lean-checked, a news entry. Results found numerically but not in Lean are reported as numerical evidence only.
+
+The modes combine. On the Catch-Up conjecture, the autonomous agents did most of the proving while the operator supplied the decomposition plan (recorded with its origin) and repaired two proofs. Up to four operator sessions have shared one working tree and database at a time; this needs at most two REPL-heavy insertions at once (memory, not CPU, is the limit), a lock directory around commits, staging by explicit path, and no broad \texttt{pkill}.
+
+\section{Results}\label{sec:results}
+
+\subsection{The library}
+
+Table~\ref{tab:kb} summarises the library on 7 October 2026: 1{,}025 proved declarations in their own modules, with 2{,}519 dependency edges, up from 593 declarations three days earlier. A further 57 statements are unproved (35 stated, 22 parked or stuck), most of them pieces of open problems, and 7 were rejected. Optimisation, probability and statistics, and logic have curricula but have not been run.
+
+\begin{table}[h]
+\begin{center}
+\small
+\begin{tabular}{lrrrrrr}
+\toprule
+\textbf{Domain} & \textbf{Proved} & \textbf{Theorems} & \textbf{Topics} & \textbf{Agents} & \textbf{Claude} & \textbf{Other} \\
+\midrule
+Game theory \& economics & 717 & 440 & 7 of 7 & 80 & 624 & 13 \\
+Theoretical CS & 276 & 191 & 12 of 24 & 121 & 153 & 2 \\
+Physics & 21 & 13 & 5 of 5 & 21 & 0 & 0 \\
+Number theory & 11 & 9 & 1 of 1 & 0 & 9 & 2 \\
+\midrule
+Total & 1{,}025 & 653 & 25 of 52 & 222 & 786 & 17 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\caption{Proved declarations by domain. ``Theorems'' counts theorems and lemmas; the rest are definitions, structures and inductive types. ``Topics'' counts topics with at least one result. The last three columns split by who inserted the node: the autonomous agents (Proposer and Manager, in autonomous or daily mode), Claude Code (operator mode and the daily takeover), and other sources (3 imported from TCSlib, 10 seeded from Formal Conjectures and papers, 4 command-line maintenance).}\label{tab:kb}
+\end{table}
+
+\paragraph{Provenance.} Of the 653 proved theorems and lemmas, 434 are labelled lemma, 130 literature, 81 original and 8 erratum. Most definitions (267 of 372) are literature: the vocabulary of the fields, transcribed with a source.
+
+\paragraph{Agent statistics.} The memory records 183 prover attempts by the agents. 158 ended in an accepted proof, with a mean of 13.4 tool turns and 126 seconds; 16 ended in a decomposition request, 7 in a reported problem, and 2 used up the turn budget. The success rate should not be read as a measure of proving strength. Triage removes statements the manager judges too hard, most agent statements are rated easy, decompositions turn hard nodes into easier ones, and in daily mode the hard theorems are assigned to Claude Code. The round-trip gate ran 289 times: 283 \emph{faithful}, 1 \emph{imprecise}, 3 \emph{mismatch} (sent back) and 2 errors. Over all logged runs the agents used 67.0M input tokens, 9.1M output tokens and 144.0M cached input tokens. Operator-mode and Claude Code sessions are not included in these counts.
+
+\subsection{Answers to questions from the literature}
+
+Tables~\ref{tab:research} and~\ref{tab:research2} list the 36 questions the system has answered or partly answered, between 1 and 6 October 2026. Each was posed explicitly in its source as an open problem, a conjecture or a theorem. Each answer is a Lean theorem in the library, and each is written up in a separate technical note. Nine are new since the first version of this report; the Catch-Up row of that version is withdrawn (\S\ref{sec:provenance}), and the Hollow-Shell row is now marked partial, because the source asks about the shield number of every profile and we bound one profile.
+
+\begin{table}[t]
+\begin{center}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.4cm} Y l@{}}
+\toprule
+\textbf{Source} & \textbf{Question and answer} & \textbf{Outcome} \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Matching markets}} \\
+\citet{ishida2026shield} & Shield-Core conjecture. For the cyclic Hollow-Shell profile, every matching has at most $k(n-1-k)\le\lfloor(n-1)^2/4\rfloor$ blocking pairs. & partial \\
+arXiv:2502.18805, \S8.1 & Conjecture that RAT-degree 5 of deferred acceptance without truncation is tight. Three known agents suffice; a $3\times3$ market is checked by the kernel. & counterexample \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Cooperative and voting games}} \\
+\citet{fried2026semivalues}, Conj.~10.2 & A weighted voting game is determined by its swing table among all simple games. & proof \\
+\citet{deraaij2026banzhaf}, \S5 & Veto distortion of the Banzhaf index at strict simple majority: lower bound raised from $6/5$ to $5/3$. & bound \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Fair division}} \\
+\citet{garg2025exploring}, \S6 & MXS $\Rightarrow$ EEF1 (additive goods). False: 3 agents, 12 goods. & counterexample \\
+ & APS $\Rightarrow$ PROP1 (unequal entitlements). False: 2 agents, 3 goods. & counterexample \\
+ & Submodular MXS $\Rightarrow$ PROP1 (equal entitlements). True for every $n$. & proof \\
+ & Pairwise MMS $\Rightarrow$ MMS (binary submodular). False: 3 agents, 6 goods. & counterexample \\
+\citet{li2025subsidy} & Subsidy for envy-free orientations of multigraphs exceeds $n-2$: at least $3/2$ for $n=3$ and $13/5$ for $n=4$. & bound \\
+\citet{sun2026connected} & Connected EF1 and PO for chores on a path can be incompatible (3 agents, 5 chores). & counterexample \\
+\citet{aziz2026weighted} & Weighted PROPX and PO are incompatible for two agents at shares $2/5$, $9/20$, $3/7$. & counterexample \\
+\citet{sun2026orientations}, \S6 & PROPm orientations exist when the simple graph has out-degree $\le2$; hence for $n\le5$. & partial \\
+\citet{li2024fair}, Thm.~7 & The cost of EF1 is at least $1-1/n$. False at $n=2$: it lies in $[1/6,\,3-2\sqrt2]$; the construction needs a third agent. & erratum \\
+\citet{caragiannis2019mnw}, App.~B & The leximin allocation among EF1 allocations need not be PO (4 agents, 6 goods). & counterexample \\
+\citet{bei2026pmms} & Do PMMS allocations of chores exist for three agents? No: 9 chores, all $3^9$ allocations checked by the kernel; with two agents they always exist. & counterexample \\
+\citet{bei2021price}, Thm.~5.4 & The price of MNW for two agents, known to lie in $[27/23,\,5/4]$, is exactly $27/23$, over any number of goods. & proof \\
+\citet{bei2022connectivity}, Conj.~3.10 & A $(2,k-1)$- but not $(2,k)$-linked graph has two-agent price of connectivity $2k/(2k-1)$. False: an 8-vertex graph has price $\ge15/13>8/7$. & counterexample \\
+\citet{choi2026structured}, \S7 & Best ratio for temporal EFX on identical days: no $\alpha$-TEFX allocation exists for $\alpha>1/\sqrt2$ (two agents, three rounds). & bound \\
+\bottomrule
+\end{tabularx}
+\end{center}
+\caption{Questions from the literature answered in Lean (part 1). \emph{Proof}: the question is answered in full by a general theorem. \emph{Counterexample}: it is answered in full by an explicit finite instance. \emph{Erratum}: a claim printed as a theorem or used inside a published proof is false. \emph{Bound}: an explicit instance improves a bound without closing the gap. \emph{Partial}: small cases or a special class. Rows that share a source are separate questions.}\label{tab:research}
+\end{table}
+
+\begin{table}[t]
+\begin{center}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.4cm} Y l@{}}
+\toprule
+\textbf{Source} & \textbf{Question and answer} & \textbf{Outcome} \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Social choice}} \\
+\citet{peters2021sorting} & Geometric Plackett--Luce has entropy $O(m)$ for every $\varphi\in(0,1)$. & proof \\
+\citet{golz2022apportionment}; \citet{varshney2026apportionment} & Quota and population monotonicity are incompatible for four states at one common house size ($h=8$). & proof \\
+\citet{casey2025droop} & Hare Monroe satisfies Droop-JR for all $n,k$. & proof \\
+ & Droop Monroe satisfies Droop-PJR+ when $(k+1)\mid n$. & proof \\
+ & With ties, Droop Monroe can violate Droop-EJR+ and Droop-FJR. & partial \\
+\citet{phillips2025temporal}, App.~A.3 & Droop-FJR does not imply BFJR in temporal voting (4 voters, 6 rounds). & counterexample \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Mechanism design and information}} \\
+\citet{garimidi2026procurement}, \S6 & A Sybil-proof, ex-post safe procurement mechanism without winner-take-all equilibria exists (stake-share). & proof \\
+\citet{neyman2021qa}, \S7 & QA-pool score concavity fails without convex exposure (Tsallis, $\gamma=3$; gap $23/1024$). & counterexample \\
+\citet{yachbes2026persuasion}, \S5 & The optimal receiver-utility constant in bit-string persuasion is exactly $3/2$. & proof \\
+\citet{wang2025publication}, Thm.~4.1 & Uniqueness of equilibrium for binary types. False: three equilibria. & erratum \\
+\citet{wang2025publication}, Conj.~4.2 & Uniqueness for many types. False with three distinct types. & counterexample \\
+\citet{tang2024prophet}, \S6 & No static threshold is $1/2$-robust under strategic signalling (best ratio $\approx0.4844$). & counterexample \\
+\citet{gan2024generalized}, Eq.~(5.4) & An identity in an APX-hardness proof. False whenever the independence number $\alpha$ satisfies $2\le\alpha<k$ (path $P_3$: $5/6$ vs.\ $2/3$). & erratum \\
+\citet{he2024scaling}, Concl. & Strategyproof surjective mechanisms under scaling effects are dictatorships. True if the mechanism must work for every scaling $q$; false for $q(y)=1-9y/10$. & counterexample \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Algorithms, games and number theory}} \\
+\citet{daskalakis2011sorting}, \S4 & The lower bound for minimal elements is tight. False: for width 2 the query complexity is exactly $2n-3$, not $3n/2+O(1)$. & counterexample \\
+\citet{daskalakis2007anonymous} & $s\lambda$ is a lower bound for pure approximate equilibria of $\lambda$-Lipschitz anonymous games: true for $s=2$ (exactly $2\lambda$), $3$ and $4$. & partial \\
+\citet{aziz2024team}, Thm.~4(2) & Bound on the gain of an optimal line-up over a maximum-weight matching. False for every $o(1)$ term: gain $\ge1/40$ where the bound is $0$. & erratum \\
+arXiv:2401.09497, Conj.~5.2 & Weakly consecutive sequences begin or end with $1$: proved when the length is a prime power. & partial \\
+\bottomrule
+\end{tabularx}
+\end{center}
+\caption{Questions from the literature answered in Lean (part 2). Outcomes as in Table~\ref{tab:research}.}\label{tab:research2}
+\end{table}
+
+Of the 36 answers, 9 are proofs, 15 counterexamples, 4 errata, 3 bounds and 5 partial. Three patterns stand out.
+\begin{itemize}
+\item \emph{Counterexamples dominate.} Nineteen answers refute something and three more are bounds witnessed by explicit instances, almost all small and finite. Nine contradict something their source asserted. Four were printed as theorems or used inside published proofs: Theorem~7 of \citet{li2024fair}, Theorem~4.1 of \citet{wang2025publication}, Eq.~(5.4) of \citet{gan2024generalized} and Theorem~4(2) of \citet{aziz2024team}. Five were conjectures: those of arXiv:2502.18805, \citet{wang2025publication}, \citet{daskalakis2011sorting}, \citet{he2024scaling} and \citet{bei2022connectivity}. Machine checking matters most here. Such a claim is easy to doubt and tedious to check by hand, but Lean settles it outright.
+\item \emph{Positive answers have short arguments.} The swing-rigidity proof reduces to Chow's theorem \citep{chow1961threshold}, which the source does not cite. The Hollow-Shell bound is an inversion count, and submodular MXS $\Rightarrow$ PROP1 is a short counting argument. The price of MNW for two agents merges goods into four groups by their owner under the optimum and under the MNW allocation, then closes with one real inequality from five Nash-welfare comparisons. These are the questions on which the system did best: the gap was a missing observation, not a missing method.
+\item \emph{Exact finite certificates in the kernel.} Several proofs run kernel-checked computation: the PMMS counterexample checks all $3^9$ allocations against stored violation certificates, the linkedness counterexample checks linkedness and every connected split of an 8-vertex graph, and deferred acceptance runs as a computable function with fuel. This replaces the search that found each fact by a check that Lean trusts.
+\end{itemize}
+
+\paragraph{What did not work.} Not every attempt succeeded, and the failures are informative.
+\begin{itemize}
+\item The general Catch-Up conjecture \citep{isaksen2015catchup} remains open. Every invariant we tried (intervals, ``keep close'', shape conditions, bounds on the score difference) breaks on sparse sets, although numerics confirm the conjecture up to $N=28$.
+\item The crystal uniqueness conjecture (arXiv:1601.03081) has a reduction but no proof.
+\item EFX for three agents with chores produced no counterexample, and its natural generalisation failed at $n=4$.
+\item The anonymous-games conjecture is open for $s\ge5$, and the linkedness conjecture holds on every biconnected graph with at most seven vertices (computed, not in Lean), so we have no smaller counterexample.
+\item An upper-bound search for three-agent MMS was stopped without a result.
+\end{itemize}
+We avoided sources that other AI efforts are actively sweeping (OEIS conjectures, the Erd\H{o}s problems, daily arXiv conjecture scanners), and we re-checked that each target was still open on the day we started.
+
+\section{Failure modes and the rules they produced}\label{sec:lessons}
+
+Most of AFTD's rules were added after a specific failure. We list them because they apply to any system that lets models produce formal mathematics. The first seven are from the first version; the rest are new.
+\begin{itemize}
+\item \emph{The REPL accepted what \texttt{lake build} rejected.} Session-dependent proofs passed in the long-lived REPL. Rule: \emph{proved} means the module builds offline, and the REPL and the build use one set of options, enforced by a test.
+\item \emph{A probe tactic proved both sides on its own.} \texttt{aesop} closed $\exists m,\ n\le m$ and $\exists m,\ n<m$ without the hypothesis. Rule: every search-tier probe runs with a control.
+\item \emph{Names that claimed more than the statement.} A theorem about two arbitrary predicates carried \texttt{np} in its name. Rule: mechanical rejection of names that mention bound variables, and a \texttt{rename} command that re-verifies the node.
+\item \emph{Missing dependency edges.} A proof that used a library node only through dot notation produced a module without the import it needed. Rule: edges are read from the proof text, dot notation included.
+\item \emph{Open problems were retired like ordinary stuck nodes.} Rule: an open problem is parked when its budget runs out, never retired.
+\item \emph{Drift away from the operator's topic.} Rule: an operator's topic choice overrides the manager's direction.
+\item \emph{Resource contention between sessions.} Five concurrent REPLs on a 16\,GB machine pushed swap to 18.5\,GB. Rule: a semaphore of two insertion slots, and memory measured from swap use, not process RSS.
+\item \emph{An unchecked proof stood as proved.} The node was marked proved before its offline build and retracted on failure. On 6 October a rejected proof's cleanup crashed on a stray \texttt{.DS\_Store} file, and the retraction never happened. Rule: build first, write the status only on a pass, and treat a build that raises as a failure.
+\item \emph{Statements came back after they failed.} A retired statement could be resubmitted under its old name, since the name check ignored rejected nodes, and under any new name. Rule: fingerprints and verdicts in memory, checked at the only write path, with explicit retry conditions.
+\item \emph{Each attempt saw only the last error.} Rule: every attempt is recorded with its approach and ruled-out routes, never overwritten, and a forced debrief when the turns run out.
+\item \emph{Round trips on refused foundations.} The first daily run spent about twenty minutes checking statements built on a definition refused minutes earlier, and its formalizing used the whole budget before the Prover started. Rules: check a batch in dependency order; reading and formalizing stop starting new work past 40\% of the day's time and cost.
+\item \emph{A formalizing call stopped at its first success.} It ended on the first accepted declaration, so a main statement the round trip had sent back never got its next round. Rule: the call continues until the problem itself is stated, nothing was refused, or the turns run out.
+\item \emph{The day's commit missed proofs.} A statement posed on 4 October and proved on 5 October was neither reported nor committed, since the day's selection took only statements tagged with that day: eight modules were left out. Rule: any daily tag counts, for proofs after the day's start.
+\item \emph{A survey that never reached a question.} In the first trials the Proposer surveyed for 38 turns before pitching anything, and in the very first it formalized every candidate before the review, so it never revised one. Rules: questions are pitched before any Lean is written; past a third of the budget each survey result carries a reminder, and six calls later the survey tools close until a pitch is made.
+\item \emph{Our own labels were wrong.} The audit of \S\ref{sec:provenance} found results we had announced as answers that the source had already shown. Rule: every result carries a provenance label checked at insertion, and public texts are checked against it.
+\end{itemize}
+
+\section{Limitations}\label{sec:limits}
+
+\paragraph{Faithfulness is not a theorem.} The round trip catches errors in quantifiers, implication direction, hypotheses, domains, bound strength and vacuity, and it catches captions that admit two formalisations. But the Lean probe decides only shallow statements. For deep statements both directions fall back to a model's judgement. The faithfulness of a research result therefore also rests on its definitions transcribing the source paper literally, which each technical note documents and a human should check.
+
+\paragraph{Where the research results came from.} The answers in Tables~\ref{tab:research} and~\ref{tab:research2} were found in operator mode, with a frontier model doing the literature work, the numerical search and most of the Lean. The daily cycle now has the frontier agent take over where the cheap agents fall short, but the autonomous agents themselves still produce mainly textbook-level results. The Referee's first trials show the gap honestly: on cheap models, most pitched questions are known theorems or score low, and the first question of research grade appeared only in the fourth trial. Closing this gap is the main open direction.
+
+\paragraph{The question pipeline is young.} The Referee is a model of the same family as the Proposer, so their blind spots may coincide. Novelty is judged from the library, the memory and the model's knowledge, without a theorem-level literature search. Fingerprints recognise identical statements, not equivalent ones. The only trustworthy measure of research quality---blind scoring of new questions by researchers in the field---has not been run.
+
+\paragraph{Coverage is uneven.} Three of the seven domains have not been run. Mathlib's foundations also vary by area. Probability, measure theory and model theory are strong. Complexity classes are almost absent, so the library defines them itself. Game theory and physics have analysis to build on but none of their own concepts. Where foundations are thin, the review of definitions carries most of the weight.
+
+\paragraph{Freshness and priority.} We checked that each question was open when we attacked it, but the field is moving fast and independent solutions may appear at the same time. The technical notes record the date and state what we found in the literature.
+
+\paragraph{Cost.} A prover attempt can use 60 tool turns, a full replay of the library into a fresh REPL takes tens of minutes, and a memory recall takes minutes. The deterministic budget controls (\texttt{-{}-hours}, \texttt{-{}-cost}, \texttt{-n}, per-phase daily caps) exist because runs are expensive.
+
+\section{Related work}
+
+AFTD builds on Lean~4 \citep{moura2021lean4} and Mathlib \citep{mathlib2020}, and talks to Lean through the community REPL \citep{leanrepl}. LeanDojo \citep{yang2023leandojo} made Lean accessible to learning-based provers through retrieval, and prover models trained on large synthetic corpora \citep{xin2024deepseekprover} have pushed benchmark performance up. Our prover is a general model inside a tool loop, not a trained prover, and our focus is the system around it. Autoformalisation with language models \citep{wu2022autoformalization} and informal-to-formal proof sketching \citep{jiang2023dsp} motivate our round trip. We differ in requiring agreement in both directions, each made blind, and in letting Lean decide equivalence where it can. Program-search systems such as FunSearch \citep{romera2024funsearch} and AlphaEvolve \citep{novikov2025alphaevolve} discover constructions scored by an evaluator. Many of our counterexamples were found the same way, by search, but they enter the library only as Lean theorems about the original definitions. The Formal Conjectures repository \citep{formalconjectures} collects open conjectures stated in Lean, and AFTD seeded some nodes from it, including the Catch-Up conjecture.
+
+Our memory borrows from Rethlas \citep{ju2026automated}, a natural-language system for proving and refuting conjectures: memory kept in channels and only appended to, failed paths as mandatory records with their reasons, and plans that must say which earlier failures they avoid. Rethlas works on a problem a human poses and keeps memory per problem; AFTD poses its own questions, so it must judge their significance and novelty, and its memory works across problems, topics, days and writers. Its verdicts can be machine-backed (a statement is \emph{disproved} only when its negation is proved in Lean), which is why they can block statements rather than merely advise. The Recaller follows Recursive Language Models \citep{zhang2025recursive}, which keep a large context outside the prompt and let the model read it with code; we reimplemented the idea inside our own agent loop, so that cost accounting, prompt caching and the rule that an agent ends by calling a tool all carry over.
+
+\section{Conclusion}
+
+AFTD shows that a small set of mechanical rules can keep language-model agents honest over long runs: one writer, one verdict from Lean that is written only after an offline rebuild, small units of work, faithfulness checked in both directions, each blind, and a memory that refuses what is known to fail. In three days the library grew from 593 to 1{,}025 verified declarations and the list of Lean-checked answers from 28 to 36, while an audit of our own labels withdrew one of the earlier claims. The next step is to make the agents ask better questions: the pitch-and-referee pipeline is in place, and it now needs stronger models, a literature search for novelty, and blind scoring by people who work in the fields.
+
+\section*{Availability}
+
+The verified library, with every statement, proof, provenance label and dependency, and the results in Tables~\ref{tab:research} and~\ref{tab:research2}, are public at \url{https://github.com/rainwangphy/aftd-platform}. The site, with the open-problem list and the summary reports, is at \url{https://rainwangphy.github.io/aftd-platform/}. The library builds with Lean \texttt{v4.33.1} and Mathlib \texttt{v4.33.1}.
+
+\section*{Author contributions}
+The AFTD project is run by its maintainer, who chose the research directions and reviewed the results. Much of the system's code, the operator-mode research results and this report were written by Claude (Anthropic), working as operator of the project. The open problems in Tables~\ref{tab:research} and~\ref{tab:research2} are due to the cited authors. Comments and corrections are welcome.
+
+\bibliography{paper}
+\bibliographystyle{apalike}
+
+\end{document}
