@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "platform" / "web"))
 sys.path.insert(0, str(ROOT / "platform" / "tests"))
+sys.path.insert(0, str(ROOT / "scripts"))
 
 from aftd.cli import cmd_import  # noqa: E402
 from aftd.config import Config  # noqa: E402
@@ -107,6 +108,25 @@ def count : List ℕ → ℕ
 instance : Inhabited (Fin (n + 1)) := ⟨0⟩
 
 end Bar
+"""
+
+QUX = """\
+namespace Outer
+
+namespace Rect
+def r : ℕ := 1
+end Rect
+
+open Rect
+
+class C (α : Type) where
+  fin : Fintype α
+
+attribute [instance] C.fin
+
+attribute [simp] Rect.r C.fin
+
+end Outer
 """
 
 APACHE = "                                 Apache License\n                           Version 2.0, January 2004\n"
@@ -226,6 +246,55 @@ def main() -> int:
     check("a prefix that is not the file's context is a change", extra[0]["status"] == "adapted")
     check("context that is not in the file is reported",
           li.missing_context(bar, ctx + ["open Nat"]) == ["open Nat"])
+
+    print("what holds beyond a declaration: namespaces, project options, global attributes")
+    qux = li.Source(repo="x", commit="0" * 40, files={"Q.lean": QUX})
+    qux.blocks = li.blocks(QUX, "Q.lean")
+    qux.options = li.project_options("")
+    check("an `open` written in full is the one the namespace resolved",
+          li.missing_context(qux, ["open Outer.Rect"]) == [])
+    check("... but not one under a namespace the file is not in",
+          li.missing_context(qux, ["open Other.Rect"]) == ["open Other.Rect"])
+    check("the project's autoImplicit (Lean's default) is its files' context",
+          li.missing_context(qux, ["set_option autoImplicit true",
+                                   "set_option relaxedAutoImplicit true"]) == [])
+    check("... and not the opposite", li.missing_context(qux, ["set_option autoImplicit false"])
+          == ["set_option autoImplicit false"])
+    qux.options = li.project_options("lean_lib X where\n  leanOptions := #[⟨`autoImplicit, false⟩]")
+    check("a lakefile.lean that turns it off is read",
+          li.missing_context(qux, ["set_option autoImplicit true"]) == ["set_option autoImplicit true"])
+    check("so is a lakefile.toml", li.project_options("[leanOptions]\nautoImplicit = false\n")
+          ["autoImplicit"] == "false")
+    ours_c = ("class Outer.C (α : Type) where\n  fin : Fintype α\n\n"
+              "attribute [instance] Outer.C.fin\n\nattribute [simp] Outer.C.fin\n\n"
+              "attribute [instance] Outer.C.nope")
+    got = li.compare(qux, ours_c, {}, [])
+    check("a class and its global attributes are each recorded",
+          [r["status"] for r in got] == ["verbatim", "verbatim", "adapted", "added"], str(got))
+    check("an attribute is cited at its line, written in full",
+          got[1]["line"] == QUX.splitlines().index("attribute [instance] C.fin") + 1
+          and got[1]["name"] == "attribute [instance] Outer.C.fin")
+    check("one given to fewer names than the original carries the diff",
+          "Rect.r C.fin" in got[2].get("diff", ""))
+    check("a local attribute, or one with `in`, holds only where it stands",
+          li.global_attribute("attribute [local instance] C.fin") is None
+          and li.global_attribute("attribute [instance] C.fin in") is None)
+
+    print("the TCSlib spec generator")
+    import tcslib_spec as ts
+    check("a type that opens a line with an absolute value is not a match arm",
+          ts.split_decl("lemma a (x : ℤ) :\n    |x| = |x| := by rfl", False)[1] == ":= by rfl")
+    check("a match arm is", ts.split_decl("def f : ℕ → ℕ\n  | 0 => 0\n  | n + 1 => n", True)[1]
+          .startswith("| 0 => 0"))
+    check("so is a constructor", ts.split_decl("inductive L\n  | pos : L\n  | neg : L", True,
+                                               inductive=True)[1] == "| pos : L\n  | neg : L")
+    check("an `open` is written in full, the innermost that exists",
+          ts.fit_context(["open Rect"], {"Outer.Rect"}, {"Outer", "Outer.Rect"},
+                         ["Outer", "Inner"], {"Outer", "Outer.Rect"}) == ["open Outer.Rect"])
+    attrs = []
+    ts.read_file(QUX, attrs)
+    check("global attributes are not file context",
+          [(a.attrs, a.names) for a in attrs] == [("instance", ["C.fin"]), ("simp", ["Rect.r", "C.fin"])])
 
     print("what may be compiled")
     clean = "theorem t : 1 + 1 = 2 := by norm_num"

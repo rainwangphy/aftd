@@ -232,7 +232,12 @@ python3 -m aftd verify                    # 用 lake build 完整离线复验（
   规则处理，比对时只剥掉这些前缀，且每一条都必须真的出现在原文件里；命名空间写进
   名字、去掉 `private`（每个节点是单独的模块）、给匿名 instance 写上 Lean 给它起的
   名字（`from` 用 `"@path:line"` 指向原处），也都不算改动。除此之外的任何差别都记为
-  adapted。文件级的 `set_option maxHeartbeats 0`（不限）不照搬。
+  adapted。文件级的 `set_option maxHeartbeats 0`（不限）不照搬。另外三种也不算改动：
+  原文件在 `namespace A` 里写的相对 `open X`，写成它实际打开的 `open A.X`；对方项目
+  自己的 `autoImplicit` / `relaxedAutoImplicit`（Lean 默认开，我们的 lakefile 关），
+  核对过对方 lakefile 之后作为 `set_option … in` 写出来；全局的 `attribute [instance] …`
+  不是后面声明的上下文，而是跟着它修饰的那条声明进同一个模块（名字写全），import
+  这个模块的都拿得到，和原项目里 import 那个文件一样，这一行也单独记录、链到原文件。
 
 单元测试 `tests/test_lean_import.py`（秒级，不需要 Lean、不联网）。
 

@@ -36,7 +36,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from aftd.kb.lean_import import _DECL, _chunks  # noqa: E402
+from aftd.kb.lean_import import _DECL, _chunks, project_options  # noqa: E402
 from aftd.lean.source import _strip_comments  # noqa: E402
 
 REPO = "https://github.com/Shilun-Allan-Li/tcslib"
@@ -185,8 +185,25 @@ class Decl:
     noncomputable: bool
 
 
-def read_file(text: str) -> list[Decl]:
-    """Every declaration chunk of a file, with the context it was elaborated in."""
+@dataclass
+class GlobalAttr:
+    """`attribute [instance] A B` outside any `in`, and not `local`/`scoped`:
+    from there on it holds for the rest of the file and for every file that
+    imports it. It is not file context for what follows; it belongs to the
+    module of what it marks, so that importing that module brings it."""
+
+    line: int
+    attrs: str
+    names: list[str]  # as written
+    namespace: list[str]
+
+
+_ATTR = re.compile(r"attribute\s*\[([^\]]*)\]\s*(.+)\Z", re.S)
+
+
+def read_file(text: str, attrs_out: list[GlobalAttr] | None = None) -> list[Decl]:
+    """Every declaration chunk of a file, with the context it was elaborated
+    in. Global `attribute` commands go to `attrs_out`, not into the context."""
     scopes = [Scope("file")]
     out: list[Decl] = []
     chunks = _chunks(text)
@@ -206,6 +223,13 @@ def read_file(text: str) -> list[Decl]:
             continue
         d = _DECL.search(code)
         anon = re.search(r"^(?:@\[[^\]]*\]\s*)*(?:\w+\s+)*instance\b", code, re.M)
+        a = _ATTR.match(code)
+        if (a and not d and not re.search(r"\bin\s*\Z", code)
+                and not re.search(r"\b(local|scoped)\b", a.group(1))):
+            if attrs_out is not None:
+                attrs_out.append(GlobalAttr(line, " ".join(a.group(1).split()), a.group(2).split(),
+                                            [s.name for s in scopes if s.kind == "namespace" and s.name]))
+            continue
         if not d and not anon and _CTX.match(code) and not re.search(r"\bin\s*\Z", code):
             # A file-wide `maxHeartbeats 0` (no limit) is not carried over: the
             # budget refuses it, and a proof that needs more says so by failing.
@@ -234,9 +258,10 @@ KINDS = {"lemma": "theorem", "theorem": "theorem", "def": "def", "abbrev": "abbr
          "inductive": "inductive", "opaque": "def"}
 
 
-def split_decl(src: str, is_def: bool) -> tuple[str, str]:
+def split_decl(src: str, is_def: bool, inductive: bool = False) -> tuple[str, str]:
     """(header, body): the body starts at the `:=`, `where` or first `|` at
-    bracket depth 0 that ends the signature."""
+    bracket depth 0 that ends the signature: a constructor of an inductive,
+    or a match arm (`| pat => ...`) of an equation-style body."""
     depth, i, n = 0, 0, len(src)
     while i < n:
         c = src[i]
@@ -264,8 +289,13 @@ def split_decl(src: str, is_def: bool) -> tuple[str, str]:
                 return src[:i].rstrip(), src[i:].strip()
             if re.match(r"where\b", src[i:]) and (i == 0 or not (src[i - 1].isalnum() or src[i - 1] in "_.'")):
                 return src[:i].rstrip(), src[i:].strip()
-            if c == "|" and src[src.rfind("\n", 0, i) + 1: i].strip() == "" and "\n" in src[:i]:
-                # A match arm opening a line: an equation-style body.
+            line = src[i: (src.find("\n", i) + 1 or n + 1) - 1]
+            if (c == "|" and src[src.rfind("\n", 0, i) + 1: i].strip() == "" and "\n" in src[:i]
+                    and (inductive or (re.match(r"\|[^\n]*?=>", line)
+                                       and ":=" not in line.split("=>")[0]))):
+                # A match arm opening a line: an equation-style body. A
+                # type that opens a line with an absolute value
+                # (`|f x| = 1 := by`) has no `=>` before its `:=`.
                 return src[:i].rstrip(), src[i:].strip()
         i += 1
     return src.rstrip(), ""
@@ -338,7 +368,7 @@ def rewrite(d: Decl, name: str, short: str, anonymous: bool,
         notes.append("namespace in the name")
     ctx = "".join(f"{c} in\n" for c in (d.context if context is None else context))
     is_def = kind != "theorem"
-    stmt, body = split_decl(decl, is_def)
+    stmt, body = split_decl(decl, is_def, inductive=kind == "inductive")
     return kind, (ctx + stmt).strip(), body, doc, notes
 
 
@@ -431,22 +461,64 @@ def namespaces(names) -> set[str]:
     return out
 
 
-def fit_context(context: list[str], have: set[str], tcs_only: set[str]) -> list[str]:
+def fit_context(context: list[str], have: set[str], tcs_only: set[str],
+                namespace: list[str] = (), tcs_ns: set[str] = frozenset()) -> list[str]:
     """The context a declaration can be elaborated in on its own: without
     notation commands, and with `open` leaving out TCSlib namespaces that
-    nothing it imports declares (Lean refuses to open an unknown namespace)."""
+    nothing it imports declares (Lean refuses to open an unknown namespace).
+    An `open` written inside `namespace A.B` resolves against `A.B.X`, then
+    `A.X`, then `X`, the innermost that exists; out of the namespace, the
+    one it meant is written in full."""
+    parts = ".".join(namespace).split(".") if namespace else []
     out = []
     for c in context:
         if _NOTATION.match(c):
             continue
         m = re.fullmatch(r"open\s+(scoped\s+)?((?:[\w.']+\s*)+)", c.strip())
         if m:
-            keep = [x for x in m.group(2).split() if x not in tcs_only or x in have]
+            names = []
+            for x in m.group(2).split():
+                if not x.startswith("_root_."):
+                    x = next((f"{'.'.join(parts[:k])}.{x}" for k in range(len(parts), 0, -1)
+                              if f"{'.'.join(parts[:k])}.{x}" in tcs_ns), x)
+                names.append(x)
+            keep = [x for x in names if x not in tcs_only or x in have]
             if not keep:
                 continue
             c = f"open {m.group(1) or ''}{' '.join(keep)}"
         out.append(c)
     return out
+
+
+def attach_attributes(items: list[dict], attrs: dict[str, list[GlobalAttr]], g: Graph) -> list[str]:
+    """Put each global `attribute` command after the declaration whose name it
+    marks (a projection or field belongs to its structure), in that module,
+    with the name written in full: what imports the module gets it, as what
+    imports the file does in TCSlib. Returns the problems."""
+    by_name = {it["name"]: it for it in items}
+    problems = []
+    for path, cmds in attrs.items():
+        for a in cmds:
+            groups: dict[str, list[str]] = {}
+            for raw in a.names:
+                bare = raw[len("_root_."):] if raw.startswith("_root_.") else raw
+                cands = ([bare] if raw.startswith("_root_.") else
+                         [".".join(a.namespace[:k] + [bare]) for k in range(len(a.namespace), -1, -1)])
+                owner = next(((c, g.resolve(c)) for c in cands if g.resolve(c) in by_name), None)
+                if owner is None:
+                    if any(g.resolve(c) for c in cands):
+                        continue  # marks something outside the closure: nothing here uses it
+                    problems.append(f"{path}:{a.line}: `attribute [{a.attrs}] {raw}` marks nothing in TCSlib")
+                    continue
+                groups.setdefault(owner[1], []).append(owner[0])
+            for owner, names in groups.items():
+                it = by_name[owner]
+                field_ = "proof" if it["kind"] == "theorem" else "body"
+                it[field_] = f"{it[field_].rstrip()}\n\nattribute [{a.attrs}] {' '.join(names)}"
+                note = f"global attribute after it ({path}:{a.line})"
+                if note not in it["context_notes"]:
+                    it["context_notes"].append(note)
+    return problems
 
 
 # ------------------------------------------------------------------- the spec
@@ -491,6 +563,8 @@ def main() -> int:
     commit = args.commit or subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"],
                                            capture_output=True, text=True, check=True).stdout.strip()
     g = Graph(root)
+    lake = next((root / f for f in ("lakefile.lean", "lakefile.toml") if (root / f).exists()), None)
+    options = project_options(lake.read_text() if lake else "")
     wanted = [l.split("#")[0].strip() for l in Path(args.names).read_text().splitlines()]
     wanted = [w for w in wanted if w]
     unknown = [w for w in wanted if w not in g.decl]
@@ -502,16 +576,19 @@ def main() -> int:
     # among what the node imports. Ones Mathlib has too are always there.
     theirs = {d["name"] for _, _, x in g.decl.values() for d in x["deps"]
               if not d["module"].startswith("TCSlib")}
-    tcs_only = namespaces(g.decl) - namespaces(theirs)
+    tcs_ns = namespaces(g.decl)
+    tcs_only = tcs_ns - namespaces(theirs)
     thms, defs = informal_index(root)
     files: dict[str, list[Decl]] = {}
+    attrs: dict[str, list[GlobalAttr]] = {}
     authors: dict[str, str] = {}
     items, problems = [], []
     for name in order:
         module, raw, info = g.decl[name]
         path = g.path(name)
         if path not in files:
-            files[path] = read_file((root / path).read_text())
+            attrs[path] = []
+            files[path] = read_file((root / path).read_text(), attrs[path])
         line = info["startLine"] + 1  # .ilean lines count from 0
         at = [d for d in files[path] if d.line <= line <= d.end]
         if len(at) != 1:
@@ -521,7 +598,13 @@ def main() -> int:
         short = name.rsplit(".", 1)[-1]
         h = _HEAD.search(_DOC.sub("", d.text, count=1))
         anonymous = bool(h) and h.group(3) == "instance" and not h.group(5)
-        context = fit_context(d.context, namespaces(g.closure([name]) - {name}), tcs_only)
+        context = fit_context(d.context, namespaces(g.closure([name]) - {name}), tcs_only,
+                              d.namespace, tcs_ns)
+        # What the file leaves to the project, the project's value: Lean's
+        # default, which our lakefile turns off (an unknown identifier in a
+        # signature is an implicit variable in TCSlib, an error here).
+        set_here = {m.group(1) for c in context if (m := re.match(r"set_option\s+(\w+)", c))}
+        context = [f"set_option {o} {v}" for o, v in options.items() if o not in set_here] + context
         try:
             kind, stmt, body, doc, notes = rewrite(d, name, short, anonymous, context)
             stmt, body = unfold_notation(stmt), unfold_notation(body)
@@ -556,6 +639,7 @@ def main() -> int:
         else:
             item["body"] = body
         items.append(item)
+    problems += attach_attributes(items, attrs, g)
     Path(args.out).write_text(json.dumps(items, ensure_ascii=False, indent=1))
     print(f"{len(items)} items ({sum(1 for i in items if i['name'] in wanted)} results asked for) "
           f"from {len({i['path'] for i in items})} files -> {args.out}")

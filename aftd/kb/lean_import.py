@@ -116,6 +116,9 @@ class Source:
     license_text: str = ""
     toolchain: str = ""
     blocks: list[Block] = field(default_factory=list)
+    # Options the project compiles every file with: Lean's defaults, unless
+    # its lakefile sets them (`project_options`).
+    options: dict[str, str] = field(default_factory=dict)
 
 
 # ------------------------------------------------------------------ fetching
@@ -194,9 +197,31 @@ def fetch(repo: str, commit: str, paths: list[str], *, clone: str = "", cache: P
             src.license_text = text
             break
     src.toolchain = (_read(repo, commit, "lean-toolchain", clone, cache) or "").strip()
+    src.options = project_options(_read(repo, commit, "lakefile.lean", clone, cache)
+                                  or _read(repo, commit, "lakefile.toml", clone, cache) or "")
     for p, text in files.items():
         src.blocks += blocks(text, p)
     return src
+
+
+# The options whose default differs between Lean and our lakefile, and that
+# change what a statement means: with them on, an unknown identifier in a
+# signature becomes an implicit variable. A file elaborated with them on has
+# to be elaborated with them on here.
+LEAN_DEFAULTS = {"autoImplicit": "true", "relaxedAutoImplicit": "true"}
+
+
+def project_options(lakefile: str) -> dict[str, str]:
+    """`LEAN_DEFAULTS`, as the project's lakefile sets them (`⟨`autoImplicit,
+    false⟩` in a lakefile.lean, `autoImplicit = false` in a lakefile.toml)."""
+    out = dict(LEAN_DEFAULTS)
+    code = _strip_comments(lakefile)
+    for opt in LEAN_DEFAULTS:
+        m = (re.search(rf"`{opt}\s*,\s*(?:\.ofBool\s+)?(true|false)", code)
+             or re.search(rf"^\s*{opt}\s*=\s*(true|false)", code, re.M))
+        if m:
+            out[opt] = m.group(1)
+    return out
 
 
 # ------------------------------------------------------------------- parsing
@@ -275,6 +300,50 @@ def blocks(text: str, path: str = "") -> list[Block]:
     return out
 
 
+_ATTRIBUTE = re.compile(r"attribute\s*\[([^\]]*)\]\s*(.+?)\s*\Z", re.S)
+
+
+def global_attribute(chunk: str) -> tuple[str, list[str]] | None:
+    """(attributes, names) of an `attribute [...] names` command that holds
+    beyond itself: no `in`, not `local` or `scoped`. None for anything else."""
+    code = _strip_comments(chunk).strip()
+    m = _ATTRIBUTE.match(code)
+    if not m or re.search(r"\bin\Z", code) or re.search(r"\b(local|scoped)\b", m.group(1)):
+        return None
+    return " ".join(m.group(1).split()), m.group(2).split()
+
+
+def find_attribute(src: Source, attrs: str, names: list[str]) -> tuple[str, int, bool, str] | None:
+    """Where the cited files give `attrs` to every one of `names`: (path,
+    line, whether that command names exactly these, its text). A name may be written
+    relative to the namespace the command stands in, as Lean resolves it."""
+    for path, text in src.files.items():
+        scopes: list[tuple[str, str]] = []
+        for line, chunk in _chunks(text):
+            code = _strip_comments(chunk).strip()
+            m = re.match(r"(?:@\[[^\]]*\]\s*)?(?:(?:public|noncomputable)\s+)*(namespace|section)\b\s*([\w.]*)", code)
+            if m:
+                scopes.append((m.group(1), m.group(2)))
+                continue
+            if re.match(r"end\b", code):
+                if scopes:
+                    scopes.pop()
+                continue
+            g = global_attribute(chunk)
+            if not g or g[0] != attrs:
+                continue
+            ns = [n for kind, n in scopes if kind == "namespace" and n]
+            full = set()
+            for raw in g[1]:
+                if raw.startswith("_root_."):
+                    full.add(raw[len("_root_."):])
+                else:
+                    full.update(".".join(ns[:k] + [raw]) for k in range(len(ns) + 1))
+            if all(n in full for n in names):
+                return path, line, len(names) == len(g[1]), chunk
+    return None
+
+
 def _normal(text: str, name: str) -> str:
     """What has to agree for two declarations to be the same text: no comments,
     no layout, `lemma` read as `theorem`, and the name set aside. `private`
@@ -309,28 +378,56 @@ def _opens(text: str) -> list[tuple[bool, list[str]]]:
     return out
 
 
+def _namespaces(text: str) -> set[str]:
+    """Every namespace a file opens with `namespace`, in full, with its prefixes."""
+    out, stack = set(), []
+    for _, chunk in _chunks(text):
+        code = _strip_comments(chunk).strip()
+        m = re.match(r"(?:@\[[^\]]*\]\s*)?(?:(?:public|noncomputable)\s+)*(namespace|section)\b\s*([\w.]*)", code)
+        if m:
+            stack.append(m.group(2) if m.group(1) == "namespace" else "")
+            parts = ".".join(x for x in stack if x).split(".")
+            out.update(".".join(parts[:k]) for k in range(1, len(parts) + 1) if parts[0])
+        elif re.match(r"end\b", code) and stack:
+            stack.pop()
+    return out
+
+
 def missing_context(src: Source, context: list[str]) -> list[str]:
     """The context commands that appear in none of the cited files. An `open`
     may leave out namespaces of the original line: one that nothing imported
-    here declares cannot be opened, and opening less is not a change."""
+    here declares cannot be opened, and opening less is not a change. A
+    `set_option` of `LEAN_DEFAULTS` may give the project's value, which the
+    original was compiled with without saying so. An `open` may
+    write in full a name the original wrote relative to the namespace it
+    stands in (`open Rectangle` in `namespace CommunicationComplexity`):
+    that is the namespace Lean opened there."""
     files = [_flat(t) for t in src.files.values()]
     opens = [o for t in src.files.values() for o in _opens(t)]
+    spaces = set().union(*(_namespaces(t) for t in src.files.values()))
+
+    def same(w: str, n: str) -> bool:
+        return w == n or (w.endswith("." + n) and w[: -len(n) - 1] in spaces)
 
     def found(c: str) -> bool:
         if any(_flat(c) in f for f in files):
             return True
+        o = re.fullmatch(r"set_option\s+(\w+)\s+(true|false)", _flat(c))
+        if o and o.group(1) in src.options:
+            # The project's own setting, which its every file was compiled with.
+            return src.options[o.group(1)] == o.group(2)
         m = _OPEN.match(_flat(c))
         if not m:
             return False
         want = m.group(2).split()
-        return any(sc == bool(m.group(1)) and _subseq(want, names) for sc, names in opens)
+        return any(sc == bool(m.group(1)) and _subseq(want, names, same) for sc, names in opens)
 
     return [c for c in context if not found(c)]
 
 
-def _subseq(want: list[str], names: list[str]) -> bool:
+def _subseq(want: list[str], names: list[str], same=lambda w, n: w == n) -> bool:
     it = iter(names)
-    return all(w in it for w in want)
+    return all(any(same(w, n) for n in it) for w in want)
 
 
 def find(src: Source, name: str) -> Block | None:
@@ -364,6 +461,23 @@ def compare(src: Source, ours: str, renames: dict[str, str],
     out = []
     for _, chunk in _chunks(ours):
         d = _DECL.search(_strip_comments(chunk))
+        g = None if d else global_attribute(chunk)
+        if g:
+            # A global attribute carried into the module of what it marks:
+            # the same command in the cited files, names written in full.
+            cmd = f"attribute [{g[0]}] {' '.join(g[1])}"
+            at = find_attribute(src, *g)
+            if at is None:
+                out.append({"name": cmd, "status": "added"})
+            else:
+                rec = {"name": cmd, "from": cmd, "path": at[0], "line": at[1],
+                       "status": "verbatim" if at[2] else "adapted"}
+                if not at[2]:
+                    rec["diff"] = "\n".join(difflib.unified_diff(
+                        at[3].splitlines(), [cmd], f"{at[0]}:{at[1]}", "as compiled here",
+                        lineterm="", n=1))
+                out.append(rec)
+            continue
         if not d or d.group(1) == "example":
             continue
         name = d.group(2)
