@@ -108,8 +108,9 @@ class LeanError(RuntimeError):
     pass
 
 
-_AX_RE = re.compile(r"'([^']+)' depends on axioms: \[([^\]]*)\]")
-_NOAX_RE = re.compile(r"'([^']+)' does not depend on any axioms")
+# A name may itself contain `'` (`hamming_ball'_disjoint`), never a space.
+_AX_RE = re.compile(r"'(\S+)' depends on axioms: \[([^\]]*)\]")
+_NOAX_RE = re.compile(r"'(\S+)' does not depend on any axioms")
 
 
 class LeanEnv:
