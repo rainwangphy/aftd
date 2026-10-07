@@ -6,6 +6,7 @@ from typing import Any
 
 from ..kb import KnowledgeBase, OpenProblems
 from ..kb.open_problems import LINK_ROLES
+from ..kb.questions import AXES, check_axis
 from ..lean import DEFINITION_KINDS, name_overreach
 from ..lean.source import negation_prop
 from ..search import Corpus, Retrieval
@@ -103,6 +104,23 @@ STATEMENT_SCHEMA = {
             "description": "1 (routine) to 5 (landmark result)",
         },
         "plan": {**_STR, "description": "optional proof sketch for the Prover"},
+        "axis": {
+            "type": "string",
+            "enum": list(AXES),
+            "description": "required for an `original` theorem: the axis along which it "
+            "moves its baseline -- " + "; ".join(f"{k}: {v}" for k, v in AXES.items()),
+        },
+        "baseline": {
+            **_STR,
+            "description": "required for an `original` theorem: the known result it is a "
+            "variation of -- a knowledge-base node name, a Mathlib name, or a cited "
+            "theorem ('arXiv:2601.01234 Thm 3'). Lean is asked how the two relate.",
+        },
+        "delta": {
+            **_STR,
+            "description": "required for an `original` theorem: exactly what changed "
+            "relative to the baseline, in one sentence",
+        },
         "avoids": {
             **_STR,
             "description": "required when the statement is close to one memory "
@@ -159,6 +177,10 @@ class Proposer(Agent):
         self.corpus = corpus or Corpus(cfg.papers_dir)
         self.roundtrip = roundtrip
         self._accepted: list[dict[str, Any]] = []
+        # Set by `propose` when the topic has met its coverage target: the call
+        # is not done until an original question has been accepted.
+        self._need_original = False
+        self._got_original = False
         # Set by `formalize`: the list entry this call turns into Lean, and the
         # day of the daily run that asked for it (recorded on every node).
         self._formalizing = None
@@ -412,6 +434,14 @@ class Proposer(Agent):
             f"{shadowed}, once something here defines it."
         )
 
+    def _covered(self, topic: str) -> bool:
+        store = getattr(self.kb, "store", None) or self.store
+        try:
+            row = next((r for r in store.coverage() if r["name"] == topic), None)
+        except Exception:
+            return False
+        return bool(row) and row["deficit"] == 0
+
     def _memory_tools(self) -> list[Tool]:
         memory = getattr(self.kb, "memory", None)
         if memory is None:
@@ -544,6 +574,16 @@ class Proposer(Agent):
                 refused.add(it.get("name", "?"))
                 rejected.append((it.get("name", "?"), structural))
                 continue
+            axis_meta = {"provenance": (it.get("provenance") or "").strip()}
+            if it.get("open_problem"):
+                axis_meta["open_problem_id"] = it["open_problem"]
+            if self.kb is not None and getattr(self.kb, "store", None) is not None:
+                why = check_axis(self.kb, name=it.get("name", ""), kind=it.get("kind", "theorem"),
+                                 statement=it.get("statement", ""), item=it, meta=axis_meta)
+                if why:
+                    refused.add(it.get("name", "?"))
+                    rejected.append((it.get("name", "?"), why))
+                    continue
             rt, refusal = self._round_trip(it)
             if refusal:
                 refused.add(it.get("name", "?"))
@@ -563,6 +603,9 @@ class Proposer(Agent):
                 meta["plan"] = it["plan"]
             if it.get("avoids"):
                 meta["avoids"] = it["avoids"].strip()
+            for k in ("axis", "baseline", "delta", "axis_check"):
+                if axis_meta.get(k):
+                    meta[k] = axis_meta[k]
             if self._daily:
                 meta["daily"] = self._daily
             problem = self._open_problem(it)
@@ -603,6 +646,8 @@ class Proposer(Agent):
                 refused.add(it.get("name", "?"))
             if res.ok and res.node:
                 accepted.append((res.node, rt))
+                if meta.get("axis"):
+                    self._got_original = True
                 if problem is not None and self.problems is not None:
                     self.problems.link(problem.id, res.node.name, role)
             else:
@@ -652,6 +697,17 @@ class Proposer(Agent):
                     f"not in the knowledge base yet: fix the refused statements and "
                     f"resubmit only those (the main one first)."
                 )
+        if done and self._need_original and not self._got_original:
+            # A covered topic gains nothing from more transcription. Without
+            # this, a cheap model fills every batch with textbook statements:
+            # the prompt asking for one original question was not enough.
+            done = False
+            lines.append(
+                "The accepted declarations are saved. This topic has met its coverage "
+                "target, so the call is not done until it contains at least one "
+                "`original` question: a result proved here (or in the sources) moved "
+                "along one axis, with `baseline`, `axis` and `delta`. Submit it now."
+            )
         return ToolOutcome(
             "\n".join(lines),
             done=done,
@@ -682,6 +738,8 @@ class Proposer(Agent):
     ) -> AgentRun:
         self._topic = topic
         self._rounds = {}
+        self._got_original = False
+        self._need_original = self.cfg.require_original_when_covered and self._covered(topic)
         memory = getattr(self.kb, "memory", None)
         failed = memory.topic_failures_text(
             topic, focus=f"{frontier}\n{existing}", limit=self.cfg.memory_in_prompt
@@ -768,9 +826,11 @@ Scope of this topic:
 {coverage}
 
 Survey the knowledge base, memory and Mathlib, read the sources for how the
-field states what you are about to formalize, try a conjecture on small cases
-with `experiment` before you state it in general (and `record_counterexample`
-when it fails), type-check every statement with `check_statement`, then call
+field states what you are about to formalize, {'This topic has met its coverage target: the batch must include at least one `original` question, and the call does not end without one. ' if self._need_original else ''}For every `original` theorem pick
+its `baseline` from what this topic already holds (above) or from the sources,
+move it along one `axis`, and say the `delta`. Try it on small cases with
+`experiment` before you state it in general (and `record_counterexample` when
+it fails), type-check every statement with `check_statement`, then call
 `submit_statements`. Aim for a batch that is
 provable in the near term: prefer statements whose dependencies are already
 proved, and when you propose something hard, propose the ladder of lemmas

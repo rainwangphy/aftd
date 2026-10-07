@@ -384,6 +384,65 @@ class LeanEnv:
             return "duplicate_of", lemma.group(0), f":= by {suggestion}"
         return "trivial", f"`exact?` closes it: {suggestion}", f":= by {suggestion}"
 
+    # Tier 1 cannot cheat: it succeeds only when the goal is the assumption up
+    # to definitional unfolding. Tier 2 searches, so it can close a goal on its
+    # own, and is only believed when a control without the assumption fails.
+    IMPLY_DEFEQ = "  first\n    | exact h\n    | (intros; exact h)\n    | apply h\n"
+    IMPLY_SEARCH = (
+        "  first\n"
+        "    | (intros; solve_by_elim [h])\n"
+        "    | tauto\n"
+        "    | (simp_all; done)\n"
+        "    | (aesop; done)\n"
+    )
+
+    def implies(self, assume: str, goal: str, heartbeats: int = 40000) -> str:
+        """Does `goal` follow from `assume` by automation? `yes`, `trivial`, `unknown`.
+
+        Each side is a declaration (`theorem t ... : ...`) or the name of an
+        existing constant. The assumption is taken with `sorry` -- it is the
+        hypothesis, not a hole: the derivation itself must go through. `trivial`
+        means the goal is closed without the assumption, so nothing follows
+        about the two. `unknown` is the usual answer for anything deep.
+        """
+        tag = uuid.uuid4().hex[:8]
+
+        def side(stmt: str, name: str) -> tuple[str, str]:
+            stmt = stmt.strip().rstrip(":=").rstrip()
+            if re.fullmatch(r"[^\W\d][\w.'₀-₉]*", stmt):
+                return "", stmt  # an existing constant
+            decl = rename_declaration(stmt, name)
+            return (decl, name) if name in decl else ("", "")
+
+        a_decl, a_ref = side(assume, f"_aftd_imp_a{tag}")
+        g_decl, g_ref = side(goal, f"_aftd_imp_g{tag}")
+        if not a_ref or not g_ref:
+            return "unknown"
+        head = f"{a_decl} := sorry\n\n" if a_decl else ""
+        hb = f"set_option maxHeartbeats {int(heartbeats)} in\n"
+
+        def goal_decl(name: str) -> str:
+            if g_decl:
+                return rename_declaration(g_decl, name)
+            return f"theorem {name} : type_of% @{g_ref}"
+
+        def run(src: str) -> bool:
+            try:
+                return self.elaborate(src, allow_sorry=True).ok
+            except Exception as e:
+                self.log(f"implies: probe failed: {type(e).__name__}: {e}")
+                return False
+
+        def derive(tactics: str, suffix: str) -> bool:
+            return run(f"{head}{hb}{goal_decl(f'_aftd_imp_d{suffix}{tag}')} := by\n"
+                       f"  have h := @{a_ref}\n{tactics}")
+
+        if derive(self.IMPLY_DEFEQ, "e"):
+            return "yes"
+        if run(f"{hb}{goal_decl(f'_aftd_imp_c{tag}')} := by\n  have h := trivial\n{self.IMPLY_SEARCH}"):
+            return "trivial"
+        return "yes" if derive(self.IMPLY_SEARCH, "s") else "unknown"
+
     # --------------------------------------------------------- materialising
     def node_module(self, name: str) -> str:
         """The module a node lives in, domain segment included."""

@@ -56,6 +56,12 @@ def _triage_entry(n: Node, memory=None) -> str:
     ]
     if n.meta.get("rationale"):
         lines.append(f"  why it was proposed: {n.meta['rationale']}")
+    if n.meta.get("axis"):
+        lines.append(
+            f"  a variation of `{n.meta.get('baseline')}` along {n.meta['axis']}: "
+            f"{n.meta.get('delta', '')}"
+            + (f" [Lean: {n.meta['axis_check']}]" if n.meta.get("axis_check") else "")
+        )
     if n.meta.get("prior_art"):
         lines.append(f"  claims no prior art, having searched: {n.meta['prior_art']}")
     if rt:

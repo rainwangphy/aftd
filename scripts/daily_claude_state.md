@@ -48,8 +48,14 @@ Work down it:
   move on.
 
 With time left, pose new statements from what the knowledge base already
-holds -- a generalization of a proved result, a converse, the next case --
-with `provenance: "original"` and a `rationale`. Formalizing a theorem a paper
+holds, with `provenance: "original"` and a `rationale`. Each one is a known
+result moved along one named axis, and says so in three fields (`aftd add`
+refuses an original theorem without them, unless it belongs to a list entry):
+`baseline` (the node, Mathlib lemma or cited theorem it starts from), `axis`
+(`new_assumption`, `new_setting`, `stronger_result`, `converse`,
+`quantitative`, `tightness`, `bridge` or `boundary`) and `delta` (exactly what
+changed). When the baseline is in Lean, Lean checks that the new statement
+does not simply follow from it. Formalizing a theorem a paper
 already proves is also worth doing when its proof is short and self-contained
 (it gives later results something to build on): state it with
 `provenance: "literature"` and a `source` naming the theorem.

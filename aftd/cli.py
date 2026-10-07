@@ -17,6 +17,7 @@ from .agents.scout import Scout, entry_from_arxiv
 from .config import Config
 from .kb import KnowledgeBase, OpenProblems, Store, provenance
 from .kb.open_problems import LINK_ROLES, STORED_STATUSES
+from .kb.questions import check_axis
 from .kb.curriculum import DOMAIN_BY_NAME, DOMAIN_NAMES, all_topics
 from .kb.curriculum import install as install_curriculum
 from .lean import DEFINITION_KINDS, LeanEnv, module_of
@@ -540,7 +541,10 @@ def cmd_add(args, cfg: Config) -> int:
     open_problem_role (statement | negation | partial), prover (agents |
     claude: who should prove it -- the agents' Prover skips statements
     assigned to claude), approach (what the proof does, or why it failed --
-    kept in memory either way). An item whose name is already in the knowledge
+    kept in memory either way), and -- required for an `original` theorem not
+    tied to an open problem -- axis, baseline, delta (what known result it varies,
+    along which axis, and what changed; see aftd/kb/questions.py). An item whose
+    name is already in the knowledge
     base is only given its proof and/or its prover. A theorem without a proof
     goes in unproved, marked as such.
 
@@ -578,6 +582,14 @@ def cmd_add(args, cfg: Config) -> int:
                 meta = {k: it[k].strip() for k in ("provenance", "source", "rationale", "plan")
                         if isinstance(it.get(k), str) and it[k].strip()}
                 why = provenance.check(meta)
+                if why:
+                    _p(f"FAILED {name}: {why}")
+                    failures += 1
+                    continue
+                if problem is not None:
+                    meta["open_problem_id"] = problem.id
+                why = check_axis(kb, name=name, kind=it.get("kind", "theorem"),
+                                 statement=it.get("statement", ""), item=it, meta=meta)
                 if why:
                     _p(f"FAILED {name}: {why}")
                     failures += 1

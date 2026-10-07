@@ -137,6 +137,27 @@ def main() -> int:
                                statement="theorem conj_again (m : ℕ) : m ^ 2 ≠ m", origin="proposer")
         check("the disproved conjecture cannot be proposed again", not r.ok and "disproved" in r.reason,
               r.reason)
+        print("\n[6] how a new statement relates to its baseline")
+        flt = ("theorem flt_b : ∀ n : ℕ, 3 ≤ n → ∀ a b c : ℕ, 0 < a → 0 < b → "
+               "a ^ n + b ^ n ≠ c ^ n")
+        same = ("theorem flt_c : ∀ m : ℕ, 3 ≤ m → ∀ x y z : ℕ, 0 < x → 0 < y → "
+                "x ^ m + y ^ m ≠ z ^ m")
+        four = "theorem flt4 : ∀ a b c : ℕ, 0 < a → 0 < b → a ^ 4 + b ^ 4 ≠ c ^ 4"
+        hb = cfg.trivial_probe_heartbeats
+        r = env.implies(flt, same, hb)
+        check("a renamed copy follows from the baseline", r == "yes", r)
+        r = env.implies(flt, four, hb)
+        print(f"   baseline => the n = 4 case: {r}")
+        check("a special case does not come out as 'trivial'", r in ("yes", "unknown"), r)
+        r = env.implies(four, flt, hb)
+        check("the general case does not follow from one instance", r == "unknown", r)
+        r = env.implies(flt, "theorem tz (n : ℕ) : n + 0 = n", hb)
+        check("a goal automation closes alone is reported as such", r == "trivial", r)
+        r = env.implies("Nat.Prime.two_le", "theorem g2 (p : ℕ) (hp : p.Prime) : 2 ≤ p", hb)
+        print(f"   Mathlib constant as baseline: {r}")
+        check("a Mathlib constant works as the assumption", r == "yes", r)
+        check("the REPL is still usable after the implication probes",
+              env.elaborate("example : 2 + 2 = 4 := rfl").ok)
     finally:
         env.shutdown()
         env.kb_dir = real_kb_dir

@@ -443,6 +443,31 @@ rethlas 的设定是"人给一个精确的问题，系统去攻"。AFTD 是长�
 | P2 | Prover 看完整尝试史和"已排除路线"；Proposer 看本 topic 的失败和最近实验，接近历史失败的提案必须填 `avoids` 并点名（机械检查）；Manager 拆分时看拆分史、triage 时看近邻失败，拒绝时给 `verdict`；`memory_search` 工具；`kb_search(include_failed)`；daily 报告"Memory"一节；Claude Code 两遍的说明 | `agents/*.py`、`daily.py`、`scripts/daily_claude_*.md` |
 | P3 | 平凡探针（heartbeat 限制，避免超时重启 REPL）；`experiment` 工具（结果入记忆）；`record_counterexample`（反命题由签名构造，Lean 验证后记 `disproved`）；Prover 报 false 时的 `refutation` 和自动排队的反命题 | `lean/env.py`、`agents/tools.py`、`agents/proposer.py`、`kb/knowledge_base.py` |
 | 2.3.2 | 研究动作清单写进 Proposer 的 system prompt | `agents/prompts.py` |
+| 2.3.2' | **选题沿明确维度变化（按维护者意见）**：每条 `original` 定理必须给出 `baseline`（知识库节点 / Mathlib 名 / 文献定理）、`axis`（新的建模假设、新的场景、更强的结果、逆命题/刻画、定量化、紧性、桥、边界）和 `delta`（具体改了什么）。基线在 Lean 里时机械检查：基线能直接推出的"新问题"按推论拒；声称更强却被基线推出的按"不更强"拒；新命题能推出基线则标"已验证更强"；判不了的放行并标给 triage | `kb/questions.py`、`lean/env.py`（`implies`）、`agents/proposer.py`、`cli.py` |
+
+### 真实知识库试跑（2026-10-07）
+
+在真实知识库上跑了一遍改过的 agents（模型 `gemini-3.8-flash`，共 $1.49）：Proposer 在
+`algebraic_complexity`、`social_choice` 各一次，然后对 `graph_matching_num_two_mul_le_card` 证两次
+（第一次故意只给 6 轮，看失败路径和强制 debrief）。
+
+* **轴字段机械上生效**：两个 topic 各收 4 条，其中 5 条 `original` 全部带 `baseline`/`axis`/`delta`。
+  `matrix3_tensor_rank_not_le_iff_ge_succ`（把 22/23 推广到任意 r）被 Lean 标为"已验证更强"。
+* **但问题质量仍然一般**，三类毛病是探针看不见的：
+  - 推论但不止用基线：`matrix_permanent_mul_of_char_two`（标 `bridge`）= 基线 + `det_mul`，`implies`
+    只给基线一个前提，判 unknown 放行。
+  - 轴标错：`condorcet_dimension_le_two_of_le_three`、`is_condorcet_winning_set_mono` 标
+    `stronger_result`，其实和基线不可比；探针如实标了"strength unverified"，但没有拒。
+  - `original` 却写 `source: "folklore"`，自相矛盾。
+  下一步候选：`stronger_result` 且 unverified 的要求改标其它轴；`implies` 允许把 Mathlib 的
+  `simp` 集合 / 基线的直接依赖一起作前提；`provenance.check` 拒 `original` + folklore。
+* **记忆生效**：第二次 Prover 的 prompt 里有前两次尝试、"已排除路线"（用 vertex cover 只能得到
+  差 2 倍的界）和 `lemmas_wanted`；Manager 两次拆分各加一个引理，第二次的拆分是对的（`iSup_le` +
+  单个匹配的界）。
+* **修掉的两个问题**：试跑脚本强行证了一个依赖未证的节点，`prover_context` 却把依赖一律写成
+  "already proved"，Prover 信了，用未构建的模块，被离线构建拒——现在未证依赖会明确标出；Prover
+  prompt 里的 "Previous attempts on this node" 在拆分后归零，和下面的尝试史矛盾，已删（尝试史为准）。
+* 试跑新增的 10 个节点（8 个提案 + 2 个拆分引理，全是 `stated`）留在知识库里。
 
 ### 第 7 节问题的暂定默认（可改）
 

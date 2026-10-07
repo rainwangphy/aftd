@@ -270,6 +270,12 @@ class Config:
     # Bounded in heartbeats rather than seconds: a wall-clock timeout restarts
     # the REPL (minutes of `import Mathlib`), a heartbeat limit just fails.
     trivial_probe_heartbeats: int = 40000
+    # Ask Lean how an `original` theorem relates to the baseline it names
+    # (kb/questions.py): one or two bounded implication probes per statement.
+    question_axis_probe: bool = True
+    # A Proposer call in a topic that has met its coverage target is not done
+    # until it has added an original question (baseline + axis + delta).
+    require_original_when_covered: bool = True
 
     # --- context bounds fed to the prover ---
     max_dep_signatures: int = 40

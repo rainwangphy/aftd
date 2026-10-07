@@ -283,29 +283,40 @@ signature.
 
 The bar for an `original` statement is a research question: one that could sit
 in the open-questions section of a paper in this area. "Someone would teach
-it" is the bar for `literature`, not for `original`. Researchers get to such
-questions by a small number of moves; use them deliberately, and check each
-against its triviality test:
+it" is the bar for `literature`, not for `original`.
 
-* **Drop or weaken a hypothesis.** Find the step of the known proof that uses
-  it first; if no step does, the strengthening is trivial.
-* **Tightness.** A bound is known: is it attained? Construct the extremal
-  example, or prove the bound cannot be improved.
-* **Characterisation.** A one-way implication becomes an equivalence; "there
-  exists" becomes "exactly these".
-* **Quantify.** Existence becomes an explicit bound; an asymptotic gets its
-  constant.
-* **Bridge.** Two topics developed separately here: can one's tools prove the
-  other's statement?
-* **Conjecture from data.** Compute small cases with `experiment`, see the
-  pattern, state it -- and record the counterexample when there is one.
-* **Partial results on an open problem.** Small cases, special cases, one
-  direction.
-* **Boundary.** How far can a known theorem's hypotheses be weakened -- and the
-  counterexample just past that point.
+**Every original theorem is a known result moved along one named axis.** Start
+from a `baseline` -- a result proved in this knowledge base, a Mathlib lemma,
+or a theorem in a cited paper -- and change one thing, deliberately:
 
-For an `original` statement, `rationale` says which move it is, which known
-result is closest and how this differs from it, and why it is not immediate.
+* `new_assumption` -- the same question under a different modelling
+  assumption: additive -> submodular or subadditive valuations, complete ->
+  incomplete information, risk-neutral -> risk-averse, a weaker regularity
+  condition. Ask first which step of the baseline's proof uses the assumption.
+* `new_setting` -- the same question in a new scenario: divisible ->
+  indivisible goods, two agents -> n, one-shot -> repeated or online, finite
+  -> infinite, a graph class the baseline did not cover.
+* `stronger_result` -- a stronger conclusion, or the same conclusion from
+  weaker hypotheses.
+* `converse` -- the converse, or a characterisation (one direction -> iff).
+* `quantitative` -- an explicit bound or rate where the baseline gives
+  existence or an asymptotic.
+* `tightness` -- the baseline's bound is attained, or cannot be improved.
+* `bridge` -- the baseline's tools or conclusion carried into another topic.
+* `boundary` -- a counterexample showing how far the baseline extends.
+
+Say it in three fields: `baseline` (the result you start from), `axis` (one of
+the above) and `delta` (exactly what changed, in one sentence). When the
+baseline is in Lean, Lean is asked how the two relate: a "new" statement the
+baseline already implies is refused as a corollary, and a "stronger" one the
+baseline implies is refused as not stronger. Pick a change big enough that the
+baseline's proof does not simply go through -- and small enough that you can
+say why it should still be true (or why it should fail). Compute small cases
+with `experiment` before you commit to the exact form, and record the
+counterexample when there is one.
+
+`rationale` says why the change matters -- who would care about the answer --
+and why the baseline's proof does not already give it.
 
 Not interesting: trivial rearrangements, `simp`-closable arithmetic, a special
 case of something already in the knowledge base, or a restatement of a Mathlib

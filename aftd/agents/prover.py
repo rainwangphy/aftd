@@ -323,7 +323,6 @@ Prove this statement in Lean 4.
 Topic: {node.topic}
 Name: `{node.name}`
 Informal statement: {node.informal or "(none given)"}
-Previous attempts on this node: {node.attempts}
 
 ```lean
 {node.statement.strip()} := by

@@ -838,6 +838,11 @@ class KnowledgeBase:
             )
             for d in deps[: self.cfg.max_dep_signatures]:
                 parts.append(f"-- {d.informal.strip()}" if d.informal else "")
+                if d.status != "proved":
+                    # Normally `ready_to_prove` holds the node until its deps are
+                    # proved; a forced attempt must not be told otherwise, or it
+                    # builds on a module the offline build does not have.
+                    parts.append(f"-- NOT PROVED YET ({d.status}): not built, do not use it")
                 parts.append(d.statement.strip())
                 parts.append("")
         related = [
