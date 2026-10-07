@@ -327,6 +327,15 @@ ADAPT: dict[str, list[tuple[str, str]]] = {
          ("  loopless := fun _ h => h.1 rfl", "  loopless := ⟨fun _ h => h.1 rfl⟩")],
     "SATtoColor.ReductionGraph": [("  symm _ _ h := ⟨h.1.symm, h.2.symm⟩", "  symm := ⟨fun _ _ h => ⟨h.1.symm, h.2.symm⟩⟩"),
          ("  loopless := fun _ h => h.1 rfl", "  loopless := ⟨fun _ h => h.1 rfl⟩")],
+    # `convert` leaves `fc ^ 3 = fc ^ 2 * expectation ..`, where `fourier_coeff`
+    # is that expectation by definition.
+    "BoolBLR.triple_expectation_eq_cube_fourier": [
+        ("  simp +decide only [Finset.sum_div, Finset.mul_sum _ _ _, mul_div]\n",
+         "  simp +decide only [Finset.sum_div, Finset.mul_sum _ _ _, mul_div]\n  all_goals (rw [pow_succ]; rfl)\n")],
+    # The simp before it now does all of it, and a simp with nothing to do fails.
+    "orth_inter_eq_orth_sub_image": [
+        ("  simp +decide [ symB, LinearMap.BilinForm.IsOrtho ];\n",
+         "  try simp +decide [ symB, LinearMap.BilinForm.IsOrtho ];\n")],
     # `deriving Fintype` fails on our Mathlib for any enumeration (its own
     # proof rewrites with `Finset.mem_mk`, which no longer matches): the
     # instance is written out instead, after the type.
