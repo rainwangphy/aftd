@@ -9,7 +9,8 @@
 #   3. the agents' Prover works the queue, except what Claude Code kept
 #   4. Claude Code proves what it kept and what the agents failed on, where
 #      it judges that worth it (scripts/daily_claude_prove.md)
-#   5. News, commit, site
+#   5. News, commit, site. Both pushes first merge what was pushed from
+#      elsewhere (aftd/gitsync.py; scripts/publish.py for the site)
 #
 # Without a Claude Code binary the agents run the whole day alone (`aftd daily`).
 #
@@ -46,6 +47,9 @@ claude_pass() {
 }
 {
   print "=== $(date '+%Y-%m-%d %H:%M:%S')"
+  # Work pushed from elsewhere first, so the day runs on the newest code. A
+  # merge that would conflict is left undone (and logged); the run goes on.
+  "$AFTD_PYTHON" -m aftd.gitsync || print "driver: origin not merged; see above"
   if [[ -n "$CLAUDE" && -x "$CLAUDE" && "$1" != "--agents-only" ]]; then
     print "driver: reading (agents)"
     "$AFTD_PYTHON" -m aftd daily --phase read

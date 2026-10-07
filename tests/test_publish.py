@@ -210,6 +210,84 @@ def main() -> int:
                   "not imported by AFTD.lean" in str(err) and git(target, "rev-parse", "HEAD") == head,
                   str(err))
 
+    print("work pushed from elsewhere")
+    with tempfile.TemporaryDirectory() as tmp:
+        t = Path(tmp)
+        quiet = lambda *a: None  # noqa: E731
+
+        def repo(path: Path) -> Path:
+            git(path, "config", "user.name", "t")
+            git(path, "config", "user.email", "t@t")
+            return path
+
+        # The private repository and the public one, each with a remote.
+        for bare in ("private.git", "public.git"):
+            git(t, "init", "-q", "--bare", "-b", "main", bare)
+        src = t / "private"
+        source_tree(src, ["alpha"])
+        git(t, "init", "-q", "-b", "main", "private")
+        repo(src)
+        git(src, "remote", "add", "origin", str(t / "private.git"))
+        git(src, "add", "-A")
+        git(src, "commit", "-q", "-m", "init")
+        git(src, "push", "-q", "origin", "main")
+        git(t, "clone", "-q", str(t / "public.git"), "public")
+        target = repo(t / "public")
+        put(target, "LICENSE", "public domain")
+        git(target, "add", "-A")
+        git(target, "commit", "-q", "-m", "init")
+        git(target, "push", "-q", "origin", "HEAD:main")
+        s1 = snap(decl("alpha"))
+        publish(target, s1, src_root=src, push=True, site_checks=False, log=quiet)
+        last = git(target, "log", "-1", "--format=%B")
+        check("a publish commit carries the trailer", "\nPublished-from: " in last, last)
+
+        # A fix made in the public repository directly, from another checkout.
+        git(t, "clone", "-q", str(t / "public.git"), "elsewhere")
+        other = repo(t / "elsewhere")
+        put(other, "web/build.py", "print('fixed there')\n")
+        git(other, "commit", "-q", "-am", "Fix the build there")
+        git(other, "push", "-q", "origin", "HEAD:main")
+        before = git(src, "rev-parse", "HEAD")
+        put(src, "platform/README.md", "# public, edited here\n")  # someone's work in progress
+        publish(target, s1, src_root=src, push=True, site_checks=False, log=quiet)
+        check("the fix survives in the public repository",
+              (target / "web/build.py").read_text() == "print('fixed there')\n")
+        check("and is carried back into the private one",
+              (src / "platform/web/build.py").read_text() == "print('fixed there')\n")
+        msg = git(src, "log", "-1", "--format=%B")
+        check("committed there under its own message",
+              git(src, "rev-parse", "HEAD^").strip() == before.strip()
+              and msg.startswith("Fix the build there") and "Back-ported-from: public@" in msg, msg)
+        check("without the work in progress next to it",
+              "platform/README.md" in git(src, "status", "--porcelain")
+              and git(src, "show", "--name-only", "--format=", "HEAD").split()
+              == ["platform/web/build.py"])
+        check("and pushed", git(src, "rev-parse", "HEAD") == git(src, "rev-parse", "origin/main"))
+        check("the public repository's local copy is pushed too",
+              git(target, "rev-parse", "HEAD") == git(target, "rev-parse", "origin/main"))
+        git(src, "checkout", "platform/README.md")
+        head = git(src, "rev-parse", "HEAD")
+        publish(target, s1, src_root=src, push=True, site_checks=False, log=quiet)
+        publish(target, s1, src_root=src, push=True, site_checks=False, log=quiet)
+        check("carried once, not again", git(src, "rev-parse", "HEAD") == head
+              and (target / "web/build.py").read_text() == "print('fixed there')\n")
+
+        # A hand fix to a file that changed here too: refused, nothing undone.
+        git(other, "pull", "-q", "origin", "main")
+        put(other, "web/build.py", "print('theirs')\n")
+        git(other, "commit", "-q", "-am", "Another fix there")
+        git(other, "push", "-q", "origin", "HEAD:main")
+        put(src, "platform/web/build.py", "print('ours')\n")
+        git(src, "commit", "-q", "-am", "Our own change")
+        try:
+            publish(target, s1, src_root=src, push=True, site_checks=False, log=quiet)
+            check("a hand fix that does not apply here stops the publish", False)
+        except PublishError as err:
+            check("a hand fix that does not apply here stops the publish",
+                  "Another fix there" in str(err)
+                  and (target / "web/build.py").read_text() == "print('theirs')\n", str(err))
+
     print(f"\n{'ALL PASSED' if not FAILS else str(FAILS) + ' FAILED'}")
     return 1 if FAILS else 0
 
