@@ -41,6 +41,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from aftd.kb.lean_import import _DECL, _chunks, blocks, project_options  # noqa: E402
+from aftd.kb.store import join_body  # noqa: E402
 from aftd.lean.source import _strip_comments  # noqa: E402
 
 PRIV = re.compile(r"_private\.[\w.]+?\.0\.")
@@ -416,7 +417,7 @@ def merge_mutual(items: list[dict], groups: dict[str, tuple[str, int]]) -> list[
         parts = [first + " " + (head.get("proof") or head.get("body") or "")]
         for m in members[1:]:
             _, decl = _split_context(m["statement"])
-            parts.append(decl + " " + (m.get("proof") or m.get("body") or ""))
+            parts.append(join_body(decl, m.get("proof") or m.get("body") or ""))
             into[m["name"]] = head["name"]
         text = "mutual\n" + "\n".join(parts) + "\nend"
         # Kept as a statement and a body that join back to the block.
@@ -586,6 +587,8 @@ RENAMES = {
 TEXT_FIXES = [
     # `zero_le`'s argument is implicit now (`Nat.zero_le`'s is not).
     (r"(?<![\w.'])zero_le _(?![\w'])", "zero_le"),
+    # `DFunLike`'s field lost its prime.
+    (r"(?<![\w.'])coe_injective'(?=\s*:=)", "coe_injective"),
 ]
 # Names whose meanings Mathlib exchanged: `add_le_add_left h a` is now
 # `b + a ≤ c + a`, which `add_le_add_right` was, and the other way round.

@@ -173,7 +173,10 @@ class Node:
         without the doc comment); it shows up later, when this source is
         replayed into the REPL or built offline by `lake`.
         """
-        body = self.proof.strip() or ":= by sorry"
+        # A structure or class may have no body at all (`structure B extends
+        # A`, no new fields); anything else without one is a statement whose
+        # proof is still to come.
+        body = self.proof.strip() or ("" if self.kind in ("structure", "class") else ":= by sorry")
         stmt = self.statement.strip()
         if self.doc:
             # `-/` inside the text would close the comment early and swallow the code.
