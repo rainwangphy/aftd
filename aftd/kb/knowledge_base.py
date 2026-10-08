@@ -31,11 +31,26 @@ _IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_'.]*[A-Za-z0-9_']|[A-Za-z_]")
 def context_prefix(node: Node) -> str:
     """What a node's source has in front of its declaration: the helpers
     (notation, helper lemmas) and the `... in` commands of its statement
-    (`open`, `variable`, `set_option`)."""
+    (`open`, `variable`, `set_option`). After `open GS in`, `Preferences`
+    there is `GS.Preferences`, so each name is also written out under each
+    opened namespace."""
     stmt = node.statement or ""
     m = _DECL_KEYWORD.search(stmt)
     head = stmt[: m.start(1)] if m else ""
-    return f"{(node.meta or {}).get('helpers') or ''}\n{head}"
+    text = f"{(node.meta or {}).get('helpers') or ''}\n{head}"
+    spaces = opened_namespaces(text)
+    if spaces:
+        idents = set(_IDENT.findall(text))
+        text += "\n" + " ".join(f"{ns}.{x}" for ns in spaces for x in sorted(idents))
+    return text
+
+
+def opened_namespaces(text: str) -> list[str]:
+    """The namespaces `open A B in`, and a helper's plain `open A B`, open."""
+    out: list[str] = []
+    for m in re.finditer(r"(?m)^\s*open\s+(?:scoped\s+)?([^\n]*?)(?:\s+in)?\s*$", text):
+        out += [w for w in m.group(1).split() if re.fullmatch(r"[A-Za-z_][\w.']*", w)]
+    return list(dict.fromkeys(out))
 
 
 # What can be needed to elaborate a declaration and still be absent from its
@@ -355,6 +370,19 @@ class KnowledgeBase:
             # [TotalPreorder U] in`, its notation -- has to elaborate too, and
             # a variable the declaration does not use leaves the term.
             used.update(self._text_used(node, context_prefix(node)))
+            # A dotted name written out whole is no bound variable, and
+            # `unfold`, `delta` or `simp only [...]` can need it and leave no
+            # trace: `DefaultCongruence.r`.
+            for ident in set(_IDENT.findall(source)):
+                if "." in ident and ident != node.name:
+                    dep = self._node_of_constant(ident)
+                    if dep is not None and dep.status == "proved" and dep.id != node.id:
+                        used.setdefault(dep.id, dep)
+            # `open VNM in` needs a module that declares `VNM`: what the text
+            # names inside an opened namespace stays.
+            spaces = tuple(f"{ns}." for ns in opened_namespaces(context_prefix(node)))
+            if spaces:
+                used.update({i: d for i, d in text.items() if d.name.startswith(spaces)})
         known = {d.id for d in self.store.direct_deps(node.id)}
         added = []
         for dep in used.values():

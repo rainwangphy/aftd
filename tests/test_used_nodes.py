@@ -142,8 +142,22 @@ def main() -> int:
     check("a class in an unused `variable ... in` in front stays an edge",
           "TotalPreorder" in got)
 
+    add2("DefaultCongruence", kind="structure")
+    got = deps2("u8", "theorem u8 : True := by unfold DefaultCongruence.r; trivial", {"True"})
+    check("a dotted name written out whole stays (unfold leaves no trace)",
+          "DefaultCongruence" in got)
+    add2("GS.Preferences")
+    node = store2.add_node(name="GS.init_inj", kind="theorem", topic="t",
+                           statement="open GS in\nvariable (w : Preferences 3) in\n"
+                                     "theorem GS.init_inj : True", status="stated")
+    answers.clear()
+    answers["GS.init_inj"] = {"True"}
+    kb2._record_used_nodes(node, node.source())
+    got = {d.name for d in store2.direct_deps(node.id)}
+    check("after `open GS in`, `Preferences` in front is GS.Preferences", "GS.Preferences" in got)
+
     check("Lean is asked about the names the source declares",
-          asked and asked[-1][1] == ["GameTree.Strategy"])
+          asked and asked[-1][1] == ["GS.init_inj"])
 
     answers = None  # Lean cannot say: the text decides, as before
     node = add2("u6", kind="theorem", status="stated")

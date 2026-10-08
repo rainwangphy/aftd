@@ -37,7 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from aftd.config import Config  # noqa: E402
 from aftd.kb import KnowledgeBase  # noqa: E402
-from aftd.kb.knowledge_base import context_prefix  # noqa: E402
+from aftd.kb.knowledge_base import _GENERATED, _IDENT, context_prefix, opened_namespaces  # noqa: E402
 from aftd.kb.store import Store  # noqa: E402
 from aftd.lean.source import module_of  # noqa: E402
 
@@ -53,7 +53,8 @@ def main() -> int:
     ap.add_argument("--report")
     a = ap.parse_args()
 
-    used: dict[str, set[str]] = {}
+    used: dict[str, set[str]] = {}       # module -> KB modules its constants use
+    used_names: dict[str, set[str]] = {}  # module -> KB-module constants it uses
     for line in open(a.rows):
         r = json.loads(line)
         if "module_imports" in r:
@@ -62,9 +63,13 @@ def main() -> int:
         if not m.startswith("AFTD.Kb."):
             continue
         s = used.setdefault(m, set())
+        t = used_names.setdefault(m, set())
         for d in r["deps"]:
             if d["module"].startswith("AFTD.Kb.") and d["module"] != m:
                 s.add(d["module"])
+                t.add(d["name"])
+            elif d["module"] == m or not d["module"]:
+                t.add(d["name"])
 
     store = Store(a.kb)
     kb = KnowledgeBase(Config(), store, types.SimpleNamespace())
@@ -73,6 +78,18 @@ def main() -> int:
     by_mod = {m: i for i, m in mod.items()}
     byid = {n.id: n for n in proved}
     only = {x for x in a.only.split(",") if x}
+    by_name = {n.name: n for n in proved}
+
+    def owner_of(c: str) -> str | None:
+        if c in by_name:
+            return by_name[c].id
+        parts = c.split(".")
+        for k in range(len(parts) - 1, 0, -1):
+            o = by_name.get(".".join(parts[:k]))
+            if o is not None:
+                ok = o.kind in ("structure", "class", "inductive") or _GENERATED.fullmatch(parts[k])
+                return o.id if ok else None
+        return None
 
     plan, missing, removed_names = [], [], Counter()
     for n in proved:
@@ -85,6 +102,13 @@ def main() -> int:
         cur = {r[0]: r[1] for r in store.conn.execute(
             "SELECT src, kind FROM edges WHERE dst=?", (n.id,))}
         lean = {by_mod[x] for x in used[m] if x in by_mod}
+        # An equation lemma is realized in the first module that needs it, and
+        # the dump files it there: `payment.eq_1` used here may be listed under
+        # some other module. By name it belongs to `payment`.
+        for c in used_names[m]:
+            o = owner_of(c)
+            if o is not None and o != n.id:
+                lean.add(o)
                 # Theorems and instances can be needed and leave no trace in the
         # term: a simp lemma closed by rfl, a coercion unfolded away. Only
         # edges to what Lean would see if it were used are judged.
@@ -96,7 +120,19 @@ def main() -> int:
         # [TotalPreorder U] in`, its notation) elaborates too, and an unused
         # variable leaves the term.
         if remove:
-            want |= set(kb._text_used(n, context_prefix(n))) & set(cur)
+            # A dotted name written out whole is no bound variable, and
+            # `unfold` or `simp only [...]` can need it and leave no trace.
+            for ident in set(_IDENT.findall(n.source())):
+                if "." in ident:
+                    o = owner_of(ident)
+                    if o is not None and o != n.id:
+                        want.add(o)
+            prefix = context_prefix(n)
+            want |= set(kb._text_used(n, prefix)) & set(cur)
+            # `open VNM in` needs a module that declares `VNM`.
+            spaces = tuple(f"{ns}." for ns in opened_namespaces(prefix))
+            if spaces:
+                want |= {i for i in cur if i in byid and byid[i].name.startswith(spaces)}
             remove = {i for i in remove if i not in want}
         if not remove:
             continue
