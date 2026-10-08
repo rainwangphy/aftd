@@ -115,9 +115,11 @@ def main() -> int:
     print("lean checks")
     with tempfile.TemporaryDirectory() as tmp:
         t = Path(tmp)
-        put(t, "lean/AFTD.lean", "import AFTD.Prelude\nimport AFTD.Kb.Tcs.Foo\nimport AFTD.Kb.Tcs.Gone\n")
+        put(t, "lean/AFTD.lean", "import AFTD.Prelude\nimport AFTD.Kb.Tcs.Foo\nimport AFTD.Kb.Tcs.Gone\n"
+            "import AFTD.Kb.Tcs.Foo'Bar\n")
         put(t, "lean/AFTD/Prelude.lean")
         put(t, "lean/AFTD/Kb/Tcs/Foo.lean")
+        put(t, "lean/AFTD/Kb/Tcs/Foo'Bar.lean")
         put(t, "lean/AFTD/Kb/Tcs/Orphan.lean")
         got = check_lean(t, snap(decl("foo"), decl("bar", lean_path=""),
                                  decl("baz", lean_path="lean/AFTD/Kb/Tcs/Baz.lean")))
@@ -125,6 +127,8 @@ def main() -> int:
         check("an import with no module is caught", "AFTD.Kb.Tcs.Gone" in joined, joined)
         check("a module lake build would never check is caught",
               "AFTD.Kb.Tcs.Orphan is published but not imported" in joined, joined)
+        check("a module whose name has a prime is read whole",
+              "Foo'Bar" not in joined and "AFTD.Kb.Tcs.Foo " not in joined, joined)
         check("a declaration without a module is caught", "bar has no Lean module" in joined, joined)
         check("a declaration whose module was not published is caught",
               "baz: lean/AFTD/Kb/Tcs/Baz.lean" in joined, joined)

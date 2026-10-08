@@ -68,7 +68,7 @@ LEAN_FILES = (
 LEAN_DIRS = ("AFTD/Kb",)
 
 _IGNORED_PARTS = {"__pycache__", ".DS_Store", ".lake"}
-_IMPORT = re.compile(r"^import\s+(AFTD\.[\w.]+)", re.M)
+_IMPORT = re.compile(r"^import\s+(AFTD\.[\w.']+)", re.M)
 
 
 def ignored(rel: str) -> bool:

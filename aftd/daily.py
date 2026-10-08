@@ -846,7 +846,7 @@ class Daily:
                 files.append(rel)
         tracked = set(self._git("ls-files", "lean").split())
         root_file = "lean/AFTD.lean"
-        imports = re.findall(r"^import\s+(AFTD\.[\w.]+)", (self.root / root_file).read_text(), re.M)
+        imports = re.findall(r"^import\s+(AFTD\.[\w.']+)", (self.root / root_file).read_text(), re.M)
         missing = [m for m in imports
                    if "lean/" + m.replace(".", "/") + ".lean" not in tracked | set(files)]
         if missing:
