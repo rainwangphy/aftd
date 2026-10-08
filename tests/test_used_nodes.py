@@ -156,8 +156,31 @@ def main() -> int:
     got = {d.name for d in store2.direct_deps(node.id)}
     check("after `open GS in`, `Preferences` in front is GS.Preferences", "GS.Preferences" in got)
 
+    node = store2.add_node(name="EconCSLib.dev", kind="theorem", topic="t",
+                           statement="open EconCSLib in\nvariable {F : Type*} [Field F] "
+                                     "(G : StrategicGame F) in\ntheorem EconCSLib.dev : True",
+                           status="stated")
+    answers.clear()
+    answers["EconCSLib.dev"] = {"True"}
+    kb2._record_used_nodes(node, node.source())
+    got = {d.name for d in store2.direct_deps(node.id)}
+    check("a variable `F` bound in front is no edge to a root-level `F`", "F" not in got)
+    check("after `open EconCSLib in`, `StrategicGame` is EconCSLib's",
+          "EconCSLib.StrategicGame" in got and "StrategicGame" not in got)
+
+    node = store2.add_node(name="IsBestResponse", kind="def", topic="t",
+                           statement="variable {N U : Type*} in\nopen EconCSLib.StrategicGame in\n"
+                                     "def IsBestResponse (G : EconCSLib.StrategicGame N U) : Prop",
+                           status="stated")
+    answers.clear()
+    answers["IsBestResponse"] = {"EconCSLib.StrategicGame"}
+    kb2._record_used_nodes(node, node.source())
+    got = {d.name for d in store2.direct_deps(node.id)}
+    check("`EconCSLib.StrategicGame` written out is not also the root `StrategicGame`",
+          got == {"EconCSLib.StrategicGame"})
+
     check("Lean is asked about the names the source declares",
-          asked and asked[-1][1] == ["GS.init_inj"])
+          asked and asked[-1][1] == ["IsBestResponse"])
 
     answers = None  # Lean cannot say: the text decides, as before
     node = add2("u6", kind="theorem", status="stated")

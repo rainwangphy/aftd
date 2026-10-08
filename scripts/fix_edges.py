@@ -128,7 +128,7 @@ def main() -> int:
                     if o is not None and o != n.id:
                         want.add(o)
             prefix = context_prefix(n)
-            want |= set(kb._text_used(n, prefix)) & set(cur)
+            want |= set(kb._prefix_used(n)) & set(cur)
             # `open VNM in` needs a module that declares `VNM`.
             spaces = tuple(f"{ns}." for ns in opened_namespaces(prefix))
             if spaces:

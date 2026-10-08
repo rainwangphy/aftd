@@ -38,11 +38,22 @@ def context_prefix(node: Node) -> str:
     m = _DECL_KEYWORD.search(stmt)
     head = stmt[: m.start(1)] if m else ""
     text = f"{(node.meta or {}).get('helpers') or ''}\n{head}"
+    # `variable {F : Type*} [Field F]` binds `F`; it names nothing, there or
+    # after.
+    bound = {x for g in _BINDER_NAMES.findall(text) for x in g.split()}
+    if bound:
+        text = re.sub(r"(?<![\w.'])(?:" + "|".join(map(re.escape, sorted(bound))) + r")(?![\w'])",
+                      " ", text)
     spaces = opened_namespaces(text)
     if spaces:
         idents = set(_IDENT.findall(text))
         text += "\n" + " ".join(f"{ns}.{x}" for ns in spaces for x in sorted(idents))
     return text
+
+
+# The names a binder group introduces: `{N U : Type*}`, `(A : MatrixGame I J ℝ)`,
+# `[IST : IndexedLOrder I T]`, up to the colon.
+_BINDER_NAMES = re.compile(r"[({\[⦃]\s*([^:(){}\[\]⦃⦄\n]*?)\s*:(?!=)")
 
 
 def opened_namespaces(text: str) -> list[str]:
@@ -369,7 +380,7 @@ class KnowledgeBase:
             # What stands before the declaration -- an import's `variable
             # [TotalPreorder U] in`, its notation -- has to elaborate too, and
             # a variable the declaration does not use leaves the term.
-            used.update(self._text_used(node, context_prefix(node)))
+            used.update(self._prefix_used(node))
             # A dotted name written out whole is no bound variable, and
             # `unfold`, `delta` or `simp only [...]` can need it and leave no
             # trace: `DefaultCongruence.r`.
@@ -431,6 +442,18 @@ class KnowledgeBase:
             if dep is not None and dep.status == "proved":
                 used[dep.id] = dep
         return used
+
+    def _prefix_used(self, node: Node) -> dict[str, Node]:
+        """Proved nodes the commands in front of the declaration name. After
+        `open EconCSLib in`, or written `EconCSLib.StrategicGame`, the
+        `StrategicGame` there is EconCSLib's, not a root-level one of the same
+        name."""
+        found = self._text_used(node, context_prefix(node))
+        names = {d.name for d in found.values()}
+        # `X` that is only the tail of a longer name found here
+        # (`EconCSLib.StrategicGame` written out, or under `open EconCSLib`).
+        return {i: d for i, d in found.items()
+                if not any(n.endswith("." + d.name) for n in names)}
 
     def _lean_used(self, node: Node, source: str) -> dict[str, Node] | None:
         """Proved nodes the declarations in `source` use, as Lean reports them,
