@@ -404,6 +404,17 @@ def main() -> int:
     check("... unless the operator records why it may be used",
           run([{**item, "commit": closed, "license": "LicenseRef-permission"}]) == 0)
 
+    print("\nmodule names")
+    from aftd.lean import module_of
+    check("a Greek suffix is spelled out, so mono_δ and mono_ε are two modules",
+          (module_of("IsPACLearnerFor.mono_δ", "tcs"), module_of("IsPACLearnerFor.mono_ε", "tcs"))
+          == ("AFTD.Kb.Tcs.IsPACLearnerForMonoDelta", "AFTD.Kb.Tcs.IsPACLearnerForMonoEpsilon"))
+    check("a leading ω is kept", module_of("ωSequence.cons") == "AFTD.Kb.OmegaSequenceCons",
+          module_of("ωSequence.cons"))
+    check("a subscript digit is a digit", module_of("x₁_le") == "AFTD.Kb.X1Le", module_of("x₁_le"))
+    check("ASCII names are unchanged", module_of("myhill_nerode_iff'", "tcs")
+          == "AFTD.Kb.Tcs.MyhillNerodeIff'")
+
     print("\nALL PASSED" if not FAILS else f"\n{FAILS} FAILED")
     return 1 if FAILS else 0
 
