@@ -255,6 +255,10 @@ def main() -> int:
           li.missing_context(qux, ["open Outer.Rect"]) == [])
     check("... but not one under a namespace the file is not in",
           li.missing_context(qux, ["open Other.Rect"]) == ["open Other.Rect"])
+    check("... and opening the namespaces the file stands in is what they had there",
+          li.missing_context(qux, ["open Outer"]) == [])
+    check("... but not a namespace the file never enters",
+          li.missing_context(qux, ["open Inner Outer"]) == ["open Inner Outer"])
     check("the project's autoImplicit (Lean's default) is its files' context",
           li.missing_context(qux, ["set_option autoImplicit true",
                                    "set_option relaxedAutoImplicit true"]) == [])

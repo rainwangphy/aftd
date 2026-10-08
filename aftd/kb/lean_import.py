@@ -423,7 +423,9 @@ def missing_context(src: Source, context: list[str]) -> list[str]:
     original was compiled with without saying so. An `open` may
     write in full a name the original wrote relative to the namespace it
     stands in (`open Rectangle` in `namespace CommunicationComplexity`):
-    that is the namespace Lean opened there."""
+    that is the namespace Lean opened there. And an `open` of namespaces
+    the file stands in (`namespace A.B` makes `A.x` and `A.B.x` resolve)
+    gives a declaration taken out of them what it had there."""
     files = [_flat(t) for t in src.files.values()]
     opens = [o for t in src.files.values() for o in _opens(t)]
     spaces = set().union(*(_namespaces(t) for t in src.files.values()))
@@ -442,6 +444,8 @@ def missing_context(src: Source, context: list[str]) -> list[str]:
         if not m:
             return False
         want = m.group(2).split()
+        if not m.group(1) and all(w in spaces for w in want):
+            return True
         return any(sc == bool(m.group(1)) and _subseq(want, names, same) for sc, names in opens)
 
     return [c for c in context if not found(c)]

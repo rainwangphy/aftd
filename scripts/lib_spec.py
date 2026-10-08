@@ -572,6 +572,9 @@ ADAPT: dict[str, list[tuple[str, str]]] = {
     "PauliNZ": [("inductive PauliNZ | X | Y | Z\nderiving DecidableEq, Fintype, Inhabited", "inductive PauliNZ"),
                 ("", "| X | Y | Z\nderiving DecidableEq, Inhabited\n\n"
                      "instance PauliNZ.instFintype : Fintype PauliNZ :=\n  ⟨{.X, .Y, .Z}, by intro x; cases x <;> decide⟩")],
+    # CSLib. `open Nat` now brings the totient's notation `φ`, so a bound `φ` does not parse.
+    "Cslib.ωSequence.strictMono_of_infinite": [
+        ("∃ φ : ℕ → ℕ, StrictMono φ ∧ range φ = ns", "∃ f : ℕ → ℕ, StrictMono f ∧ range f = ns")],
     # EconCSLib (Lean v4.30). simp now closes the goal that `omega` finished.
     "GameTree.size_pos": [
         ("| Node _ _ _ => simp [size]; omega",
@@ -712,27 +715,36 @@ def untangle_names(items: list[dict], kb_names: set[str]) -> None:
 
     A bare `x` that the graph resolves to `NS.x` (through `open NS`) while a
     root `x` exists too is written `NS.x`. A short bare `x` the statement
-    never binds is an auto-bound implicit, and Lean would now bind it to
-    the root constant `x` instead (`[Preorder V]` became TCSlib's `V`): it is
-    renamed within the item."""
-    roots = {n for n in kb_names if "." not in n} | {it["name"] for it in items if "." not in it["name"]}
+    never binds is an auto-bound implicit, and Lean would now bind it to a
+    constant `x` it can see instead -- at the root (`[Preorder V]` became
+    TCSlib's `V`) or in a namespace the declaration's name or an `open`
+    puts in scope (`TimeM T` met `Cslib.Algorithms.Lean.T`, a running time
+    from a file `TimeM`'s does not import): it is renamed within the item."""
+    names = set(kb_names) | {it["name"] for it in items}
+    roots = {n for n in names if "." not in n}
     for it in items:
         fields = [f for f in ("statement", "proof", "body") if f in it]
         text = "\n".join(it[f] for f in fields)
         deps = set(it["depends_on"]) | {it["name"]} | set(it.get("mutual", []))
         bound = {w for rx in _BOUND for m in rx.finditer(it["statement"]) for w in m.group(1).split()}
         used = set(_BARE.findall(text))
-        for x in sorted((used & roots) - deps):
+        parts = it["name"].split(".")[:-1]
+        scope = {".".join(parts[:k]) for k in range(1, len(parts) + 1)}
+        for m in re.finditer(r"^open\s+(?:scoped\s+)?((?:[\w.']+[ \t]*)+?)[ \t]+in$", it["statement"], re.M):
+            scope |= set(m.group(1).split())
+        seen = {x for x in used if len(x) <= 3 and any(f"{p}.{x}" in names for p in scope)}
+        for x in sorted(((used & roots) | seen) - deps):
             bare = re.compile(rf"(?<![\w.'@]){re.escape(x)}(?![\w'!?])")
             means = sorted(d for d in deps if d.endswith("." + x))
-            if len(means) == 1:
+            if len(means) == 1 and x in roots:
                 qual = re.compile(rf"(?<![\w.'@]){re.escape(x)}(?![\w'!?.])")
                 for f in fields:
                     it[f] = qual.sub(means[0], it[f])
                 it["context_notes"].append(f"`{x}` is written `{means[0]}`: a root `{x}` exists too")
             elif not means and len(x) <= 3 and x not in bound and bare.search(it["statement"]):
                 fresh = next(y for y in (x + "'" * k for k in range(1, 9))
-                             if y not in roots and not re.search(rf"(?<![\w.']){re.escape(y)}(?![\w'])", text))
+                             if y not in roots and not any(f"{p}.{y}" in names for p in scope)
+                             and not re.search(rf"(?<![\w.']){re.escape(y)}(?![\w'])", text))
                 for f in fields:
                     it[f] = bare.sub(fresh, it[f])
                 it["context_notes"].append(
@@ -902,6 +914,11 @@ def rewrite(d: Decl, name: str, short: str, anonymous: bool,
     h = next(m for m in _HEAD.finditer(text) if not any(a <= m.start(3) < b for a, b in spans))
     attrs, mods, kw, prio, declared = h.groups()
     kind = KINDS[kw]
+    if re.search(r"\bscoped\s", attrs):
+        # A scoped attribute needs a `namespace` block, which a module of its
+        # own does not have; the library's files open the namespace anyway.
+        attrs = re.sub(r"\bscoped\s+", "", attrs)
+        notes.append("scoped attribute global")
     mods_l = mods.split()
     if "private" in mods_l:
         mods_l.remove("private")
@@ -1171,7 +1188,9 @@ def carried_syntax(name: str, d: Decl, path: str, g: Graph,
             if not grp.tokens or not any(t in code for t in grp.tokens):
                 continue
             if grp.namespace:
-                out.append(f"open {grp.namespace}")
+                # As inside `namespace A.B`, where `A.x` resolves too.
+                parts = grp.namespace.split(".")
+                out.append("open " + " ".join(".".join(parts[:k]) for k in range(1, len(parts) + 1)))
             out += [_localize(t) for t in grp.texts]
     # The precheck resolves a notation's right side where it is declared,
     # which here is ahead of the variables (`(IST i).le`) and of names the
@@ -1426,6 +1445,17 @@ def main() -> int:
         anonymous = bool(h) and h.group(3) == "instance" and not h.group(5)
         context = fit_context(d.context, namespaces(g.closure([name]) - {name}), tcs_only,
                               d.namespace, tcs_ns)
+        # Inside `namespace A.B` a name resolves against `A.B.x`, then `A.x`.
+        # A declaration named `A.B.f` gets that back for itself, but not for
+        # the `variable` lines in front of it, and `List.f` written inside
+        # `namespace A` gets `List`, not `A`: those open what they stood in.
+        ns = ".".join(d.namespace)
+        if ns and (any(c.startswith("variable") for c in context) or not name.startswith(ns + ".")):
+            parts = ns.split(".")
+            have = namespaces(g.closure([name]) - {name})
+            opened = [x for x in (".".join(parts[:k]) for k in range(1, len(parts) + 1)) if x in have]
+            if opened:
+                context = [f"open {' '.join(opened)}"] + context
         # What the file leaves to the project, the project's value: Lean's
         # default, which our lakefile turns off (an unknown identifier in a
         # signature is an implicit variable in TCSlib, an error here).
@@ -1437,6 +1467,11 @@ def main() -> int:
             kind, stmt, body, doc, notes = rewrite(d, name, short, anonymous, context)
             stmt, body = unfold_notation(stmt), unfold_notation(body)
             stmt = qualify_opens(stmt, d.namespace, tcs_ns)
+            # `attribute [scoped grind] x in` needs a `namespace` block; with
+            # `in` it is meant for this declaration only, which is `local`.
+            while (new := re.sub(r"^(attribute\s*\[[^\]\n]*?)\bscoped\s+", r"\1local ", stmt,
+                                 flags=re.M)) != stmt:
+                stmt = new
         except (ValueError, KeyError) as e:
             problems.append(f"{name}: {e}")
             return None
