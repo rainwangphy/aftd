@@ -572,6 +572,66 @@ ADAPT: dict[str, list[tuple[str, str]]] = {
     "PauliNZ": [("inductive PauliNZ | X | Y | Z\nderiving DecidableEq, Fintype, Inhabited", "inductive PauliNZ"),
                 ("", "| X | Y | Z\nderiving DecidableEq, Inhabited\n\n"
                      "instance PauliNZ.instFintype : Fintype PauliNZ :=\n  ⟨{.X, .Y, .Z}, by intro x; cases x <;> decide⟩")],
+    # EconCSLib (Lean v4.30). simp now closes the goal that `omega` finished.
+    "GameTree.size_pos": [
+        ("| Node _ _ _ => simp [size]; omega",
+         "| Node _ _ _ => simp [size] <;> omega"),
+    ],
+    # simp no longer rewrites `Function.update f a v a` for a dependent `f`; the lemma does.
+    "ExtensiveGame.BehaviorProfile.deviate_same": [
+        ("  simp [ExtensiveGame.BehaviorProfile.deviate]\n",
+         "  unfold ExtensiveGame.BehaviorProfile.deviate\n  exact Function.update_self ..\n"),
+    ],
+    # `simp only [TT, Set.mem_setOf_eq]` no longer unfolds the membership; `show` states it.
+    "TT.inhabited": [
+        ("simp only [TT, Set.mem_setOf_eq]",
+         "show ∑ j : Fin n, ((if j = 0 then Fin.last l else 0 : Fin (l+1)) : ℕ) = l"),
+    ],
+    # The hypothesis is already in simp normal form, and simp that changes nothing fails.
+    "index_split_existence": [
+        ("    simp at i₀_in_S\n    change",
+         "    try simp at i₀_in_S\n    change"),
+    ],
+    # simp now leaves `f + g` where the goal has `fun x => f x + g x`; equal by definition.
+    "pushTowardsZ_continuous": [
+        ("simpa [pushTowardsZ] using hterm1.add hterm2",
+         "exact hterm1.add hterm2"),
+    ],
+    # simp no longer folds the inner `if` with the same condition, so `rfl` cannot close it.
+    "Auction.FirstPrice.game_eq_toStrategicGame": [
+        ("split_ifs <;> rfl",
+         "split_ifs <;> simp_all"),
+    ],
+    # `simpa` no longer turns `Fintype.card J` into `#univ`; `Finset.card_univ` does.
+    "Loomis.loomis_value_eq_aux": [
+        ("(by simpa using hcardJ)",
+         "(Finset.card_univ.trans hcardJ)"),
+        ("(by simpa using hcardI)",
+         "(Finset.card_univ.trans hcardI)"),
+    ],
+    # simp leaves a composition `(fun f => f j) ∘ Prod.snd` unless told to unfold it.
+    "BayesianSingleItemAuction.profileSplitMeasurableEquiv": [
+        ("simpa [reportProfile, hji] using",
+         "simpa [reportProfile, hji, Function.comp_def] using"),
+    ],
+    # `native_decide` is refused here (it trusts compiled code); norm_num checks the same arithmetic.
+    "VNM.NotIndependent.not_independent": [
+        ("constructor <;> native_decide",
+         "constructor <;> norm_num [L₁, L₂]"),
+        ("left; native_decide",
+         "left; norm_num [L₁, N]"),
+    ],
+    # simp no longer evaluates a dependent `Function.update` at a point; the two lemmas do.
+    "MatrixGame.exists_strategic_game_nash_equilibrium": [
+        ("(A.toMixedProfile xx yy) 0 s') 0\n                = EconCSLib.StrategicGame.pureToMixed s' := by\n      simp [EconCSLib.StrategicGame.deviateMixed, Function.update]",
+         "(A.toMixedProfile xx yy) 0 s') 0\n                = EconCSLib.StrategicGame.pureToMixed s' := by\n      simp only [EconCSLib.StrategicGame.deviateMixed]\n      first\n        | exact Function.update_self ..\n        | exact Function.update_of_ne (by decide) _ _"),
+        ("(A.toMixedProfile xx yy) 0 s') 1\n                = yy := by\n      simp [EconCSLib.StrategicGame.deviateMixed, Function.update]",
+         "(A.toMixedProfile xx yy) 0 s') 1\n                = yy := by\n      simp only [EconCSLib.StrategicGame.deviateMixed]\n      first\n        | exact Function.update_self ..\n        | exact Function.update_of_ne (by decide) _ _"),
+        ("(A.toMixedProfile xx yy) 1 s') 0\n                = xx := by\n      simp [EconCSLib.StrategicGame.deviateMixed, Function.update]",
+         "(A.toMixedProfile xx yy) 1 s') 0\n                = xx := by\n      simp only [EconCSLib.StrategicGame.deviateMixed]\n      first\n        | exact Function.update_self ..\n        | exact Function.update_of_ne (by decide) _ _"),
+        ("(A.toMixedProfile xx yy) 1 s') 1\n                = EconCSLib.StrategicGame.pureToMixed s' := by\n      simp [EconCSLib.StrategicGame.deviateMixed, Function.update]",
+         "(A.toMixedProfile xx yy) 1 s') 1\n                = EconCSLib.StrategicGame.pureToMixed s' := by\n      simp only [EconCSLib.StrategicGame.deviateMixed]\n      first\n        | exact Function.update_self ..\n        | exact Function.update_of_ne (by decide) _ _"),
+    ],
 }
 
 
@@ -580,6 +640,7 @@ ADAPT: dict[str, list[tuple[str, str]]] = {
 RENAMES = {
     "measureReal_univ_eq_one": "probReal_univ",
     "filter_card_add_filter_neg_card_eq_card": "card_filter_add_card_filter_not",
+    "filter_union_filter_neg_eq": "filter_union_filter_not_eq",
     # The primed one (an a.e. bound) is the unprimed one now.
     "bdd_mul'": "bdd_mul",
 }
