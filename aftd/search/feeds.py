@@ -316,5 +316,32 @@ def open_problem_passages(
     return "\n\n---\n\n".join(out)
 
 
+
+# A theorem-like statement as papers set it: a heading ("### Theorem 1.2 .",
+# "**Main Theorem**") or a line opening with a numbered one ("Lemma 4 (Name)").
+# Only the first ones: the main results come early.
+_THEOREM = re.compile(
+    r"(?m)^\s*(?:(?:#+|\*\*)\s*(?:Main\s+)?(?:Theorem|Proposition|Corollary|Lemma)\b"
+    r"|(?:Main\s+)?(?:Theorem|Proposition|Corollary|Lemma)\s+\d)")
+
+
+def theorem_passages(text: str, *, window: int = 1500, limit: int = 8000, most: int = 8) -> str:
+    """The paper's first theorem-like statements, each with what follows it
+    (`window` characters: the statement and the start of its proof), in
+    document order, up to `limit` characters. What the scout reads first when
+    it records the results a paper proves."""
+    out, used, last = [], 0, -1
+    for m in list(_THEOREM.finditer(text))[:most]:
+        a = m.start()
+        if a < last:
+            continue
+        b = min(len(text), a + window)
+        chunk = text[a:b].strip()[: max(0, limit - used)]
+        if not chunk:
+            break
+        out.append(f"[chars {a}-{b}]\n{chunk}")
+        used, last = used + len(chunk), b
+    return "\n\n".join(out)
+
 def cue_count(text: str) -> int:
     return sum(1 for _ in _CUE.finditer(text))
