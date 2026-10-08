@@ -22,7 +22,7 @@ from ..lean import (
     rename_declaration,
 )
 from ..lean.source import module_suffix
-from .store import Node, Store, join_body
+from .store import BODYLESS_KINDS, Node, Store, join_body
 
 # The comment `write_node_file` puts after the imports.
 _MODULE_DOC = re.compile(r"/-!.*?-/", re.S)
@@ -197,7 +197,8 @@ class KnowledgeBase:
         if self.store.name_taken(name):
             return AddResult(False, reason=f"'{name}' is already a knowledge-base node")
         meta = dict(meta or {})
-        src_probe = join_body(statement, body) if body else f"{statement} := by sorry"
+        src_probe = (join_body(statement, body) if body
+                     else statement if kind in BODYLESS_KINDS else f"{statement} := by sorry")
         bad = banned_constructs(src_probe)
         if bad:
             return AddResult(False, reason="; ".join(bad))

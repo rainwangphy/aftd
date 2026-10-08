@@ -603,6 +603,12 @@ def taken_names(kb_path: Path, repo: str) -> set[str]:
         "SELECT name, json_extract(meta, '$.lean_from.repo') FROM nodes") if r != repo}
 
 
+def kb_names(kb_path: Path) -> set[str]:
+    import sqlite3
+    db = sqlite3.connect(f"file:{kb_path}?mode=ro", uri=True)
+    return {n for (n,) in db.execute("SELECT name FROM nodes")}
+
+
 def move_names(items: list[dict], moves: dict[str, str]) -> None:
     """Put a name the knowledge base already has elsewhere -- with what is
     declared in its namespace -- under the library's root namespace, in every
@@ -627,6 +633,49 @@ def move_names(items: list[dict], moves: dict[str, str]) -> None:
             it["from"] = {**it.get("from", {}), it["name"]: old_name}
             it["context_notes"].append(
                 f"`{old_name}` is `{it['name']}` here: the knowledge base has a `{old_name}` of its own")
+
+
+_BOUND = [
+    re.compile(r"[({\[⦃]\s*([^:()\[\]{}⦃⦄]+?)\s*:"),  # binder groups
+    re.compile(r"(?:∑|∏|⋃|⋂|⨆|⨅|∀|∃!?|λ|\bfun)\s*([^,:=∈()]+?)\s*(?:[,:∈]|=>)"),
+    re.compile(r"\{\s*([\w']+)\s*(?:\||∈|:)"),  # set-builder
+]
+
+
+_BARE = re.compile(r"(?<![\w.'@])((?:(?![λΠΣ])[^\W\d])[\w'!?₀-₉ₐ-ₜ]*)")
+
+
+def untangle_names(items: list[dict], kb_names: set[str]) -> None:
+    """The library was compiled file by file; here it shares one environment
+    with the knowledge base, so a bare name can mean two things.
+
+    A bare `x` that the graph resolves to `NS.x` (through `open NS`) while a
+    root `x` exists too is written `NS.x`. A short bare `x` the statement
+    never binds is an auto-bound implicit, and Lean would now bind it to
+    the root constant `x` instead (`[Preorder V]` became TCSlib's `V`): it is
+    renamed within the item."""
+    roots = {n for n in kb_names if "." not in n} | {it["name"] for it in items if "." not in it["name"]}
+    for it in items:
+        fields = [f for f in ("statement", "proof", "body") if f in it]
+        text = "\n".join(it[f] for f in fields)
+        deps = set(it["depends_on"]) | {it["name"]} | set(it.get("mutual", []))
+        bound = {w for rx in _BOUND for m in rx.finditer(it["statement"]) for w in m.group(1).split()}
+        used = set(_BARE.findall(text))
+        for x in sorted((used & roots) - deps):
+            bare = re.compile(rf"(?<![\w.'@]){re.escape(x)}(?![\w'!?])")
+            means = sorted(d for d in deps if d.endswith("." + x))
+            if len(means) == 1:
+                qual = re.compile(rf"(?<![\w.'@]){re.escape(x)}(?![\w'!?.])")
+                for f in fields:
+                    it[f] = qual.sub(means[0], it[f])
+                it["context_notes"].append(f"`{x}` is written `{means[0]}`: a root `{x}` exists too")
+            elif not means and len(x) <= 3 and x not in bound and bare.search(it["statement"]):
+                fresh = next(y for y in (x + "'" * k for k in range(1, 9))
+                             if y not in roots and not re.search(rf"(?<![\w.']){re.escape(y)}(?![\w'])", text))
+                for f in fields:
+                    it[f] = bare.sub(fresh, it[f])
+                it["context_notes"].append(
+                    f"the implicit `{x}` is `{fresh}` here: `{x}` names a declaration of the knowledge base")
 
 
 def rename_mathlib(it: dict) -> None:
@@ -692,8 +741,11 @@ KINDS = {"lemma": "theorem", "theorem": "theorem", "def": "def", "abbrev": "abbr
 def split_decl(src: str, is_def: bool, inductive: bool = False) -> tuple[str, str]:
     """(header, body): the body starts at the `:=`, `where` or first `|` at
     bracket depth 0 that ends the signature: a constructor of an inductive,
-    or a match arm (`| pat => ...`) of an equation-style body."""
+    or a match arm (`| pat => ...`) of an equation-style body. A type may
+    itself hold a `let x : T := v` (whose `:=` is its own) or a `match`
+    (whose arms are not a body)."""
     depth, i, n = 0, 0, len(src)
+    lets, matched = 0, False
     while i < n:
         c = src[i]
         if src.startswith("--", i):
@@ -717,11 +769,20 @@ def split_decl(src: str, is_def: bool, inductive: bool = False) -> tuple[str, st
             depth -= 1
         elif depth == 0:
             if src.startswith(":=", i):
+                if lets:
+                    lets, i = lets - 1, i + 2
+                    continue
                 return src[:i].rstrip(), src[i:].strip()
+            word = re.match(r"(let|have|match)\b", src[i:])
+            if word and (i == 0 or not (src[i - 1].isalnum() or src[i - 1] in "_.'")):
+                if word.group(1) == "match":
+                    matched = True
+                else:
+                    lets += 1
             if re.match(r"where\b", src[i:]) and (i == 0 or not (src[i - 1].isalnum() or src[i - 1] in "_.'")):
                 return src[:i].rstrip(), src[i:].strip()
             line = src[i: (src.find("\n", i) + 1 or n + 1) - 1]
-            if (c == "|" and src[src.rfind("\n", 0, i) + 1: i].strip() == "" and "\n" in src[:i]
+            if (c == "|" and not matched and src[src.rfind("\n", 0, i) + 1: i].strip() == "" and "\n" in src[:i]
                     and (inductive or (re.match(r"\|[^\n]*?=>", line)
                                        and ":=" not in line.split("=>")[0]))):
                 # A match arm opening a line: an equation-style body. A
@@ -1051,6 +1112,11 @@ def carried_syntax(name: str, d: Decl, path: str, g: Graph,
             if grp.namespace:
                 out.append(f"open {grp.namespace}")
             out += [_localize(t) for t in grp.texts]
+    # The precheck resolves a notation's right side where it is declared,
+    # which here is ahead of the variables (`(IST i).le`) and of names the
+    # library had declared by then. It only checks, so it is off.
+    if out:
+        out.insert(0, "set_option quotPrecheck false")
     return out
 
 
@@ -1382,6 +1448,7 @@ def main() -> int:
         if clash:
             print(f"moved under {LIB.root}: {', '.join(clash)}", file=sys.stderr)
             move_names(items, {n: f"{LIB.root}.{n}" for n in clash})
+        untangle_names(items, kb_names(Path(args.kb)))
     Path(args.out).write_text(json.dumps(items, ensure_ascii=False, indent=1))
     print(f"{len(items)} items ({asked} results asked for) "
           f"from {len({i['path'] for i in items})} files -> {args.out}")

@@ -288,6 +288,25 @@ def main() -> int:
           .startswith("| 0 => 0"))
     check("so is a constructor", ts.split_decl("inductive L\n  | pos : L\n  | neg : L", True,
                                                inductive=True)[1] == "| pos : L\n  | neg : L")
+    check("a `let` in the type keeps its `:=`",
+          ts.split_decl("lemma a :\n    let x : ℕ := 1\n    x = 1 := by rfl", False)[1] == ":= by rfl")
+    check("a `match` in the type keeps its arms",
+          ts.split_decl("theorem a (n : ℕ) :\n    (match n with\n      | 0 => 0\n      | _ => 0) = 0 := by\n"
+                        "  cases n <;> rfl", False)[1].startswith(":= by"))
+    check("... also unparenthesised",
+          ts.split_decl("theorem a (n : ℕ) : f n =\n    match n with\n    | 0 => 0\n    | _ => 1 := rfl",
+                        False)[1] == ":= rfl")
+    items = [
+        {"name": "B.deviate", "statement": "def B.deviate : ℕ", "body": ":= 1", "depends_on": [],
+         "context_notes": []},
+        {"name": "B.best", "statement": "open B in\ndef B.best [Preorder V] (u : ℕ → V) : Prop",
+         "body": ":= deviate = deviate", "depends_on": ["B.deviate"], "context_notes": []},
+    ]
+    ts.untangle_names(items, {"deviate", "V"})
+    check("a name opened from a namespace is written in full when the root has it too",
+          items[1]["body"] == ":= B.deviate = B.deviate", items[1]["body"])
+    check("an auto-bound implicit named like a root declaration is renamed",
+          "[Preorder V']" in items[1]["statement"] and "→ V')" in items[1]["statement"], items[1]["statement"])
     check("an `open` is written in full, the innermost that exists",
           ts.fit_context(["open Rect"], {"Outer.Rect"}, {"Outer", "Outer.Rect"},
                          ["Outer", "Inner"], {"Outer", "Outer.Rect"}) == ["open Outer.Rect"])
