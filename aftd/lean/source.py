@@ -173,6 +173,8 @@ _GROUP = re.compile(r"[({\[⦃]\s*([^:()\[\]{}⦃⦄]+?)\s*:")
 
 
 def _strip_comments(src: str) -> str:
+    """`src` without its comments: block comments (nested, as Lean nests
+    them) and line comments."""
     out, i, depth = [], 0, 0
     while i < len(src):
         if src.startswith("/-", i):

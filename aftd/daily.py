@@ -46,6 +46,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
+from . import gitsync
 from .agents.interpreter import Interpreter, interpretable
 from .agents.scout import Scout
 from .config import TRUSTED_AXIOMS, Config
@@ -899,7 +900,7 @@ class Daily:
                 files.append(rel)
         tracked = set(self._git("ls-files", "lean").split())
         root_file = "lean/AFTD.lean"
-        imports = re.findall(r"^import\s+(AFTD\.[\w.]+)", (self.root / root_file).read_text(), re.M)
+        imports = re.findall(r"^import\s+(AFTD\.[\w.']+)", (self.root / root_file).read_text(), re.M)
         missing = [m for m in imports
                    if "lean/" + m.replace(".", "/") + ".lean" not in tracked | set(files)]
         if missing:
@@ -923,8 +924,11 @@ class Daily:
             msg = (f"Daily reading {self.day}: {len(self.report.proved)} proved, "
                    f"{len(self.report.open)} open\n\n" + self.report.summary() + "\n")
             self._git("commit", "-q", "-m", msg, "--", *files)
-            self._git("push", "-q", "origin", "HEAD")
-            self.log(f"daily: committed and pushed {len(files)} file(s)")
+            # The user also pushes from elsewhere: merge that in first.
+            if gitsync.push(self.root, self.log):
+                self.log(f"daily: committed and pushed {len(files)} file(s)")
+            else:
+                self.log(f"daily: committed {len(files)} file(s); not pushed (see above)")
         except RuntimeError as e:
             self.log(f"daily: commit/push failed: {e}")
         finally:

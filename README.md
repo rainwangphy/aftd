@@ -531,7 +531,11 @@ python3 -m aftd interpret --week 2026-10-01 --out export/weekly.md --lang 简体
 `git_lock_dir` 指定提交锁；为空则不加锁。
 
 每天定时：`bash scripts/install_daily_launchd.sh 11 30`（不带参数是 08:30；睡眠错过则醒来补跑；日志
-`logs/daily.log`；`--uninstall` 卸载）。单元测试：`tests/test_daily.py`。
+`logs/daily.log`；`--uninstall` 卸载）。Linux 服务器上用 cron：`bash scripts/install_daily_cron.sh`
+（不带参数是 11:30，服务器本地时区；cron 不补跑错过的一次；`--uninstall` 卸载）。服务器上整天由**一个**
+Claude Code 会话驱动（`scripts/daily_cc.sh`，指令在 `scripts/daily_claude_run.md`）：它用
+`daily.sh --step` 跑 agent 的各步，第 2、4 步自己做，哪步出错就修代码、跑测试、单独 commit 到 master
+再重跑这一步。所以要装在一个只用于每日运行的 master checkout 里；日志 `logs/daily-cc-<日期>.log`。单元测试：`tests/test_daily.py`。
 
 ## 每日读论文：open problem 清单
 

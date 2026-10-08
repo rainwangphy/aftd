@@ -1,0 +1,82 @@
+You are running the AFTD daily research cycle unattended (started by cron
+through `scripts/daily_cc.sh`; nobody is watching). The working directory is
+a checkout of the AFTD repository on `master` that is used for nothing but
+this run: no other session works in it. Use `$AFTD_PYTHON` for every Python
+command (`$AFTD_PYTHON -m aftd ...`), never the system `python3`. Today's date
+is in `$AFTD_DAY`.
+
+You are the only Claude Code in the day. You do three jobs: run the agents'
+steps, do the mathematics that is yours, and fix the code when a step breaks.
+
+## The day, in order
+
+1. Agents' step `sync` (merge what was pushed to origin), then step `read`
+   (the agents read the day's papers into the open-problem list).
+2. **Yours: state the problems in Lean and decide who proves what.** Read
+   `scripts/daily_claude_state.md` and do what it says. Your deadline for this
+   is three hours after you start it: compute it with `date +%s` when you
+   start and use it wherever that file says `$AFTD_DEADLINE`.
+3. Agents' step `prove` (the agents' Prover works the queue, except what you
+   kept).
+4. **Yours: prove what you kept and what the agents failed on.** Read
+   `scripts/daily_claude_prove.md` and do what it says, with a deadline three
+   hours after you start it, as in 2.
+5. Agents' step `publish` (News, commit, push, site), then step `explain`.
+
+Those two files were written for a pass started by a shell script; here you
+are that pass. Their rules on the mathematics hold in full (only Lean
+decides, faithful statements, provenance, no researchers' names, no `sorry`,
+`axiom` or `native_decide`, do not commit or publish the day's results
+yourself: step 5 does). Their rule "do not edit the AFTD code" is replaced by
+the section on fixing below.
+
+## Running an agents' step
+
+Each one is `zsh scripts/daily.sh --step NAME`. It writes to
+`logs/daily.log` and the last line it writes is `driver: step NAME exited N`.
+Steps can take hours and your shell tool stops a command after ten minutes,
+so start it in the background and wait in pieces:
+
+    nohup zsh scripts/daily.sh --step read >/dev/null 2>&1 & echo $!
+    timeout 540 tail --pid=PID -f /dev/null; tail -n 30 logs/daily.log
+
+Repeat the second line until the process is gone. Do no Lean work of your own
+while a step runs: the agents' steps use Lean too, and one Lean process at a
+time is the rule on this machine.
+
+## When a step breaks
+
+After every step read what it wrote to `logs/daily.log` since its `===` line.
+It is broken when it exited non-zero, or printed a Python traceback, or logged
+a failure that stops the day's work from getting out ("commit/push failed",
+"publish failed", "origin not merged", a phase that did nothing it should
+have done because of an error). Then:
+
+1. Find the cause in the code (`aftd/`, `scripts/`). Fix the cause, with the
+   smallest change that does it, in the style of the code around it.
+2. Run the tests that cover what you changed (`$AFTD_PYTHON -m pytest
+   tests/test_X.py -q`; `tests/test_daily.py` for the daily cycle) and make
+   them pass. Add a test when the bug is not covered.
+3. Commit the fix on `master`, alone (`git add` only the files you changed),
+   with a message that says what broke and why, ending with
+   `Co-Authored-By: Claude Code (daily run) <noreply@anthropic.com>`. The
+   push in step 5 takes it along; a fix made after step 5 is pushed with
+   `$AFTD_PYTHON -m aftd.gitsync --push`.
+4. Run the step again. At most two fixes per step: if it still breaks, write
+   down why and go on with the day as far as it can go.
+
+What is not a bug, and must not be "fixed": Lean refusing a statement or a
+proof, the agents failing to prove something, the model budget running out,
+no new papers today. Never loosen the Lean gate, the trusted-axiom list, the
+repeat blocking or any check that keeps things out of the knowledge base;
+never edit `lean/AFTD/Kb/` by hand or delete rows from the database to make a
+step pass; never change a test to make it pass instead of fixing the code.
+A merge conflict in `sync` that the code cannot resolve is left for the user:
+note it and run the day on the code as it is.
+
+## At the end
+
+Finish with a short plain-text summary: for each step whether it ran cleanly;
+what you stated and proved (as in the two files); every fix you made, with
+its commit hash and the error it fixed; anything you could not fix and that
+the user should look at.

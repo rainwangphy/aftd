@@ -25,6 +25,15 @@ CI: every declaration has its Lean module, every module is imported by
 import resolves, and the repository's tests and site build pass. The commit
 message is written from the difference between the old and the new snapshot,
 so the public history reads as what each run added.
+
+The public repository is also pushed to from elsewhere, sometimes with a fix
+made there directly. Mirroring this repository over it would quietly undo
+such a fix, so before syncing, publish brings the checkout up to its remote
+and carries every commit made there by hand back into this repository
+(`platform/`, `lean/`), committed here with its own message. A commit is made
+by hand if it lacks the `Published-from:` trailer every publish commit
+carries. A hand commit that does not apply here stops the publish; nothing
+is overwritten.
 """
 
 from __future__ import annotations
@@ -59,7 +68,7 @@ LEAN_FILES = (
 LEAN_DIRS = ("AFTD/Kb",)
 
 _IGNORED_PARTS = {"__pycache__", ".DS_Store", ".lake"}
-_IMPORT = re.compile(r"^import\s+(AFTD\.[\w.]+)", re.M)
+_IMPORT = re.compile(r"^import\s+(AFTD\.[\w.']+)", re.M)
 
 
 def ignored(rel: str) -> bool:
@@ -287,19 +296,165 @@ class PublishError(Exception):
     pass
 
 
+TRAILER = "Published-from"
+
+
+def _ok(cwd: Path, *args: str, input: str | None = None) -> subprocess.CompletedProcess:
+    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True,
+                          input=input)
+
+
+def upstream_of(target: Path) -> str | None:
+    """`origin/<branch>`, fetched, or None without a remote to follow."""
+    if "origin" not in git(target, "remote").split():
+        return None
+    branch = git(target, "rev-parse", "--abbrev-ref", "HEAD").strip()
+    if _ok(target, "fetch", "-q", "origin", branch).returncode != 0:
+        print(f"warning: could not fetch {target}'s origin", file=sys.stderr)
+    ref = f"origin/{branch}"
+    return ref if _ok(target, "rev-parse", "--verify", "-q", ref).returncode == 0 else None
+
+
+def catch_up(target: Path, upstream: str | None, log=print) -> list[str]:
+    """Bring the checkout up to `upstream`; return the commits since the last
+    publish that publish did not make, oldest first."""
+    if not has_head(target):
+        return []
+    before = git(target, "rev-parse", "HEAD").strip()
+    if upstream:
+        behind = int(git(target, "rev-list", "--count", f"HEAD..{upstream}"))
+        ahead = int(git(target, "rev-list", "--count", f"{upstream}..HEAD"))
+        if behind:
+            how = ("rebase", "-q", upstream) if ahead else ("merge", "-q", "--ff-only", upstream)
+            r = _ok(target, *how)
+            if r.returncode != 0:
+                if ahead:
+                    _ok(target, "rebase", "--abort")
+                raise PublishError(
+                    f"{target} cannot be brought up to {upstream}: "
+                    f"{(r.stderr or r.stdout).strip()}"
+                )
+            log(f"caught up with {behind} commit(s) pushed to {upstream} from elsewhere")
+    last = git(target, "log", "-1", "--format=%H", f"--grep=^{TRAILER}:",
+               upstream or "HEAD").strip()
+    if not last and upstream:
+        # Before the first commit with a trailer: whatever this checkout had.
+        last = git(target, "merge-base", before, upstream).strip()
+    if not last:
+        return []
+    return [
+        c for c in git(target, "rev-list", "--reverse", "--no-merges", f"{last}..HEAD").split()
+        if f"\n{TRAILER}:" not in "\n" + git(target, "log", "-1", "--format=%B", c)
+    ]
+
+
+def source_path(rel: str, src_root: Path) -> str | None:
+    """Where a file of the public repository comes from here, if it is mirrored."""
+    if ignored(rel):
+        return None
+    if rel.startswith("lean/"):
+        sub = rel[len("lean/"):]
+        mirrored = sub in LEAN_FILES or any(sub.startswith(d + "/") for d in LEAN_DIRS)
+        return rel if mirrored else None
+    return f"platform/{rel}" if (src_root / "platform" / rel.split("/")[0]).exists() else None
+
+
+def backport(target: Path, commits: list[str], dests: list[Path], repo: Path | None,
+             git_lock: str = "", log=print) -> list[str]:
+    """Apply each hand commit to every tree in `dests`, and commit it in `repo`
+    (one of them, or None). Returns the commits made in `repo`."""
+    made = []
+    for c in commits:
+        subject = git(target, "log", "-1", "--format=%h %s", c).strip()
+        files = git(target, "diff-tree", "--no-commit-id", "--name-only", "-r",
+                    "--no-renames", c).split()
+        mapped = {f: source_path(f, dests[0]) for f in files}
+        mapped = {f: s for f, s in mapped.items() if s}
+        if not mapped:
+            continue
+        # `git show` names the files as the public repository does; `platform/`
+        # files take the prefix here, `lean/` ones keep their path.
+        patches = []
+        for group, prefix in (([f for f, s in mapped.items() if s != f], "platform"),
+                              ([f for f, s in mapped.items() if s == f], "")):
+            if group:
+                patch = git(target, "show", "--format=", "--binary", "--no-renames",
+                            c, "--", *group)
+                patches.append((patch, ["--directory=" + prefix] if prefix else []))
+        for dest in dests:
+            todo = []
+            for patch, opts in patches:
+                if _ok(dest, "apply", "-R", "--check", *opts, input=patch).returncode == 0:
+                    continue  # already here
+                r = _ok(dest, "apply", "--check", *opts, input=patch)
+                if r.returncode != 0:
+                    raise PublishError(
+                        f"{target.name} commit {subject} was made there directly and "
+                        f"does not apply to {dest}:\n  {r.stderr.strip()}\nPublishing "
+                        "would undo it. Carry it over by hand, then publish again."
+                    )
+                todo.append((patch, opts))
+            if not todo:
+                continue
+            here = sorted(mapped.values())
+            if dest == repo and git(repo, "status", "--porcelain", "--", *here).strip():
+                raise PublishError(
+                    f"{target.name} commit {subject} was made there directly and changes "
+                    f"files with uncommitted edits here ({', '.join(here)}). Publishing "
+                    "would undo it. Carry it over by hand, then publish again."
+                )
+            for patch, opts in todo:
+                git(dest, "apply", *opts, input=patch)
+            if dest != repo:
+                continue
+            msg = git(target, "log", "-1", "--format=%B", c)
+            msg = git(repo, "interpret-trailers", "--trailer",
+                      f"Back-ported-from: {target.name}@{c[:12]}", input=msg)
+            lock = None
+            if git_lock:
+                from aftd.daily import DirLock
+
+                lock = DirLock(git_lock, "git lock", 1800, log)
+                if not lock.acquire():
+                    raise PublishError(f"git lock busy; {subject} applied to {repo} "
+                                       "but not committed")
+            try:
+                git(repo, "add", "--", *here)
+                git(repo, "commit", "-q", "-F", "-", "--", *here, input=msg)
+            finally:
+                if lock:
+                    lock.release()
+            made.append(c)
+            log(f"carried {subject} over from {target.name} into {repo.name}")
+    return made
+
+
+def _git_toplevel(path: Path) -> Path | None:
+    r = _ok(path, "rev-parse", "--show-toplevel")
+    return Path(r.stdout.strip()).resolve() if r.returncode == 0 else None
+
+
 def publish(
     target: Path,
     snap: dict,
     *,
     src_root: Path = ROOT,
+    source_repo: Path | None | str = "src_root",
     commit: bool = True,
     push: bool = False,
     force: bool = False,
     site_checks: bool = True,
+    git_lock: str = "",
     log=print,
 ) -> str | None:
-    """Sync, check and commit. Returns the commit message, or None when the
-    public repository already matched."""
+    """Catch up, carry hand commits back, sync, check and commit (and push).
+    Returns the commit message, or None when the public repository already
+    matched.
+
+    `source_repo` is the repository a hand commit made in the public one is
+    committed back into: by default `src_root` when that is a repository's
+    root. Publishing from an export of HEAD, pass the repository itself, or
+    the next publish from the working tree would undo the hand commit."""
     if not (target / ".git").exists():
         raise PublishError(f"{target} is not a git repository")
     if git(target, "status", "--porcelain").strip() and not force:
@@ -307,7 +462,44 @@ def publish(
             f"{target} has uncommitted changes. publish writes there itself; "
             "commit or discard them first, or pass --force to overwrite."
         )
+    if source_repo == "src_root":
+        top = _git_toplevel(src_root)
+        source_repo = src_root if top == src_root.resolve() else None
+    dests = list(dict.fromkeys(p for p in (src_root, source_repo) if p is not None))
+    stamp = git(source_repo or ROOT, "rev-parse", "--short=12", "HEAD").strip() \
+        if _git_toplevel(source_repo or ROOT) else "unknown"
 
+    for attempt in range(1, 4):
+        upstream = upstream_of(target)
+        hand = catch_up(target, upstream, log)
+        if hand and backport(target, hand, dests, source_repo, git_lock, log) and push:
+            from aftd import gitsync
+
+            if not gitsync.push(source_repo, log):
+                log(f"warning: the carried-over commits are committed in {source_repo} "
+                    "but not pushed")
+        msg = _sync_and_commit(target, snap, src_root, commit, site_checks, stamp, log)
+        if not (commit and push) or not upstream:
+            if commit and not push and msg is not None:
+                log(f"to release it:  git -C {target} push")
+            return msg
+        if not int(git(target, "rev-list", "--count", f"{upstream}..HEAD")):
+            return msg
+        if _ok(target, "push", "-q", "origin", "HEAD").returncode == 0:
+            log("pushed; the site workflow deploys it in a few minutes")
+            return msg
+        if attempt == 3:
+            raise PublishError(f"push from {target} rejected three times; committed, not pushed")
+        # Someone pushed meanwhile. Our commit is regenerated on top of theirs,
+        # so their commit is seen (and carried back, if made by hand) first.
+        log("push rejected: the public repository moved on; publishing again on top")
+        if _ok(target, "reset", "-q", "--keep", upstream).returncode != 0:
+            raise PublishError(f"push rejected and {target} cannot be reset to {upstream}")
+    return None
+
+
+def _sync_and_commit(target: Path, snap: dict, src_root: Path, commit: bool,
+                     site_checks: bool, stamp: str, log) -> str | None:
     # "Before" is what was last committed there, not whatever is lying in the
     # working tree: the message describes the commit, and with --force the
     # working tree may hold edits nobody made through here.
@@ -348,14 +540,10 @@ def publish(
         log(msg)
         log(f"(--no-commit: changes left staged in {target})")
         return msg
+    msg = msg.rstrip() + f"\n\n{TRAILER}: {stamp}\n"
     git(target, "commit", "-q", "-F", "-", input=msg)
     log(msg.rstrip())
     log(f"\ncommitted in {target}: {git(target, 'log', '--oneline', '-1').strip()}")
-    if push:
-        git(target, "push", "origin", "HEAD")
-        log("pushed; the site workflow deploys it in a few minutes")
-    else:
-        log(f"to release it:  git -C {target} push")
     return msg
 
 
@@ -386,7 +574,8 @@ def main() -> int:
             )
     except RuntimeError:
         pass
-    snap = snapshot(Config.load(args.config), Path(args.funding))
+    cfg = Config.load(args.config)
+    snap = snapshot(cfg, Path(args.funding))
     try:
         publish(
             target,
@@ -394,6 +583,7 @@ def main() -> int:
             commit=not args.no_commit,
             push=args.push and not args.no_commit,
             force=args.force,
+            git_lock=cfg.git_lock_dir,
         )
     except PublishError as err:
         print(f"publish: {err}", file=sys.stderr)
