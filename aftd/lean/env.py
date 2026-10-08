@@ -16,6 +16,7 @@ rebuilt from scratch with `lake build`, which is the reproducibility story.
 
 from __future__ import annotations
 
+import json
 import re
 import subprocess
 import threading
@@ -103,6 +104,38 @@ class LeanError(RuntimeError):
 
 # A name may itself contain `'` (`hamming_ball'_disjoint`), never a space.
 _AX_RE = re.compile(r"'(\S+)' depends on axioms: \[([^\]]*)\]")
+_USES_RE = re.compile(r"AFTD-USES (\S+) ::(.*)")
+
+# What a declaration uses, by Lean: the constants in its type and value, and
+# in those of what it generated (`proof_1`, `match_1`, a structure's
+# constructor), which carry its name as a prefix. Instances and lemmas a
+# tactic found are in the term; a bound variable called `F` is not.
+_USES_PROBE = """
+open Lean in
+#eval show MetaM Unit from do
+  let env ← getEnv
+  for r in [@NAMES@] do
+    let mut todo : Array Name := #[r]
+    let mut seen : NameSet := {}
+    let mut out : NameSet := {}
+    while !todo.isEmpty do
+      let c := todo.back!
+      todo := todo.pop
+      if seen.contains c then continue
+      seen := seen.insert c
+      let some ci := env.find? c | continue
+      let us : Array Name := match ci with
+        | .inductInfo i => i.ctors.foldl (init := i.type.getUsedConstants) fun acc k =>
+            match env.find? k with
+            | some kc => acc ++ kc.type.getUsedConstants
+            | none => acc
+        | ci => ci.type.getUsedConstants ++
+            ((ci.value? (allowOpaque := true)).map (·.getUsedConstants) |>.getD #[])
+      for u in us do
+        if u != r && r.isPrefixOf u then todo := todo.push u
+        else if u != r then out := out.insert u
+    logInfo m!"AFTD-USES {r.toString false} :: {" ".intercalate (out.toList.map (·.toString false))}"
+"""
 _NOAX_RE = re.compile(r"'(\S+)' does not depend on any axioms")
 
 
@@ -309,6 +342,26 @@ class LeanEnv:
         finally:
             self.pool.release(session)
         return self._finish(resp, check_axioms, time.time() - t0, allow_sorry)
+
+    def used_constants(
+        self, source: str, names: Sequence[str], timeout: int | None = None
+    ) -> dict[str, set[str]] | None:
+        """The constants each of `names` uses once `source` is elaborated, as
+        Lean reports them; None when Lean could not say (an error, a timeout,
+        a name it did not report), so the caller falls back to the text."""
+        if not names:
+            return {}
+        quoted = ", ".join(json.dumps(n, ensure_ascii=False) + ".toName" for n in names)
+        r = self.elaborate(source.rstrip() + "\n" + _USES_PROBE.replace("@NAMES@", quoted),
+                           timeout=timeout)
+        if not r.ok:
+            return None
+        found: dict[str, set[str]] = {}
+        for d in r.diagnostics:
+            m = _USES_RE.match(d.text)
+            if m:
+                found[m.group(1)] = set(m.group(2).split())
+        return found if all(n in found for n in names) else None
 
     def name_is_free(self, name: str) -> bool:
         """True when `name` is not already a Mathlib or knowledge-base declaration.

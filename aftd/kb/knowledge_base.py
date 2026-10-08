@@ -28,6 +28,8 @@ from .store import BODYLESS_KINDS, Node, Store, join_body
 _MODULE_DOC = re.compile(r"/-!.*?-/", re.S)
 
 _IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_'.]*[A-Za-z0-9_']|[A-Za-z_]")
+# What Lean generates under a declaration's name.
+_GENERATED = re.compile(r"(?:proof|match|eq|_?sunfold|_unfold|_simp|_auxLemma|_cstage|_spec|_rarg|_lambda)(?:_\d+)?|_.*|eq_def|induct|mutual_induct|fun_cases")
 
 
 @dataclass
@@ -316,17 +318,51 @@ class KnowledgeBase:
         generated modules exist to provide, and it breaks it silently, long after
         the node was marked proved.
 
-        Nothing about this is a judgement call: what a proof references is a
-        fact about its text. So the edges are recorded from the text rather than
-        from what the agent remembered to declare.
+        Nothing about this is a judgement call: what a declaration uses is a
+        fact Lean knows. So the edges are what Lean reports the elaborated
+        declaration uses (`_lean_used`). The text alone guessed: once the
+        libraries brought root-level names like `F`, `g` and `support`, every
+        bound variable `F` and every `p.support` became an edge, and a
+        declaration of EconCSLib's `StrategicGame` an edge to ours. The text
+        still adds the theorems a source spells out whole, since a `simp`
+        lemma closed by `rfl` leaves no trace in the term, and it is all there
+        is when Lean cannot answer.
         """
+        text = self._text_used(node, source)
+        lean = self._lean_used(node, source)
+        if lean is None:
+            used = text
+        else:
+            whole = set(_IDENT.findall(source))
+            used = dict(lean)
+            for dep in text.values():
+                if dep.kind in ("theorem", "lemma") and dep.name in whole:
+                    used.setdefault(dep.id, dep)
+        known = {d.id for d in self.store.direct_deps(node.id)}
+        added = []
+        for dep in used.values():
+            if dep.id in known or dep.id == node.id:
+                continue
+            try:
+                self.store.add_edge(dep.id, node.id)
+                added.append(dep.name)
+            except ValueError:
+                # A cycle here would mean the dependency is not really proved
+                # ahead of this node; leave the graph alone and say nothing was
+                # added, so the offline build surfaces it rather than the DAG
+                # quietly acquiring a bad edge.
+                self.log(f"kb: refused cycle-forming edge {dep.name} -> {node.name}")
+        return added
+
+    def _text_used(self, node: Node, source: str) -> dict[str, Node]:
+        """Proved nodes the source's text names. A node can be named
+        `CatchUpOutcome.neg`, and a proof can reach it as `CatchUpOutcome.neg`,
+        as `neg` inside `open CatchUpOutcome`, or as `o.neg` by dot notation --
+        the last never spells the name at all. So every dotted identifier
+        counts whole and segment by segment, and a dotted node also counts when
+        its last component follows a `.`. Over-generous by design: it is the
+        fallback when Lean cannot say."""
         used: dict[str, Node] = {}
-        # A node can be named `CatchUpOutcome.neg`, and a proof can reach it as
-        # `CatchUpOutcome.neg`, as `neg` inside `open CatchUpOutcome`, or as
-        # `o.neg` by dot notation -- the last never spells the name at all. So
-        # every dotted identifier counts whole and segment by segment, and a
-        # dotted node also counts when its last component follows a `.`. An
-        # edge too many costs an import; an edge too few fails `lake build`.
         candidates: list[str] = []
         for ident in _IDENT.findall(source):
             candidates.append(ident)
@@ -349,21 +385,47 @@ class KnowledgeBase:
             dep = self.store.by_name(ident)
             if dep is not None and dep.status == "proved":
                 used[dep.id] = dep
-        known = {d.id for d in self.store.direct_deps(node.id)}
-        added = []
-        for dep in used.values():
-            if dep.id in known or dep.id == node.id:
+        return used
+
+    def _lean_used(self, node: Node, source: str) -> dict[str, Node] | None:
+        """Proved nodes the declarations in `source` use, as Lean reports them,
+        or None when Lean cannot say."""
+        ask = getattr(self.env, "used_constants", None)
+        if ask is None:
+            return None
+        declared = declared_names(source)
+        try:
+            consts = ask(source, declared)
+        except Exception as e:  # a REPL that fails here fails the build later
+            self.log(f"kb: could not ask Lean what {node.name} uses: {e}")
+            return None
+        if consts is None:
+            return None
+        mine = set(declared) | {node.name}
+        used: dict[str, Node] = {}
+        for c in set().union(*consts.values()) if consts else ():
+            dep = self._node_of_constant(c)
+            if dep is not None and dep.name not in mine and dep.status == "proved":
+                used[dep.id] = dep
+        return used
+
+    def _node_of_constant(self, const: str) -> Node | None:
+        """The node a constant belongs to: itself, or for what a declaration
+        generates (a structure's constructor and fields, `foo.proof_1`,
+        `foo.match_1`, `foo.eq_1`) the declaration."""
+        dep = self.store.by_name(const)
+        if dep is not None:
+            return dep
+        parts = const.split(".")
+        for k in range(len(parts) - 1, 0, -1):
+            owner = self.store.by_name(".".join(parts[:k]))
+            if owner is None:
                 continue
-            try:
-                self.store.add_edge(dep.id, node.id)
-                added.append(dep.name)
-            except ValueError:
-                # A cycle here would mean the dependency is not really proved
-                # ahead of this node; leave the graph alone and say nothing was
-                # added, so the offline build surfaces it rather than the DAG
-                # quietly acquiring a bad edge.
-                self.log(f"kb: refused cycle-forming edge {dep.name} -> {node.name}")
-        return added
+            rest = parts[k:]
+            if owner.kind in ("structure", "class", "inductive") or _GENERATED.fullmatch(rest[0]):
+                return owner
+            return None
+        return None
 
     # -------------------------------------------------------------- proving
     def verify_proof(self, node: Node, proof: str, helpers: str = "") -> CheckResult:

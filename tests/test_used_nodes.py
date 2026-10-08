@@ -1,4 +1,4 @@
-"""Dependency edges are read off the proof text, dotted names included.
+"""Dependency edges: what Lean says a declaration uses, the text as fallback.
 
 `o.neg` uses the node `CatchUpOutcome.neg` without spelling its name; a missed
 edge means a missing import, and the module then fails `lake build` although
@@ -62,6 +62,76 @@ def main() -> int:
     got = deps_of("t4", "theorem t4 (l : CnfLit) : l.neg.neg = l := rfl")
     check("`.neg` on another type does not record CatchUpOutcome.neg",
           "CatchUpOutcome.neg" not in got)
+
+    # With Lean answering, the edges are what the elaborated declaration uses.
+    store2 = Store(Path(tempfile.mkdtemp()) / "kb.sqlite3")
+    answers: dict[str, set[str]] = {}
+    asked: list[tuple[str, list[str]]] = []
+
+    def used_constants(source, names, timeout=None):
+        asked.append((source, list(names)))
+        return {n: answers.get(n, set()) for n in names} if answers is not None else None
+
+    kb2 = KnowledgeBase(Config(), store2, types.SimpleNamespace(used_constants=used_constants))
+
+    def add2(name: str, kind: str = "def", status: str = "proved"):
+        return store2.add_node(name=name, kind=kind, topic="t",
+                               statement=f"{kind} {name} : Nat", status=status)
+
+    add2("F")  # a library's root-level `F`, `g`, `support`
+    add2("g")
+    add2("support")
+    add2("StrategicGame", kind="structure")
+    add2("EconCSLib.StrategicGame", kind="structure")
+    add2("Pt", kind="structure")
+    add2("norm_rfl", kind="theorem")
+    add2("helper_lemma", kind="theorem")
+    add2("weight")
+
+    def deps2(name: str, source: str, uses: set[str]) -> set[str]:
+        node = add2(name, kind="theorem", status="stated")
+        answers.clear()
+        answers[name] = uses
+        kb2._record_used_nodes(node, source)
+        return {d.name for d in store2.direct_deps(node.id)}
+
+    got = deps2("u1", "theorem u1 (F : Finset Nat) (g : Nat → Nat) (p : PMF Nat) : "
+                "F.card = F.card ∧ p.support = p.support := by simp [norm_rfl]",
+                {"Finset.card", "PMF.support", "Eq", "And"})
+    check("a bound variable `F` is not an edge", "F" not in got)
+    check("a bound variable `g` is not an edge", "g" not in got)
+    check("`p.support` is not an edge to a root-level `support`", "support" not in got)
+    check("a theorem spelled out whole stays (rfl simp lemmas leave no trace)",
+          "norm_rfl" in got)
+
+    got = deps2("u2", "theorem u2 (G : StrategicGame) : True := trivial",
+                {"EconCSLib.StrategicGame", "True", "True.intro"})
+    check("Lean's resolution of `StrategicGame` wins over the text",
+          got == {"EconCSLib.StrategicGame"})
+
+    got = deps2("u3", "theorem u3 : (default : Pt).x = 0 := rfl",
+                {"Pt.x", "Pt.mk", "instInhabitedPt"})
+    check("a structure's field and constructor are uses of the structure", "Pt" in got)
+
+    add2("instInhabitedPt", kind="instance")
+    got = deps2("u4", "theorem u4 : (default : Pt).x = 0 := rfl",
+                {"Pt.x", "instInhabitedPt", "Inhabited.default"})
+    check("an instance found by resolution is an edge, unnamed in the text",
+          "instInhabitedPt" in got)
+
+    got = deps2("u5", "theorem u5 : weight 0 = 0 := helper_lemma.trans weight.proof_1",
+                {"helper_lemma", "weight.proof_1"})
+    check("a generated `proof_1` is a use of its declaration", "weight" in got)
+    check("and the named lemma is there", "helper_lemma" in got)
+
+    check("Lean is asked about the names the source declares",
+          asked and asked[-1][1] == ["u5"])
+
+    answers = None  # Lean cannot say: the text decides, as before
+    node = add2("u6", kind="theorem", status="stated")
+    kb2._record_used_nodes(node, "theorem u6 (F : Nat) : weight F = weight F := rfl")
+    got = {d.name for d in store2.direct_deps(node.id)}
+    check("when Lean cannot say, the text is the fallback", {"F", "weight"} <= got)
 
     print(f"\n{'ALL PASSED' if FAILS == 0 else f'{FAILS} FAILURE(S)'}")
     return 1 if FAILS else 0
