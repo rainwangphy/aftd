@@ -572,6 +572,69 @@ ADAPT: dict[str, list[tuple[str, str]]] = {
     "PauliNZ": [("inductive PauliNZ | X | Y | Z\nderiving DecidableEq, Fintype, Inhabited", "inductive PauliNZ"),
                 ("", "| X | Y | Z\nderiving DecidableEq, Inhabited\n\n"
                      "instance PauliNZ.instFintype : Fintype PauliNZ :=\n  ⟨{.X, .Y, .Z}, by intro x; cases x <;> decide⟩")],
+    # CSLib. `open Nat` now brings the totient's notation `φ`, so a bound `φ` does not parse.
+    "Cslib.ωSequence.strictMono_of_infinite": [
+        ("∃ φ : ℕ → ℕ, StrictMono φ ∧ range φ = ns", "∃ f : ℕ → ℕ, StrictMono f ∧ range f = ns")],
+    # EconCSLib (Lean v4.30). simp now closes the goal that `omega` finished.
+    "GameTree.size_pos": [
+        ("| Node _ _ _ => simp [size]; omega",
+         "| Node _ _ _ => simp [size] <;> omega"),
+    ],
+    # simp no longer rewrites `Function.update f a v a` for a dependent `f`; the lemma does.
+    "ExtensiveGame.BehaviorProfile.deviate_same": [
+        ("  simp [ExtensiveGame.BehaviorProfile.deviate]\n",
+         "  unfold ExtensiveGame.BehaviorProfile.deviate\n  exact Function.update_self ..\n"),
+    ],
+    # `simp only [TT, Set.mem_setOf_eq]` no longer unfolds the membership; `show` states it.
+    "TT.inhabited": [
+        ("simp only [TT, Set.mem_setOf_eq]",
+         "show ∑ j : Fin n, ((if j = 0 then Fin.last l else 0 : Fin (l+1)) : ℕ) = l"),
+    ],
+    # The hypothesis is already in simp normal form, and simp that changes nothing fails.
+    "index_split_existence": [
+        ("    simp at i₀_in_S\n    change",
+         "    try simp at i₀_in_S\n    change"),
+    ],
+    # simp now leaves `f + g` where the goal has `fun x => f x + g x`; equal by definition.
+    "pushTowardsZ_continuous": [
+        ("simpa [pushTowardsZ] using hterm1.add hterm2",
+         "exact hterm1.add hterm2"),
+    ],
+    # simp no longer folds the inner `if` with the same condition, so `rfl` cannot close it.
+    "Auction.FirstPrice.game_eq_toStrategicGame": [
+        ("split_ifs <;> rfl",
+         "split_ifs <;> simp_all"),
+    ],
+    # `simpa` no longer turns `Fintype.card J` into `#univ`; `Finset.card_univ` does.
+    "Loomis.loomis_value_eq_aux": [
+        ("(by simpa using hcardJ)",
+         "(Finset.card_univ.trans hcardJ)"),
+        ("(by simpa using hcardI)",
+         "(Finset.card_univ.trans hcardI)"),
+    ],
+    # simp leaves a composition `(fun f => f j) ∘ Prod.snd` unless told to unfold it.
+    "BayesianSingleItemAuction.profileSplitMeasurableEquiv": [
+        ("simpa [reportProfile, hji] using",
+         "simpa [reportProfile, hji, Function.comp_def] using"),
+    ],
+    # `native_decide` is refused here (it trusts compiled code); norm_num checks the same arithmetic.
+    "VNM.NotIndependent.not_independent": [
+        ("constructor <;> native_decide",
+         "constructor <;> norm_num [L₁, L₂]"),
+        ("left; native_decide",
+         "left; norm_num [L₁, N]"),
+    ],
+    # simp no longer evaluates a dependent `Function.update` at a point; the two lemmas do.
+    "MatrixGame.exists_strategic_game_nash_equilibrium": [
+        ("(A.toMixedProfile xx yy) 0 s') 0\n                = EconCSLib.StrategicGame.pureToMixed s' := by\n      simp [EconCSLib.StrategicGame.deviateMixed, Function.update]",
+         "(A.toMixedProfile xx yy) 0 s') 0\n                = EconCSLib.StrategicGame.pureToMixed s' := by\n      simp only [EconCSLib.StrategicGame.deviateMixed]\n      first\n        | exact Function.update_self ..\n        | exact Function.update_of_ne (by decide) _ _"),
+        ("(A.toMixedProfile xx yy) 0 s') 1\n                = yy := by\n      simp [EconCSLib.StrategicGame.deviateMixed, Function.update]",
+         "(A.toMixedProfile xx yy) 0 s') 1\n                = yy := by\n      simp only [EconCSLib.StrategicGame.deviateMixed]\n      first\n        | exact Function.update_self ..\n        | exact Function.update_of_ne (by decide) _ _"),
+        ("(A.toMixedProfile xx yy) 1 s') 0\n                = xx := by\n      simp [EconCSLib.StrategicGame.deviateMixed, Function.update]",
+         "(A.toMixedProfile xx yy) 1 s') 0\n                = xx := by\n      simp only [EconCSLib.StrategicGame.deviateMixed]\n      first\n        | exact Function.update_self ..\n        | exact Function.update_of_ne (by decide) _ _"),
+        ("(A.toMixedProfile xx yy) 1 s') 1\n                = EconCSLib.StrategicGame.pureToMixed s' := by\n      simp [EconCSLib.StrategicGame.deviateMixed, Function.update]",
+         "(A.toMixedProfile xx yy) 1 s') 1\n                = EconCSLib.StrategicGame.pureToMixed s' := by\n      simp only [EconCSLib.StrategicGame.deviateMixed]\n      first\n        | exact Function.update_self ..\n        | exact Function.update_of_ne (by decide) _ _"),
+    ],
 }
 
 
@@ -580,6 +643,7 @@ ADAPT: dict[str, list[tuple[str, str]]] = {
 RENAMES = {
     "measureReal_univ_eq_one": "probReal_univ",
     "filter_card_add_filter_neg_card_eq_card": "card_filter_add_card_filter_not",
+    "filter_union_filter_neg_eq": "filter_union_filter_not_eq",
     # The primed one (an a.e. bound) is the unprimed one now.
     "bdd_mul'": "bdd_mul",
 }
@@ -601,6 +665,12 @@ def taken_names(kb_path: Path, repo: str) -> set[str]:
     db = sqlite3.connect(f"file:{kb_path}?mode=ro", uri=True)
     return {n for n, r in db.execute(
         "SELECT name, json_extract(meta, '$.lean_from.repo') FROM nodes") if r != repo}
+
+
+def kb_names(kb_path: Path) -> set[str]:
+    import sqlite3
+    db = sqlite3.connect(f"file:{kb_path}?mode=ro", uri=True)
+    return {n for (n,) in db.execute("SELECT name FROM nodes")}
 
 
 def move_names(items: list[dict], moves: dict[str, str]) -> None:
@@ -627,6 +697,58 @@ def move_names(items: list[dict], moves: dict[str, str]) -> None:
             it["from"] = {**it.get("from", {}), it["name"]: old_name}
             it["context_notes"].append(
                 f"`{old_name}` is `{it['name']}` here: the knowledge base has a `{old_name}` of its own")
+
+
+_BOUND = [
+    re.compile(r"[({\[⦃]\s*([^:()\[\]{}⦃⦄]+?)\s*:"),  # binder groups
+    re.compile(r"(?:∑|∏|⋃|⋂|⨆|⨅|∀|∃!?|λ|\bfun)\s*([^,:=∈()]+?)\s*(?:[,:∈]|=>)"),
+    re.compile(r"\{\s*([\w']+)\s*(?:\||∈|:)"),  # set-builder
+]
+
+
+_BARE = re.compile(r"(?<![\w.'@])((?:(?![λΠΣ])[^\W\d])[\w'!?₀-₉ₐ-ₜ]*)")
+
+
+def untangle_names(items: list[dict], kb_names: set[str]) -> None:
+    """The library was compiled file by file; here it shares one environment
+    with the knowledge base, so a bare name can mean two things.
+
+    A bare `x` that the graph resolves to `NS.x` (through `open NS`) while a
+    root `x` exists too is written `NS.x`. A short bare `x` the statement
+    never binds is an auto-bound implicit, and Lean would now bind it to a
+    constant `x` it can see instead -- at the root (`[Preorder V]` became
+    TCSlib's `V`) or in a namespace the declaration's name or an `open`
+    puts in scope (`TimeM T` met `Cslib.Algorithms.Lean.T`, a running time
+    from a file `TimeM`'s does not import): it is renamed within the item."""
+    names = set(kb_names) | {it["name"] for it in items}
+    roots = {n for n in names if "." not in n}
+    for it in items:
+        fields = [f for f in ("statement", "proof", "body") if f in it]
+        text = "\n".join(it[f] for f in fields)
+        deps = set(it["depends_on"]) | {it["name"]} | set(it.get("mutual", []))
+        bound = {w for rx in _BOUND for m in rx.finditer(it["statement"]) for w in m.group(1).split()}
+        used = set(_BARE.findall(text))
+        parts = it["name"].split(".")[:-1]
+        scope = {".".join(parts[:k]) for k in range(1, len(parts) + 1)}
+        for m in re.finditer(r"^open\s+(?:scoped\s+)?((?:[\w.']+[ \t]*)+?)[ \t]+in$", it["statement"], re.M):
+            scope |= set(m.group(1).split())
+        seen = {x for x in used if len(x) <= 3 and any(f"{p}.{x}" in names for p in scope)}
+        for x in sorted(((used & roots) | seen) - deps):
+            bare = re.compile(rf"(?<![\w.'@]){re.escape(x)}(?![\w'!?])")
+            means = sorted(d for d in deps if d.endswith("." + x))
+            if len(means) == 1 and x in roots:
+                qual = re.compile(rf"(?<![\w.'@]){re.escape(x)}(?![\w'!?.])")
+                for f in fields:
+                    it[f] = qual.sub(means[0], it[f])
+                it["context_notes"].append(f"`{x}` is written `{means[0]}`: a root `{x}` exists too")
+            elif not means and len(x) <= 3 and x not in bound and bare.search(it["statement"]):
+                fresh = next(y for y in (x + "'" * k for k in range(1, 9))
+                             if y not in roots and not any(f"{p}.{y}" in names for p in scope)
+                             and not re.search(rf"(?<![\w.']){re.escape(y)}(?![\w'])", text))
+                for f in fields:
+                    it[f] = bare.sub(fresh, it[f])
+                it["context_notes"].append(
+                    f"the implicit `{x}` is `{fresh}` here: `{x}` names a declaration of the knowledge base")
 
 
 def rename_mathlib(it: dict) -> None:
@@ -692,8 +814,11 @@ KINDS = {"lemma": "theorem", "theorem": "theorem", "def": "def", "abbrev": "abbr
 def split_decl(src: str, is_def: bool, inductive: bool = False) -> tuple[str, str]:
     """(header, body): the body starts at the `:=`, `where` or first `|` at
     bracket depth 0 that ends the signature: a constructor of an inductive,
-    or a match arm (`| pat => ...`) of an equation-style body."""
+    or a match arm (`| pat => ...`) of an equation-style body. A type may
+    itself hold a `let x : T := v` (whose `:=` is its own) or a `match`
+    (whose arms are not a body)."""
     depth, i, n = 0, 0, len(src)
+    lets, matched = 0, False
     while i < n:
         c = src[i]
         if src.startswith("--", i):
@@ -717,11 +842,20 @@ def split_decl(src: str, is_def: bool, inductive: bool = False) -> tuple[str, st
             depth -= 1
         elif depth == 0:
             if src.startswith(":=", i):
+                if lets:
+                    lets, i = lets - 1, i + 2
+                    continue
                 return src[:i].rstrip(), src[i:].strip()
+            word = re.match(r"(let|have|match)\b", src[i:])
+            if word and (i == 0 or not (src[i - 1].isalnum() or src[i - 1] in "_.'")):
+                if word.group(1) == "match":
+                    matched = True
+                else:
+                    lets += 1
             if re.match(r"where\b", src[i:]) and (i == 0 or not (src[i - 1].isalnum() or src[i - 1] in "_.'")):
                 return src[:i].rstrip(), src[i:].strip()
             line = src[i: (src.find("\n", i) + 1 or n + 1) - 1]
-            if (c == "|" and src[src.rfind("\n", 0, i) + 1: i].strip() == "" and "\n" in src[:i]
+            if (c == "|" and not matched and src[src.rfind("\n", 0, i) + 1: i].strip() == "" and "\n" in src[:i]
                     and (inductive or (re.match(r"\|[^\n]*?=>", line)
                                        and ":=" not in line.split("=>")[0]))):
                 # A match arm opening a line: an equation-style body. A
@@ -780,6 +914,11 @@ def rewrite(d: Decl, name: str, short: str, anonymous: bool,
     h = next(m for m in _HEAD.finditer(text) if not any(a <= m.start(3) < b for a, b in spans))
     attrs, mods, kw, prio, declared = h.groups()
     kind = KINDS[kw]
+    if re.search(r"\bscoped\s", attrs):
+        # A scoped attribute needs a `namespace` block, which a module of its
+        # own does not have; the library's files open the namespace anyway.
+        attrs = re.sub(r"\bscoped\s+", "", attrs)
+        notes.append("scoped attribute global")
     mods_l = mods.split()
     if "private" in mods_l:
         mods_l.remove("private")
@@ -1049,8 +1188,15 @@ def carried_syntax(name: str, d: Decl, path: str, g: Graph,
             if not grp.tokens or not any(t in code for t in grp.tokens):
                 continue
             if grp.namespace:
-                out.append(f"open {grp.namespace}")
+                # As inside `namespace A.B`, where `A.x` resolves too.
+                parts = grp.namespace.split(".")
+                out.append("open " + " ".join(".".join(parts[:k]) for k in range(1, len(parts) + 1)))
             out += [_localize(t) for t in grp.texts]
+    # The precheck resolves a notation's right side where it is declared,
+    # which here is ahead of the variables (`(IST i).le`) and of names the
+    # library had declared by then. It only checks, so it is off.
+    if out:
+        out.insert(0, "set_option quotPrecheck false")
     return out
 
 
@@ -1299,6 +1445,17 @@ def main() -> int:
         anonymous = bool(h) and h.group(3) == "instance" and not h.group(5)
         context = fit_context(d.context, namespaces(g.closure([name]) - {name}), tcs_only,
                               d.namespace, tcs_ns)
+        # Inside `namespace A.B` a name resolves against `A.B.x`, then `A.x`.
+        # A declaration named `A.B.f` gets that back for itself, but not for
+        # the `variable` lines in front of it, and `List.f` written inside
+        # `namespace A` gets `List`, not `A`: those open what they stood in.
+        ns = ".".join(d.namespace)
+        if ns and (any(c.startswith("variable") for c in context) or not name.startswith(ns + ".")):
+            parts = ns.split(".")
+            have = namespaces(g.closure([name]) - {name})
+            opened = [x for x in (".".join(parts[:k]) for k in range(1, len(parts) + 1)) if x in have]
+            if opened:
+                context = [f"open {' '.join(opened)}"] + context
         # What the file leaves to the project, the project's value: Lean's
         # default, which our lakefile turns off (an unknown identifier in a
         # signature is an implicit variable in TCSlib, an error here).
@@ -1310,6 +1467,11 @@ def main() -> int:
             kind, stmt, body, doc, notes = rewrite(d, name, short, anonymous, context)
             stmt, body = unfold_notation(stmt), unfold_notation(body)
             stmt = qualify_opens(stmt, d.namespace, tcs_ns)
+            # `attribute [scoped grind] x in` needs a `namespace` block; with
+            # `in` it is meant for this declaration only, which is `local`.
+            while (new := re.sub(r"^(attribute\s*\[[^\]\n]*?)\bscoped\s+", r"\1local ", stmt,
+                                 flags=re.M)) != stmt:
+                stmt = new
         except (ValueError, KeyError) as e:
             problems.append(f"{name}: {e}")
             return None
@@ -1382,6 +1544,7 @@ def main() -> int:
         if clash:
             print(f"moved under {LIB.root}: {', '.join(clash)}", file=sys.stderr)
             move_names(items, {n: f"{LIB.root}.{n}" for n in clash})
+        untangle_names(items, kb_names(Path(args.kb)))
     Path(args.out).write_text(json.dumps(items, ensure_ascii=False, indent=1))
     print(f"{len(items)} items ({asked} results asked for) "
           f"from {len({i['path'] for i in items})} files -> {args.out}")

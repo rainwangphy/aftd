@@ -56,6 +56,12 @@ UNSAFE = [
     (re.compile(r"\bunsafe\b"), "`unsafe`"),
     (re.compile(r"\bIO\b"), "`IO`"),
 ]
+# A macro whose right side is one syntax quotation, splicing only its own
+# arguments (`$c`, `$body:doElem`, never `$(…)`), rewrites syntax and runs
+# nothing of its own: notation by another name. CSLib writes `✓[c]` so.
+_QUOTE_MACRO = re.compile(
+    r"^[ \t]*(?:@\[[^\]\n]*\][ \t]*)?(?:(?:local|scoped)[ \t]+)?macro\b[^\n`]*=>[ \t]*"
+    r"`\((?:[^`\n$]|\$[\w']+(?::[\w']+)?)*\)[ \t]*$", re.M)
 _HEARTBEATS = re.compile(r"set_option\s+(?:synthInstance\.)?maxHeartbeats\s+(\d+)")
 
 # What starts a command. Lean reads command boundaries off keywords, not
@@ -272,7 +278,8 @@ def _chunks(text: str) -> list[tuple[int, str]]:
 
 _SYNTAX_ONLY = re.compile(
     r"(?:@\[[^\]]*\]\s*)?(?:(?:scoped|local)\s+)?"
-    r"(?:open|notation\d?|infix[lr]?|prefix|postfix|macro|macro_rules|syntax|declare_syntax_cat)\b")
+    r"(?:open|notation\d?|infix[lr]?|prefix|postfix|macro|macro_rules|syntax|declare_syntax_cat"
+    r"|set_option\s+quotPrecheck\s+false\s*$)\b")
 
 
 def syntax_only(text: str) -> bool:
@@ -422,7 +429,9 @@ def missing_context(src: Source, context: list[str]) -> list[str]:
     original was compiled with without saying so. An `open` may
     write in full a name the original wrote relative to the namespace it
     stands in (`open Rectangle` in `namespace CommunicationComplexity`):
-    that is the namespace Lean opened there."""
+    that is the namespace Lean opened there. And an `open` of namespaces
+    the file stands in (`namespace A.B` makes `A.x` and `A.B.x` resolve)
+    gives a declaration taken out of them what it had there."""
     files = [_flat(t) for t in src.files.values()]
     opens = [o for t in src.files.values() for o in _opens(t)]
     spaces = set().union(*(_namespaces(t) for t in src.files.values()))
@@ -441,6 +450,8 @@ def missing_context(src: Source, context: list[str]) -> list[str]:
         if not m:
             return False
         want = m.group(2).split()
+        if not m.group(1) and all(w in spaces for w in want):
+            return True
         return any(sc == bool(m.group(1)) and _subseq(want, names, same) for sc, names in opens)
 
     return [c for c in context if not found(c)]
@@ -565,7 +576,7 @@ def refusals(ours: str, max_lines: int, max_heartbeats: int) -> list[str]:
     """Why `ours` may not be elaborated here: code that runs, or over budget."""
     code = _strip_comments(ours)
     why = [f"it uses {msg}, which run code when Lean elaborates them"
-           for rx, msg in UNSAFE if rx.search(code)]
+           for rx, msg in UNSAFE if rx.search(_QUOTE_MACRO.sub("", code))]
     n = len([l for l in ours.splitlines() if l.strip()])
     if max_lines and n > max_lines:
         why.append(f"{n} lines, over the budget of {max_lines} (import_max_lines)")

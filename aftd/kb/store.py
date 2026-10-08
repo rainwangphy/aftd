@@ -127,6 +127,9 @@ def join_body(stmt: str, body: str) -> str:
     return f"{stmt} {body}"
 
 
+# Kinds whose declaration may be complete without a body.
+BODYLESS_KINDS = ("structure", "class", "inductive")
+
 @dataclass
 class Node:
     id: str
@@ -174,9 +177,10 @@ class Node:
         replayed into the REPL or built offline by `lake`.
         """
         # A structure or class may have no body at all (`structure B extends
-        # A`, no new fields); anything else without one is a statement whose
-        # proof is still to come.
-        body = self.proof.strip() or ("" if self.kind in ("structure", "class") else ":= by sorry")
+        # A`, no new fields), nor an inductive whose constructors share its
+        # first line; anything else without one is a statement whose proof
+        # is still to come.
+        body = self.proof.strip() or ("" if self.kind in BODYLESS_KINDS else ":= by sorry")
         stmt = self.statement.strip()
         if self.doc:
             # `-/` inside the text would close the comment early and swallow the code.

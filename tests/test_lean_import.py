@@ -255,6 +255,10 @@ def main() -> int:
           li.missing_context(qux, ["open Outer.Rect"]) == [])
     check("... but not one under a namespace the file is not in",
           li.missing_context(qux, ["open Other.Rect"]) == ["open Other.Rect"])
+    check("... and opening the namespaces the file stands in is what they had there",
+          li.missing_context(qux, ["open Outer"]) == [])
+    check("... but not a namespace the file never enters",
+          li.missing_context(qux, ["open Inner Outer"]) == ["open Inner Outer"])
     check("the project's autoImplicit (Lean's default) is its files' context",
           li.missing_context(qux, ["set_option autoImplicit true",
                                    "set_option relaxedAutoImplicit true"]) == [])
@@ -288,6 +292,25 @@ def main() -> int:
           .startswith("| 0 => 0"))
     check("so is a constructor", ts.split_decl("inductive L\n  | pos : L\n  | neg : L", True,
                                                inductive=True)[1] == "| pos : L\n  | neg : L")
+    check("a `let` in the type keeps its `:=`",
+          ts.split_decl("lemma a :\n    let x : ℕ := 1\n    x = 1 := by rfl", False)[1] == ":= by rfl")
+    check("a `match` in the type keeps its arms",
+          ts.split_decl("theorem a (n : ℕ) :\n    (match n with\n      | 0 => 0\n      | _ => 0) = 0 := by\n"
+                        "  cases n <;> rfl", False)[1].startswith(":= by"))
+    check("... also unparenthesised",
+          ts.split_decl("theorem a (n : ℕ) : f n =\n    match n with\n    | 0 => 0\n    | _ => 1 := rfl",
+                        False)[1] == ":= rfl")
+    items = [
+        {"name": "B.deviate", "statement": "def B.deviate : ℕ", "body": ":= 1", "depends_on": [],
+         "context_notes": []},
+        {"name": "B.best", "statement": "open B in\ndef B.best [Preorder V] (u : ℕ → V) : Prop",
+         "body": ":= deviate = deviate", "depends_on": ["B.deviate"], "context_notes": []},
+    ]
+    ts.untangle_names(items, {"deviate", "V"})
+    check("a name opened from a namespace is written in full when the root has it too",
+          items[1]["body"] == ":= B.deviate = B.deviate", items[1]["body"])
+    check("an auto-bound implicit named like a root declaration is renamed",
+          "[Preorder V']" in items[1]["statement"] and "→ V')" in items[1]["statement"], items[1]["statement"])
     check("an `open` is written in full, the innermost that exists",
           ts.fit_context(["open Rect"], {"Outer.Rect"}, {"Outer", "Outer.Rect"},
                          ["Outer", "Inner"], {"Outer", "Outer.Rect"}) == ["open Outer.Rect"])
@@ -337,6 +360,12 @@ def main() -> int:
                        ("@[extern \"f\"] def f : Nat := 0", "extern")):
         check(f"{what} is refused", li.refusals(f"{code}\n{clean}", 2000, 4000000) != [])
     check("#eval in a comment is not code", li.refusals(f"-- #eval 1\n{clean}", 2000, 4000000) == [])
+    quote = 'local macro "✓[" c:term "]" body:doElem : doElem => `(doElem| do TimeM.tick $c; $body:doElem)'
+    check("a macro that is one quotation of its own arguments is notation",
+          li.refusals(f"{quote}\n{clean}", 2000, 4000000) == [])
+    for code, what in (('macro "x" : term => `($(Lean.mkIdent `foo))', "a macro splicing a computed term"),
+                       ('macro "x" : term => do `(1)', "a macro with code of its own")):
+        check(f"{what} is refused", li.refusals(f"{code}\n{clean}", 2000, 4000000) != [])
     check("unlimited heartbeats are refused",
           li.refusals(f"set_option maxHeartbeats 0 in\n{clean}", 2000, 4000000) != [])
     check("heartbeats over the budget are refused",
