@@ -24,6 +24,9 @@ from ..lean import (
 from ..lean.source import module_suffix
 from .store import Node, Store, join_body
 
+# The comment `write_node_file` puts after the imports.
+_MODULE_DOC = re.compile(r"/-!.*?-/", re.S)
+
 _IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_'.]*[A-Za-z0-9_']|[A-Za-z_]")
 
 
@@ -120,6 +123,7 @@ class KnowledgeBase:
             committed_log=lambda: kb.committed_log(),
             log=log,
             domain_of=store.domain_of_node,
+            compiled_log=lambda: kb.compiled_log(),
         )
         kb = cls(cfg, store, env, log=log)
         return kb
@@ -134,6 +138,32 @@ class KnowledgeBase:
         """
         log = [(n.id, n.source()) for n in self.store.proved_in_order()]
         return log + [(q.node.id, q.node.source()) for q in self._queued or []]
+
+    def compiled_log(self) -> list[tuple[str, str, str]]:
+        """(node id, source, module) for the longest prefix of the proved nodes,
+        in replay order, whose module on disk is what `materialise` would
+        write for it now -- the same imports, in any order, and the same code;
+        the module comment at the top is for readers and has changed form over
+        time. A fresh REPL session imports these compiled rather than replaying
+        them; it replays from the first that differs."""
+        def code(text: str) -> tuple[frozenset[str], str]:
+            lines = _MODULE_DOC.sub("", text, count=1).strip().split("\n")
+            k = 0
+            while k < len(lines) and (lines[k].startswith("import ") or not lines[k].strip()):
+                k += 1
+            return frozenset(l for l in lines[:k] if l.strip()), "\n".join(lines[k:]).strip()
+
+        out = []
+        for n in self.store.proved_in_order():
+            path = self.env.node_path(n.name)
+            deps = [d.name for d in self.store.direct_deps(n.id)]
+            try:
+                if code(path.read_text()) != code(self.env.node_text(n, deps)):
+                    break
+            except OSError:
+                break
+            out.append((n.id, n.source(), self.env.node_module(n.name)))
+        return out
 
     # ------------------------------------------------------------- insertion
     def add_declaration(
