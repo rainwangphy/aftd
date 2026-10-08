@@ -17,6 +17,7 @@ from .agents.scout import Scout, entry_from_arxiv
 from .config import Config
 from .kb import KnowledgeBase, OpenProblems, Store, provenance
 from .kb.open_problems import LINK_ROLES, STORED_STATUSES
+from .kb.paper_results import PaperResults
 from .kb.curriculum import DOMAIN_BY_NAME, DOMAIN_NAMES, all_topics
 from .kb.curriculum import install as install_curriculum
 from .lean import DEFINITION_KINDS, LeanEnv, module_of
@@ -537,7 +538,9 @@ def cmd_add(args, cfg: Config) -> int:
     as source; erratum: corrects the published claim its source names; lemma),
     and optionally body (definitions), doc, depends_on, proof, helpers,
     source, rationale, plan, open_problem ("OP-n"),
-    open_problem_role (statement | negation | partial), prover (agents |
+    open_problem_role (statement | negation | partial), paper_result ("PR-n":
+    a result a paper proves, which the item states; its proof sketch is the
+    plan unless the item gives one), prover (agents |
     claude: who should prove it -- the agents' Prover skips statements
     assigned to claude). An item whose name is already in the knowledge base
     is only given its proof and/or its prover. A theorem without a proof goes
@@ -557,6 +560,7 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
 
     store = Store(cfg.db_path)
     ops = OpenProblems(store)
+    results = PaperResults(store)
     slot = DirLock(cfg.kb_slot_prefix, "Lean slot", cfg.daily_slot_wait_hours * 3600, _p)
     if not slot.acquire(slots=cfg.kb_slots):
         _p("no free Lean slot")
@@ -623,8 +627,17 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
                     failures += 1
                     continue
                 role = it.get("open_problem_role") or "statement"
+                result = results.get(it["paper_result"]) if it.get("paper_result") else None
+                if it.get("paper_result") and result is None:
+                    _p(f"FAILED {name}: no paper result {it['paper_result']}")
+                    failures += 1
+                    continue
                 meta = {k: it[k].strip() for k in ("provenance", "source", "rationale", "plan")
                         if isinstance(it.get(k), str) and it[k].strip()}
+                if result is not None:
+                    meta["paper_result"] = result.ref
+                    meta.setdefault("plan", f"Follow the paper's proof ({result.source} "
+                                            f"{result.location}): {result.proof_sketch}")
                 if isinstance(it.get("lean_from"), dict):
                     meta["lean_from"] = it["lean_from"]
                 why = provenance.check(meta)
@@ -675,6 +688,8 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
                 node = res.node
                 if problem is not None:
                     ops.link(problem.id, name, role)
+                if result is not None:
+                    results.link(result.id, name)
                 if kb.queued(node.id):
                     waiting[node.id] = (name, it, fresh)
                     _p(f"added {name} [queued for the batch build]")

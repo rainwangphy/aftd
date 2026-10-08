@@ -52,6 +52,7 @@ from .agents.scout import Scout
 from .config import TRUSTED_AXIOMS, Config
 from .kb import Node
 from .kb.curriculum import DOMAIN_BY_NAME
+from .kb.paper_results import PaperResults
 from .lean import module_of
 
 NEWS_PATH = Path("platform") / "web" / "news.json"
@@ -634,6 +635,18 @@ class Daily:
             lines += [f"- {p.ref} [{p.topic}, tractability {p.tractability}, interest "
                       f"{p.interest}, {p.origin}] {p.title} -- {p.source} {p.location}"
                       + (f" (corpus: papers/{paper})" if paper else "")]
+        # The results today's and earlier papers prove, for the stating pass:
+        # each with the paper's statement and argument, so it can be stated
+        # faithfully and handed to a prover with the sketch as its plan.
+        lines += ["", "## Results the papers prove, waiting to be formalized (most promising first)", ""]
+        for r in PaperResults(self.store).targets(limit=40):
+            paper = self._paper_path(r.source) if r.source else ""
+            lines += [f"### {r.ref} · {r.title}",
+                      f"- [{r.topic}, tractability {r.tractability}, interest {r.interest}] "
+                      f"{r.source} {r.location}" + (f" (corpus: papers/{paper})" if paper else ""),
+                      "", r.statement, "", f"Proof sketch: {r.proof_sketch}", ""]
+            if r.formalization:
+                lines += [f"In Lean (reading note): {r.formalization}", ""]
         lines += ["", "## List entries whose main statement is not in the knowledge base", ""]
         for p in stuck_entries:
             why = "declared unformalizable: " + p.status_note if p.meta.get("unformalizable") else (

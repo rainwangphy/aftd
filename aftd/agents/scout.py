@@ -33,8 +33,9 @@ from typing import Any, Callable
 from ..kb import OpenProblems
 from ..kb.curriculum import all_topics
 from ..kb.open_problems import ORIGINS, quote_in
+from ..kb.paper_results import PaperResults
 from ..search import Corpus, Retrieval, fetch_arxiv
-from ..search.feeds import FeedEntry, cue_count, harvest, open_problem_passages
+from ..search.feeds import FeedEntry, cue_count, harvest, open_problem_passages, theorem_passages
 from .base import Agent, AgentRun, Tool, ToolOutcome
 from .prompts import SCOUT_SYSTEM, SCREENER_SYSTEM
 from .tools import literature_tools, retrieval_tools
@@ -186,6 +187,35 @@ _PROBLEM = {
     ],
 }
 
+_RESULT = {
+    "type": "object",
+    "properties": {
+        "title": {**_STR, "description": "a short descriptive title"},
+        "statement": {
+            **_STR,
+            "description": "the theorem as proved, self-contained, every object defined, "
+            "every hypothesis kept",
+        },
+        "location": {**_STR, "description": "where in the paper: `Theorem 3.2`, `Lemma 4.1`"},
+        "quote": {**_STR, "description": "verbatim excerpt of the paper's statement of it"},
+        "proof_sketch": {
+            **_STR,
+            "description": "the paper's argument, step by step, as a prover would follow it",
+        },
+        "topic": {**_STR, "description": "a curriculum topic name"},
+        "tractability": {**_SCORE, "description": "1 a large library away .. 5 a day's work"},
+        "interest": {**_SCORE, "description": "1 a side remark .. 5 the paper's main result"},
+        "formalization": {
+            **_STR,
+            "description": "how it would be stated in Lean: Mathlib notions, what needs defining",
+        },
+    },
+    "required": ["title", "statement", "location", "quote", "proof_sketch", "topic",
+                 "tractability", "interest", "formalization"],
+}
+# Proven results recorded per paper: its main theorem and one or two others.
+MAX_RESULTS = 3
+
 
 class Reader(Agent):
     name = "scout"
@@ -200,9 +230,11 @@ class Reader(Agent):
         corpus: Corpus,
         retrieval: Retrieval | None = None,
         log=None,
+        results: PaperResults | None = None,
     ):
         super().__init__(cfg, spec, llm, store, log)
         self.problems = problems
+        self.results = results
         self.corpus = corpus
         self.retrieval = retrieval
         self._topics = topic_names()
@@ -210,6 +242,7 @@ class Reader(Agent):
         self._text = ""
         self._added: list[int] = []
         self._resolved: list[int] = []
+        self._results: list[int] = []
         self._proposed = 0
 
     def system_prompt(self) -> str:
@@ -241,14 +274,16 @@ class Reader(Agent):
             ),
             Tool(
                 "submit_open_problems",
-                "Add this paper's open problems to the list, and report entries it "
-                "settles. Valid entries are saved immediately; refused ones come "
-                "back with the reason, and you resubmit only those. An empty "
-                "`problems` list with a `note` is a valid outcome.",
+                "Add this paper's open problems to the list, the results it proves "
+                "that are worth formalizing, and report entries it settles. Valid "
+                "entries are saved immediately; refused ones come back with the "
+                "reason, and you resubmit only those. Empty lists with a `note` are "
+                "a valid outcome.",
                 {
                     "type": "object",
                     "properties": {
                         "problems": {"type": "array", "items": _PROBLEM},
+                        "results": {"type": "array", "items": _RESULT},
                         "resolves": {
                             "type": "array",
                             "items": {
@@ -325,6 +360,26 @@ class Reader(Agent):
             return f"already on the list as {dup.ref} ({dup.title}); not added again"
         return ""
 
+    def _result_refusal(self, it: dict) -> str:
+        if it.get("topic") not in self._topics:
+            return f"unknown topic {it.get('topic')!r}; use a curriculum topic name"
+        if len((it.get("statement") or "").split()) < 12:
+            return "the statement is too short to formalize from: define the objects, keep every hypothesis"
+        if not (it.get("location") or "").strip():
+            return "a result needs `location`: the theorem's number in the paper"
+        if not quote_in(it.get("quote") or "", self._text):
+            return ("the quote does not occur in the paper (checked ignoring case, punctuation "
+                    "and spacing; it needs at least six words). Copy the theorem's statement.")
+        if len((it.get("proof_sketch") or "").split()) < 20:
+            return "a result needs `proof_sketch`: the paper's argument, step by step"
+        if len(self._results) >= MAX_RESULTS:
+            return f"at most {MAX_RESULTS} results per paper; keep the best"
+        dup = self.results.duplicate_of(title=it.get("title", ""), source=self._source,
+                                        location=it.get("location", ""))
+        if dup is not None:
+            return f"already recorded as {dup.ref} ({dup.title}); not added again"
+        return ""
+
     @property
     def _source(self) -> str:
         return f"arXiv:{self._paper.arxiv_id}" if self._paper else ""
@@ -358,6 +413,24 @@ class Reader(Agent):
             added.append(p.ref)
             self.store.log("scout", "problem_added", None, id=p.id, title=p.title,
                            source=p.source, origin=p.origin, topic=p.topic)
+        recorded = []
+        for it in a.get("results") or [] if self.results is not None else []:
+            why = self._result_refusal(it)
+            if why:
+                refused.append(f"result {it.get('title', '?')}: {why}")
+                continue
+            r = self.results.add(
+                title=it["title"], statement=it["statement"], source=self._source,
+                source_title=self._paper.title if self._paper else "",
+                location=it["location"], quote=it["quote"], proof_sketch=it["proof_sketch"],
+                topic=it["topic"], tractability=it.get("tractability", 3),
+                interest=it.get("interest", 3), formalization=it.get("formalization", ""),
+                found_by="scout", meta={"via": self._paper.via if self._paper else []},
+            )
+            self._results.append(r.id)
+            recorded.append(r.ref)
+            self.store.log("scout", "result_added", None, id=r.id, title=r.title,
+                           source=r.source, topic=r.topic)
         for r in a.get("resolves") or []:
             p = self.problems.get(r.get("id", ""))
             if p is None:
@@ -383,12 +456,14 @@ class Reader(Agent):
         lines = []
         if added:
             lines.append(f"Added {', '.join(added)}.")
+        if recorded:
+            lines.append(f"Recorded results {', '.join(recorded)}.")
         if resolved:
             lines.append(f"Marked reported-solved: {', '.join(resolved)}.")
         if refused:
             lines.append("Refused (resubmit only these, fixed):")
             lines += [f"  {x}" for x in refused]
-        if not (added or resolved or refused):
+        if not (added or recorded or resolved or refused):
             lines.append("Nothing added. " + (a.get("note") or ""))
         result = {"added": list(self._added), "resolved": list(self._resolved),
                   "note": a.get("note", "")}
@@ -398,8 +473,9 @@ class Reader(Agent):
     def read(self, paper: FeedEntry, text: str, corpus_path: str, topics: str,
              hint: str = "") -> AgentRun:
         self._paper, self._text = paper, text
-        self._added, self._resolved, self._proposed = [], [], 0
+        self._added, self._resolved, self._results, self._proposed = [], [], [], 0
         passages = open_problem_passages(text, limit=self.cfg.scout_passage_chars)
+        theorems = theorem_passages(text) if self.results is not None else ""
         nearby = self.problems.all(status=["open", "formalized"],
                                    topic=(hint.split(":", 1)[0] or None))
         existing = "\n".join(p.one_line() for p in nearby[-40:]) or "(none yet)"
@@ -418,7 +494,10 @@ through the whole paper, and never through its references.
 
 ### Passages where it talks about what it leaves open
 {passages or "(none found mechanically -- the paper may still leave questions open; check its conclusion with `paper_search`)"}
-
+{f"""
+### Its first theorems, with the start of their proofs
+{theorems}
+""" if theorems else ""}
 ### Curriculum topics
 {topics}
 
@@ -426,7 +505,9 @@ through the whole paper, and never through its references.
 {existing}
 
 Add this paper's open problems to the list -- the ones it states, and at most
-two you raise yourself -- then call `submit_open_problems`.
+two you raise yourself -- and up to {MAX_RESULTS} results it proves that are
+worth formalizing (`results`: its main theorem first, when its objects and its
+proof are within reach), then call `submit_open_problems`.
 """
         return self.run(prompt, max_turns=self.cfg.scout_max_turns)
 
@@ -447,6 +528,7 @@ class Scout:
         self.retrieval = retrieval
         self.log = log or (lambda m: print(m, flush=True))
         self.problems = OpenProblems(store)
+        self.results = PaperResults(store)
         self.spec = cfg.scout or cfg.proposer
         self._fetch = fetch
         self._feed = feed
@@ -525,7 +607,7 @@ class Scout:
         rel = str(dest.relative_to(self.corpus.root))
         hint = f"{topic}: {pick.get('reason', '')}" if pick else ""
         reader = Reader(self.cfg, self.spec, self.llm, self.store, self.problems,
-                        self.corpus, self.retrieval, self.log)
+                        self.corpus, self.retrieval, self.log, results=self.results)
         run = reader.read(entry, paper.text, rel, topics_text(), hint=hint)
         added = reader._added
         self.problems.record_paper(
@@ -538,9 +620,10 @@ class Scout:
         )
         self.log(
             f"  scout: {entry.arxiv_id} {entry.title[:60]!r}: "
-            f"{len(added)} problem(s), {cue_count(paper.text)} cue(s), {run.turns} turns"
+            f"{len(added)} problem(s), {len(reader._results)} result(s), "
+            f"{cue_count(paper.text)} cue(s), {run.turns} turns"
         )
-        return {"arxiv_id": entry.arxiv_id, "added": added,
+        return {"arxiv_id": entry.arxiv_id, "added": added, "results": reader._results,
                 "resolved": reader._resolved, "ok": run.ok}
 
     def run(self, *, since: dt.date | None = None, until: dt.date | None = None,
@@ -565,13 +648,15 @@ class Scout:
             "kept": len(kept),
             "read": len(reads),
             "added": sum(len(r.get("added", [])) for r in reads),
+            "results": sum(len(r.get("results", [])) for r in reads),
             "resolved": sum(len(r.get("resolved", [])) for r in reads),
         }
         self.store.log("scout", "scout_run", None, **summary)
         self.export()
         self.log(
-            f"scout: {summary['added']} new open problem(s) from {summary['read']} "
-            f"paper(s); {summary['resolved']} marked reported-solved"
+            f"scout: {summary['added']} new open problem(s) and {summary['results']} result(s) "
+            f"to formalize from {summary['read']} paper(s); {summary['resolved']} marked "
+            f"reported-solved"
         )
         return summary
 
