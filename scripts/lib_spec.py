@@ -142,7 +142,7 @@ class Graph:
         mods = raw["modules"]
         # A graph read off the compiled terms (scripts/lean_dep_graph.py)
         # has every declaration; one read off `.ilean` files misses some.
-        exact = raw.get("exact", False)
+        exact = self.exact = raw.get("exact", False)
         self.owners: dict[str, str] = raw.get("owners", {})
         self.imports = {m: v.get("directImports", []) for m, v in mods.items()}
         self.decl: dict[str, tuple[str, str, dict]] = {}  # name -> (module, raw, info)
@@ -945,6 +945,127 @@ def fit_context(context: list[str], have: set[str], tcs_only: set[str],
     return out
 
 
+# ------------------------------------------------- notation from elsewhere
+# Notation, macros and syntax are commands, not declarations: no node carries
+# them, and a module that uses `⟪tm⟫` or `✓[c]` defined in another file of the
+# library does not parse. With an exact graph (EconCSLib, CSLib) each item
+# carries, in front of it, the commands that were in force where it stands
+# and whose tokens it uses. TCSlib's few notations are unfolded instead.
+_SYNTAX_CMD = re.compile(
+    r"(?:@\[[^\]]*\]\s*)?(?:(scoped|local)\s+)?"
+    r"(notation\d?|infix[lr]?|prefix|postfix|macro|macro_rules|syntax|declare_syntax_cat|elab|elab_rules)\b")
+_COMMON = set("()[]{},.:;|!?&⟨⟩¬⊕+-*/=<>≤≥^%$#@~") | {":=", "=>", "->", "→", "↦", "fun", "by", "do"}
+
+
+@dataclass
+class SyntaxGroup:
+    """Consecutive notation/macro/syntax commands of a file, which work together."""
+    path: str
+    line: int
+    namespace: str
+    texts: list[str]
+    local: bool  # `local`: nowhere but its own file
+    scoped: bool  # `scoped`: where its namespace is open
+    tokens: set[str]
+
+
+def syntax_groups(root: Path, paths: list[str]) -> dict[str, list[SyntaxGroup]]:
+    out: dict[str, list[SyntaxGroup]] = {}
+    for path in paths:
+        f = root / path
+        if not f.is_file():
+            continue
+        groups: list[SyntaxGroup] = []
+        scopes: list[tuple[str, str]] = []
+        last_end = -1
+        for line, chunk in _chunks(f.read_text()):
+            code = _strip_comments(chunk).strip()
+            m = _SCOPE.match(code)
+            if m:
+                scopes.append((m.group(1), m.group(2)))
+                continue
+            if re.match(r"mutual\b", code):
+                scopes.append(("mutual", ""))
+                continue
+            if re.match(r"end\b", code):
+                if scopes:
+                    scopes.pop()
+                continue
+            c = _SYNTAX_CMD.match(code)
+            if not c:
+                last_end = -1
+                continue
+            ns = ".".join(n for k, n in scopes if k == "namespace" and n)
+            toks = {t.strip() for t in re.findall(r'"([^"\n]+)"', code)}
+            toks = {t for t in toks if t and t not in _COMMON}
+            if groups and last_end == len(groups) and groups[-1].namespace == ns:
+                g = groups[-1]
+                g.texts.append(code)
+                g.tokens |= toks
+                g.local |= c.group(1) == "local"
+                g.scoped |= c.group(1) == "scoped"
+            else:
+                groups.append(SyntaxGroup(path, line, ns, [code], c.group(1) == "local",
+                                          c.group(1) == "scoped", toks))
+            last_end = len(groups)
+        out[path] = groups
+    return out
+
+
+def carried_syntax(name: str, d: Decl, path: str, g: Graph,
+                   groups: dict[str, list[SyntaxGroup]], code: str) -> list[str]:
+    """The notation commands to put in front of `name`: in force where it
+    stands in the library -- its own file above it, or a file its module
+    imports (not `local` there), `scoped` ones only where their namespace is
+    entered or opened -- and with a token the declaration uses.
+
+    They go in as commands of their own, before the declaration (a notation
+    chained with `in` is not in force while that one command is parsed), each
+    `local`: every module that needs one has its own copy, and a global one
+    would be declared twice wherever two of them are imported. Their
+    namespace is opened first, so the names on their right resolve as they
+    did."""
+    module = g.decl[name][0]
+    seen = {module.replace(".", "/") + ".lean": True}
+    for m in g.reach(module):
+        seen[m.replace(".", "/") + ".lean"] = False
+    ns_here = ".".join(d.namespace)
+    opened = set()
+    for c in d.context:
+        m = re.fullmatch(r"open\s+(?:scoped\s+)?((?:[\w.']+\s*)+)", c.strip())
+        if m:
+            opened |= set(m.group(1).split())
+    out = []
+    for p, own in seen.items():
+        for grp in groups.get(p, []):
+            if own and grp.line >= d.line:
+                continue
+            if grp.local and not own:
+                continue
+            if grp.scoped and not (ns_here == grp.namespace or ns_here.startswith(grp.namespace + ".")
+                                   or any(grp.namespace == o or grp.namespace.endswith("." + o)
+                                          for o in opened)):
+                continue
+            if not grp.tokens or not any(t in code for t in grp.tokens):
+                continue
+            if grp.namespace:
+                out.append(f"open {grp.namespace}")
+            out += [_localize(t) for t in grp.texts]
+    return out
+
+
+def _localize(text: str) -> str:
+    """`scoped notation …` or `macro …` as `local notation …`, `local macro …`.
+    A syntax category has no local form, and stays as it is."""
+    m = _SYNTAX_CMD.match(text)
+    if not m or m.group(2) == "declare_syntax_cat":
+        return text
+    head = text[: m.start(2)]
+    if m.group(1):
+        head = head[: head.rfind(m.group(1))]
+    return f"{head}local {text[m.start(2):]}"
+
+
 _IDENT = re.compile(r"(?<![\w.'])@?((?:(?![λΠΣ])[^\W\d])[\w'!?₀-₉ₐ-ₜ]*(?:\.(?:(?![λΠΣ])[^\W\d])[\w'!?₀-₉ₐ-ₜ]*)*)")
 
 
@@ -973,11 +1094,17 @@ def simp_lemmas(it: dict, used: list[str], g: Graph) -> list[str]:
     and about a function it uses -- not merely a type it mentions, which
     would bring in every lemma about `Protocol`."""
     used = list(used) + [d for u in used for d in g.unfolds.get(u, ())]
+    # With an exact graph (read off the terms), the lemmas missing from it are
+    # the ones `simp` used by `rfl`, leaving no trace: those about a type or
+    # function the item uses, by their namespace (`TimeM.ret_bind` for a proof
+    # about `TimeM`).
+    spaces = set(used) if g.exact else set()
     used = [u for u in used if u not in g.types]
     out = []
     for lemma, names in g.simp.items():
         if (lemma != it["name"] and lemma in g.decl
-                and any(u == t or u.endswith("." + t) for t in names for u in used)
+                and (any(u == t or u.endswith("." + t) for t in names for u in used)
+                     or lemma.rsplit(".", 1)[0] in spaces)
                 and g.possible(it["name"], lemma)):
             out.append(lemma)
     return out
@@ -1151,6 +1278,7 @@ def main() -> int:
     authors: dict[str, str] = {}
     problems: list[str] = []
     made: dict[str, dict | None] = {}
+    notations = syntax_groups(root, sorted({g.path(n) for n in g.decl})) if g.exact else {}
     groups: dict[str, tuple[str, int]] = {}
 
     def make(name: str) -> dict | None:
@@ -1176,6 +1304,8 @@ def main() -> int:
         # signature is an implicit variable in TCSlib, an error here).
         set_here = {m.group(1) for c in context if (m := re.match(r"set_option\s+(\w+)", c))}
         context = [f"set_option {o} {v}" for o, v in options.items() if o not in set_here] + context
+        carried = (carried_syntax(name, d, path, g, notations, _strip_comments(d.text))
+                   if g.exact else [])
         try:
             kind, stmt, body, doc, notes = rewrite(d, name, short, anonymous, context)
             stmt, body = unfold_notation(stmt), unfold_notation(body)
@@ -1204,6 +1334,8 @@ def main() -> int:
             "source": (f"{title}, as formalized in {LIB.name} (`{name}`)" if result and title
                        else f"{LIB.name}, `{name}`"),
             "context": context,
+            # Notation of the library in force there, as commands before it.
+            **({"helpers": "\n".join(carried)} if carried else {}),
             "context_notes": notes,
         }
         if kind == "theorem":

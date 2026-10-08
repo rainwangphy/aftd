@@ -269,6 +269,19 @@ def _chunks(text: str) -> list[tuple[int, str]]:
     return out
 
 
+
+_SYNTAX_ONLY = re.compile(
+    r"(?:@\[[^\]]*\]\s*)?(?:(?:scoped|local)\s+)?"
+    r"(?:open|notation\d?|infix[lr]?|prefix|postfix|macro|macro_rules|syntax|declare_syntax_cat)\b")
+
+
+def syntax_only(text: str) -> bool:
+    """Whether `text` is nothing but `open` and notation, macro or syntax
+    commands: what may go in front of an imported definition (it declares
+    nothing the definition could be proved by)."""
+    return all(_SYNTAX_ONLY.match(_strip_comments(chunk).strip()) or not _strip_comments(chunk).strip()
+               for _, chunk in _chunks(text))
+
 def blocks(text: str, path: str = "") -> list[Block]:
     """Every declaration in a Lean file, with the namespace it is declared in."""
     out: list[Block] = []

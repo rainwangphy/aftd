@@ -221,9 +221,12 @@ class KnowledgeBase:
             dep_nodes.append(n)
 
         is_definition = kind in DEFINITION_KINDS
+        # What goes before the declaration in its source (`Node.source`): an
+        # import's notation commands, without which it does not parse.
+        helpers = (meta.get("helpers") or "").strip()
         if verify:
             check = self.env.elaborate(
-                src_probe,
+                f"{helpers}\n\n{src_probe}" if helpers else src_probe,
                 allow_sorry=not is_definition,
                 check_axioms=[name] if is_definition else [],
             )

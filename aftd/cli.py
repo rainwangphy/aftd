@@ -627,6 +627,10 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
                         if isinstance(it.get(k), str) and it[k].strip()}
                 if isinstance(it.get("lean_from"), dict):
                     meta["lean_from"] = it["lean_from"]
+                if it.get("helpers"):
+                    # In front of its statement from the start: the notation
+                    # it is written in.
+                    meta["helpers"] = it["helpers"]
                 why = provenance.check(meta)
                 if why:
                     _p(f"FAILED {name}: {why}")
@@ -788,8 +792,9 @@ def cmd_import(args, cfg: Config) -> int:
         try:
             kind = it.get("kind", "theorem")
             if kind in DEFINITION_KINDS:
-                if it.get("helpers"):
-                    raise li.ImportRefused("a definition is imported on its own, without helpers")
+                if it.get("helpers") and not li.syntax_only(it["helpers"]):
+                    raise li.ImportRefused("a definition is imported on its own: in front of it, "
+                                           "notation and `open` only")
                 ours = f"{it.get('statement', '').strip()} {it.get('body', '').strip()}"
             elif not it.get("proof"):
                 raise li.ImportRefused("no `proof`: an import brings someone's proof")
