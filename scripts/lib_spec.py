@@ -1197,6 +1197,14 @@ def carried_syntax(name: str, d: Decl, path: str, g: Graph,
     # library had declared by then. It only checks, so it is off.
     if out:
         out.insert(0, "set_option quotPrecheck false")
+        # A notation naming a variable of the file (`(IST i).le` after
+        # `variable [IST : …]`) means that variable where it is used, as it
+        # did there; hygiene would rename it `IST✝` and lose it.
+        names = {w for c in d.context if c.startswith("variable")
+                 for rx in _BOUND for m in rx.finditer(c) for w in m.group(1).split()}
+        if any(re.search(rf"(?<![\w.']){re.escape(w)}(?![\w'])", t) for w in names for t in out[1:]):
+            out.insert(1, "set_option hygiene false")
+            out.append("set_option hygiene true")
     return out
 
 
@@ -1529,7 +1537,9 @@ def main() -> int:
     items = merge_mutual(items, groups)
     for it in items:
         rename_mathlib(it)
-    problems += [p for p in map(adapt, items) if p]
+    # An adaptation is checked on the text `lake env lean` compiled. Where that
+    # had names moved or written in full (below), it is applied after them.
+    later = [it for it in items if adapt(it)]
     items = text_deps(items, g)
     items, unproved = drop_unproved(items)
     for n in unproved:
@@ -1545,6 +1555,7 @@ def main() -> int:
             print(f"moved under {LIB.root}: {', '.join(clash)}", file=sys.stderr)
             move_names(items, {n: f"{LIB.root}.{n}" for n in clash})
         untangle_names(items, kb_names(Path(args.kb)))
+    problems += [p for p in map(adapt, later) if p]
     Path(args.out).write_text(json.dumps(items, ensure_ascii=False, indent=1))
     print(f"{len(items)} items ({asked} results asked for) "
           f"from {len({i['path'] for i in items})} files -> {args.out}")

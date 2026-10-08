@@ -547,7 +547,9 @@ class KnowledgeBase:
         mods = [self.env.node_module(q.node.name) for q in batch]
         # Read now: a failed import is removed with its edges.
         deps = {q.node.id: {d.name for d in self.store.direct_deps(q.node.id)} for q in batch}
-        built, output = self._build_batch(mods)
+        names = {q.node.name: m for q, m in zip(batch, mods)}
+        uses = {m: {names[d] for d in deps[q.node.id] if d in names} for q, m in zip(batch, mods)}
+        built, output = self._build_batch(mods, uses)
         self._queued = []
         passed: list[tuple[Queued, None]] = []
         failures: list[tuple[Queued, str]] = []
@@ -588,8 +590,10 @@ class KnowledgeBase:
                 after(q.node, why)
         return [(q.node, why) for q in reversed(batch)]
 
-    def _build_batch(self, mods: list[str]) -> tuple[set[str], str]:
-        """`lake build` the modules together; those that built, and the output."""
+    def _build_batch(self, mods: list[str], uses: dict[str, set[str]] | None = None
+                     ) -> tuple[set[str], str]:
+        """`lake build` the modules together; those that built, and the output.
+        `uses`: for each module, the modules of the batch it imports."""
         timeout = max(self.cfg.offline_gate_timeout, self.cfg.lake_build_timeout)
         for m in mods:
             # So that an `.olean` afterwards is one this build wrote: Lean writes
@@ -601,6 +605,29 @@ class KnowledgeBase:
             ok, output = False, f"OFFLINE BUILD DID NOT RUN: {type(e).__name__}: {e}"
         if ok:
             return set(mods), output
+        # Lake stops at the first module that fails, and what it never reached
+        # has no `.olean` either. Without the modules the output names and
+        # what imports them, the rest is asked again.
+        rest, log = list(mods), output
+        for _ in range(4):
+            bad = {m for m in rest if self._lines_about(m, log)}
+            if not bad:
+                break
+            while True:
+                more = {m for m in rest if m not in bad and (uses or {}).get(m, set()) & bad}
+                if not more:
+                    break
+                bad |= more
+            rest = [m for m in rest if m not in bad]
+            if not rest:
+                break
+            try:
+                ok, log = self.env.lake_build(rest, timeout=timeout)
+            except Exception:
+                break
+            output += "\n" + log
+            if ok:
+                return set(rest), output
         have = [m for m in mods if self.env.built(m)]
         if have:
             # Asked again for just those: nothing to build if they did, and a

@@ -173,6 +173,7 @@ class BatchEnv(StubEnv):
         self.bad: set[str] = set()
         self.oleans: set[str] = set()
         self.calls: list[list[str]] = []
+        self.stop = False  # like lake: nothing after the first failure is built
 
     def clear_build(self, module):
         self.oleans.discard(module)
@@ -189,6 +190,8 @@ class BatchEnv(StubEnv):
             deps = {d.name for d in self.store.direct_deps(node.id)} if node else set()
             if name in self.bad or any(f"AFTD.Kb.{d}" not in self.oleans for d in deps if d in self.files):
                 ok = False
+            elif self.stop and not ok:
+                continue
             else:
                 self.oleans.add(m)
         return ok, "Build completed successfully." if ok else (
@@ -238,6 +241,19 @@ def batches() -> None:
     check("its build error is its failure", "unknown identifier" in (res["bc"] or ""))
     check("what imports it fails with it", res["bd"] is not None and store.get(d.id).status == "stated")
     check("their modules are removed", not {"bc", "bd"} & env.files and "be" in env.files)
+
+    env.calls.clear()
+    env.stop = True
+    g, h, i = add("bg"), add("bh", ["bg"]), add("bi")
+    for n in (g, h, i):
+        kb.accept_proof(n, ":= trivial", check=verified)
+    env.bad = {"bg"}
+    res = dict((n.name, why) for n, why in kb.flush_offline())
+    check("what lake never reached after a failure is asked again and proved",
+          res["bi"] is None and store.get(i.id).status == "proved")
+    check("... without the module that failed and what imports it",
+          env.calls[1] == ["AFTD.Kb.bi"] and res["bg"] is not None and res["bh"] is not None)
+    env.stop = False
 
     env.bad = set()
     f = add("bf")
