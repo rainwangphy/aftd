@@ -14,6 +14,11 @@ Checking a candidate proof runs it against `kb_env` and throws the resulting
 environment away. Proving something for real `commit`s it, advancing `kb_env` --
 so the knowledge base accumulates inside the live process and is never
 re-imported.
+
+A fresh session does not replay the whole knowledge base declaration by
+declaration (with a few thousand of them, most of an hour): it imports the
+modules `lake build` compiled from them, with Mathlib, and replays only what
+has no compiled module yet (`preload`).
 """
 
 from __future__ import annotations
@@ -68,8 +73,12 @@ class ReplSession:
         max_rec_depth: int = 4000,
         lean_options: dict | None = None,
         log=None,
+        preload=None,
     ):
         self.lean_dir = Path(lean_dir)
+        # () -> (log entries, modules): a prefix of the replay log, compiled,
+        # to import at start instead of replaying.
+        self.preload = preload
         self.prelude_imports = list(prelude_imports)
         self.startup_timeout = startup_timeout
         self.max_heartbeats = max_heartbeats
@@ -95,7 +104,7 @@ class ReplSession:
     def alive(self) -> bool:
         return self.proc is not None and self.proc.poll() is None
 
-    def start(self) -> None:
+    def start(self, *, replay_all: bool = False) -> None:
         binary = self.lean_dir / REPL_REL
         if not binary.exists():
             raise ReplError(
@@ -131,7 +140,15 @@ class ReplSession:
             target=self._pump_err, args=(self.proc, self._stderr), daemon=True
         ).start()
 
-        header = "\n".join(f"import {m}" for m in self.prelude_imports)
+        applied: list[tuple[str, str]] = []
+        compiled: list[str] = []
+        if self.preload and not replay_all:
+            try:
+                applied, compiled = self.preload()
+            except Exception as e:  # never worse than replaying
+                self.log(f"repl: no compiled knowledge base ({type(e).__name__}: {e})")
+                applied, compiled = [], []
+        header = "\n".join(f"import {m}" for m in dict.fromkeys([*self.prelude_imports, *compiled]))
         opts = {
             "maxHeartbeats": str(self.max_heartbeats),
             "maxRecDepth": str(self.max_rec_depth),
@@ -140,12 +157,18 @@ class ReplSession:
         header += "".join(f"\nset_option {k} {v}" for k, v in opts.items())
         t0 = time.time()
         r = self._send({"cmd": header, "env": None}, timeout=self.startup_timeout)
+        if (r.env is None or r.has_error) and compiled:
+            self.log(f"repl: importing the compiled knowledge base failed; replaying it instead: "
+                     f"{r.error or [m.get('data') for m in r.messages][:3]}")
+            self.stop()
+            return self.start(replay_all=True)
         if r.env is None:
             raise ReplError(f"REPL failed to import prelude: {r.error or r.messages}")
         self.base_env = self.kb_env = r.env
-        self.applied = []
+        self.applied = list(applied)
         self.generation += 1
-        self.log(f"repl: prelude loaded in {time.time() - t0:.1f}s (env={r.env})")
+        self.log(f"repl: prelude loaded in {time.time() - t0:.1f}s (env={r.env})"
+                 + (f", with {len(compiled)} compiled knowledge-base modules" if compiled else ""))
 
     def stop(self) -> None:
         if self.proc and self.proc.poll() is None:
