@@ -174,6 +174,7 @@ class BatchEnv(StubEnv):
         self.oleans: set[str] = set()
         self.calls: list[list[str]] = []
         self.stop = False  # like lake: nothing after the first failure is built
+        self.warn: set[str] = set()  # build, with a warning naming them
 
     def clear_build(self, module):
         self.oleans.discard(module)
@@ -183,19 +184,22 @@ class BatchEnv(StubEnv):
 
     def lake_build(self, targets, timeout=None):
         self.calls.append(list(targets))
-        ok = True
+        ok, named = True, []
         for m in targets:
             name = m.removeprefix("AFTD.Kb.")
             node = self.store.by_name(name)
             deps = {d.name for d in self.store.direct_deps(node.id)} if node else set()
-            if name in self.bad or any(f"AFTD.Kb.{d}" not in self.oleans for d in deps if d in self.files):
-                ok = False
-            elif self.stop and not ok:
+            if self.stop and not ok:
                 continue
+            if name in self.bad or any(f"AFTD.Kb.{d}" not in self.oleans for d in deps if d in self.files):
+                if name in self.bad:
+                    named.append(f"error: AFTD/Kb/{name}.lean:3:6: unknown identifier")
+                ok = False
             else:
                 self.oleans.add(m)
-        return ok, "Build completed successfully." if ok else (
-            "\n".join(f"error: AFTD/Kb/{b}.lean:3:6: unknown identifier" for b in self.bad))
+                if name in self.warn:
+                    named.append(f"warning: AFTD/Kb/{name}.lean:3:6: unused variable")
+        return ok, "Build completed successfully." if ok else "\n".join(named)
 
 
 def batches() -> None:
@@ -253,7 +257,23 @@ def batches() -> None:
           res["bi"] is None and store.get(i.id).status == "proved")
     check("... without the module that failed and what imports it",
           env.calls[1] == ["AFTD.Kb.bi"] and res["bg"] is not None and res["bh"] is not None)
+
+    # Lake names one failure a round; past four rounds, still no module is
+    # built alone, and one only warned about is not taken for a failure.
+    env.calls.clear()
+    many = [add(f"bx{k}") for k in range(7)]
+    for n in many:
+        kb.accept_proof(n, ":= trivial", check=verified)
+    env.bad = {f"bx{k}" for k in range(6)}
+    env.warn = {"bx6"}
+    res = dict((n.name, why) for n, why in kb.flush_offline())
+    check("each round drops the failure lake named, until the rest builds",
+          res["bx6"] is None and store.get(many[6].id).status == "proved"
+          and all(res[f"bx{k}"] for k in range(6)))
+    check("... and never one module at a time",
+          len(env.calls) == 7 and all(len(c) > 1 or c == ["AFTD.Kb.bx6"] for c in env.calls))
     env.stop = False
+    env.warn = set()
 
     env.bad = set()
     f = add("bf")
