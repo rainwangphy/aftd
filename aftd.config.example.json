@@ -48,5 +48,9 @@
 
   "prelude_imports": ["Mathlib"],
   "check_timeout": 180,
-  "max_heartbeats": 1000000
+  "max_heartbeats": 1000000,
+
+  "import_max_lines": 2000,
+  "import_max_heartbeats": 4000000,
+  "import_check_timeout": 600
 }

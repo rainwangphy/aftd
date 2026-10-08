@@ -101,8 +101,9 @@ class LeanError(RuntimeError):
     pass
 
 
-_AX_RE = re.compile(r"'([^']+)' depends on axioms: \[([^\]]*)\]")
-_NOAX_RE = re.compile(r"'([^']+)' does not depend on any axioms")
+# A name may itself contain `'` (`hamming_ball'_disjoint`), never a space.
+_AX_RE = re.compile(r"'(\S+)' depends on axioms: \[([^\]]*)\]")
+_NOAX_RE = re.compile(r"'(\S+)' does not depend on any axioms")
 
 
 class LeanEnv:
@@ -304,8 +305,13 @@ class LeanEnv:
         return self._finish(resp, check_axioms, time.time() - t0, allow_sorry)
 
     def name_is_free(self, name: str) -> bool:
-        """True when `name` is not already a Mathlib or knowledge-base declaration."""
-        r = self.elaborate(f"#check @{name}")
+        """True when `name` is not already a Mathlib or knowledge-base declaration.
+
+        `#print` resolves only constants. `#check @A.b` also accepts field
+        notation on a constant `A`: with `def DecisionTree : ℕ → Type`, it
+        elaborates `DecisionTree.eval` as `Function.eval DecisionTree`, and a
+        free name was reported as taken by Mathlib."""
+        r = self.elaborate(f"#print {name}")
         return not r.ok
 
     # --------------------------------------------------------- materialising
@@ -352,6 +358,20 @@ class LeanEnv:
         for d in self.kb_dir.iterdir():
             if d.is_dir():
                 (d / stem).unlink(missing_ok=True)
+
+    def olean_path(self, module: str) -> Path:
+        return self.root / ".lake" / "build" / "lib" / "lean" / (module.replace(".", "/") + ".olean")
+
+    def clear_build(self, module: str) -> None:
+        """Remove what `lake build` wrote for `module` (olean, ilean, trace, ...)."""
+        o = self.olean_path(module)
+        if o.parent.is_dir():
+            for f in o.parent.glob(f"{o.stem}.*"):
+                f.unlink(missing_ok=True)
+
+    def built(self, module: str) -> bool:
+        """Whether `module` has an `.olean`; Lean writes none for a module with an error."""
+        return self.olean_path(module).exists()
 
     def regenerate_root(self, names: Sequence[str]) -> Path:
         by_domain: dict[str, list[str]] = {}

@@ -137,4 +137,30 @@ def rename_declaration(source: str, new_name: str) -> str:
 
 
 def banned_constructs(source: str) -> list[str]:
-    return [msg for rx, msg in BANNED if rx.search(source)]
+    """What `source` uses that is not allowed. Comments are not code: a proof
+    whose comment says it no longer needs `native_decide` is not refused for
+    it (and one that does use it is caught here, and by `#print axioms`)."""
+    code = _strip_comments(source)
+    return [msg for rx, msg in BANNED if rx.search(code)]
+
+
+_LINE_COMMENT = re.compile(r"--[^\n]*")
+
+
+def _strip_comments(src: str) -> str:
+    """`src` without its comments: block comments (nested, as Lean nests
+    them) and line comments."""
+    out, i, depth = [], 0, 0
+    while i < len(src):
+        if src.startswith("/-", i):
+            depth += 1
+            i += 2
+            continue
+        if depth and src.startswith("-/", i):
+            depth -= 1
+            i += 2
+            continue
+        if not depth:
+            out.append(src[i])
+        i += 1
+    return _LINE_COMMENT.sub(" ", "".join(out))

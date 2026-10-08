@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ..kb.store import join_body
 from ..lean import LeanEnv, banned_constructs, declared_names
 from ..search import Corpus, Retrieval, fetch_arxiv
 from .base import Tool, ToolOutcome
@@ -278,7 +279,7 @@ def compose_decl(statement: str, body: str = "") -> str:
     if not body:
         return f"{statement} := by sorry"
     if body.startswith((":=", "where", "|")):
-        return f"{statement} {body}"
+        return join_body(statement, body)
     return f"{statement} := {body}"
 
 

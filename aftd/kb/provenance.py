@@ -16,6 +16,11 @@ Every node records it in `meta["provenance"]`, with the citation in
 
 and `lemma`, a step the prover filed towards another result. Definitions use
 `literature` (a source defines the concept) or `original`.
+
+Orthogonal to these: whose *Lean* it is. A proof written by someone else and
+compiled here carries `meta["lean_from"]` (aftd/kb/lean_import.py): their
+repository, commit, files, authors and license, and which declarations are
+verbatim, adapted or added here. Such a result is never `original`.
 """
 
 from __future__ import annotations
@@ -45,22 +50,39 @@ def check(meta: dict) -> str:
     if prov in NEEDS_SOURCE and not (meta.get("source") or "").strip():
         what = "what it formalizes" if prov == "literature" else "the claim it corrects"
         return f"provenance {prov!r} needs a source naming {what} (paper and theorem number)"
+    if meta.get("lean_from"):
+        from .lean_import import check as check_import
+
+        if prov == "original":
+            return ("an imported proof is someone else's work, not original here: use "
+                    "literature (with the result's source) or lemma")
+        return check_import(meta["lean_from"])
     return ""
+
+
+def _one_line(text: str) -> str:
+    return " ".join(text.split()).replace("-/", "- /").replace("/-", "/ -")
 
 
 def header_line(meta: dict) -> str:
     """One line for the doc block at the top of a node's Lean module."""
     prov = (meta.get("provenance") or "").strip()
-    src = " ".join((meta.get("source") or "").split()).replace("-/", "- /").replace("/-", "/ -")
+    src = _one_line(meta.get("source") or "")
     if prov == "literature":
-        return f"Provenance: formalization of a published result. Source: {src}"
-    if prov == "erratum":
-        return f"Provenance: erratum. Corrects: {src}"
-    if prov == "original":
-        return "Provenance: original." + (f" Related work: {src}" if src else "")
-    if prov == "lemma":
-        return "Provenance: helper lemma." + (f" {src}" if src else "")
-    return ""
+        out = f"Provenance: formalization of a published result. Source: {src}"
+    elif prov == "erratum":
+        out = f"Provenance: erratum. Corrects: {src}"
+    elif prov == "original":
+        out = "Provenance: original." + (f" Related work: {src}" if src else "")
+    elif prov == "lemma":
+        out = "Provenance: helper lemma." + (f" {src}" if src else "")
+    else:
+        return ""
+    if meta.get("lean_from"):
+        from .lean_import import line
+
+        out = out.rstrip(".") + ". " + _one_line(line(meta["lean_from"]))
+    return out
 
 
 _BLOCK = re.compile(r"(/-!\n# [^\n]*\n\nTopic: [^\n]*\n\n)(Provenance: [^\n]*\n\n)?")
