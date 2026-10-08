@@ -24,6 +24,9 @@ from ..lean import (
 from ..lean.source import module_suffix
 from .store import Node, Store, join_body
 
+# The comment `write_node_file` puts after the imports.
+_MODULE_DOC = re.compile(r"/-!.*?-/", re.S)
+
 _IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_'.]*[A-Za-z0-9_']|[A-Za-z_]")
 
 
@@ -120,6 +123,7 @@ class KnowledgeBase:
             committed_log=lambda: kb.committed_log(),
             log=log,
             domain_of=store.domain_of_node,
+            compiled_log=lambda: kb.compiled_log(),
         )
         kb = cls(cfg, store, env, log=log)
         return kb
@@ -134,6 +138,32 @@ class KnowledgeBase:
         """
         log = [(n.id, n.source()) for n in self.store.proved_in_order()]
         return log + [(q.node.id, q.node.source()) for q in self._queued or []]
+
+    def compiled_log(self) -> list[tuple[str, str, str]]:
+        """(node id, source, module) for the longest prefix of the proved nodes,
+        in replay order, whose module on disk is what `materialise` would
+        write for it now -- the same imports, in any order, and the same code;
+        the module comment at the top is for readers and has changed form over
+        time. A fresh REPL session imports these compiled rather than replaying
+        them; it replays from the first that differs."""
+        def code(text: str) -> tuple[frozenset[str], str]:
+            lines = _MODULE_DOC.sub("", text, count=1).strip().split("\n")
+            k = 0
+            while k < len(lines) and (lines[k].startswith("import ") or not lines[k].strip()):
+                k += 1
+            return frozenset(l for l in lines[:k] if l.strip()), "\n".join(lines[k:]).strip()
+
+        out = []
+        for n in self.store.proved_in_order():
+            path = self.env.node_path(n.name)
+            deps = [d.name for d in self.store.direct_deps(n.id)]
+            try:
+                if code(path.read_text()) != code(self.env.node_text(n, deps)):
+                    break
+            except OSError:
+                break
+            out.append((n.id, n.source(), self.env.node_module(n.name)))
+        return out
 
     # ------------------------------------------------------------- insertion
     def add_declaration(
@@ -191,9 +221,12 @@ class KnowledgeBase:
             dep_nodes.append(n)
 
         is_definition = kind in DEFINITION_KINDS
+        # What goes before the declaration in its source (`Node.source`): an
+        # import's notation commands, without which it does not parse.
+        helpers = (meta.get("helpers") or "").strip()
         if verify:
             check = self.env.elaborate(
-                src_probe,
+                f"{helpers}\n\n{src_probe}" if helpers else src_probe,
                 allow_sorry=not is_definition,
                 check_axioms=[name] if is_definition else [],
             )
@@ -493,7 +526,8 @@ class KnowledgeBase:
     def n_queued(self) -> int:
         return len(self._queued or [])
 
-    def flush_offline(self) -> list[tuple[Node, str | None]]:
+    def flush_offline(self, after: Callable[[Node, str | None], None] | None = None
+                      ) -> list[tuple[Node, str | None]]:
         """Build every queued module in one `lake build`, and settle each node:
         proved if its module built, as before (or gone) if it did not.
 
@@ -501,7 +535,10 @@ class KnowledgeBase:
         queued, then what failed in the reverse order. A failed import is
         removed, and a node cannot be removed while something depends on it;
         whatever in the batch depends on a failed node failed with it and was
-        queued after it, so dependents go first.
+        queued after it, so dependents go first. `after` runs on each node as
+        soon as it is settled, before the next: what the caller does with a
+        failure (removing an imported theorem) must happen before the
+        definition it uses is removed.
         """
         batch = list(self._queued or [])
         if not batch:
@@ -528,18 +565,26 @@ class KnowledgeBase:
             failures.append((q, why))
         for q, _ in passed:
             q.passed()
+            if after:
+                after(q.node, None)
         for q, why in reversed(failures):
             self._drop_module(q.node.name)
             q.failed(why)
+            if after:
+                after(q.node, why)
         return [(q.node, why) for q, why in passed + failures[::-1]]
 
-    def abandon_offline(self, why: str) -> list[tuple[Node, str]]:
+    def abandon_offline(self, why: str, after: Callable[[Node, str | None], None] | None = None
+                        ) -> list[tuple[Node, str]]:
         """Settle every queued node as failed, building nothing (the run stops).
-        Dependents first, as in `flush_offline`."""
+        Dependents first, each one done with before the next, as in
+        `flush_offline`."""
         batch, self._queued = list(self._queued or []), ([] if self._queued is not None else None)
         for q in reversed(batch):
             self._drop_module(q.node.name)
             q.failed(why)
+            if after:
+                after(q.node, why)
         return [(q.node, why) for q in reversed(batch)]
 
     def _build_batch(self, mods: list[str]) -> tuple[set[str], str]:

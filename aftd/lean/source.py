@@ -8,6 +8,7 @@ can all use it without a REPL.
 from __future__ import annotations
 
 import re
+import unicodedata
 
 _IDENT_SPLIT = re.compile(r"[^A-Za-z0-9']+")
 
@@ -23,7 +24,7 @@ _DECL_RE = re.compile(
     r"^[ \t]*(?:@\[[^\]]*\][ \t]*\n?[ \t]*)*"
     r"(?:private\s+|protected\s+|noncomputable\s+|unsafe\s+|partial\s+)*"
     r"(theorem|lemma|def|abbrev|instance|structure|class|inductive|axiom|opaque|example)"
-    r"\s+([A-Za-z_][A-Za-z0-9_.'!?]*)",
+    r"(?:\s*\(\s*priority\s*:=[^)]*\))?\s+((?:(?![λΠΣ])[^\W\d])[\w'!?₀-₉ₐ-ₜ]*(?:\.(?:(?![λΠΣ])[^\W\d])[\w'!?₀-₉ₐ-ₜ]*)*)",
     re.MULTILINE,
 )
 
@@ -48,9 +49,24 @@ BANNED = [
 ]
 
 
+def _spelled(ch: str) -> str:
+    """`δ` -> ` Delta `, `₁` -> `1`; ASCII and punctuation unchanged."""
+    if ch.isascii() or not ch.isalnum():
+        return ch
+    if (d := unicodedata.digit(ch, None)) is not None:
+        return str(d)
+    words = unicodedata.name(ch, "").split()
+    return f" {words[-1].capitalize()} " if words else " "
+
+
 def module_suffix(name: str) -> str:
-    """`myhill_nerode_iff` -> `MyhillNerodeIff` (a legal, case-stable module name)."""
-    parts = [p for p in _IDENT_SPLIT.split(name) if p]
+    """`myhill_nerode_iff` -> `MyhillNerodeIff` (a legal, case-stable module name).
+
+    A letter outside ASCII is spelled out (`mono_δ` -> `MonoDelta`), because
+    dropping it made `mono_δ` and `mono_ε` one module, the second overwriting
+    the first.
+    """
+    parts = [p for p in _IDENT_SPLIT.split("".join(map(_spelled, name))) if p]
     return "".join(p[:1].upper() + p[1:] for p in parts) or "Anon"
 
 

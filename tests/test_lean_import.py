@@ -281,7 +281,7 @@ def main() -> int:
           and li.global_attribute("attribute [instance] C.fin in") is None)
 
     print("the TCSlib spec generator")
-    import tcslib_spec as ts
+    import lib_spec as ts
     check("a type that opens a line with an absolute value is not a match arm",
           ts.split_decl("lemma a (x : ℤ) :\n    |x| = |x| := by rfl", False)[1] == ":= by rfl")
     check("a match arm is", ts.split_decl("def f : ℕ → ℕ\n  | 0 => 0\n  | n + 1 => n", True)[1]
@@ -403,6 +403,17 @@ def main() -> int:
     args.license_note = "the authors agreed by email, 2026-10-07"
     check("... unless the operator records why it may be used",
           run([{**item, "commit": closed, "license": "LicenseRef-permission"}]) == 0)
+
+    print("\nmodule names")
+    from aftd.lean import module_of
+    check("a Greek suffix is spelled out, so mono_δ and mono_ε are two modules",
+          (module_of("IsPACLearnerFor.mono_δ", "tcs"), module_of("IsPACLearnerFor.mono_ε", "tcs"))
+          == ("AFTD.Kb.Tcs.IsPACLearnerForMonoDelta", "AFTD.Kb.Tcs.IsPACLearnerForMonoEpsilon"))
+    check("a leading ω is kept", module_of("ωSequence.cons") == "AFTD.Kb.OmegaSequenceCons",
+          module_of("ωSequence.cons"))
+    check("a subscript digit is a digit", module_of("x₁_le") == "AFTD.Kb.X1Le", module_of("x₁_le"))
+    check("ASCII names are unchanged", module_of("myhill_nerode_iff'", "tcs")
+          == "AFTD.Kb.Tcs.MyhillNerodeIff'")
 
     print("\nALL PASSED" if not FAILS else f"\n{FAILS} FAILED")
     return 1 if FAILS else 0

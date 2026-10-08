@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from aftd.agents.proposer import Proposer
 from aftd.agents.scout import Scout
 from aftd.config import Config
-from aftd.kb import AddResult, OpenProblems, Store
+from aftd.kb import AddResult, OpenProblems, PaperResults, Store
 from aftd.kb.open_problems import quote_in
 from aftd.llm import LLM, Reply
 from aftd.orchestrator import Orchestrator
@@ -225,6 +225,17 @@ def main() -> int:
         "tractability": 3, "interest": 4,
         "formalization": "Finset allocations; small cases by decide",
     }
+    result = {
+        "title": "EF1 allocations of goods exist for two agents",
+        "statement": "For every instance with two agents and additive valuations over a "
+                     "finite set of goods there is an allocation that is envy-free up to one good.",
+        "location": "Theorem 1",
+        "proof_sketch": "Run the cut-and-choose procedure on the goods ordered by the first "
+                        "agent's value, let the second agent choose, and check EF1 for the "
+                        "first agent by removing the most valuable good from the other bundle.",
+        "topic": "fair_division", "tractability": 4, "interest": 5,
+        "formalization": "Finset allocations, additive valuations as functions to rationals",
+    }
     script = [
         # screening: keep the chores paper only
         [tool_use("submit_screening", {"keep": [
@@ -234,7 +245,7 @@ def main() -> int:
         [tool_use("submit_open_problems", {"problems": [
             {**good, "quote": "We believe EF1 and PO allocations of chores always exist"},
             {**good, "title": "Four agents", "origin": "proposed", "location": "after Thm 1"},
-        ]})],
+        ], "results": [{**result, "quote": "We show that two agents always have EF1 allocations"}]})],
         # round 2: fixed
         [tool_use("submit_open_problems", {"problems": [
             {**good, "quote": "We conjecture that an EF1 and PO allocation of chores "
@@ -245,7 +256,7 @@ def main() -> int:
              "rationale": "The paper settles two agents and conjectures three; its "
                           "argument is specific to three and nothing in it rules out "
                           "four, which is the next case."},
-        ]})],
+        ], "results": [{**result, "quote": "We prove that EF1 allocations exist for two agents"}]})],
     ]
     store2 = Store(cfg.db_path)
     scout = Scout(cfg, store2, ScriptedLLM(script), corpus=Corpus(cfg.papers_dir),
@@ -263,6 +274,14 @@ def main() -> int:
     check("the stated one keeps its quote and source",
           any(p.origin == "stated" and p.quote and p.source == "arXiv:2610.00001" for p in added))
     check("the summary counts them", summary["added"] == 2 and summary["read"] == 1)
+    prs = PaperResults(store2)
+    [rec] = prs.all() or [None]
+    check("a proven result is recorded once its quote is the paper's",
+          rec is not None and rec.source == "arXiv:2610.00001" and rec.location == "Theorem 1"
+          and rec.proof_sketch.startswith("Run the cut-and-choose"), str(prs.all()))
+    check("the summary counts results", summary["results"] == 1)
+    check("results are not open problems",
+          all(p.title != result["title"] for p in ops2.all()))
     check("the full text went into the corpus",
           any(p.source == "arXiv:2610.00001" and p.path.startswith("scout/") for p in Corpus(cfg.papers_dir).papers()))
     check("the list is exported", "EF1 and PO for three agents" in cfg.open_problems_md.read_text())

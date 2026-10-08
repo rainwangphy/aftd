@@ -86,7 +86,7 @@ _DECL = re.compile(
     r"^[ \t]*(?:@\[[^\]]*\][ \t]*\n?[ \t]*)*"
     r"(?:(?:private|protected|public|noncomputable|nonrec|unsafe|partial|scoped|local)\s+)*"
     r"(theorem|lemma|problem|def|determine|abbrev|instance|structure|class|inductive|axiom"
-    r"|opaque|example)\s+([A-Za-z_][A-Za-z0-9_.'!?]*)",
+    r"|opaque|example)(?:\s*\(\s*priority\s*:=[^)]*\))?\s+((?:(?![λΠΣ])[^\W\d])[\w'!?₀-₉ₐ-ₜ]*(?:\.(?:(?![λΠΣ])[^\W\d])[\w'!?₀-₉ₐ-ₜ]*)*)",
     re.M,
 )
 _ALIASES = [(re.compile(r"\b(lemma|problem)\b"), "theorem"), (re.compile(r"\bdetermine\b"), "def"),
@@ -269,6 +269,19 @@ def _chunks(text: str) -> list[tuple[int, str]]:
     return out
 
 
+
+_SYNTAX_ONLY = re.compile(
+    r"(?:@\[[^\]]*\]\s*)?(?:(?:scoped|local)\s+)?"
+    r"(?:open|notation\d?|infix[lr]?|prefix|postfix|macro|macro_rules|syntax|declare_syntax_cat)\b")
+
+
+def syntax_only(text: str) -> bool:
+    """Whether `text` is nothing but `open` and notation, macro or syntax
+    commands: what may go in front of an imported definition (it declares
+    nothing the definition could be proved by)."""
+    return all(_SYNTAX_ONLY.match(_strip_comments(chunk).strip()) or not _strip_comments(chunk).strip()
+               for _, chunk in _chunks(text))
+
 def blocks(text: str, path: str = "") -> list[Block]:
     """Every declaration in a Lean file, with the namespace it is declared in."""
     out: list[Block] = []
@@ -278,6 +291,9 @@ def blocks(text: str, path: str = "") -> list[Block]:
         m = re.match(r"(?:@\[[^\]]*\]\s*)?(?:(?:public|noncomputable)\s+)*(namespace|section)\b\s*([\w.]*)", code)
         if m:
             scopes.append((m.group(1), m.group(2)))
+            continue
+        if re.match(r"mutual\b", code):  # closed by an `end` of its own
+            scopes.append(("mutual", ""))
             continue
         m = re.match(r"end\b\s*([\w.]*)", code)
         if m:
@@ -324,6 +340,9 @@ def find_attribute(src: Source, attrs: str, names: list[str]) -> tuple[str, int,
             m = re.match(r"(?:@\[[^\]]*\]\s*)?(?:(?:public|noncomputable)\s+)*(namespace|section)\b\s*([\w.]*)", code)
             if m:
                 scopes.append((m.group(1), m.group(2)))
+                continue
+            if re.match(r"mutual\b", code):
+                scopes.append(("mutual", ""))
                 continue
             if re.match(r"end\b", code):
                 if scopes:
@@ -388,6 +407,8 @@ def _namespaces(text: str) -> set[str]:
             stack.append(m.group(2) if m.group(1) == "namespace" else "")
             parts = ".".join(x for x in stack if x).split(".")
             out.update(".".join(parts[:k]) for k in range(1, len(parts) + 1) if parts[0])
+        elif re.match(r"mutual\b", code):
+            stack.append("")
         elif re.match(r"end\b", code) and stack:
             stack.pop()
     return out

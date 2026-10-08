@@ -115,12 +115,17 @@ class LeanEnv:
         committed_log: Callable[[], list[tuple[str, str]]] | None = None,
         log: Callable[[str], None] | None = None,
         domain_of: Callable[[str], str] | None = None,
+        compiled_log: Callable[[], list[tuple[str, str, str]]] | None = None,
     ):
         self.cfg = cfg
         self.root = Path(cfg.lean_dir)
         self.kb_dir = self.root / "AFTD" / "Kb"
         self.log = log or (lambda m: None)
         self._committed_log = committed_log or (lambda: [])
+        # (node id, source, module) for the proved nodes whose module on disk
+        # is what the knowledge base would write: a fresh REPL session imports
+        # those compiled, and replays only what comes after.
+        self._compiled_log = compiled_log
         # Which domain a node belongs to, by name. Only the store knows, and
         # `LeanEnv` is built in places that have no store, so it is a callback
         # and its absence means the flat layout.
@@ -135,6 +140,7 @@ class LeanEnv:
             max_heartbeats=cfg.max_heartbeats,
             max_rec_depth=cfg.max_rec_depth,
             lean_options=cfg.lean_options,
+            preload=self.compiled_kb if compiled_log else None,
         )
 
     # ------------------------------------------------------------ bookkeeping
@@ -324,9 +330,8 @@ class LeanEnv:
         d = self.kb_dir / module_suffix(domain) if domain else self.kb_dir
         return d / f"{module_suffix(name)}.lean"
 
-    def write_node_file(self, node, dep_names: Sequence[str]) -> Path:
-        """Persist a node as its own Lean module (for `lake build` reproducibility)."""
-        self.ensure_ready()
+    def node_text(self, node, dep_names: Sequence[str]) -> str:
+        """The Lean module a node is written as."""
         mods = [
             "AFTD.Prelude",
             *[self.node_module(d) for d in dep_names],
@@ -336,13 +341,18 @@ class LeanEnv:
         from ..kb.provenance import header_line  # aftd.kb imports aftd.lean
 
         prov = header_line(node.meta or {})
-        text = (
+        return (
             f"{header}\n\n"
             f"/-!\n# {node.name}\n\nTopic: {node.topic}   Node: {node.id}\n\n"
             + (f"{prov}\n\n" if prov else "")
             + f"{node.informal}\n-/\n\n"
             f"{node.source().strip()}\n"
         )
+
+    def write_node_file(self, node, dep_names: Sequence[str]) -> Path:
+        """Persist a node as its own Lean module (for `lake build` reproducibility)."""
+        self.ensure_ready()
+        text = self.node_text(node, dep_names)
         p = self.node_path(node.name)
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(text)
@@ -372,6 +382,25 @@ class LeanEnv:
     def built(self, module: str) -> bool:
         """Whether `module` has an `.olean`; Lean writes none for a module with an error."""
         return self.olean_path(module).exists()
+
+    def compiled_kb(self) -> tuple[list[tuple[str, str]], list[str]]:
+        """What a fresh REPL session can import instead of replaying: the
+        longest prefix of the replay log whose modules match the knowledge base
+        and build. `lake build` brings their `.olean`s up to date first (it
+        rebuilds what changed, by content, not by date), so what is imported
+        is what Lean compiled from those very sources. Nothing, if it fails:
+        the session then replays everything, as it always could."""
+        entries = self._compiled_log() if self._compiled_log else []
+        if not entries:
+            return [], []
+        mods = [m for _, _, m in entries]
+        t0 = time.time()
+        ok, out = self.lake_build(mods, timeout=self.cfg.lake_build_timeout)
+        if not ok:
+            self.log(f"repl: the compiled knowledge base did not build; replaying it instead\n{out[-1500:]}")
+            return [], []
+        self.log(f"repl: {len(mods)} compiled modules up to date in {time.time() - t0:.0f}s")
+        return [(i, src) for i, src, _ in entries], mods
 
     def regenerate_root(self, names: Sequence[str]) -> Path:
         by_domain: dict[str, list[str]] = {}
