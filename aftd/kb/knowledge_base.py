@@ -28,6 +28,9 @@ from .store import BODYLESS_KINDS, Node, Store, join_body
 _MODULE_DOC = re.compile(r"/-!.*?-/", re.S)
 
 _IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_'.]*[A-Za-z0-9_']|[A-Za-z_]")
+# What can be needed to elaborate a declaration and still be absent from its
+# term: a `simp` lemma closed by `rfl`, a coercion instance unfolded away.
+_TRACELESS_KINDS = ("theorem", "lemma", "instance")
 # What Lean generates under a declaration's name.
 _GENERATED = re.compile(r"(?:proof|match|eq|_?sunfold|_unfold|_simp|_auxLemma|_cstage|_spec|_rarg|_lambda)(?:_\d+)?|_.*|eq_def|induct|mutual_induct|fun_cases")
 
@@ -324,19 +327,19 @@ class KnowledgeBase:
         libraries brought root-level names like `F`, `g` and `support`, every
         bound variable `F` and every `p.support` became an edge, and a
         declaration of EconCSLib's `StrategicGame` an edge to ours. The text
-        still adds the theorems a source spells out whole, since a `simp`
-        lemma closed by `rfl` leaves no trace in the term, and it is all there
-        is when Lean cannot answer.
+        still adds the theorems and instances it names, since those can be
+        needed and leave no trace in the term (a `simp` lemma closed by `rfl`,
+        a coercion unfolded away), and it is all there is when Lean cannot
+        answer.
         """
         text = self._text_used(node, source)
         lean = self._lean_used(node, source)
         if lean is None:
             used = text
         else:
-            whole = set(_IDENT.findall(source))
             used = dict(lean)
             for dep in text.values():
-                if dep.kind in ("theorem", "lemma") and dep.name in whole:
+                if dep.kind in _TRACELESS_KINDS:
                     used.setdefault(dep.id, dep)
         known = {d.id for d in self.store.direct_deps(node.id)}
         added = []

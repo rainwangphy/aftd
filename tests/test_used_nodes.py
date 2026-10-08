@@ -101,7 +101,7 @@ def main() -> int:
     check("a bound variable `F` is not an edge", "F" not in got)
     check("a bound variable `g` is not an edge", "g" not in got)
     check("`p.support` is not an edge to a root-level `support`", "support" not in got)
-    check("a theorem spelled out whole stays (rfl simp lemmas leave no trace)",
+    check("a theorem the text names stays (rfl simp lemmas leave no trace)",
           "norm_rfl" in got)
 
     got = deps2("u2", "theorem u2 (G : StrategicGame) : True := trivial",
@@ -124,8 +124,14 @@ def main() -> int:
     check("a generated `proof_1` is a use of its declaration", "weight" in got)
     check("and the named lemma is there", "helper_lemma" in got)
 
+    add2("instCoeWeight", kind="instance")
+    got = deps2("u7", "theorem u7 : ((3 : Nat) : Int) = 3 := by simp [instCoeWeight]",
+                {"Int.ofNat", "Eq"})
+    check("an instance the text names stays though the term lost it (a coercion)",
+          "instCoeWeight" in got)
+
     check("Lean is asked about the names the source declares",
-          asked and asked[-1][1] == ["u5"])
+          asked and asked[-1][1] == ["u7"])
 
     answers = None  # Lean cannot say: the text decides, as before
     node = add2("u6", kind="theorem", status="stated")
