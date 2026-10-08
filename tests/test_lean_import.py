@@ -433,6 +433,11 @@ def main() -> int:
     check("... unless the operator records why it may be used",
           run([{**item, "commit": closed, "license": "LicenseRef-permission"}]) == 0)
 
+    check("notation helpers may switch the precheck and hygiene off and back",
+          li.syntax_only("set_option quotPrecheck false\nset_option hygiene false\n"
+                         "local notation x \"≤[\" i \"]\" y => (IST i).le x y\nset_option hygiene true")
+          and not li.syntax_only("set_option maxHeartbeats 0"))
+
     print("\nmodule names")
     from aftd.lean import module_of
     check("a Greek suffix is spelled out, so mono_δ and mono_ε are two modules",

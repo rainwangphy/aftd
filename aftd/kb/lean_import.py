@@ -279,7 +279,7 @@ def _chunks(text: str) -> list[tuple[int, str]]:
 _SYNTAX_ONLY = re.compile(
     r"(?:@\[[^\]]*\]\s*)?(?:(?:scoped|local)\s+)?"
     r"(?:open|notation\d?|infix[lr]?|prefix|postfix|macro|macro_rules|syntax|declare_syntax_cat"
-    r"|set_option\s+quotPrecheck\s+false\s*$)\b")
+    r"|set_option\s+quotPrecheck\s+false\s*$|set_option\s+hygiene\s+(?:true|false)\s*$)\b")
 
 
 def syntax_only(text: str) -> bool:
