@@ -56,6 +56,12 @@ UNSAFE = [
     (re.compile(r"\bunsafe\b"), "`unsafe`"),
     (re.compile(r"\bIO\b"), "`IO`"),
 ]
+# A macro whose right side is one syntax quotation, splicing only its own
+# arguments (`$c`, `$body:doElem`, never `$(…)`), rewrites syntax and runs
+# nothing of its own: notation by another name. CSLib writes `✓[c]` so.
+_QUOTE_MACRO = re.compile(
+    r"^[ \t]*(?:@\[[^\]\n]*\][ \t]*)?(?:(?:local|scoped)[ \t]+)?macro\b[^\n`]*=>[ \t]*"
+    r"`\((?:[^`\n$]|\$[\w']+(?::[\w']+)?)*\)[ \t]*$", re.M)
 _HEARTBEATS = re.compile(r"set_option\s+(?:synthInstance\.)?maxHeartbeats\s+(\d+)")
 
 # What starts a command. Lean reads command boundaries off keywords, not
@@ -570,7 +576,7 @@ def refusals(ours: str, max_lines: int, max_heartbeats: int) -> list[str]:
     """Why `ours` may not be elaborated here: code that runs, or over budget."""
     code = _strip_comments(ours)
     why = [f"it uses {msg}, which run code when Lean elaborates them"
-           for rx, msg in UNSAFE if rx.search(code)]
+           for rx, msg in UNSAFE if rx.search(_QUOTE_MACRO.sub("", code))]
     n = len([l for l in ours.splitlines() if l.strip()])
     if max_lines and n > max_lines:
         why.append(f"{n} lines, over the budget of {max_lines} (import_max_lines)")

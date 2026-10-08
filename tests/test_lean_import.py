@@ -360,6 +360,12 @@ def main() -> int:
                        ("@[extern \"f\"] def f : Nat := 0", "extern")):
         check(f"{what} is refused", li.refusals(f"{code}\n{clean}", 2000, 4000000) != [])
     check("#eval in a comment is not code", li.refusals(f"-- #eval 1\n{clean}", 2000, 4000000) == [])
+    quote = 'local macro "✓[" c:term "]" body:doElem : doElem => `(doElem| do TimeM.tick $c; $body:doElem)'
+    check("a macro that is one quotation of its own arguments is notation",
+          li.refusals(f"{quote}\n{clean}", 2000, 4000000) == [])
+    for code, what in (('macro "x" : term => `($(Lean.mkIdent `foo))', "a macro splicing a computed term"),
+                       ('macro "x" : term => do `(1)', "a macro with code of its own")):
+        check(f"{what} is refused", li.refusals(f"{code}\n{clean}", 2000, 4000000) != [])
     check("unlimited heartbeats are refused",
           li.refusals(f"set_option maxHeartbeats 0 in\n{clean}", 2000, 4000000) != [])
     check("heartbeats over the budget are refused",
