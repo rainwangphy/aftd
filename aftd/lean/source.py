@@ -23,7 +23,7 @@ _DECL_RE = re.compile(
     r"^[ \t]*(?:@\[[^\]]*\][ \t]*\n?[ \t]*)*"
     r"(?:private\s+|protected\s+|noncomputable\s+|unsafe\s+|partial\s+)*"
     r"(theorem|lemma|def|abbrev|instance|structure|class|inductive|axiom|opaque|example)"
-    r"\s+([A-Za-z_][A-Za-z0-9_.'!?]*)",
+    r"\s+((?:(?![λΠΣ])[^\W\d])[\w'!?₀-₉ₐ-ₜ]*(?:\.(?:(?![λΠΣ])[^\W\d])[\w'!?₀-₉ₐ-ₜ]*)*)",
     re.MULTILINE,
 )
 

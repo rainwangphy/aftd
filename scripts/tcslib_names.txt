@@ -1,4 +1,4 @@
-# TCSlib results to import (scripts/tcslib_spec.py); their closure is 853 declarations.
+# TCSlib results to import (scripts/lib_spec.py); their closure is 853 declarations.
 # Error-correcting codes
 ErrorCorrectingCodes.Codeword.singleton_bound
 ErrorCorrectingCodes.Codeword.hamming_bound

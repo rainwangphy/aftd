@@ -281,7 +281,7 @@ def main() -> int:
           and li.global_attribute("attribute [instance] C.fin in") is None)
 
     print("the TCSlib spec generator")
-    import tcslib_spec as ts
+    import lib_spec as ts
     check("a type that opens a line with an absolute value is not a match arm",
           ts.split_decl("lemma a (x : ℤ) :\n    |x| = |x| := by rfl", False)[1] == ":= by rfl")
     check("a match arm is", ts.split_decl("def f : ℕ → ℕ\n  | 0 => 0\n  | n + 1 => n", True)[1]

@@ -1,9 +1,12 @@
-"""Write an `aftd import` spec for results of TCSlib, with everything they need.
+"""Write an `aftd import` spec for results of a Lean library, with everything
+they need.
 
 TCSlib (https://github.com/Shilun-Allan-Li/tcslib) ships `dep_graph.json`, a
-declaration-level dependency graph read off its build. Given the results to
-bring in, this takes their dependency closure in TCSlib, in dependency order,
-and writes one spec item per declaration:
+declaration-level dependency graph read off its build; for the other libraries
+(EconCSLib, CSLib) `scripts/lean_dep_graph.py` writes one from their own
+compiled checkout. Given the results to bring in, this takes their dependency
+closure in the library, in dependency order, and writes one spec item per
+declaration:
 
 * the declaration made self-contained: the file context it was elaborated in
   (`open`, `variable`, `include`, `omit`, `universe`, `set_option`, local
@@ -14,13 +17,14 @@ and writes one spec item per declaration:
 * `depends_on`: its direct dependencies in the closure;
 * where it comes from: repository, commit, file, original name;
 * topic, provenance (`literature` for the results asked for and every
-  definition, `lemma` for the rest) and the informal statement from TCSlib's
-  own dataset where it has one.
+  definition, `lemma` for the rest) and the informal statement: TCSlib's own
+  dataset where it has one, else the docstring.
 
 The clone is read as data; nothing in it is run. `aftd import` then compares
 each item with the original, and the compiler has the last word.
 
-    python3 scripts/tcslib_spec.py CLONE NAMES.txt -o spec.json [--fold]
+    python3 scripts/lib_spec.py CLONE NAMES.txt -o spec.json [--lib tcslib]
+    python3 scripts/lib_spec.py CLONE --all -o spec.json --lib econcslib
 """
 
 from __future__ import annotations
@@ -39,11 +43,22 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from aftd.kb.lean_import import _DECL, _chunks, blocks, project_options  # noqa: E402
 from aftd.lean.source import _strip_comments  # noqa: E402
 
-REPO = "https://github.com/Shilun-Allan-Li/tcslib"
 PRIV = re.compile(r"_private\.[\w.]+?\.0\.")
 
-# TCSlib module prefix -> our topic. The longest matching prefix wins.
-TOPICS = {
+
+@dataclass
+class Lib:
+    """A library to import from: where it is published, its root module,
+    module prefix -> our topic (the longest matching prefix wins), and the
+    modules `--all` leaves out."""
+    name: str
+    repo: str
+    root: str
+    topics: dict[str, str]
+    exclude: tuple[str, ...] = ()
+
+
+TCSLIB_TOPICS = {
     "TCSlib.ErrorCorrectingCodes": "information",
     "TCSlib.ErrorCorrectingCodes.QuantumHamming": "quantum",
     "TCSlib.ErrorCorrectingCodes.QuantumSingleton": "quantum",
@@ -68,16 +83,65 @@ TOPICS = {
     "TCSlib.Complexity.NPReductions": "np_completeness",
 }
 
+LIBS = {
+    "tcslib": Lib("TCSlib", "https://github.com/Shilun-Allan-Li/tcslib", "TCSlib", TCSLIB_TOPICS),
+    "econcslib": Lib("EconCSLib", "https://github.com/gametheoryinlean/EconCSLib", "EconCSLib", {
+        "EconCSLib": "equilibria",
+        "EconCSLib.Algorithm.Online": "online_algorithms",
+        "EconCSLib.Foundation.CostM": "algorithms",
+        "EconCSLib.Foundation.Preference": "social_choice",
+        "EconCSLib.Foundation.Profile": "social_choice",
+        "EconCSLib.Foundation.Utility": "general_equilibrium",
+        "EconCSLib.GameTheory.CoalitionalGame": "general_equilibrium",
+        "EconCSLib.MarketDesign.Matching": "matching_markets",
+        "EconCSLib.MechanismDesign": "mechanism_design",
+        "EconCSLib.SocialChoice": "social_choice",
+        "EconCSLib.SocialChoice.FairDivision": "fair_division",
+        "EconCSLib.Math.FixedPoint": "general_equilibrium",
+        "EconCSLib.Math.LinearAlgebra": "lp_duality",
+        "EconCSLib.Math.LinearProgramming": "lp_duality",
+        "EconCSLib.Math.Simplex": "lp_duality",
+    }, exclude=("EconCSLib.Examples", "EconCSLib.OpenProblem")),
+    "cslib": Lib("CSLib", "https://github.com/leanprover/cslib", "Cslib", {
+        "Cslib": "computability",
+        "Cslib.Algorithms": "algorithms",
+        "Cslib.Computability.Automata": "automata",
+        "Cslib.Computability.Languages": "automata",
+        "Cslib.Computability.Distributed": "distributed",
+        "Cslib.Crypto": "cryptography",
+        "Cslib.Foundations.Combinatorics": "combinatorics",
+        "Cslib.Foundations.Data": "algorithms",
+        "Cslib.Foundations.Logic": "proof_theory",
+        "Cslib.Languages.CCS": "distributed",
+        "Cslib.Languages.Mech": "distributed",
+        "Cslib.Languages.StatefulProcesses": "distributed",
+        "Cslib.Logics": "proof_theory",
+        "Cslib.Logics.HML": "distributed",
+        "Cslib.MachineLearning": "learning",
+        "Cslib.Probability": "randomness",
+    }),
+}
+LIB = LIBS["tcslib"]  # the one being read; set by main()
+
+
+def ours(module: str) -> bool:
+    """A module of the library, not one it imports."""
+    return module == LIB.root or module.startswith(LIB.root + ".")
+
 
 def topic_of(module: str) -> str:
-    best = max((p for p in TOPICS if module == p or module.startswith(p + ".")), key=len)
-    return TOPICS[best]
+    best = max((p for p in LIB.topics if module == p or module.startswith(p + ".")), key=len)
+    return LIB.topics[best]
 
 
 # ------------------------------------------------------------------ the graph
 class Graph:
-    def __init__(self, root: Path):
-        mods = json.loads((root / "dep_graph.json").read_text())["modules"]
+    def __init__(self, root: Path, path: Path | None = None):
+        raw = json.loads((path or root / "dep_graph.json").read_text())
+        mods = raw["modules"]
+        # A graph read off the compiled terms (scripts/lean_dep_graph.py)
+        # has every declaration; one read off `.ilean` files misses some.
+        exact = raw.get("exact", False)
         self.imports = {m: v.get("directImports", []) for m, v in mods.items()}
         self.decl: dict[str, tuple[str, str, dict]] = {}  # name -> (module, raw, info)
         for m, v in mods.items():
@@ -104,9 +168,9 @@ class Graph:
             (mm, x["startLine"] + 1): n for n, (mm, _, x) in self.decl.items()}
         for m in mods:
             f = root / (m.replace(".", "/") + ".lean")
-            if m.startswith("TCSlib") and f.is_file():
+            if ours(m) and f.is_file():
                 for b in blocks(f.read_text()):
-                    if b.qualified and b.qualified not in self.decl:
+                    if b.qualified and b.qualified not in self.decl and not exact:
                         self.decl[b.qualified] = (m, b.qualified, {"startLine": b.line - 1, "deps": []})
                     head = _strip_comments(b.text)
                     d = _DECL.search(head)
@@ -193,7 +257,7 @@ class Graph:
     def direct(self, name: str) -> list[str]:
         out: list[str] = []
         for d in self.decl[name][2]["deps"]:
-            if d["module"].startswith("TCSlib"):
+            if ours(d["module"]):
                 r = self.resolve(d["name"])
                 if r and r != name and r not in out and self.possible(name, r):
                     out.append(r)
@@ -255,6 +319,7 @@ class Decl:
     namespace: list[str]
     context: list[str]
     noncomputable: bool
+    mutual: int = 0  # the `mutual` block it is in (1, 2, ... in the file), 0 if none
 
 
 @dataclass
@@ -278,6 +343,7 @@ def read_file(text: str, attrs_out: list[GlobalAttr] | None = None) -> list[Decl
     in. Global `attribute` commands go to `attrs_out`, not into the context."""
     scopes = [Scope("file")]
     out: list[Decl] = []
+    blocks_seen = 0
     chunks = _chunks(text)
     for i, (line, chunk) in enumerate(chunks):
         end = (chunks[i + 1][0] - 1) if i + 1 < len(chunks) else len(text.splitlines())
@@ -288,6 +354,10 @@ def read_file(text: str, attrs_out: list[GlobalAttr] | None = None) -> list[Decl
         if m:
             nc = "noncomputable" in code[: m.start(1)]
             scopes.append(Scope(m.group(1), m.group(2), nc or scopes[-1].noncomputable))
+            continue
+        if re.match(r"mutual\b", code):  # closed by an `end` of its own
+            blocks_seen += 1
+            scopes.append(Scope("mutual", str(blocks_seen), scopes[-1].noncomputable))
             continue
         if re.match(r"end\b", code):
             if len(scopes) > 1:
@@ -311,7 +381,55 @@ def read_file(text: str, attrs_out: list[GlobalAttr] | None = None) -> list[Decl
         if d and d.group(1) != "example" or anon:
             ns = [s.name for s in scopes if s.kind == "namespace" and s.name]
             out.append(Decl(line, end, chunk, ns, [c for s in scopes for c in s.context],
-                            any(s.noncomputable for s in scopes)))
+                            any(s.noncomputable for s in scopes),
+                            int(scopes[-1].name) if scopes[-1].kind == "mutual" else 0))
+    return out
+
+
+def _split_context(stmt: str) -> tuple[str, str]:
+    """A statement's leading `cmd in` lines, and the declaration after them."""
+    lines = stmt.split("\n")
+    k = 0
+    while k < len(lines) - 1 and re.search(r"\bin\s*\Z", lines[k]):
+        k += 1
+    return "".join(l + "\n" for l in lines[:k]), "\n".join(lines[k:]).strip()
+
+
+def merge_mutual(items: list[dict], groups: dict[str, tuple[str, int]]) -> list[dict]:
+    """Declarations of one `mutual` block, one item: a node is one module, and
+    they cannot be compiled apart. It is named after the first; the rest are
+    declared in it, and what depends on them depends on it."""
+    by_group: dict[tuple[str, int], list[dict]] = {}
+    for it in items:
+        g = groups.get(it["name"])
+        if g and g[1]:
+            by_group.setdefault(g, []).append(it)
+    into: dict[str, str] = {}
+    for members in by_group.values():
+        if len(members) < 2:
+            continue
+        head = members[0]
+        ctx, first = _split_context(head["statement"])
+        parts = [first + " " + (head.get("proof") or head.get("body") or "")]
+        for m in members[1:]:
+            _, decl = _split_context(m["statement"])
+            parts.append(decl + " " + (m.get("proof") or m.get("body") or ""))
+            into[m["name"]] = head["name"]
+        text = "mutual\n" + "\n".join(parts) + "\nend"
+        # Kept as a statement and a body that join back to the block.
+        stmt, body = text.split("\n", 1)[0] + "\n" + first, text[len("mutual\n" + first):].strip()
+        head["statement"] = ctx + stmt
+        head.pop("proof", None)
+        head["body"] = body
+        head["kind"] = "def" if head["kind"] == "theorem" else head["kind"]
+        head["mutual"] = [m["name"] for m in members]
+        names = set(head["mutual"])
+        head["depends_on"] = list(dict.fromkeys(
+            d for m in members for d in m["depends_on"] if d not in names))
+    out = [it for it in items if it["name"] not in into]
+    for it in out:
+        it["depends_on"] = list(dict.fromkeys(into.get(d, d) for d in it["depends_on"]
+                                              if into.get(d, d) != it["name"]))
     return out
 
 
@@ -523,7 +641,7 @@ _HEAD = re.compile(
     r"((?:(?:private|protected|public|noncomputable|nonrec|unsafe|partial|scoped|local)\s+)*)"
     r"(theorem|lemma|def|abbrev|instance|structure|class|inductive|opaque)\b"
     r"((?:\s*\(\s*priority\s*:=[^)]*\))?)"  # `instance (priority := low)`, not a binder
-    r"\s*([A-Za-z_][A-Za-z0-9_.'!?]*)?",
+    r"\s*((?:(?![λΠΣ])[^\W\d])[\w'!?₀-₉ₐ-ₜ]*(?:\.(?:(?![λΠΣ])[^\W\d])[\w'!?₀-₉ₐ-ₜ]*)*)?",
     re.M,
 )
 KINDS = {"lemma": "theorem", "theorem": "theorem", "def": "def", "abbrev": "abbrev",
@@ -787,7 +905,7 @@ def fit_context(context: list[str], have: set[str], tcs_only: set[str],
     return out
 
 
-_IDENT = re.compile(r"(?<![\w.'])@?([A-Za-z_][\w'!?]*(?:\.[A-Za-z_][\w'!?]*)*)")
+_IDENT = re.compile(r"(?<![\w.'])@?((?:(?![λΠΣ])[^\W\d])[\w'!?₀-₉ₐ-ₜ]*(?:\.(?:(?![λΠΣ])[^\W\d])[\w'!?₀-₉ₐ-ₜ]*)*)")
 
 
 def refs(it: dict, universe: set[str], g: Graph) -> list[str]:
@@ -899,7 +1017,7 @@ def attach_attributes(items: list[dict], attrs: dict[str, list[GlobalAttr]], g: 
                 if owner is None:
                     if any(g.resolve(c) for c in cands):
                         continue  # marks something outside the closure: nothing here uses it
-                    problems.append(f"{path}:{a.line}: `attribute [{a.attrs}] {raw}` marks nothing in TCSlib")
+                    problems.append(f"{path}:{a.line}: `attribute [{a.attrs}] {raw}` marks nothing in {LIB.name}")
                     continue
                 groups.setdefault(owner[1], []).append(owner[0])
             for owner, names in groups.items():
@@ -914,6 +1032,11 @@ def attach_attributes(items: list[dict], attrs: dict[str, list[GlobalAttr]], g: 
 
 # ------------------------------------------------------------------- the spec
 def informal_index(root: Path) -> tuple[dict, dict]:
+    """TCSlib's own dataset of informal statements: (theorems, definitions),
+    name -> (title, statement). Other libraries have none; their docstrings
+    are used."""
+    if not (root / "dataset/tcslib_theorems.jsonl.gz").is_file():
+        return {}, {}
     rows = [json.loads(l) for l in gzip.open(root / "dataset/tcslib_theorems.jsonl.gz", "rt")]
     thms, defs = {}, {}
     for r in rows:
@@ -945,27 +1068,39 @@ def git_authors(root: Path, commit: str, path: str, text: str) -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("clone", help="a clone of TCSlib, read as data")
-    ap.add_argument("names", help="file with the results to bring in, one Lean name per line")
+    ap.add_argument("clone", help="a clone of the library, read as data")
+    ap.add_argument("names", nargs="?", help="file with the results to bring in, one Lean name per line")
     ap.add_argument("-o", "--out", required=True)
+    ap.add_argument("--lib", choices=sorted(LIBS), default="tcslib")
+    ap.add_argument("--graph", help="its dep_graph.json; default: CLONE/dep_graph.json")
+    ap.add_argument("--all", action="store_true",
+                    help="every declaration of the library, but the modules it leaves out")
     ap.add_argument("--commit", help="default: the clone's HEAD")
     args = ap.parse_args()
+    global LIB
+    LIB = LIBS[args.lib]
     root = Path(args.clone)
     commit = args.commit or subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"],
                                            capture_output=True, text=True, check=True).stdout.strip()
-    g = Graph(root)
+    g = Graph(root, Path(args.graph) if args.graph else None)
     lake = next((root / f for f in ("lakefile.lean", "lakefile.toml") if (root / f).exists()), None)
     options = project_options(lake.read_text() if lake else "")
-    wanted = [l.split("#")[0].strip() for l in Path(args.names).read_text().splitlines()]
-    wanted = [w for w in wanted if w]
+    if args.all:
+        wanted = [n for n, (m, _, _) in g.decl.items()
+                  if not any(m == x or m.startswith(x + ".") for x in LIB.exclude)]
+    elif args.names:
+        wanted = [l.split("#")[0].strip() for l in Path(args.names).read_text().splitlines()]
+        wanted = [w for w in wanted if w]
+    else:
+        ap.error("give NAMES or --all")
     unknown = [w for w in wanted if w not in g.decl]
     if unknown:
         print("not in dep_graph.json:", ", ".join(unknown), file=sys.stderr)
         return 1
-    # Namespaces only TCSlib declares: opening one needs a declaration in it
+    # Namespaces only the library declares: opening one needs a declaration in it
     # among what the node imports. Ones Mathlib has too are always there.
     theirs = {d["name"] for _, _, x in g.decl.values() for d in x["deps"]
-              if not d["module"].startswith("TCSlib")}
+              if not ours(d["module"])}
     tcs_ns = namespaces(g.decl)
     tcs_only = tcs_ns - namespaces(theirs)
     thms, defs = informal_index(root)
@@ -974,6 +1109,7 @@ def main() -> int:
     authors: dict[str, str] = {}
     problems: list[str] = []
     made: dict[str, dict | None] = {}
+    groups: dict[str, tuple[str, int]] = {}
 
     def make(name: str) -> dict | None:
         module, raw, info = g.decl[name]
@@ -987,6 +1123,7 @@ def main() -> int:
             problems.append(f"{name}: {len(at)} chunks at {path}:{line}")
             return None
         d = at[0]
+        groups[name] = (path, d.mutual)
         short = name.rsplit(".", 1)[-1]
         h = _HEAD.search(_DOC.sub("", d.text, count=1))
         anonymous = bool(h) and h.group(3) == "instance" and not h.group(5)
@@ -1018,12 +1155,12 @@ def main() -> int:
             "statement": stmt, "doc": doc,
             "informal": (words or title or doc or name).strip(),
             "depends_on": g.direct(name),
-            "repo": REPO, "commit": commit, "path": path,
+            "repo": LIB.repo, "commit": commit, "path": path,
             **({"authors": authors[path]} if authors[path] else {}),
             "from": {name: f"@{path}:{line}"} if anonymous else {},
             "provenance": "literature" if (result or kind != "theorem") else "lemma",
-            "source": (f"{title}, as formalized in TCSlib (`{name}`)" if result and title
-                       else f"TCSlib, `{name}`"),
+            "source": (f"{title}, as formalized in {LIB.name} (`{name}`)" if result and title
+                       else f"{LIB.name}, `{name}`"),
             "context": context,
             "context_notes": notes,
         }
@@ -1053,13 +1190,14 @@ def main() -> int:
     have = {it["name"] for it in items}
     for it in items:
         it["depends_on"] = [x for x in it["depends_on"] if x in have]
+    items = merge_mutual(items, groups)
     for it in items:
         rename_mathlib(it)
     problems += [p for p in map(adapt, items) if p]
     items = text_deps(items, g)
     items, unproved = drop_unproved(items)
     for n in unproved:
-        print(f"left out, `sorry` in TCSlib: {n}" + (" (a result asked for)" if n in wanted else ""),
+        print(f"left out, `sorry` in {LIB.name}: {n}" + (" (a result asked for)" if n in wanted else ""),
               file=sys.stderr)
     problems += attach_attributes(items, attrs, g)
     Path(args.out).write_text(json.dumps(items, ensure_ascii=False, indent=1))
