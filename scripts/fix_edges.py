@@ -4,7 +4,9 @@ module uses (rows from scripts/lean_dep_graph.py's dump, run with root AFTD).
 For each proved node, the edges Lean supports are the KB modules its module's
 constants use. An edge to a definition, structure or class that Lean does not
 support came from the old text scan (a bound variable `F`, a `p.support`) and
-is removed. Theorems and instances keep their edges whatever the dump says: a
+is removed, unless the commands in front of the declaration name it (an
+unused `variable [C U] in` is not in the term but must elaborate). Theorems
+and instances keep their edges whatever the dump says: a
 simp lemma closed by rfl and a coercion instance can be needed and leave no
 trace. A node that loses an edge also gains the edges Lean says it needs, so
 its imports never relied on the removed one. Nodes that lose nothing are left
@@ -27,12 +29,15 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import types
 from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from aftd.config import Config  # noqa: E402
+from aftd.kb import KnowledgeBase  # noqa: E402
+from aftd.kb.knowledge_base import context_prefix  # noqa: E402
 from aftd.kb.store import Store  # noqa: E402
 from aftd.lean.source import module_of  # noqa: E402
 
@@ -62,6 +67,7 @@ def main() -> int:
                 s.add(d["module"])
 
     store = Store(a.kb)
+    kb = KnowledgeBase(Config(), store, types.SimpleNamespace())
     proved = store.nodes(status="proved")
     mod = {n.id: module_of(n.name, store.topic_domain(n.topic)) for n in proved}
     by_mod = {m: i for i, m in mod.items()}
@@ -86,6 +92,12 @@ def main() -> int:
                 and byid[i].kind in ("theorem", "lemma", "instance")}
         want = lean | keep
         remove = {i for i, k in cur.items() if k == "dep" and i not in want}
+        # What stands in front of the declaration (an import's `variable
+        # [TotalPreorder U] in`, its notation) elaborates too, and an unused
+        # variable leaves the term.
+        if remove:
+            want |= set(kb._text_used(n, context_prefix(n))) & set(cur)
+            remove = {i for i in remove if i not in want}
         if not remove:
             continue
         add = want - set(cur)

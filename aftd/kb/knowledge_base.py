@@ -22,12 +22,22 @@ from ..lean import (
     rename_declaration,
 )
 from ..lean.source import module_suffix
-from .store import BODYLESS_KINDS, Node, Store, join_body
+from .store import _DECL_KEYWORD, BODYLESS_KINDS, Node, Store, join_body
 
 # The comment `write_node_file` puts after the imports.
 _MODULE_DOC = re.compile(r"/-!.*?-/", re.S)
 
 _IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_'.]*[A-Za-z0-9_']|[A-Za-z_]")
+def context_prefix(node: Node) -> str:
+    """What a node's source has in front of its declaration: the helpers
+    (notation, helper lemmas) and the `... in` commands of its statement
+    (`open`, `variable`, `set_option`)."""
+    stmt = node.statement or ""
+    m = _DECL_KEYWORD.search(stmt)
+    head = stmt[: m.start(1)] if m else ""
+    return f"{(node.meta or {}).get('helpers') or ''}\n{head}"
+
+
 # What can be needed to elaborate a declaration and still be absent from its
 # term: a `simp` lemma closed by `rfl`, a coercion instance unfolded away.
 _TRACELESS_KINDS = ("theorem", "lemma", "instance")
@@ -329,8 +339,8 @@ class KnowledgeBase:
         declaration of EconCSLib's `StrategicGame` an edge to ours. The text
         still adds the theorems and instances it names, since those can be
         needed and leave no trace in the term (a `simp` lemma closed by `rfl`,
-        a coercion unfolded away), and it is all there is when Lean cannot
-        answer.
+        a coercion unfolded away), whatever the commands in front of the
+        declaration name, and it is all there is when Lean cannot answer.
         """
         text = self._text_used(node, source)
         lean = self._lean_used(node, source)
@@ -341,6 +351,10 @@ class KnowledgeBase:
             for dep in text.values():
                 if dep.kind in _TRACELESS_KINDS:
                     used.setdefault(dep.id, dep)
+            # What stands before the declaration -- an import's `variable
+            # [TotalPreorder U] in`, its notation -- has to elaborate too, and
+            # a variable the declaration does not use leaves the term.
+            used.update(self._text_used(node, context_prefix(node)))
         known = {d.id for d in self.store.direct_deps(node.id)}
         added = []
         for dep in used.values():

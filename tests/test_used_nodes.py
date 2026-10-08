@@ -130,8 +130,20 @@ def main() -> int:
     check("an instance the text names stays though the term lost it (a coercion)",
           "instCoeWeight" in got)
 
+    add2("TotalPreorder", kind="class")
+    node = store2.add_node(name="GameTree.Strategy", kind="def", topic="t",
+                           statement="variable {N U : Type*} [TotalPreorder U] in\n"
+                                     "def GameTree.Strategy (N U : Type*) : Type _",
+                           status="stated")
+    answers.clear()
+    answers["GameTree.Strategy"] = {"List"}
+    kb2._record_used_nodes(node, node.source())
+    got = {d.name for d in store2.direct_deps(node.id)}
+    check("a class in an unused `variable ... in` in front stays an edge",
+          "TotalPreorder" in got)
+
     check("Lean is asked about the names the source declares",
-          asked and asked[-1][1] == ["u7"])
+          asked and asked[-1][1] == ["GameTree.Strategy"])
 
     answers = None  # Lean cannot say: the text decides, as before
     node = add2("u6", kind="theorem", status="stated")
