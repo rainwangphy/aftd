@@ -81,6 +81,19 @@ def main() -> int:
         == set(topics_of(["optimization"])),
     )
 
+    # Imported Lean is proved, but a topic's target is for the agents' work.
+    target = next(r for r in store.coverage(["optimization"]) if r["name"] == "lp_duality")["target"]
+    for i in range(target):
+        store.add_node(name=f"imp_{i}", kind="theorem", topic="lp_duality", statement="x",
+                       status="proved", meta={"lean_from": {"repo": "https://github.com/a/b"}})
+    row = next(r for r in store.coverage(["optimization"]) if r["name"] == "lp_duality")
+    check("imported declarations count as proved", row["proved"] == target, str(row))
+    check("but not toward the target: the topic still has a deficit",
+          row["deficit"] == target and row["imported"] == target, str(row))
+    store.add_node(name="own_1", kind="theorem", topic="lp_duality", statement="x", status="proved")
+    row = next(r for r in store.coverage(["optimization"]) if r["name"] == "lp_duality")
+    check("the agents' own proof does", row["deficit"] == target - 1, str(row))
+
     # A renamed/removed topic must not linger and skew coverage.
     store.upsert_topic("obsolete_topic", domain="tcs", target=10)
     pruned = install(store)
