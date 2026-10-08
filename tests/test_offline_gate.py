@@ -291,6 +291,35 @@ def batches() -> None:
     check("an abandoned import chain leaves no trace, dependents first",
           gone == ["ba2", "ba1"] and store.by_name("ba1") is None and store.by_name("ba2") is None)
 
+    # An imported definition and an imported theorem about it, both failing.
+    # The definition is removed by the knowledge base, the theorem by the
+    # caller (`aftd import`), which gets each node as soon as it is settled:
+    # the theorem has to be gone before the definition goes (EconCSLib's
+    # `CostM.parList` and `parList_nil` crashed a batch this way).
+    kb.add_declaration(name="bm1", kind="def", topic="t", statement="def bm1 : Nat",
+                       body=":= 21", meta=dict(imp))
+    t = kb.add_declaration(name="bm2", kind="theorem", topic="t", statement="theorem bm2 : bm1 = bm1",
+                           depends_on=("bm1",), meta=dict(imp))
+    check("the theorem is stated on the queued definition", t.ok and store.by_name("bm2") is not None)
+    kb.accept_proof(store.by_name("bm2"), ":= rfl", check=verified)
+    env.bad = {"bm1"}
+    order = []
+
+    def caller(node, why):
+        order.append(node.name)
+        stored = store.get(node.id)
+        if why and stored is not None and stored.kind == "theorem":
+            store.remove_node(node.id)
+
+    try:
+        kb.flush_offline(after=caller)
+        raised = ""
+    except ValueError as e:
+        raised = str(e)
+    check("a failed definition with a failed imported theorem on it settles without error",
+          raised == "" and order == ["bm2", "bm1"])
+    check("neither leaves a trace", store.by_name("bm1") is None and store.by_name("bm2") is None)
+
 
 if __name__ == "__main__":
     sys.exit(main())

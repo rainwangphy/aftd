@@ -590,17 +590,17 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
             m.update(assigned_prover="claude", import_failed=why[-500:])
             store.update(node.id, meta=m)
 
-    def settle(results) -> None:
+    def settle(node, why: str | None) -> None:
+        """One node of a batch, as soon as the knowledge base has settled it."""
         nonlocal failures
-        for node, why in results:
-            name, it, fresh = waiting.pop(node.id)
-            if it.get("proof"):
-                finish_proof(name, it, node, fresh, why is None, why or "")
-            elif why is None:
-                _p(f"added {name} [proved]")
-            else:
-                failures += 1
-                _p(f"FAILED {name}: {why[:3000]}")
+        name, it, fresh = waiting.pop(node.id)
+        if it.get("proof"):
+            finish_proof(name, it, node, fresh, why is None, why or "")
+        elif why is None:
+            _p(f"added {name} [proved]")
+        else:
+            failures += 1
+            _p(f"FAILED {name}: {why[:3000]}")
 
     try:
         kb = KnowledgeBase.open(cfg, store, log=lambda m: _p("   " + m))
@@ -612,7 +612,7 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
         for it in items:
             if kb.n_queued >= batch:
                 _p(f"building {kb.n_queued} module(s) together")
-                settle(kb.flush_offline())
+                kb.flush_offline(after=settle)
             name = it.get("name", "").strip()
             node = store.by_name(name)
             fresh = node is None
@@ -718,12 +718,12 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
                 finish_proof(name, it, node, fresh, ok, why)
         if kb.n_queued:
             _p(f"building {kb.n_queued} module(s) together")
-            settle(kb.flush_offline())
+            kb.flush_offline(after=settle)
         kb.env.shutdown()
     finally:
         if waiting:
             # Stopped before their batch was built: nothing of them counts.
-            settle(kb.abandon_offline("the run stopped before its batch was built"))
+            kb.abandon_offline("the run stopped before its batch was built", after=settle)
         slot.release()
     _p(f"{len(items) - failures} of {len(items)} done")
     return 1 if failures else 0
