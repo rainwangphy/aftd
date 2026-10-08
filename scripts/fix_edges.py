@@ -116,14 +116,23 @@ def main() -> int:
     cfg = Config()
     cfg.lean_dir = Path(a.lean_dir)
     env = LeanEnv(cfg, committed_log=lambda: [], domain_of=store.domain_of_node)
-    for n, rem, add in plan:
-        with store.tx() as c:
+    # Every wrong edge goes first: one still standing elsewhere can close a
+    # cycle with an edge Lean asks for here.
+    with store.tx() as c:
+        for n, rem, _ in plan:
             for i in rem:
                 c.execute("DELETE FROM edges WHERE src=? AND dst=? AND kind='dep'", (i, n.id))
+    refused = []
+    for n, _, add in plan:
         for i in add:
-            store.add_edge(i, n.id)
-        deps = [d.name for d in store.direct_deps(n.id)]
-        env.write_node_file(n, deps)
+            try:
+                store.add_edge(i, n.id)
+            except ValueError as e:
+                refused.append((n.name, byid[i].name if i in byid else i, str(e)))
+    for n, _, _ in plan:
+        env.write_node_file(n, [d.name for d in store.direct_deps(n.id)])
+    for r in refused:
+        print("refused (cycle):", *r)
     print(f"applied: {len(plan)} modules rewritten under {a.lean_dir}")
     print("modules:", " ".join(mod[n.id] for n, _, _ in plan[:50]))
     return 0
