@@ -608,9 +608,14 @@ class KnowledgeBase:
         # Lake stops at the first module that fails, and what it never reached
         # has no `.olean` either. Without the modules the output names and
         # what imports them, the rest is asked again.
+        # Each round drops at least one module, so this ends; a batch with
+        # many bad modules needs many rounds, each far cheaper than building
+        # the batch one module at a time.
         rest, log = list(mods), output
-        for _ in range(4):
-            bad = {m for m in rest if self._lines_about(m, log)}
+        for _ in range(len(mods)):
+            # Named and without an `.olean`: a module named only for its
+            # warnings did build.
+            bad = {m for m in rest if self._lines_about(m, log) and not self.env.built(m)}
             if not bad:
                 break
             while True:
@@ -628,7 +633,7 @@ class KnowledgeBase:
             output += "\n" + log
             if ok:
                 return set(rest), output
-        have = [m for m in mods if self.env.built(m)]
+        have = [m for m in rest if self.env.built(m)]
         if have:
             # Asked again for just those: nothing to build if they did, and a
             # pass is `lake build` itself saying so.
@@ -638,9 +643,10 @@ class KnowledgeBase:
                 again = False
             if again:
                 return set(have), output
-        # Could not tell which built: one at a time, dependencies first.
+        # Could not tell which built: one at a time, dependencies first, and
+        # not those the output already named.
         built = set()
-        for m in mods:
+        for m in rest:
             try:
                 one, text = self.env.lake_build([m], timeout=self.cfg.offline_gate_timeout)
             except Exception as e:
