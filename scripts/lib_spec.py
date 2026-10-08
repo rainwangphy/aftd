@@ -142,6 +142,7 @@ class Graph:
         # A graph read off the compiled terms (scripts/lean_dep_graph.py)
         # has every declaration; one read off `.ilean` files misses some.
         exact = raw.get("exact", False)
+        self.owners: dict[str, str] = raw.get("owners", {})
         self.imports = {m: v.get("directImports", []) for m, v in mods.items()}
         self.decl: dict[str, tuple[str, str, dict]] = {}  # name -> (module, raw, info)
         for m, v in mods.items():
@@ -225,6 +226,8 @@ class Graph:
         """A dependency's declaration: a constructor, projection or auxiliary
         definition belongs to the declaration whose name prefixes it."""
         name = PRIV.sub("", name)
+        if name in self.owners:
+            name = PRIV.sub("", self.owners[name])
         while name:
             if name in self.decl:
                 return name
@@ -587,6 +590,40 @@ TEXT_FIXES = [
 # Names whose meanings Mathlib exchanged: `add_le_add_left h a` is now
 # `b + a ≤ c + a`, which `add_le_add_right` was, and the other way round.
 SWAPS = [("add_le_add_left", "add_le_add_right")]
+
+
+def taken_names(kb_path: Path, repo: str) -> set[str]:
+    """Names the knowledge base already gives to something not from `repo`."""
+    import sqlite3
+    db = sqlite3.connect(f"file:{kb_path}?mode=ro", uri=True)
+    return {n for n, r in db.execute(
+        "SELECT name, json_extract(meta, '$.lean_from.repo') FROM nodes") if r != repo}
+
+
+def move_names(items: list[dict], moves: dict[str, str]) -> None:
+    """Put a name the knowledge base already has elsewhere -- with what is
+    declared in its namespace -- under the library's root namespace, in every
+    item: `StrategicGame` is the knowledge base's own structure, so
+    EconCSLib's is `EconCSLib.StrategicGame`, and `StrategicGame.deviate`
+    is `EconCSLib.StrategicGame.deviate`. The original name is kept in
+    `from`, so the import compares the item with the right declaration and
+    records the change."""
+    for it in items:
+        old_name = it["name"]
+        for old, new in moves.items():
+            pat = re.compile(rf"(?<![\w.']){re.escape(old)}(?![\w'!?])")
+            for f in ("name", "statement", "proof", "body"):
+                if f in it:
+                    it[f] = pat.sub(new, it[f])
+            it["context"] = [pat.sub(new, c) for c in it["context"]]
+            it["depends_on"] = [pat.sub(new, d) for d in it["depends_on"]]
+            if "mutual" in it:
+                it["mutual"] = [pat.sub(new, d) for d in it["mutual"]]
+        it["renamed"] = dict(moves)  # for `aftd import`, to find the context in the original
+        if it["name"] != old_name:
+            it["from"] = {**it.get("from", {}), it["name"]: old_name}
+            it["context_notes"].append(
+                f"`{old_name}` is `{it['name']}` here: the knowledge base has a `{old_name}` of its own")
 
 
 def rename_mathlib(it: dict) -> None:
@@ -1075,6 +1112,8 @@ def main() -> int:
     ap.add_argument("--graph", help="its dep_graph.json; default: CLONE/dep_graph.json")
     ap.add_argument("--all", action="store_true",
                     help="every declaration of the library, but the modules it leaves out")
+    ap.add_argument("--kb", help="the knowledge base: a name it already has elsewhere moves "
+                                  "under the library's root namespace")
     ap.add_argument("--commit", help="default: the clone's HEAD")
     args = ap.parse_args()
     global LIB
@@ -1200,8 +1239,16 @@ def main() -> int:
         print(f"left out, `sorry` in {LIB.name}: {n}" + (" (a result asked for)" if n in wanted else ""),
               file=sys.stderr)
     problems += attach_attributes(items, attrs, g)
+    asked = sum(1 for i in items if i["name"] in wanted)
+    # Last: everything before reads the graph, by the library's names.
+    if args.kb:
+        taken = taken_names(Path(args.kb), LIB.repo)
+        clash = sorted({it["name"] for it in items} & taken)
+        if clash:
+            print(f"moved under {LIB.root}: {', '.join(clash)}", file=sys.stderr)
+            move_names(items, {n: f"{LIB.root}.{n}" for n in clash})
     Path(args.out).write_text(json.dumps(items, ensure_ascii=False, indent=1))
-    print(f"{len(items)} items ({sum(1 for i in items if i['name'] in wanted)} results asked for) "
+    print(f"{len(items)} items ({asked} results asked for) "
           f"from {len({i['path'] for i in items})} files -> {args.out}")
     for p in problems:
         print("PROBLEM", p, file=sys.stderr)

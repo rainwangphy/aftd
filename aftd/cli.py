@@ -805,7 +805,14 @@ def cmd_import(args, cfg: Config) -> int:
             if isinstance(renames, str):
                 renames = {name: renames}
             context = [c for c in it.get("context") or [] if isinstance(c, str)]
-            gone = li.missing_context(src, context)
+            # Names the spec moved (`renamed`: original -> here) are looked
+            # for in the original as they are written there.
+            undo = [(re.compile(rf"(?<![\w.']){re.escape(new)}(?![\w'!?])"), old)
+                    for old, new in (it.get("renamed") or {}).items()]
+            original = [c for c in context]
+            for rx, old in undo:
+                original = [rx.sub(old, c) for c in original]
+            gone = li.missing_context(src, original)
             if gone:
                 raise li.ImportRefused(f"context not in {', '.join(src.files)}: {gone[0][:200]}")
             decls = li.compare(src, ours, renames, context)

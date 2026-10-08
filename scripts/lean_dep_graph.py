@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -115,8 +116,21 @@ def is_meta(r: dict) -> bool:
         d["name"] == m or d["name"].startswith(m + ".") for d in r["deps"] for m in META)
 
 
-def graph(rows: list[dict], imports: dict[str, list[str]]) -> dict:
-    """TCSlib's shape from the dump's rows."""
+def written(r: dict, lines: list[str]) -> bool:
+    """Whether a constant's own name is in the source at its place: what a
+    command generates (`deriving`'s instances, `@[ext]`'s `ext_iff`, an
+    anonymous instance's name) is not."""
+    short = re.escape(r["name"].rsplit(".", 1)[-1].strip("«»"))
+    text = "\n".join(lines[r["start"] - 1: r["end"]])
+    return bool(re.search(
+        r"\b(?:theorem|lemma|def|abbrev|instance|structure|class|inductive|opaque|axiom)"
+        r"(?:\s*\(\s*priority\s*:=[^)]*\))?\s+(?:[^\s(\[{:]*\.)?«?" + short + r"»?(?![\w'!?])", text))
+
+
+def graph(rows: list[dict], imports: dict[str, list[str]],
+          source: dict[str, list[str]] | None = None) -> dict:
+    """TCSlib's shape from the dump's rows. `source`: each module's lines,
+    to tell what a command generated from what it declares."""
     rows = [r for r in rows if not is_meta(r)]
     ranged = {r["name"]: r for r in rows
               if r["start"] is not None and r["kind"] not in ("ctor", "rec")}
@@ -130,6 +144,18 @@ def graph(rows: list[dict], imports: dict[str, list[str]]) -> dict:
         if p and ranged[p]["module"] == r["module"] and ranged[p]["start"] <= r["start"] \
                 and r["end"] <= ranged[p]["end"]:
             owner[n] = p
+    # What a command generated belongs to the declaration the command makes,
+    # the smallest written one around it.
+    if source is not None:
+        for n, r in ranged.items():
+            if n in owner or written(r, source.get(r["module"], [])):
+                continue
+            around = [(q["end"] - q["start"], m) for m, q in ranged.items()
+                      if m != n and m not in owner and q["module"] == r["module"]
+                      and q["start"] <= r["start"] and r["end"] <= q["end"]
+                      and written(q, source.get(q["module"], []))]
+            if around:
+                owner[n] = min(around)[1]
     top = {n: r for n, r in ranged.items() if n not in owner}
     deps: dict[str, dict[str, str]] = {n: {} for n in top}
     for r in rows:
@@ -151,7 +177,18 @@ def graph(rows: list[dict], imports: dict[str, list[str]]) -> dict:
             **({"doc": r["doc"]} if r.get("doc") else {}),
             "deps": [{"module": m, "name": d} for d, m in deps[n].items() if d != n],
         }
-    return {"exact": True, "modules": mods}
+    # Where each folded constant went, so a use of it is a use of its owner.
+    owners = {}
+    for r in rows:
+        n = r["name"]
+        if n in top:
+            continue
+        home = owner.get(n) or parent_of(n, top)
+        while home in owner:
+            home = owner[home]
+        if home in top:
+            owners[n] = home
+    return {"exact": True, "owners": owners, "modules": mods}
 
 
 def main() -> int:
@@ -173,7 +210,11 @@ def main() -> int:
             imports[x["module_imports"]] = x["imports"]
         else:
             rows.append(x)
-    g = graph(rows, imports)
+    source = {}
+    for m in {r["module"] for r in rows}:
+        f = checkout / (m.replace(".", "/") + ".lean")
+        source[m] = f.read_text().splitlines() if f.is_file() else []
+    g = graph(rows, imports, source)
     out.write_text(json.dumps(g, ensure_ascii=False))
     n = sum(len(m["declarations"]) for m in g["modules"].values())
     print(f"{n} declarations in {len(g['modules'])} modules ({len(rows)} constants) -> {out}")

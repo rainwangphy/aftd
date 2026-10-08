@@ -86,7 +86,7 @@ _DECL = re.compile(
     r"^[ \t]*(?:@\[[^\]]*\][ \t]*\n?[ \t]*)*"
     r"(?:(?:private|protected|public|noncomputable|nonrec|unsafe|partial|scoped|local)\s+)*"
     r"(theorem|lemma|problem|def|determine|abbrev|instance|structure|class|inductive|axiom"
-    r"|opaque|example)\s+((?:(?![λΠΣ])[^\W\d])[\w'!?₀-₉ₐ-ₜ]*(?:\.(?:(?![λΠΣ])[^\W\d])[\w'!?₀-₉ₐ-ₜ]*)*)",
+    r"|opaque|example)(?:\s*\(\s*priority\s*:=[^)]*\))?\s+((?:(?![λΠΣ])[^\W\d])[\w'!?₀-₉ₐ-ₜ]*(?:\.(?:(?![λΠΣ])[^\W\d])[\w'!?₀-₉ₐ-ₜ]*)*)",
     re.M,
 )
 _ALIASES = [(re.compile(r"\b(lemma|problem)\b"), "theorem"), (re.compile(r"\bdetermine\b"), "def"),
