@@ -121,6 +121,37 @@ LIBS = {
         "Cslib.MachineLearning": "learning",
         "Cslib.Probability": "randomness",
     }),
+    # One repository, two roots that do not import each other; PhyslibAlpha
+    # (its lighter-review area) and Physlib.Meta (linters, the informal-result
+    # commands) stay out.
+    "physlib": Lib("Physlib", "https://github.com/leanprover-community/physlib", "Physlib", {
+        "Physlib": "classical_mechanics",
+        "Physlib.ClassicalMechanics": "classical_mechanics",
+        "Physlib.SpaceAndTime": "classical_mechanics",
+        "Physlib.Units": "classical_mechanics",
+        "Physlib.Mathematics": "classical_mechanics",
+        "Physlib.Relativity": "special_relativity",
+        "Physlib.SpaceAndTime.SpaceTime": "special_relativity",
+        "Physlib.QuantumMechanics": "quantum_mechanics",
+        "Physlib.ProbabilisticTheory": "quantum_mechanics",
+        "Physlib.Electromagnetism": "classical_fields",
+        "Physlib.ClassicalFieldTheory": "classical_fields",
+        "Physlib.Optics": "classical_fields",
+        "Physlib.StatisticalMechanics": "statistical_mechanics",
+        "Physlib.Thermodynamics": "statistical_mechanics",
+        "Physlib.QFT": "quantum_field_theory",
+        "Physlib.LatticeQFT": "quantum_field_theory",
+        "Physlib.Particles": "quantum_field_theory",
+        "Physlib.StringTheory": "quantum_field_theory",
+        "Physlib.CondensedMatter": "condensed_matter",
+        "Physlib.FluidDynamics": "fluid_dynamics",
+        "Physlib.Cosmology": "cosmology",
+    }, exclude=("Physlib.Meta",)),
+    "quantuminfo": Lib("QuantumInfo", "https://github.com/leanprover-community/physlib",
+                       "QuantumInfo", {
+        "QuantumInfo": "quantum",
+        "QuantumInfo.ClassicalInfo": "information",
+    }),
 }
 LIB = LIBS["tcslib"]  # the one being read; set by main()
 
@@ -247,6 +278,24 @@ class Graph:
                     stack += self.imports.get(m, [])
             self._reach[mod] = seen
         return self._reach[mod]
+
+    def index(self, table: str) -> tuple[dict[str, list[str]], dict[str, int], dict[str, list[str]]]:
+        """For `simp` or `instances`: each identifier to the entries that
+        mention it, each entry's place in the table, and each namespace to the
+        entries in it. Scanning the whole table for every item, as before, took
+        hours on a library of ten thousand declarations."""
+        cache = self.__dict__.setdefault("_index", {})
+        if table not in cache:
+            by_token: dict[str, list[str]] = {}
+            by_space: dict[str, list[str]] = {}
+            order: dict[str, int] = {}
+            for k, (entry, names) in enumerate(getattr(self, table).items()):
+                order[entry] = k
+                for t in names:
+                    by_token.setdefault(t, []).append(entry)
+                by_space.setdefault(entry.rsplit(".", 1)[0], []).append(entry)
+            cache[table] = (by_token, order, by_space)
+        return cache[table]
 
     def possible(self, name: str, dep: str) -> bool:
         """The graph is read off .ilean usage ranges, which sometimes credit a
@@ -1073,7 +1122,10 @@ def fit_context(context: list[str], have: set[str], tcs_only: set[str],
     for c in context:
         if _NOTATION.match(c):
             continue
-        m = re.fullmatch(r"open\s+(scoped\s+)?((?:[\w.']+\s*)+)", c.strip())
+        # One name, then names each after whitespace: `(?:[\w.']+\s*)+` matched
+        # the same lines, but tried every split of a long name before failing on
+        # one like `open Complex (I normSq)`, which took minutes.
+        m = re.fullmatch(r"open\s+(scoped\s+)?([\w.']+(?:\s+[\w.']+)*)", c.strip())
         if m:
             names = [qualify(x, parts, tcs_ns) for x in m.group(2).split()]
             keep = [x for x in names if x not in tcs_only or x in have]
@@ -1171,7 +1223,7 @@ def carried_syntax(name: str, d: Decl, path: str, g: Graph,
     ns_here = ".".join(d.namespace)
     opened = set()
     for c in d.context:
-        m = re.fullmatch(r"open\s+(?:scoped\s+)?((?:[\w.']+\s*)+)", c.strip())
+        m = re.fullmatch(r"open\s+(?:scoped\s+)?([\w.']+(?:\s+[\w.']+)*)", c.strip())
         if m:
             opened |= set(m.group(1).split())
     out = []
@@ -1231,7 +1283,7 @@ def refs(it: dict, universe: set[str], g: Graph) -> list[str]:
     parts = it["name"].split(".")[:-1]
     spaces = [".".join(parts[:k]) for k in range(len(parts), 0, -1)] + [""]
     for c in it["context"]:
-        m = re.fullmatch(r"open\s+(?:scoped\s+)?((?:[\w.']+\s*)+)", c.strip())
+        m = re.fullmatch(r"open\s+(?:scoped\s+)?([\w.']+(?:\s+[\w.']+)*)", c.strip())
         if m:
             spaces += m.group(1).split()
     code = _strip_comments(it["statement"] + "\n" + (it.get("proof") or it.get("body") or ""))
@@ -1240,6 +1292,19 @@ def refs(it: dict, universe: set[str], g: Graph) -> list[str]:
         n = next((f"{sp}.{t}" if sp else t for sp in spaces if (f"{sp}.{t}" if sp else t) in universe), None)
         if n and n != it["name"] and n not in out and g.possible(it["name"], n):
             out.append(n)
+    return out
+
+
+def _tails(names: list[str]) -> set[str]:
+    """Each name and each part after one of its dots: `t` is in here exactly
+    when some `u` has `u == t or u.endswith("." + t)`."""
+    out: set[str] = set()
+    for u in names:
+        out.add(u)
+        i = u.find(".")
+        while i != -1:
+            out.add(u[i + 1:])
+            i = u.find(".", i + 1)
     return out
 
 
@@ -1254,14 +1319,11 @@ def simp_lemmas(it: dict, used: list[str], g: Graph) -> list[str]:
     # about `TimeM`).
     spaces = set(used) if g.exact else set()
     used = [u for u in used if u not in g.types]
-    out = []
-    for lemma, names in g.simp.items():
-        if (lemma != it["name"] and lemma in g.decl
-                and (any(u == t or u.endswith("." + t) for t in names for u in used)
-                     or lemma.rsplit(".", 1)[0] in spaces)
-                and g.possible(it["name"], lemma)):
-            out.append(lemma)
-    return out
+    by_token, order, by_space = g.index("simp")
+    found = {x for t in _tails(used) for x in by_token.get(t, ())}
+    found |= {x for sp in spaces for x in by_space.get(sp, ())}
+    return [lemma for lemma in sorted(found, key=order.__getitem__)
+            if lemma != it["name"] and lemma in g.decl and g.possible(it["name"], lemma)]
 
 
 def instances(it: dict, used: list[str], g: Graph) -> list[str]:
@@ -1269,13 +1331,10 @@ def instances(it: dict, used: list[str], g: Graph) -> list[str]:
     constant -- a type included -- that it uses, or that a definition it
     uses is made of (`finiteLowerValue` is a sup over `MixedStrategy n`)."""
     used = list(used) + [d for u in used for d in g.unfolds.get(u, ())]
-    out = []
-    for inst, names in g.instances.items():
-        if (inst != it["name"] and inst in g.decl
-                and any(u == t or u.endswith("." + t) for t in names for u in used)
-                and g.possible(it["name"], inst)):
-            out.append(inst)
-    return out
+    by_token, order, _ = g.index("instances")
+    found = {x for t in _tails(used) for x in by_token.get(t, ())}
+    return [inst for inst in sorted(found, key=order.__getitem__)
+            if inst != it["name"] and inst in g.decl and g.possible(it["name"], inst)]
 
 
 def text_deps(items: list[dict], g: Graph) -> list[dict]:

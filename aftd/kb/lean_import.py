@@ -391,7 +391,10 @@ def _flat(text: str) -> str:
     return " ".join(_strip_comments(text).split())
 
 
-_OPEN = re.compile(r"open\s+(scoped\s+)?((?:[\w.']+\s*)+?)\s*(?:\bin\b\s*)?\Z")
+# Names separated by whitespace, written so that a line that does not match
+# (`open Complex (I normSq) in`) fails at once: `(?:[\w.']+\s*)+?` tried every
+# split of every name first.
+_OPEN = re.compile(r"open\s+(scoped\s+)?([\w.']+(?:\s+[\w.']+)*?)\s*(?:\bin\b\s*)?\Z")
 
 
 def _opens(text: str) -> list[tuple[bool, list[str]]]:
