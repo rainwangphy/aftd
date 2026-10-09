@@ -531,3 +531,68 @@ Jaccard 前 8 条、`near()` 只扫最近 500 条、`memory_search` 是 `LIKE` �
 * P4（question 层、Referee、文献检索）和 P5（指纹 3 层、lessons、校准）：依赖第 7 节问题 1、2、5。
 * 沙箱 Python 实验：没做。Proposer 读 arXiv 文本，执行模型写的 Python 等于把论文里的提示注入变成代码执行；Lean `#eval` 已经够用于小情形。
 * 依赖 Lean 输出的部分（`pp.all` 类型指纹、`exact?` 的 `Try this: [apply] ...` 解析、反命题构造）由 `tests/test_memory_lean.py` 在真 Lean 上测（需要 Lean 项目，约 3 分钟）。离线 `lake build` 关卡在这些新路径上仍只用桩测过。
+
+---
+
+## 9. 对照实验：master 的 agents 对修订版（2026-10-09）
+
+维护者怀疑修订的效果，要求验证后再合并。两边用同一个模型（`gemini-3.8-flash`），各在一份知识库副本和
+Lean 目录上跑同样的调用（`/mnt/raid/data/rainwangphy/aftd-ab/`：`driver.py`、`extract_a.py`、两边的
+`result*.json` 和日志）。共 $10.33（master $4.36，修订版 $5.97）。
+
+### 先审试跑的产出
+
+* 第 8 节当作"第一条研究级的题"的 `droop_monroe_satisfies_droop_pjr_plus_general`（Referee 3.48）是**假的**：
+  在知识库自己的定义下有反例（n=5，m=4，k=3），论文 Proposition 4 原文就是"Droop Monroe … do not
+  satisfy Droop-PJR if k+1 does not divide n"（n=21，k=7 的反例）。Proposer 读反了论文，同源的 Referee
+  没看出来，"Lean 验证比基线强"只说明去掉了一个前提。
+* 试跑获批的 6 条到当天没有一条被证出；algebraic_complexity 获批的几条（积和式分块三角分解、按行展开、
+  Schwartz–Zippel 紧性）是教科书结论，之后的试跑又把几乎一样的题认作已知定理，Referee 前后不一致。
+
+### A：选题（6 个 topic，各一次 Proposer 调用）
+
+两边的新节点混在一起、隐去来源后逐条判（定理，不含定义）：
+
+| | master | 修订版 |
+|---|---|---|
+| 花费 / 用时 | $2.99 / 120 分钟 | $4.34 / 158 分钟 |
+| 定理 | 17 | 18 |
+| 教科书结论 | 2 | 7 |
+| 平凡 / 脚手架引理 | 7 | 3 |
+| 形式化近期论文的结果 | 5（含 2610.06228 主定理、Condorcet domain f(9) ≥ 492） | 4（较容易的） |
+| 以现成开放问题为目标 | 3（EFX+PO、OP-79 两条） | 0 |
+| 自己提出的新问题 | 0 | 4 |
+
+修订版的 4 条新问题：
+
+* `mxs_imp_prop1_subadditive_goods`：2502.02815 只对可加估值证了 MXS ⇒ PROP1，子模情形是它的 Open
+  Problem 3（知识库已证），次可加情形论文没有结论。随机 3000 个小实例无反例。四条里最像研究问题，
+  而且是从知识库自己的结果往前走一步。
+* `hollow_shell_stable_matching_is_cyclic_shift`：论文只说 C_n "at least n" 个稳定匹配，这条说恰好 n 个；
+  n ≤ 7 穷举成立。
+* `hollow_shell_total_blocking_pairs_sum`：全部 n! 个匹配的阻塞对总数的闭式；n ≤ 7 穷举成立，计数练习。
+* `strategic_prophet_two_player_half_robust`：未核实。
+
+master 的 `mxs_fair_imp_eef1_fair_two_agents` 标成"Open Problem 1 的两人情形"，论文原文写明两人情形
+已由 Lemma 22 解决——贴错标签的已知结果。
+
+### B：Prover（16 个可证节点，每个至多两次）
+
+| | master | 修订版 |
+|---|---|---|
+| 证出 | 15/15（全部第一次） | 15/15（全部第一次） |
+| 假命题 `..._pjr_plus_general` | Prover 文字里给出反例，节点凭这句话判 rejected | 反命题在 Lean 里证出（n=4，m=3，k=2），判 `disproved` |
+| 花费 / 用时 | $1.37 / 89 分钟 | $1.63 / 108 分钟 |
+
+可证队列里的节点都没有失败史，而且全部一次证出，所以**记忆从没起作用的机会，这次测不出它的效果**。
+
+### 结论
+
+* 值得合：反命题必须在 Lean 里证出才算 disproved（master 凭模型一句话就退休一条命题）；original 必须
+  沿明确维度提问（4 对 0，其中一条接着知识库自己的结果）。
+* 没有证据：记忆对 Prover 的帮助。要测需要一批 agents 第一次证不出的中等难度节点。
+* 要修：Referee 不查真假（需要小情形实验和对照原文两道检查，3.48 分的题和它引用的论文直接矛盾）；
+  Referee 只管 original，literature 的教科书内容反而更多（7 对 2），A 的花费高约 45%。
+* 合并前要测：literature 导入在 `exact?` 判 `duplicate_of` 时被 `_triviality` 拒收（`lean_from` 只对
+  `trivial` 放行），可能误拒 EconCSLib/CSLib 一类的导入。
+* 样本小：每个 topic 一次，16 个节点。
