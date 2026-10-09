@@ -23,9 +23,53 @@ from ..lean import (
 )
 from ..lean.source import module_suffix, negation_prop, type_fingerprint
 from .memory import Memory, classify_reason
-from .store import Node, Store, join_body
+from .store import _DECL_KEYWORD, BODYLESS_KINDS, Node, Store, join_body
+
+# The comment `write_node_file` puts after the imports.
+_MODULE_DOC = re.compile(r"/-!.*?-/", re.S)
 
 _IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_'.]*[A-Za-z0-9_']|[A-Za-z_]")
+def context_prefix(node: Node) -> str:
+    """What a node's source has in front of its declaration: the helpers
+    (notation, helper lemmas) and the `... in` commands of its statement
+    (`open`, `variable`, `set_option`). After `open GS in`, `Preferences`
+    there is `GS.Preferences`, so each name is also written out under each
+    opened namespace."""
+    stmt = node.statement or ""
+    m = _DECL_KEYWORD.search(stmt)
+    head = stmt[: m.start(1)] if m else ""
+    text = f"{(node.meta or {}).get('helpers') or ''}\n{head}"
+    # `variable {F : Type*} [Field F]` binds `F`; it names nothing, there or
+    # after.
+    bound = {x for g in _BINDER_NAMES.findall(text) for x in g.split()}
+    if bound:
+        text = re.sub(r"(?<![\w.'])(?:" + "|".join(map(re.escape, sorted(bound))) + r")(?![\w'])",
+                      " ", text)
+    spaces = opened_namespaces(text)
+    if spaces:
+        idents = set(_IDENT.findall(text))
+        text += "\n" + " ".join(f"{ns}.{x}" for ns in spaces for x in sorted(idents))
+    return text
+
+
+# The names a binder group introduces: `{N U : Type*}`, `(A : MatrixGame I J ℝ)`,
+# `[IST : IndexedLOrder I T]`, up to the colon.
+_BINDER_NAMES = re.compile(r"[({\[⦃]\s*([^:(){}\[\]⦃⦄\n]*?)\s*:(?!=)")
+
+
+def opened_namespaces(text: str) -> list[str]:
+    """The namespaces `open A B in`, and a helper's plain `open A B`, open."""
+    out: list[str] = []
+    for m in re.finditer(r"(?m)^\s*open\s+(?:scoped\s+)?([^\n]*?)(?:\s+in)?\s*$", text):
+        out += [w for w in m.group(1).split() if re.fullmatch(r"[A-Za-z_][\w.']*", w)]
+    return list(dict.fromkeys(out))
+
+
+# What can be needed to elaborate a declaration and still be absent from its
+# term: a `simp` lemma closed by `rfl`, a coercion instance unfolded away.
+_TRACELESS_KINDS = ("theorem", "lemma", "instance")
+# What Lean generates under a declaration's name.
+_GENERATED = re.compile(r"(?:proof|match|eq|_?sunfold|_unfold|_simp|_auxLemma|_cstage|_spec|_rarg|_lambda)(?:_\d+)?|_.*|eq_def|induct|mutual_induct|fun_cases")
 
 
 @dataclass
@@ -122,6 +166,7 @@ class KnowledgeBase:
             committed_log=lambda: kb.committed_log(),
             log=log,
             domain_of=store.domain_of_node,
+            compiled_log=lambda: kb.compiled_log(),
         )
         kb = cls(cfg, store, env, log=log)
         return kb
@@ -136,6 +181,32 @@ class KnowledgeBase:
         """
         log = [(n.id, n.source()) for n in self.store.proved_in_order()]
         return log + [(q.node.id, q.node.source()) for q in self._queued or []]
+
+    def compiled_log(self) -> list[tuple[str, str, str]]:
+        """(node id, source, module) for the longest prefix of the proved nodes,
+        in replay order, whose module on disk is what `materialise` would
+        write for it now -- the same imports, in any order, and the same code;
+        the module comment at the top is for readers and has changed form over
+        time. A fresh REPL session imports these compiled rather than replaying
+        them; it replays from the first that differs."""
+        def code(text: str) -> tuple[frozenset[str], str]:
+            lines = _MODULE_DOC.sub("", text, count=1).strip().split("\n")
+            k = 0
+            while k < len(lines) and (lines[k].startswith("import ") or not lines[k].strip()):
+                k += 1
+            return frozenset(l for l in lines[:k] if l.strip()), "\n".join(lines[k:]).strip()
+
+        out = []
+        for n in self.store.proved_in_order():
+            path = self.env.node_path(n.name)
+            deps = [d.name for d in self.store.direct_deps(n.id)]
+            try:
+                if code(path.read_text()) != code(self.env.node_text(n, deps)):
+                    break
+            except OSError:
+                break
+            out.append((n.id, n.source(), self.env.node_module(n.name)))
+        return out
 
     # ------------------------------------------------------------- insertion
     def add_declaration(
@@ -193,7 +264,8 @@ class KnowledgeBase:
         )
         if refusal:
             return AddResult(False, reason=refusal)
-        src_probe = join_body(statement, body) if body else f"{statement} := by sorry"
+        src_probe = (join_body(statement, body) if body
+                     else statement if kind in BODYLESS_KINDS else f"{statement} := by sorry")
         bad = banned_constructs(src_probe)
         if bad:
             return AddResult(False, reason="; ".join(bad))
@@ -218,9 +290,12 @@ class KnowledgeBase:
 
         is_definition = kind in DEFINITION_KINDS
         probe = None
+        # What goes before the declaration in its source (`Node.source`): an
+        # import's notation commands, without which it does not parse.
+        helpers = (meta.get("helpers") or "").strip()
         if verify:
             check = self.env.elaborate(
-                src_probe,
+                f"{helpers}\n\n{src_probe}" if helpers else src_probe,
                 allow_sorry=not is_definition,
                 check_axioms=[name] if is_definition else [],
             )
@@ -330,7 +405,8 @@ class KnowledgeBase:
         """(refusal, fingerprint admitted as a retry). Both empty: nothing known.
 
         A statement already live under another name is refused outright --
-        there is nothing to retry. One memory has a verdict on is refused or
+        there is nothing to retry. An import (`lean_from`) is never refused by
+        memory. One memory has a verdict on is refused or
         admitted by `Memory.check`. Either refusal is recorded, so the rate of
         attempted repeats can be measured.
         """
@@ -354,7 +430,10 @@ class KnowledgeBase:
                 agent=origin, failure_class="duplicate_of", error_excerpt=why,
             )
             return why, None
-        if not self.cfg.memory_gate:
+        if not self.cfg.memory_gate or meta.get("lean_from"):
+            # Someone else's proof, compiled by our own Lean, is its own
+            # evidence: what our agents failed on, or found trivial, is no
+            # reason to refuse it.
             return "", None
         gate = self.memory.check(
             fingerprint=fp, elab_fp=elab, strength=strength, override=override
@@ -396,7 +475,8 @@ class KnowledgeBase:
 
         Only a research statement is probed -- an `original` or `literature`
         theorem not tied to an open problem. A lemma is meant to be easy, and an
-        open problem that automation closes is a finding, not a refusal.
+        open problem that automation closes is a finding, not a refusal. An
+        import is not probed: it comes with its own proof, which is kept.
         """
         prov = (meta.get("provenance") or "").strip()
         fn = getattr(self.env, "trivial_probe", None)
@@ -406,6 +486,7 @@ class KnowledgeBase:
             or override.strip()
             or prov not in ("original", "literature")
             or meta.get("open_problem_id")
+            or meta.get("lean_from")
         ):
             return None
         try:
@@ -422,9 +503,7 @@ class KnowledgeBase:
             return hit
         if verdict == "trivial" and prov == "literature":
             meta["trivial_probe"] = detail
-            # An imported proof is proved with its own Lean, or the record of
-            # whose Lean it is would be false.
-            return None if meta.get("lean_from") else hit
+            return hit
         evidence = (
             f"`exact?` proves it with the existing `{detail}` ({proof})"
             if verdict == "duplicate_of"
@@ -496,17 +575,68 @@ class KnowledgeBase:
         generated modules exist to provide, and it breaks it silently, long after
         the node was marked proved.
 
-        Nothing about this is a judgement call: what a proof references is a
-        fact about its text. So the edges are recorded from the text rather than
-        from what the agent remembered to declare.
+        Nothing about this is a judgement call: what a declaration uses is a
+        fact Lean knows. So the edges are what Lean reports the elaborated
+        declaration uses (`_lean_used`). The text alone guessed: once the
+        libraries brought root-level names like `F`, `g` and `support`, every
+        bound variable `F` and every `p.support` became an edge, and a
+        declaration of EconCSLib's `StrategicGame` an edge to ours. The text
+        still adds the theorems and instances it names, since those can be
+        needed and leave no trace in the term (a `simp` lemma closed by `rfl`,
+        a coercion unfolded away), whatever the commands in front of the
+        declaration name, and it is all there is when Lean cannot answer.
         """
+        text = self._text_used(node, source)
+        lean = self._lean_used(node, source)
+        if lean is None:
+            used = text
+        else:
+            used = dict(lean)
+            for dep in text.values():
+                if dep.kind in _TRACELESS_KINDS:
+                    used.setdefault(dep.id, dep)
+            # What stands before the declaration -- an import's `variable
+            # [TotalPreorder U] in`, its notation -- has to elaborate too, and
+            # a variable the declaration does not use leaves the term.
+            used.update(self._prefix_used(node))
+            # A dotted name written out whole is no bound variable, and
+            # `unfold`, `delta` or `simp only [...]` can need it and leave no
+            # trace: `DefaultCongruence.r`.
+            for ident in set(_IDENT.findall(source)):
+                if "." in ident and ident != node.name:
+                    dep = self._node_of_constant(ident)
+                    if dep is not None and dep.status == "proved" and dep.id != node.id:
+                        used.setdefault(dep.id, dep)
+            # `open VNM in` needs a module that declares `VNM`: what the text
+            # names inside an opened namespace stays.
+            spaces = tuple(f"{ns}." for ns in opened_namespaces(context_prefix(node)))
+            if spaces:
+                used.update({i: d for i, d in text.items() if d.name.startswith(spaces)})
+        known = {d.id for d in self.store.direct_deps(node.id)}
+        added = []
+        for dep in used.values():
+            if dep.id in known or dep.id == node.id:
+                continue
+            try:
+                self.store.add_edge(dep.id, node.id)
+                added.append(dep.name)
+            except ValueError:
+                # A cycle here would mean the dependency is not really proved
+                # ahead of this node; leave the graph alone and say nothing was
+                # added, so the offline build surfaces it rather than the DAG
+                # quietly acquiring a bad edge.
+                self.log(f"kb: refused cycle-forming edge {dep.name} -> {node.name}")
+        return added
+
+    def _text_used(self, node: Node, source: str) -> dict[str, Node]:
+        """Proved nodes the source's text names. A node can be named
+        `CatchUpOutcome.neg`, and a proof can reach it as `CatchUpOutcome.neg`,
+        as `neg` inside `open CatchUpOutcome`, or as `o.neg` by dot notation --
+        the last never spells the name at all. So every dotted identifier
+        counts whole and segment by segment, and a dotted node also counts when
+        its last component follows a `.`. Over-generous by design: it is the
+        fallback when Lean cannot say."""
         used: dict[str, Node] = {}
-        # A node can be named `CatchUpOutcome.neg`, and a proof can reach it as
-        # `CatchUpOutcome.neg`, as `neg` inside `open CatchUpOutcome`, or as
-        # `o.neg` by dot notation -- the last never spells the name at all. So
-        # every dotted identifier counts whole and segment by segment, and a
-        # dotted node also counts when its last component follows a `.`. An
-        # edge too many costs an import; an edge too few fails `lake build`.
         candidates: list[str] = []
         for ident in _IDENT.findall(source):
             candidates.append(ident)
@@ -529,21 +659,59 @@ class KnowledgeBase:
             dep = self.store.by_name(ident)
             if dep is not None and dep.status == "proved":
                 used[dep.id] = dep
-        known = {d.id for d in self.store.direct_deps(node.id)}
-        added = []
-        for dep in used.values():
-            if dep.id in known or dep.id == node.id:
+        return used
+
+    def _prefix_used(self, node: Node) -> dict[str, Node]:
+        """Proved nodes the commands in front of the declaration name. After
+        `open EconCSLib in`, or written `EconCSLib.StrategicGame`, the
+        `StrategicGame` there is EconCSLib's, not a root-level one of the same
+        name."""
+        found = self._text_used(node, context_prefix(node))
+        names = {d.name for d in found.values()}
+        # `X` that is only the tail of a longer name found here
+        # (`EconCSLib.StrategicGame` written out, or under `open EconCSLib`).
+        return {i: d for i, d in found.items()
+                if not any(n.endswith("." + d.name) for n in names)}
+
+    def _lean_used(self, node: Node, source: str) -> dict[str, Node] | None:
+        """Proved nodes the declarations in `source` use, as Lean reports them,
+        or None when Lean cannot say."""
+        ask = getattr(self.env, "used_constants", None)
+        if ask is None:
+            return None
+        declared = declared_names(source)
+        try:
+            consts = ask(source, declared)
+        except Exception as e:  # a REPL that fails here fails the build later
+            self.log(f"kb: could not ask Lean what {node.name} uses: {e}")
+            return None
+        if consts is None:
+            return None
+        mine = set(declared) | {node.name}
+        used: dict[str, Node] = {}
+        for c in set().union(*consts.values()) if consts else ():
+            dep = self._node_of_constant(c)
+            if dep is not None and dep.name not in mine and dep.status == "proved":
+                used[dep.id] = dep
+        return used
+
+    def _node_of_constant(self, const: str) -> Node | None:
+        """The node a constant belongs to: itself, or for what a declaration
+        generates (a structure's constructor and fields, `foo.proof_1`,
+        `foo.match_1`, `foo.eq_1`) the declaration."""
+        dep = self.store.by_name(const)
+        if dep is not None:
+            return dep
+        parts = const.split(".")
+        for k in range(len(parts) - 1, 0, -1):
+            owner = self.store.by_name(".".join(parts[:k]))
+            if owner is None:
                 continue
-            try:
-                self.store.add_edge(dep.id, node.id)
-                added.append(dep.name)
-            except ValueError:
-                # A cycle here would mean the dependency is not really proved
-                # ahead of this node; leave the graph alone and say nothing was
-                # added, so the offline build surfaces it rather than the DAG
-                # quietly acquiring a bad edge.
-                self.log(f"kb: refused cycle-forming edge {dep.name} -> {node.name}")
-        return added
+            rest = parts[k:]
+            if owner.kind in ("structure", "class", "inductive") or _GENERATED.fullmatch(rest[0]):
+                return owner
+            return None
+        return None
 
     # -------------------------------------------------------------- proving
     def verify_proof(self, node: Node, proof: str, helpers: str = "") -> CheckResult:
@@ -733,7 +901,8 @@ class KnowledgeBase:
     def n_queued(self) -> int:
         return len(self._queued or [])
 
-    def flush_offline(self) -> list[tuple[Node, str | None]]:
+    def flush_offline(self, after: Callable[[Node, str | None], None] | None = None
+                      ) -> list[tuple[Node, str | None]]:
         """Build every queued module in one `lake build`, and settle each node:
         proved if its module built, as before (or gone) if it did not.
 
@@ -741,7 +910,10 @@ class KnowledgeBase:
         queued, then what failed in the reverse order. A failed import is
         removed, and a node cannot be removed while something depends on it;
         whatever in the batch depends on a failed node failed with it and was
-        queued after it, so dependents go first.
+        queued after it, so dependents go first. `after` runs on each node as
+        soon as it is settled, before the next: what the caller does with a
+        failure (removing an imported theorem) must happen before the
+        definition it uses is removed.
         """
         batch = list(self._queued or [])
         if not batch:
@@ -749,7 +921,9 @@ class KnowledgeBase:
         mods = [self.env.node_module(q.node.name) for q in batch]
         # Read now: a failed import is removed with its edges.
         deps = {q.node.id: {d.name for d in self.store.direct_deps(q.node.id)} for q in batch}
-        built, output = self._build_batch(mods)
+        names = {q.node.name: m for q, m in zip(batch, mods)}
+        uses = {m: {names[d] for d in deps[q.node.id] if d in names} for q, m in zip(batch, mods)}
+        built, output = self._build_batch(mods, uses)
         self._queued = []
         passed: list[tuple[Queued, None]] = []
         failures: list[tuple[Queued, str]] = []
@@ -768,22 +942,32 @@ class KnowledgeBase:
             failures.append((q, why))
         for q, _ in passed:
             q.passed()
+            if after:
+                after(q.node, None)
         for q, why in reversed(failures):
             self._drop_module(q.node.name)
             q.failed(why)
+            if after:
+                after(q.node, why)
         return [(q.node, why) for q, why in passed + failures[::-1]]
 
-    def abandon_offline(self, why: str) -> list[tuple[Node, str]]:
+    def abandon_offline(self, why: str, after: Callable[[Node, str | None], None] | None = None
+                        ) -> list[tuple[Node, str]]:
         """Settle every queued node as failed, building nothing (the run stops).
-        Dependents first, as in `flush_offline`."""
+        Dependents first, each one done with before the next, as in
+        `flush_offline`."""
         batch, self._queued = list(self._queued or []), ([] if self._queued is not None else None)
         for q in reversed(batch):
             self._drop_module(q.node.name)
             q.failed(why)
+            if after:
+                after(q.node, why)
         return [(q.node, why) for q in reversed(batch)]
 
-    def _build_batch(self, mods: list[str]) -> tuple[set[str], str]:
-        """`lake build` the modules together; those that built, and the output."""
+    def _build_batch(self, mods: list[str], uses: dict[str, set[str]] | None = None
+                     ) -> tuple[set[str], str]:
+        """`lake build` the modules together; those that built, and the output.
+        `uses`: for each module, the modules of the batch it imports."""
         timeout = max(self.cfg.offline_gate_timeout, self.cfg.lake_build_timeout)
         for m in mods:
             # So that an `.olean` afterwards is one this build wrote: Lean writes
@@ -795,7 +979,35 @@ class KnowledgeBase:
             ok, output = False, f"OFFLINE BUILD DID NOT RUN: {type(e).__name__}: {e}"
         if ok:
             return set(mods), output
-        have = [m for m in mods if self.env.built(m)]
+        # Lake stops at the first module that fails, and what it never reached
+        # has no `.olean` either. Without the modules the output names and
+        # what imports them, the rest is asked again.
+        # Each round drops at least one module, so this ends; a batch with
+        # many bad modules needs many rounds, each far cheaper than building
+        # the batch one module at a time.
+        rest, log = list(mods), output
+        for _ in range(len(mods)):
+            # Named and without an `.olean`: a module named only for its
+            # warnings did build.
+            bad = {m for m in rest if self._lines_about(m, log) and not self.env.built(m)}
+            if not bad:
+                break
+            while True:
+                more = {m for m in rest if m not in bad and (uses or {}).get(m, set()) & bad}
+                if not more:
+                    break
+                bad |= more
+            rest = [m for m in rest if m not in bad]
+            if not rest:
+                break
+            try:
+                ok, log = self.env.lake_build(rest, timeout=timeout)
+            except Exception:
+                break
+            output += "\n" + log
+            if ok:
+                return set(rest), output
+        have = [m for m in rest if self.env.built(m)]
         if have:
             # Asked again for just those: nothing to build if they did, and a
             # pass is `lake build` itself saying so.
@@ -805,9 +1017,10 @@ class KnowledgeBase:
                 again = False
             if again:
                 return set(have), output
-        # Could not tell which built: one at a time, dependencies first.
+        # Could not tell which built: one at a time, dependencies first, and
+        # not those the output already named.
         built = set()
-        for m in mods:
+        for m in rest:
             try:
                 one, text = self.env.lake_build([m], timeout=self.cfg.offline_gate_timeout)
             except Exception as e:

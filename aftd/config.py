@@ -204,7 +204,7 @@ class Config:
     scout_harvest_limit: int = 600  # per feed
     scout_screen_batch: int = 40  # abstracts per screening call
     scout_max_papers: int = 10  # full readings per run
-    scout_max_turns: int = 18  # per paper
+    scout_max_turns: int = 24  # per paper: its open problems, and the results it proves
     scout_passage_chars: int = 14000  # open-problem passages shown up front
     # Regexes (case-insensitive) over title, abstract and comment: papers to skip.
     scout_avoid: list[str] = field(default_factory=list)

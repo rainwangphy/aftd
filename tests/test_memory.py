@@ -213,7 +213,19 @@ def main() -> int:
     r = add("lemma_triv", "theorem lemma_triv (n : ℕ) : n * 1 = n", origin="manager",
             meta={"provenance": "lemma"})
     check("a lemma is not probed", r.ok and r.node.status == "stated", r.reason)
+    env.probe = ("duplicate_of", "Nat.le_succ", ":= by exact Nat.le_succ n")
+    r = add("imp_dup", "theorem imp_dup (k : ℕ) : k ≤ k + 1 + 0", origin="operator:import",
+            meta=dict(imp))
+    check("an import is not probed, even when exact? would find it", r.ok, r.reason)
     env.probe = None
+    oor = "theorem oor (n : ℕ) : n ≤ n ^ 2"
+    r = add("oor", oor, origin="proposer")
+    kb.reject(r.node, "retired after 2 decompositions at depth 0; target out of reach for now")
+    r = add("oor_ours", oor.replace("oor", "oor_ours"), origin="proposer")
+    check("out of reach: refused to the agents", not r.ok, r.reason)
+    r = add("oor_theirs", oor.replace("oor", "oor_theirs"), origin="operator:import",
+            meta=dict(imp))
+    check("memory does not refuse an import: its proof is its evidence", r.ok, r.reason)
 
     print("\n[8] a run that runs out of turns still leaves its record")
 

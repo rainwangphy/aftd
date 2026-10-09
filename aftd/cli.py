@@ -17,6 +17,7 @@ from .agents.scout import Scout, entry_from_arxiv
 from .config import Config
 from .kb import KnowledgeBase, OpenProblems, Store, provenance
 from .kb.open_problems import LINK_ROLES, STORED_STATUSES
+from .kb.paper_results import PaperResults
 from .kb.questions import check_axis
 from .kb.curriculum import DOMAIN_BY_NAME, DOMAIN_NAMES, all_topics
 from .kb.curriculum import install as install_curriculum
@@ -538,7 +539,9 @@ def cmd_add(args, cfg: Config) -> int:
     as source; erratum: corrects the published claim its source names; lemma),
     and optionally body (definitions), doc, depends_on, proof, helpers,
     source, rationale, plan, open_problem ("OP-n"),
-    open_problem_role (statement | negation | partial), prover (agents |
+    open_problem_role (statement | negation | partial), paper_result ("PR-n":
+    a result a paper proves, which the item states; its proof sketch is the
+    plan unless the item gives one), prover (agents |
     claude: who should prove it -- the agents' Prover skips statements
     assigned to claude), approach (what the proof does, or why it failed --
     kept in memory either way), and -- required for an `original` theorem not
@@ -566,6 +569,7 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
 
     store = Store(cfg.db_path)
     ops = OpenProblems(store)
+    results = PaperResults(store)
     slot = DirLock(cfg.kb_slot_prefix, "Lean slot", cfg.daily_slot_wait_hours * 3600, _p)
     if not slot.acquire(slots=cfg.kb_slots):
         _p("no free Lean slot")
@@ -611,17 +615,17 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
             m.update(assigned_prover="claude", import_failed=why[-500:])
             store.update(node.id, meta=m)
 
-    def settle(results, record: bool = True) -> None:
+    def settle(node, why: str | None, record: bool = True) -> None:
+        """One node of a batch, as soon as the knowledge base has settled it."""
         nonlocal failures
-        for node, why in results:
-            name, it, fresh = waiting.pop(node.id)
-            if it.get("proof"):
-                finish_proof(name, it, node, fresh, why is None, why or "", record=record)
-            elif why is None:
-                _p(f"added {name} [proved]")
-            else:
-                failures += 1
-                _p(f"FAILED {name}: {why[:3000]}")
+        name, it, fresh = waiting.pop(node.id)
+        if it.get("proof"):
+            finish_proof(name, it, node, fresh, why is None, why or "", record=record)
+        elif why is None:
+            _p(f"added {name} [proved]")
+        else:
+            failures += 1
+            _p(f"FAILED {name}: {why[:3000]}")
 
     try:
         kb = KnowledgeBase.open(cfg, store, log=lambda m: _p("   " + m))
@@ -633,7 +637,7 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
         for it in items:
             if kb.n_queued >= batch:
                 _p(f"building {kb.n_queued} module(s) together")
-                settle(kb.flush_offline())
+                kb.flush_offline(after=settle)
             name = it.get("name", "").strip()
             node = store.by_name(name)
             fresh = node is None
@@ -644,10 +648,23 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
                     failures += 1
                     continue
                 role = it.get("open_problem_role") or "statement"
+                result = results.get(it["paper_result"]) if it.get("paper_result") else None
+                if it.get("paper_result") and result is None:
+                    _p(f"FAILED {name}: no paper result {it['paper_result']}")
+                    failures += 1
+                    continue
                 meta = {k: it[k].strip() for k in ("provenance", "source", "rationale", "plan")
                         if isinstance(it.get(k), str) and it[k].strip()}
+                if result is not None:
+                    meta["paper_result"] = result.ref
+                    meta.setdefault("plan", f"Follow the paper's proof ({result.source} "
+                                            f"{result.location}): {result.proof_sketch}")
                 if isinstance(it.get("lean_from"), dict):
                     meta["lean_from"] = it["lean_from"]
+                if it.get("helpers"):
+                    # In front of its statement from the start: the notation
+                    # it is written in.
+                    meta["helpers"] = it["helpers"]
                 why = provenance.check(meta)
                 if why:
                     _p(f"FAILED {name}: {why}")
@@ -704,6 +721,8 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
                 node = res.node
                 if problem is not None:
                     ops.link(problem.id, name, role)
+                if result is not None:
+                    results.link(result.id, name)
                 if kb.queued(node.id):
                     waiting[node.id] = (name, it, fresh)
                     _p(f"added {name} [queued for the batch build]")
@@ -747,14 +766,14 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
                 finish_proof(name, it, node, fresh, ok, why)
         if kb.n_queued:
             _p(f"building {kb.n_queued} module(s) together")
-            settle(kb.flush_offline())
+            kb.flush_offline(after=settle)
         kb.env.shutdown()
     finally:
         if waiting:
             # Stopped before their batch was built: nothing of them counts, and
             # memory is not told they failed, since they were never tried.
-            settle(kb.abandon_offline("the run stopped before its batch was built"),
-                   record=False)
+            kb.abandon_offline("the run stopped before its batch was built",
+                               after=lambda node, why: settle(node, why, record=False))
         slot.release()
     _p(f"{len(items) - failures} of {len(items)} done")
     return 1 if failures else 0
@@ -819,8 +838,9 @@ def cmd_import(args, cfg: Config) -> int:
         try:
             kind = it.get("kind", "theorem")
             if kind in DEFINITION_KINDS:
-                if it.get("helpers"):
-                    raise li.ImportRefused("a definition is imported on its own, without helpers")
+                if it.get("helpers") and not li.syntax_only(it["helpers"]):
+                    raise li.ImportRefused("a definition is imported on its own: in front of it, "
+                                           "notation and `open` only")
                 ours = f"{it.get('statement', '').strip()} {it.get('body', '').strip()}"
             elif not it.get("proof"):
                 raise li.ImportRefused("no `proof`: an import brings someone's proof")
@@ -836,7 +856,14 @@ def cmd_import(args, cfg: Config) -> int:
             if isinstance(renames, str):
                 renames = {name: renames}
             context = [c for c in it.get("context") or [] if isinstance(c, str)]
-            gone = li.missing_context(src, context)
+            # Names the spec moved (`renamed`: original -> here) are looked
+            # for in the original as they are written there.
+            undo = [(re.compile(rf"(?<![\w.']){re.escape(new)}(?![\w'!?])"), old)
+                    for old, new in (it.get("renamed") or {}).items()]
+            original = [c for c in context]
+            for rx, old in undo:
+                original = [rx.sub(old, c) for c in original]
+            gone = li.missing_context(src, original)
             if gone:
                 raise li.ImportRefused(f"context not in {', '.join(src.files)}: {gone[0][:200]}")
             decls = li.compare(src, ours, renames, context)

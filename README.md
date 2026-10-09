@@ -566,12 +566,17 @@ python3 -m aftd problems export            # -> export/open-problems.md（每次
    用 `co:` 搜（DBLP 有反爬挑战，OpenAlex 的会议覆盖不全，这是唯一每天都可靠的办法）。arXiv
    提交后一天左右才公开，周末更久，所以窗口是"最近 `scout_lookback_days` 天"，读过的论文记在
    `scouted_papers` 里不再读。命中 `scout_avoid`（正则）的直接跳过。
-2. **筛选。** 摘要每 40 篇一批交给模型，只留"有可形式化的数学内容 **且** 留了问题"的，
-   并指定 topic（必须是课程表里的）。
+2. **筛选。** 摘要每 40 篇一批交给模型，只留"有可形式化的数学内容，**且** 留了问题或
+   有一个证明不长、对象可形式化的结果"的，并指定 topic（必须是课程表里的）。
 3. **精读。** 全文进语料库 `papers/scout/`（之后 Proposer 也能 `paper_search` 它）。
    先机械地抽出"论文自己说哪里没解决"的段落——优先整段的 Open problems / Conclusion /
    Discussion / Future work 小节，其次是 "conjecture"、"remains open"、"we do not know" 等
    提示词附近的窗口——然后模型把它们写成清单条目。
+   同时记下论文**已证明**、值得形式化的结果（每篇最多 3 条，主定理优先）：模型读的是机械抽出的
+   前几个定理段落（`### Theorem 1.2 .` 之类的标题及其后的证明开头），每条要有原文摘录（同样逐字
+   检查）、定理编号、自足的陈述和证明梗概。它们进 `paper_results` 表（`PR-n`），不进 open
+   problem 清单，也不上网站的 open problems 页；每日待办（`logs/daily-<日期>.md`）里单列一节，
+   形式化时用 `aftd add` 的 `paper_result: "PR-n"` 挂上，证明梗概自动成为 prover 的 `plan`。
 4. **导出** `export/open-problems.md`。
 
 **两种条目，检查方式不同：**

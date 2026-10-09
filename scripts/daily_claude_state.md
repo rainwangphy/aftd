@@ -21,10 +21,15 @@ summary; the agents' proving starts when you finish.
 
 ## What to do
 
-Read `logs/daily-$AFTD_DAY.md`. Its first section lists the entries waiting to
-be stated in Lean, most promising first, with the corpus file of each paper
-(`papers/scout/...`; read the definitions there before you write anything).
-Work down it:
+Read `logs/daily-$AFTD_DAY.md`. It has two lists to work from, each most
+promising first, with the corpus file of each paper (`papers/scout/...`; read
+the definitions there before you write anything): the open-problem entries
+waiting to be stated, and the results the papers prove, waiting to be
+formalized. Give each list about half of your time: open problems are what
+the system exists for, but a paper's proven results are what it can most
+often finish, and they give later work something to build on.
+
+### Open problems
 
 - **State the problem itself**, faithfully, as a theorem linked to its entry
   (`open_problem: "OP-n"`, `open_problem_role: "statement"`; `negation` if
@@ -46,6 +51,25 @@ Work down it:
   unproved.
 - If an entry cannot be stated faithfully at all, say why in your summary and
   move on.
+
+### Results the papers prove
+
+Each `PR-n` card gives the paper's statement, where it is, and a sketch of
+its proof. For each one you take on:
+
+- **State the theorem itself**, faithfully, with every hypothesis the paper
+  has, linked to its card (`paper_result: "PR-n"`), with
+  `provenance: "literature"` and a `source` naming the paper and the theorem
+  number. Its definitions go in first, each with its own provenance and sanity
+  lemmas, reusing Mathlib and the knowledge base wherever they already have
+  the notion.
+- **Break a long proof into the paper's own lemmas** (`provenance: "lemma"`,
+  wired with `depends_on`), each small enough for one prover attempt.
+- **Decide who proves each**, as above. The card's proof sketch becomes the
+  prover's `plan` by itself; give your own `plan` where the sketch leaves out
+  what a step needs. Most of these are for the agents.
+- A result that turns out to need a large library, or that cannot be stated
+  faithfully, is skipped: say which and why in your summary.
 
 With time left, pose new statements from what the knowledge base already
 holds, with `provenance: "original"` and a `rationale`. Each one is a known
@@ -123,6 +147,6 @@ command after ten minutes: run anything slower in the background and poll it.
 Spend your effort where it moves a problem: the main statement of a fresh,
 concrete problem, stated right, is worth more than many trivial lemmas.
 
-Finish with a short plain-text summary: entries stated (with node names),
+Finish with a short plain-text summary: entries and results stated (with node names),
 who you assigned each theorem to, proofs found, entries you could not state
 and why.

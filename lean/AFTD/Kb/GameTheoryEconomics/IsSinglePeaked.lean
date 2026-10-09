@@ -11,4 +11,4 @@ A strict preference relation P over a linearly ordered set of alternatives A is 
 -/
 
 /-- Single-peakedness of a pairwise strict preference relation along a linear order of alternatives. -/
-def is_single_peaked {A : Type*} [LinearOrder A] (P : A → A → Prop) (p : A) : Prop := (∀ x y : A, x < y ∧ y ≤ p → P y x) ∧ (∀ x y : A, p ≤ y ∧ y < x → P y x)
+def is_single_peaked {A : Type*} [LinearOrder A] (P : A → A → Prop) (p : A) : Prop := ∀ x y : A, ((x < y ∧ y ≤ p) ∨ (p ≤ y ∧ y < x)) → P y x

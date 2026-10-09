@@ -173,6 +173,8 @@ class BatchEnv(StubEnv):
         self.bad: set[str] = set()
         self.oleans: set[str] = set()
         self.calls: list[list[str]] = []
+        self.stop = False  # like lake: nothing after the first failure is built
+        self.warn: set[str] = set()  # build, with a warning naming them
 
     def clear_build(self, module):
         self.oleans.discard(module)
@@ -182,17 +184,22 @@ class BatchEnv(StubEnv):
 
     def lake_build(self, targets, timeout=None):
         self.calls.append(list(targets))
-        ok = True
+        ok, named = True, []
         for m in targets:
             name = m.removeprefix("AFTD.Kb.")
             node = self.store.by_name(name)
             deps = {d.name for d in self.store.direct_deps(node.id)} if node else set()
+            if self.stop and not ok:
+                continue
             if name in self.bad or any(f"AFTD.Kb.{d}" not in self.oleans for d in deps if d in self.files):
+                if name in self.bad:
+                    named.append(f"error: AFTD/Kb/{name}.lean:3:6: unknown identifier")
                 ok = False
             else:
                 self.oleans.add(m)
-        return ok, "Build completed successfully." if ok else (
-            "\n".join(f"error: AFTD/Kb/{b}.lean:3:6: unknown identifier" for b in self.bad))
+                if name in self.warn:
+                    named.append(f"warning: AFTD/Kb/{name}.lean:3:6: unused variable")
+        return ok, "Build completed successfully." if ok else "\n".join(named)
 
 
 def batches() -> None:
@@ -238,6 +245,35 @@ def batches() -> None:
     check("its build error is its failure", "unknown identifier" in (res["bc"] or ""))
     check("what imports it fails with it", res["bd"] is not None and store.get(d.id).status == "stated")
     check("their modules are removed", not {"bc", "bd"} & env.files and "be" in env.files)
+
+    env.calls.clear()
+    env.stop = True
+    g, h, i = add("bg"), add("bh", ["bg"]), add("bi")
+    for n in (g, h, i):
+        kb.accept_proof(n, ":= trivial", check=verified)
+    env.bad = {"bg"}
+    res = dict((n.name, why) for n, why in kb.flush_offline())
+    check("what lake never reached after a failure is asked again and proved",
+          res["bi"] is None and store.get(i.id).status == "proved")
+    check("... without the module that failed and what imports it",
+          env.calls[1] == ["AFTD.Kb.bi"] and res["bg"] is not None and res["bh"] is not None)
+
+    # Lake names one failure a round; past four rounds, still no module is
+    # built alone, and one only warned about is not taken for a failure.
+    env.calls.clear()
+    many = [add(f"bx{k}") for k in range(7)]
+    for n in many:
+        kb.accept_proof(n, ":= trivial", check=verified)
+    env.bad = {f"bx{k}" for k in range(6)}
+    env.warn = {"bx6"}
+    res = dict((n.name, why) for n, why in kb.flush_offline())
+    check("each round drops the failure lake named, until the rest builds",
+          res["bx6"] is None and store.get(many[6].id).status == "proved"
+          and all(res[f"bx{k}"] for k in range(6)))
+    check("... and never one module at a time",
+          len(env.calls) == 7 and all(len(c) > 1 or c == ["AFTD.Kb.bx6"] for c in env.calls))
+    env.stop = False
+    env.warn = set()
 
     env.bad = set()
     f = add("bf")
@@ -290,6 +326,35 @@ def batches() -> None:
         gone = [str(e)]
     check("an abandoned import chain leaves no trace, dependents first",
           gone == ["ba2", "ba1"] and store.by_name("ba1") is None and store.by_name("ba2") is None)
+
+    # An imported definition and an imported theorem about it, both failing.
+    # The definition is removed by the knowledge base, the theorem by the
+    # caller (`aftd import`), which gets each node as soon as it is settled:
+    # the theorem has to be gone before the definition goes (EconCSLib's
+    # `CostM.parList` and `parList_nil` crashed a batch this way).
+    kb.add_declaration(name="bm1", kind="def", topic="t", statement="def bm1 : Nat",
+                       body=":= 21", meta=dict(imp))
+    t = kb.add_declaration(name="bm2", kind="theorem", topic="t", statement="theorem bm2 : bm1 = bm1",
+                           depends_on=("bm1",), meta=dict(imp))
+    check("the theorem is stated on the queued definition", t.ok and store.by_name("bm2") is not None)
+    kb.accept_proof(store.by_name("bm2"), ":= rfl", check=verified)
+    env.bad = {"bm1"}
+    order = []
+
+    def caller(node, why):
+        order.append(node.name)
+        stored = store.get(node.id)
+        if why and stored is not None and stored.kind == "theorem":
+            store.remove_node(node.id)
+
+    try:
+        kb.flush_offline(after=caller)
+        raised = ""
+    except ValueError as e:
+        raised = str(e)
+    check("a failed definition with a failed imported theorem on it settles without error",
+          raised == "" and order == ["bm2", "bm1"])
+    check("neither leaves a trace", store.by_name("bm1") is None and store.by_name("bm2") is None)
 
 
 if __name__ == "__main__":

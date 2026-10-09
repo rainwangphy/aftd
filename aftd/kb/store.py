@@ -195,6 +195,9 @@ def join_body(stmt: str, body: str) -> str:
     return f"{stmt} {body}"
 
 
+# Kinds whose declaration may be complete without a body.
+BODYLESS_KINDS = ("structure", "class", "inductive")
+
 @dataclass
 class Node:
     id: str
@@ -241,7 +244,11 @@ class Node:
         without the doc comment); it shows up later, when this source is
         replayed into the REPL or built offline by `lake`.
         """
-        body = self.proof.strip() or ":= by sorry"
+        # A structure or class may have no body at all (`structure B extends
+        # A`, no new fields), nor an inductive whose constructors share its
+        # first line; anything else without one is a statement whose proof
+        # is still to come.
+        body = self.proof.strip() or ("" if self.kind in BODYLESS_KINDS else ":= by sorry")
         stmt = self.statement.strip()
         if self.doc:
             # `-/` inside the text would close the comment early and swallow the code.
@@ -726,12 +733,22 @@ class Store:
             ):
                 counts[r["status"]] = r["c"]
             open_n = sum(counts[s] for s in OPEN_STATUSES)
+            # A topic's target is for the agents' own work. Lean imported
+            # from a library counts as proved but not toward it: otherwise one
+            # import fills the topic, and the scheduler never sends the
+            # Proposer there again.
+            imported = self.conn.execute(
+                "SELECT COUNT(*) FROM nodes WHERE topic=? AND status='proved'"
+                " AND json_extract(meta, '$.lean_from') IS NOT NULL",
+                (t["name"],),
+            ).fetchone()[0]
             out.append(
                 {
                     **t,
                     **counts,
+                    "imported": imported,
                     "open": open_n,
-                    "deficit": max(0, t["target"] - counts["proved"]),
+                    "deficit": max(0, t["target"] - (counts["proved"] - imported)),
                 }
             )
         out.sort(key=lambda d: (-d["deficit"], d["name"]))

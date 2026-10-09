@@ -391,6 +391,7 @@ def page(
         f'<a href="{root}{href}"{current if href == active else ""}>{label}</a>'
         for href, label in NAV
     )
+    math = math or bool(re.search(r'class="[^"]*\bmath\b', body))
     head_math = (
         f'<link rel="stylesheet" href="{KATEX}/katex.min.css">'
         f'<script defer src="{KATEX}/katex.min.js"></script>'
@@ -504,6 +505,85 @@ def inline_code(text: str) -> str:
     return re.sub(r"`([^`\n]+)`", r"<code>\1</code>", e(text))
 
 
+# Imported statements (TCSlib's) come with their informal text in LaTeX: math
+# between $...$ or \[...\], which KaTeX typesets in the browser (with the
+# macros in static/app.js), and a few text commands around it, set here.
+_MATH_SPAN = re.compile(r"\$\$.*?\$\$|\$[^$]*\$|\\\(.*?\\\)|\\\[.*?\\\]", re.S)
+_TEXT_CMD = {"emph": "em", "textit": "em", "textbf": "strong", "texttt": "code"}
+
+
+def _braced(text: str, i: int) -> int:
+    """Index just past the group that opens at text[i] == "{"; -1 if unbalanced."""
+    depth = 0
+    for j in range(i, len(text)):
+        depth += {"{": 1, "}": -1}.get(text[j], 0)
+        if depth == 0:
+            return j + 1
+    return -1
+
+
+def _tex_words(text: str) -> str:
+    """Escaped text, its LaTeX text commands as HTML. Math is not in it: it
+    stands there as placeholders, so a brace inside a formula is not counted."""
+    out, i = [], 0
+    for m in re.finditer(r"\\(emph|textit|textbf|texttt)\{", text):
+        if m.start() < i:
+            continue
+        end = _braced(text, m.end() - 1)
+        if end < 0:
+            break
+        tag = _TEXT_CMD[m.group(1)]
+        out += [_tex_plain(text[i:m.start()]),
+                f"<{tag}>{_tex_words(text[m.end():end - 1])}</{tag}>"]
+        i = end
+    out.append(_tex_plain(text[i:]))
+    return "".join(out)
+
+
+def _tex_plain(text: str) -> str:
+    text = re.sub(r"\\(?:begin|end)\{(?:itemize|enumerate)\}", " ", text)
+    text = re.sub(r"\\([_#%&{}$])", r"\1", text)
+    return _md_inline(e(text).replace("\\item", "<br>&bull;"))
+
+
+def _md_inline(html: str) -> str:
+    """Escaped text with the Markdown its docstrings use (EconCSLib's and
+    CSLib's): `code` and **bold**. Single asterisks stay, since a*b is
+    arithmetic more often than emphasis."""
+    html = re.sub(r"`([^`\n]+)`", r"<code>\1</code>", html)
+    return re.sub(r"\*\*(?=\S)(.+?)(?<=\S)\*\*", r"<strong>\1</strong>", html)
+
+
+def clip_prose(text: str, n: int) -> str:
+    """`clip`, never inside a formula or a code span: a cut `$...` would be
+    typeset to the end of the line, or not at all."""
+    text = " ".join((text or "").split())
+    if len(text) <= n:
+        return text
+    cut = clip(text, n)[:-1]
+    for m in _MATH_SPAN.finditer(text):
+        if m.start() < len(cut) < m.end():
+            cut = text[: m.start()].rstrip()
+            break
+    tail = cut[cut.rfind("$") + 1:] if cut.count("$") % 2 else ""
+    if tail:  # an unbalanced dollar the spans did not match
+        cut = cut[: len(cut) - len(tail) - 1].rstrip()
+    if cut.count("`") % 2:
+        cut = cut[: cut.rfind("`")].rstrip()
+    return cut + "…"
+
+
+def tex_prose(text: str) -> str:
+    """Informal text for an element marked `math`: escaped, math left to KaTeX."""
+    if "\\" not in text and "$" not in text:
+        return _md_inline(e(text))
+    text = re.sub(r"\\(abs|norm)\*", r"\\\1", text)
+    spans = [m.group(0) for m in _MATH_SPAN.finditer(text)]
+    held = _MATH_SPAN.sub(lambda m: "\0", text)
+    parts = _tex_words(held).split("\0")
+    return "".join(p + (e(spans[k]) if k < len(spans) else "") for k, p in enumerate(parts))
+
+
 def kind_badge(d: dict) -> str:
     return badge(d["kind"], "kind def" if d["is_def"] else "kind thm")
 
@@ -579,7 +659,7 @@ def lean_from_html(lf: dict) -> str:
             diffs.append(f'<details><summary>What was changed in <code>{e(d.get("name", ""))}</code></summary>'
                          f'<pre class="lean">{e(d["diff"])}</pre></details>')
     if items:
-        out.append(f'<ul class="rel">{"".join(items)}</ul>')
+        out.append(f'<ul class="imp">{"".join(items)}</ul>')
     return "".join(out) + "".join(diffs)
 
 
@@ -605,7 +685,6 @@ def decl_card(s: Site, d: dict, root: str, *, sig: bool = True) -> str:
         d["name"], d["informal"], s.topic_title(d["topic"]), s.domain_title(d["domain"]),
         d.get("citation") or "", d["statement"],
     )
-    words = d["informal"] or d["statement"]
     return (
         f'<article class="card entry" data-q="{e(hay)}" data-domain="{e(d["domain"])}" '
         f'data-kind="{"def" if d["is_def"] else "theorem"}" '
@@ -613,7 +692,8 @@ def decl_card(s: Site, d: dict, root: str, *, sig: bool = True) -> str:
         f'data-t="{d["proved_at"]}" data-seq="{d["seq"]}">'
         f'<div class="card-top"><a class="decl stretch" href="{root}d/{slug(d["name"])}/">{e(d["name"])}</a>'
         f'<span class="badges">{"".join(tags)}</span></div>'
-        f'<p class="prose">{e(words)}</p>'
+        + (f'<p class="prose math">{tex_prose(d["informal"])}</p>' if d["informal"]
+           else f'<p class="prose">{e(d["statement"])}</p>')
         + (f'<pre class="sig lean">{highlight_lean(d["statement"])}</pre>' if sig else "")
         + f'<p class="meta">{"".join(meta)}</p></article>'
     )
@@ -642,8 +722,9 @@ def open_card(s: Site, n: dict, root: str) -> str:
         f'data-t="{n.get("created") or 0}" data-seq="0">'
         f'<div class="card-top"><code class="decl">{e(n["name"])}</code>'
         f'<span class="badges">{"".join(tags)}</span></div>'
-        f'<p class="prose">{e(n["informal"] or n["statement"])}</p>'
-        f'<pre class="sig lean">{highlight_lean(n["statement"])}</pre>'
+        + (f'<p class="prose math">{tex_prose(n["informal"])}</p>' if n["informal"]
+           else f'<p class="prose">{e(n["statement"])}</p>')
+        + f'<pre class="sig lean">{highlight_lean(n["statement"])}</pre>'
         f'<p class="meta">{"".join(meta)}</p></article>'
     )
 
@@ -803,12 +884,17 @@ def stat(value: str, label: str, sub: str = "") -> str:
     )
 
 
+def count_word(n: int) -> str:
+    words = "Zero One Two Three Four Five Six Seven Eight Nine Ten Eleven Twelve".split()
+    return words[n] if n < len(words) else f"{n:,}"
+
+
 def render_home(s: Site) -> str:
     root = ""
     t = s.kb["totals"]
     doms = s.kb["domains"]
     n_topics = sum(len(d["topics"]) for d in doms)
-    target = sum(tp["target"] for d in doms for tp in d["topics"])
+    awaiting = sum(1 for n in s.open if n.get("kind") == "theorem")
     opened = sum(1 for d in doms if any(tp["proved"] for tp in d["topics"]))
     prov = provenance_counts(s)
     per = t["spend"] / t["declarations"] if t["declarations"] else 0.0
@@ -822,7 +908,7 @@ def render_home(s: Site) -> str:
     else:
         probs = (
             '<div class="card empty-card"><p class="prose">No community problems '
-            "yet. Pose the first one: a statement from any of the six domains, "
+            "yet. Pose the first one: a statement from any of the domains, "
             "with a reference if you have one.</p>"
             f'<a class="btn primary" href="{e(s.new_problem())}">Submit a problem</a></div>'
         )
@@ -854,8 +940,6 @@ def render_home(s: Site) -> str:
     dom_cards = []
     for d in doms:
         proved = sum(tp["proved"] for tp in d["topics"])
-        tgt = sum(tp["target"] for tp in d["topics"]) or 1
-        pct = min(100, 100 * proved / tgt)
         live = proved > 0
         tag = (
             '<span class="badge ok">open</span>'
@@ -871,8 +955,7 @@ def render_home(s: Site) -> str:
             f'<article class="dom{" live" if live else ""}">'
             f'<div class="dom-top">{tag}</div><h3>{head}</h3>'
             f'<p>{e(clip(d["description"], 150))}</p>'
-            f'<div class="dom-meter"><span style="width:{max(pct, 0.8 if live else 0):.1f}%"></span></div>'
-            f'<p class="dom-n"><strong>{proved}</strong> of {tgt:,} targeted &middot; '
+            f'<p class="dom-n"><strong>{proved:,}</strong> declaration{"s" if proved != 1 else ""} &middot; '
             f'{len(d["topics"])} topics</p></article>'
         )
 
@@ -903,7 +986,7 @@ def render_home(s: Site) -> str:
     {stat(f'{t["declarations"]:,}', "machine-verified declarations",
           f'{t["theorems"]} theorems · {t["definitions"]} definitions')}
     {stat(str(t["topics"]), "topics with results", f"across {opened} of {len(doms)} domains")}
-    {stat(f"{target:,}", "declarations in the curriculum", f"{n_topics} topics, {len(doms)} domains")}
+    {stat(f"{awaiting:,}", "theorems awaiting proof", "stated in Lean, not yet proved")}
     {stat(money(t["spend"], t["currency"]).split(".")[0], "API spend to date",
           f"about {round(per * 100)}¢ per verified declaration" if per else "")}
   </div>
@@ -938,9 +1021,8 @@ def render_home(s: Site) -> str:
 
 <section class="wrap band">
   <header class="band-head"><p class="eyebrow">The curriculum</p>
-  <h2>Six theoretical domains</h2>
-  <p class="lead">{opened} are open so far; the rest are waiting on compute, not on
-  code.</p></header>
+  <h2>{count_word(len(doms))} theoretical domains</h2>
+  <p class="lead">{t["declarations"]:,} declarations across {n_topics} topics.</p></header>
   <div class="doms">{"".join(dom_cards)}</div>
 </section>
 
@@ -1066,15 +1148,7 @@ def render_kb(s: Site) -> str:
         for tname in sorted(topics, key=lambda t: -len(topics[t])):
             ds = topics[tname]
             n_proved = sum(1 for d in ds if not d.get("_open"))
-            target = (s.topics.get(tname) or {}).get("target") or 0
-            bar = ""
-            if target:
-                pct = min(100, round(100 * n_proved / target))
-                bar = (
-                    f'<span class="meter" title="{n_proved} of a target of {target}">'
-                    f'<span style="width:{pct}%"></span></span>'
-                    f'<span class="tnum">{n_proved} of {target} targeted</span>'
-                )
+            bar = f'<span class="tnum">{n_proved:,} proved</span>'
             blocks.append(
                 f'<section class="topic" id="t-{e(tname)}"><header class="thead">'
                 f"<h3>{e(s.topic_title(tname))}</h3>{bar}</header>"
@@ -1275,6 +1349,8 @@ Click a node to follow its chain; double-click to open its proof.</p></div>
       <button type="button" data-zoom="in" aria-label="Zoom in">+</button>
       <button type="button" data-zoom="out" aria-label="Zoom out">&minus;</button>
       <button type="button" data-zoom="fit" aria-label="Fit the graph to the view">Fit</button>
+      <button type="button" id="g-labels" class="g-labels" aria-pressed="true"
+        title="Show or hide the names on the graph">Labels</button>
     </div>
     <p class="g-count small" id="g-count" aria-live="polite"></p>
     <noscript><p class="g-nojs">The graph needs JavaScript. The list below has
@@ -1324,7 +1400,7 @@ def render_decl(s: Site, d: dict) -> str:
             f'<a href="{root}problems/{d["problem"]}/">#{d["problem"]}{title}</a>.</p>'
         )
     if d["informal"]:
-        parts.append(f'<p class="prose big">{e(d["informal"])}</p>')
+        parts.append(f'<p class="prose big math">{tex_prose(d["informal"])}</p>')
     parts.append(
         f'<h2>Statement</h2>{codebox(highlight_lean(d["statement"]), "sig")}'
     )
@@ -1422,7 +1498,8 @@ def related(s: Site, names: list[str], root: str) -> str:
     items = []
     for n in names:
         d = s.by_name.get(n)
-        words = f'<span class="rel-w">{e(clip(d["informal"], 140))}</span>' if d and d["informal"] else ""
+        words = (f'<span class="rel-w math">{tex_prose(clip_prose(d["informal"], 140))}</span>'
+                 if d and d["informal"] else "")
         items.append(f"<li>{decl_link(root, n)}{words}</li>")
     return f'<ul class="rel">{"".join(items)}</ul>'
 
@@ -1563,7 +1640,7 @@ def render_problems(s: Site) -> str:
             f'<article class="card"><div class="card-top"><code class="decl">{e(n["name"])}</code>'
             f'<span class="badges">{status_badge("stuck" if n["status"] == "stuck" else "formalized")}'
             f'{badge(s.topic_title(n["topic"]), "dom")}</span></div>'
-            + (f'<p class="prose">{e(n["informal"])}</p>' if n["informal"] else "")
+            + (f'<p class="prose math">{tex_prose(n["informal"])}</p>' if n["informal"] else "")
             + f'<pre class="sig lean">{highlight_lean(n["statement"])}</pre></article>'
             for n in loose
         )

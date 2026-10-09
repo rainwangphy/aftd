@@ -20,8 +20,18 @@
 
   // ------------------------------------------------------------ model
   const norm = s => s.toLowerCase().replace(/[_.\s]+/g, ' ').trim();
+  // On the canvas a node is labelled by the end of its name: as many dotted
+  // parts as fit in LABEL characters, a longer last part cut short. The full
+  // name is in the tooltip and the side panel.
+  const LABEL = 24;
+  const short = name => {
+    const parts = name.split('.');
+    let out = parts.pop();
+    while (parts.length && out.length + parts[parts.length - 1].length + 1 <= LABEL) out = parts.pop() + '.' + out;
+    return out.length > LABEL ? out.slice(0, LABEL - 1) + '…' : out;
+  };
   const N = D.nodes.map(([name, def, dom, topic, words, slug], i) => ({
-    i, name, def: !!def, dom, topic, words, slug,
+    i, name, label: short(name), def: !!def, dom, topic, words, slug,
     deps: [], users: [], x: 0, y: 0, vx: 0, vy: 0, fx: null, fy: null, placed: false,
     hay: norm(name + ' ' + words + ' ' + topic),
   }));
@@ -30,7 +40,7 @@
   // Big nodes are drawn last, so they sit on top and get their labels first.
   const byR = [...N].sort((a, b) => a.r - b.r);
 
-  const state = {defs: false, off: new Set(), sel: -1, chain: false};
+  const state = {defs: false, off: new Set(), sel: -1, chain: false, labels: true};
   let hover = -1;
   let V = [];          // visible nodes
   let L = [];          // visible edges as [user, used]
@@ -81,10 +91,21 @@
     for (const n of V) per.set(n.dom, (per.get(n.dom) || 0) + 1);
     const doms = [...per.keys()].sort((a, b) => a - b);
     const R = doms.length > 1 ? 11 * Math.sqrt(V.length) : 0;
+    // The domains sit on an ellipse shaped like the stage, each with arc in
+    // proportion to its size, the first centred on the left (on the top of a
+    // tall stage): two big domains then lie side by side across a wide
+    // screen instead of one above the other in its middle third.
+    const box = stage.getBoundingClientRect();
+    const aspect = box.width && box.height ? Math.min(2.4, Math.max(0.5, box.width / box.height)) : 1.5;
+    const rx = R * Math.sqrt(aspect), ry = R / Math.sqrt(aspect);
+    const wt = doms.map(d => Math.sqrt(per.get(d)));
+    const sum = wt.reduce((a, b) => a + b, 0);
+    let t = (aspect >= 1 ? Math.PI : -Math.PI / 2) - (Math.PI * wt[0]) / sum;
     centres = [];
     doms.forEach((d, k) => {
-      const t = -Math.PI / 2 + (2 * Math.PI * k) / doms.length;
-      centres[d] = {x: R * Math.cos(t), y: R * Math.sin(t), n: per.get(d)};
+      const mid = t + (Math.PI * wt[k]) / sum;
+      centres[d] = {x: rx * Math.cos(mid), y: ry * Math.sin(mid), n: per.get(d)};
+      t += (2 * Math.PI * wt[k]) / sum;
     });
     for (const n of V) {
       if (n.placed) continue;
@@ -333,7 +354,8 @@
     ctx.globalAlpha = 1;
 
     // Labels: the focus and its neighbours first, then the most-used nodes
-    // that fit without colliding.
+    // that fit without colliding. The Labels switch turns them all off.
+    if (!state.labels) return;
     ctx.font = '500 11px "JetBrains Mono", ui-monospace, monospace';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
@@ -347,7 +369,7 @@
     let placed = 0;
     for (const n of order) {
       if (!visible[n.i] || placed > 220) continue;
-      const gap = Math.max(1.6, n.r * k) + 5, w = ctx.measureText(n.name).width, y = sy(n);
+      const gap = Math.max(1.6, n.r * k) + 5, w = ctx.measureText(n.label).width, y = sy(n);
       // A label that would run off the right edge goes on the node's left.
       let x = sx(n) + gap;
       if (x + w > W - 6) x = sx(n) - gap - w;
@@ -355,8 +377,8 @@
       const b = [x - 2, y - 8, x + w + 2, y + 8];
       if (n.i !== focus && boxes.some(o => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1])) continue;
       boxes.push(b); placed++;
-      ctx.lineWidth = 3.5; ctx.strokeStyle = C.panel; ctx.strokeText(n.name, x, y);
-      ctx.fillStyle = n.i === focus ? C.ink : C.ink2; ctx.fillText(n.name, x, y);
+      ctx.lineWidth = 3.5; ctx.strokeStyle = C.panel; ctx.strokeText(n.label, x, y);
+      ctx.fillStyle = n.i === focus ? C.ink : C.ink2; ctx.fillText(n.label, x, y);
     }
   }
 
@@ -463,7 +485,7 @@
 
   document.getElementById('g-close').addEventListener('click', () => select(-1, false));
 
-  for (const b of document.querySelectorAll('.g-zoom button')) {
+  for (const b of document.querySelectorAll('.g-zoom button[data-zoom]')) {
     b.addEventListener('click', () => {
       const z = b.dataset.zoom;
       if (z === 'fit') { autoFit = true; follow = -1; fit(true); schedule(); }
@@ -567,10 +589,12 @@
   // ------------------------------------------------------------ controls
   const segs = [...document.querySelectorAll('[data-defs]')];
   const legend = [...document.querySelectorAll('.g-dom')];
+  const labelsBtn = document.getElementById('g-labels');
 
   function syncControls() {
     for (const b of segs) b.setAttribute('aria-pressed', String((b.dataset.defs === '1') === state.defs));
     for (const b of legend) b.setAttribute('aria-pressed', String(!state.off.has(+b.dataset.dom)));
+    if (labelsBtn) labelsBtn.setAttribute('aria-pressed', String(state.labels));
     const per = new Map();
     for (const n of N) if (state.defs || !n.def) per.set(n.dom, (per.get(n.dom) || 0) + 1);
     for (const c of document.querySelectorAll('[data-dom-count]')) c.textContent = per.get(+c.dataset.domCount) || 0;
@@ -606,6 +630,11 @@
     const d = +b.dataset.dom;
     if (state.off.has(d)) state.off.delete(d); else state.off.add(d);
     syncControls(); refilter();
+  });
+
+  if (labelsBtn) labelsBtn.addEventListener('click', () => {
+    state.labels = !state.labels;
+    syncControls(); writeUrl(); schedule();
   });
 
   // ------------------------------------------------------------ search
@@ -669,20 +698,22 @@
 
   // ------------------------------------------------------------ address
   // ?n=<name> selects a declaration (the declaration pages link here that
-  // way); defs=1 and chain=1 restore the two switches. The list's filters
-  // share the query string, so only these three keys are touched.
+  // way); defs=1, chain=1 and labels=0 restore the three switches. The
+  // list's filters share the query string, so only these four keys are touched.
   function writeUrl() {
     const p = new URLSearchParams(location.search);
     const set = (k, v) => { if (v) p.set(k, v); else p.delete(k); };
     set('n', state.sel >= 0 ? N[state.sel].name : '');
     set('defs', state.defs ? '1' : '');
     set('chain', state.chain ? '1' : '');
+    set('labels', state.labels ? '' : '0');
     const s = p.toString();
     try { history.replaceState(null, '', (s ? '?' + s : location.pathname) + location.hash); } catch (_) {}
   }
 
   const p = new URLSearchParams(location.search);
   state.defs = p.get('defs') === '1';
+  state.labels = p.get('labels') !== '0';
   const want = N.find(n => n.name === p.get('n'));
   if (want) {
     state.sel = want.i;
