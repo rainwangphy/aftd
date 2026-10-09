@@ -268,6 +268,19 @@ class Graph:
             name = name.rsplit(".", 1)[0]
         return None
 
+    def owner(self, name: str) -> str | None:
+        """The declaration `name` itself is, or the one the graph folded it
+        into. Unlike `resolve`, no prefix walk: with an exact graph a name
+        that is neither is not ours (`Lorentz.Vector.Fintype.sum_sum_type`,
+        as `attribute [-simp] Fintype.sum_sum_type` reads inside
+        `namespace Lorentz.Vector`, is Mathlib's, not a field of `Vector`)."""
+        if not self.exact:
+            return self.resolve(name)
+        name = PRIV.sub("", name)
+        if name in self.owners:
+            name = PRIV.sub("", self.owners[name])
+        return name if name in self.decl else None
+
     def reach(self, mod: str) -> set[str]:
         if mod not in self._reach:
             seen, stack = set(), list(self.imports.get(mod, []))
@@ -493,6 +506,12 @@ def merge_mutual(items: list[dict], groups: dict[str, tuple[str, int]]) -> list[
 # adapted, with the diff. Each was checked with `lake env lean` against the
 # modules of its dependencies.
 ADAPT: dict[str, list[tuple[str, str]]] = {
+    # PhysLib (Mathlib v4.34): our `simp` stops at `({ toFun := … } x).ofLp i`,
+    # which is `x.val i` by definition.
+    "Space.basis": [("      simp [norm_eq, PiLp.norm_eq_of_L2]}",
+                     "      simp [norm_eq, PiLp.norm_eq_of_L2]\n      rfl}")],
+    # The same stop, on `basis.repr p i`.
+    "Space.apply_eq_basis_repr_apply": [("  simp [basis]", "  simp [basis]\n  rfl")],
     # simp no longer unfolds `boolToSign` to close `boolToSign true + boolToSign false = 0`.
     "BooleanAnalysis.sum_chiS": [("    simp [hi]\n", "    simp [hi, boolToSign]\n")],
     # `simpa` no longer sees through `leafRectangles` to `leafRectanglesAux`.
@@ -1393,9 +1412,9 @@ def attach_attributes(items: list[dict], attrs: dict[str, list[GlobalAttr]], g: 
                 bare = raw[len("_root_."):] if raw.startswith("_root_.") else raw
                 cands = ([bare] if raw.startswith("_root_.") else
                          [".".join(a.namespace[:k] + [bare]) for k in range(len(a.namespace), -1, -1)])
-                owner = next(((c, g.resolve(c)) for c in cands if g.resolve(c) in by_name), None)
+                owner = next(((c, g.owner(c)) for c in cands if g.owner(c) in by_name), None)
                 if owner is None:
-                    if any(g.resolve(c) for c in cands):
+                    if any(g.owner(c) for c in cands):
                         continue  # marks something outside the closure: nothing here uses it
                     problems.append(f"{path}:{a.line}: `attribute [{a.attrs}] {raw}` marks nothing in {LIB.name}")
                     continue
