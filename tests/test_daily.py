@@ -248,6 +248,28 @@ def main() -> int:
     out = mgr._set_status({"name": "maintainer_flagged", "status": "rejected", "reason": "x"})
     check("a maintainer's open problem still cannot be rejected", out.is_error)
 
+    # ------------------------------------------------------- pose_from_kb
+    posed: list[str] = []
+    orch.run_proposer = lambda day: posed.append(day) or 2
+    orch.state.cost = 0.0
+    cfg.daily_kb_proposals, cfg.daily_kb_proposals_no_papers = 1, 3
+    d.report.stopped, d.report.posed_from_kb = "", 0
+    d.pose_from_kb()
+    check("a day without a paper read poses more batches from the knowledge base",
+          len(posed) == 3 and d.report.posed_from_kb == 6, str(posed))
+    ops.record_paper("2610.00002", verdict="read", title="A paper")
+    posed.clear()
+    d.pose_from_kb()
+    check("a day with a paper read poses the usual number", len(posed) == 1, str(posed))
+
+    # --------------------------------------------------------- the steps
+    ran: list[str] = []
+    d2 = Daily(cfg, log=lambda m: None, day=day)
+    d2.agents = lambda steps, lean: ran.extend(s.__name__ for s in steps) and False
+    d2.run("prove")
+    check("the prove step lets the Proposer pose from the knowledge base first",
+          ran == ["pose_from_kb", "triage", "prove", "explain"], str(ran))
+
     # -------------------------------------------------------------- locks
     lock_path = str(tmp / "lock")
     a = DirLock(lock_path, "test", 0, lambda m: None)

@@ -143,8 +143,9 @@ class Daily:
 
         `read`     the scout reads the day's papers into the open-problem list
                    (no Lean); then Claude Code writes the Lean (`aftd add`)
-        `prove`    triage of the agents' statements, the Prover over the whole
-                   queue, explanations
+        `prove`    the Proposer's batch from the knowledge base, triage of the
+                   agents' statements, the Prover over the whole queue,
+                   explanations
         `publish`  explanations still missing (unless --no-explain), News,
                    commit, site
         `explain`  explanations still missing, then the site again
@@ -156,7 +157,7 @@ class Daily:
             "machine": (True, ["read", "formalize", "pose_from_kb", "triage", "prove", "explain"]),
             "all": (True, ["read", "formalize", "pose_from_kb", "triage", "prove", "explain"]),
             "read": (False, ["read"]),
-            "prove": (True, ["triage", "prove", "explain"]),
+            "prove": (True, ["pose_from_kb", "triage", "prove", "explain"]),
         }
         if phase in steps:
             lean, names = steps[phase]
@@ -372,8 +373,16 @@ class Daily:
             self.log(f"  {p.ref}: {len(linked)} linked statement(s)")
 
     def pose_from_kb(self) -> None:
-        """New statements from the knowledge base itself, as `aftd run` makes them."""
-        for _ in range(self.cfg.daily_kb_proposals):
+        """New statements from the knowledge base itself, as `aftd run` makes them.
+
+        More of them on a day that read no paper -- arXiv announces nothing on
+        Saturdays and Sundays -- since then they are all the day has that is new.
+        """
+        batches = self.cfg.daily_kb_proposals
+        if not self.papers_read_today():
+            batches = max(batches, self.cfg.daily_kb_proposals_no_papers)
+            self.log(f"  no paper read today: the Proposer poses {batches} batch(es)")
+        for _ in range(batches):
             why = self.over_budget(self.cfg.daily_formalize_share)
             if why:
                 self.report.stopped = why
@@ -382,6 +391,10 @@ class Daily:
                 self.report.posed_from_kb += self.orch.run_proposer(day=self.day)
             except Exception as e:
                 self.log(f"  proposer failed: {type(e).__name__}: {e}")
+
+    def papers_read_today(self) -> int:
+        return sum(1 for x in self.problems.papers(500)
+                   if x["verdict"].startswith("read") and x["scanned_at"] >= self.t0)
 
     def todays(self) -> list[Node]:
         return [n for n in self.store.nodes() if n.meta.get("daily") == self.day]
