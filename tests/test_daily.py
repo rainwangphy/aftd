@@ -248,6 +248,14 @@ def main() -> int:
     out = mgr._set_status({"name": "maintainer_flagged", "status": "rejected", "reason": "x"})
     check("a maintainer's open problem still cannot be rejected", out.is_error)
 
+    # --------------------------------------------------------- the steps
+    ran: list[str] = []
+    d2 = Daily(cfg, log=lambda m: None, day=day)
+    d2.agents = lambda steps, lean: ran.extend(s.__name__ for s in steps) and False
+    d2.run("prove")
+    check("the prove step lets the Proposer pose from the knowledge base first",
+          ran == ["pose_from_kb", "triage", "prove", "explain"], str(ran))
+
     # -------------------------------------------------------------- locks
     lock_path = str(tmp / "lock")
     a = DirLock(lock_path, "test", 0, lambda m: None)

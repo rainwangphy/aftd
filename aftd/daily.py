@@ -143,8 +143,9 @@ class Daily:
 
         `read`     the scout reads the day's papers into the open-problem list
                    (no Lean); then Claude Code writes the Lean (`aftd add`)
-        `prove`    triage of the agents' statements, the Prover over the whole
-                   queue, explanations
+        `prove`    the Proposer's batch from the knowledge base, triage of the
+                   agents' statements, the Prover over the whole queue,
+                   explanations
         `publish`  explanations still missing (unless --no-explain), News,
                    commit, site
         `explain`  explanations still missing, then the site again
@@ -156,7 +157,7 @@ class Daily:
             "machine": (True, ["read", "formalize", "pose_from_kb", "triage", "prove", "explain"]),
             "all": (True, ["read", "formalize", "pose_from_kb", "triage", "prove", "explain"]),
             "read": (False, ["read"]),
-            "prove": (True, ["triage", "prove", "explain"]),
+            "prove": (True, ["pose_from_kb", "triage", "prove", "explain"]),
         }
         if phase in steps:
             lean, names = steps[phase]

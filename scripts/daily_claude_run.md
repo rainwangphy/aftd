@@ -16,8 +16,8 @@ steps, do the mathematics that is yours, and fix the code when a step breaks.
    `scripts/daily_claude_state.md` and do what it says. Your deadline for this
    is three hours after you start it: compute it with `date +%s` when you
    start and use it wherever that file says `$AFTD_DEADLINE`.
-3. Agents' step `prove` (the agents' Prover works the queue, except what you
-   kept).
+3. Agents' step `prove` (the agents' Proposer poses a batch from the
+   knowledge base, then their Prover works the queue, except what you kept).
 4. **Yours: prove what you kept and what the agents failed on.** Read
    `scripts/daily_claude_prove.md` and do what it says, with a deadline three
    hours after you start it, as in 2.
