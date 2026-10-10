@@ -946,6 +946,61 @@ PHYSICS = Domain(
                 "Peskin & Schroeder, An Introduction to Quantum Field Theory, ch. 2",
             ),
         ),
+        Topic(
+            "quantum_field_theory",
+            "Quantum Field Theory & Particle Physics",
+            "Free fields and their quantization, Wick's theorem and Feynman "
+            "diagrams, Lorentz and gauge group representations, Weyl and Dirac "
+            "spinors, the Standard Model's gauge group and particle content, "
+            "anomaly cancellation, the Higgs potential, the CKM matrix and its "
+            "unitarity, supersymmetric and string-inspired extensions.",
+            20,
+            sources=(
+                "Peskin & Schroeder, An Introduction to Quantum Field Theory",
+                "Weinberg, The Quantum Theory of Fields",
+                "Srednicki, Quantum Field Theory",
+                "Polchinski, String Theory",
+            ),
+        ),
+        Topic(
+            "condensed_matter",
+            "Condensed Matter Physics",
+            "Lattices and Bloch's theorem, tight-binding models, band structure, "
+            "spin chains and the Ising and Heisenberg models, phases and order "
+            "parameters, topological invariants of band insulators.",
+            15,
+            sources=(
+                "Ashcroft & Mermin, Solid State Physics",
+                "Altland & Simons, Condensed Matter Field Theory",
+                "Sachdev, Quantum Phase Transitions",
+            ),
+        ),
+        Topic(
+            "fluid_dynamics",
+            "Fluid Dynamics",
+            "The continuity and Euler equations, incompressible and potential "
+            "flow, Bernoulli's theorem, vorticity and Kelvin's circulation "
+            "theorem, the Navier-Stokes equations and their scaling.",
+            15,
+            sources=(
+                "Landau & Lifshitz, Fluid Mechanics",
+                "Batchelor, An Introduction to Fluid Dynamics",
+                "Chorin & Marsden, A Mathematical Introduction to Fluid Mechanics",
+            ),
+        ),
+        Topic(
+            "cosmology",
+            "General Relativity & Cosmology",
+            "The FLRW metric and the Friedmann equations, the scale factor and "
+            "the Hubble parameter, the cosmological constant, horizons, "
+            "Schwarzschild spacetime and geodesic motion.",
+            15,
+            sources=(
+                "Carroll, Spacetime and Geometry",
+                "Weinberg, Cosmology",
+                "Wald, General Relativity",
+            ),
+        ),
     ),
 )
 

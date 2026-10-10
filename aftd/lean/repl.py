@@ -44,6 +44,15 @@ class ReplTimeout(ReplError):
     pass
 
 
+def _children(pid: int) -> list[int]:
+    """The direct children of `pid` (Linux /proc; empty elsewhere)."""
+    try:
+        with open(f"/proc/{pid}/task/{pid}/children") as f:
+            return [int(c) for c in f.read().split()]
+    except OSError:
+        return []
+
+
 @dataclass
 class ReplResponse:
     messages: list[dict[str, Any]] = field(default_factory=list)
@@ -172,10 +181,13 @@ class ReplSession:
 
     def stop(self) -> None:
         if self.proc and self.proc.poll() is None:
-            try:
-                self.proc.kill()
-            except Exception:
-                pass
+            # `lake env` runs the REPL as its child, so killing `lake` alone
+            # orphans the REPL -- still elaborating, holding ~20 GB.
+            for pid in [*_children(self.proc.pid), self.proc.pid]:
+                try:
+                    os.kill(pid, 9)
+                except Exception:
+                    pass
         self.proc = None
         self.base_env = self.kb_env = None
         self.applied = []
