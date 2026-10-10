@@ -206,6 +206,9 @@ class Config:
     scout_max_papers: int = 10  # full readings per run
     scout_max_turns: int = 24  # per paper: its open problems, and the results it proves
     scout_passage_chars: int = 14000  # open-problem passages shown up front
+    # The Referee scores the problems the scout raises itself (not the ones a
+    # paper states); one it vetoes or scores below question_min_score is dropped.
+    scout_referee: bool = True
     # Regexes (case-insensitive) over title, abstract and comment: papers to skip.
     scout_avoid: list[str] = field(default_factory=list)
     # Where the list is exported after every reading. Empty string: not at all.

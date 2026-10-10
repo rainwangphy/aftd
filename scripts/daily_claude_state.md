@@ -49,6 +49,19 @@ often finish, and they give later work something to build on.
   them back in your second pass. A proof found is the best outcome of a day;
   a faithful unproved statement is also a real result -- it goes in marked
   unproved.
+- **An entry the scout raised itself** (`proposed`: the paper does not pose
+  it) is a reader's guess. Before stating it, try it on small cases -- a
+  brute-force search in `$AFTD_PYTHON`, or `#eval` on a computable mirror --
+  starting with the cases the Referee's note under it names. If they refute
+  it:
+  - a counterexample in the range the paper is about is a result: state the
+    refutation (`negation`), with the counterexample;
+  - a failure only in a degenerate case (n below the range of the paper's
+    theorems, an empty or one-vertex instance) answers nothing: restate the
+    question on the range where it means something, say so in its informal
+    statement, and work on that. Never settle an entry with a degenerate case.
+- A partial result that follows in a line or two from a lemma already in the
+  knowledge base, or one you proved today, is `lemma`, not `original`.
 - If an entry cannot be stated faithfully at all, say why in your summary and
   move on.
 

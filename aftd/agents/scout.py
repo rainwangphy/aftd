@@ -38,6 +38,7 @@ from ..search import Corpus, Retrieval, fetch_arxiv
 from ..search.feeds import FeedEntry, cue_count, harvest, open_problem_passages, theorem_passages
 from .base import Agent, AgentRun, Tool, ToolOutcome
 from .prompts import SCOUT_SYSTEM, SCREENER_SYSTEM
+from .referee import Referee, finish
 from .tools import literature_tools, retrieval_tools
 
 _STR = {"type": "string"}
@@ -512,6 +513,28 @@ proof are within reach), then call `submit_open_problems`.
         return self.run(prompt, max_turns=self.cfg.scout_max_turns)
 
 
+# What the Referee is told about the scout's own questions. Its prompt is
+# written for the Proposer's pitches; these differ in where they come from.
+RAISED_CONTEXT = """\
+These candidates are not a proposer's pitches: each is a question a reader
+raised from one paper, after one of its results (the `baseline`). The paper
+does not pose it, and no `axis` is given -- set `axis_ok` true. Only the
+questions you score well go on the open-problem list, to be stated in Lean and
+worked on.
+
+Two failures are common in such questions. Score them down and say so in
+`comment`:
+* A guess that a search over small instances would settle -- all graphs on a
+  few vertices, n up to 6, small matrices -- especially one the reader's own
+  rationale already doubts. If small cases look likely to refute it, its
+  significance and depth are at most 2; name the cases to check.
+* A question quantified more widely than the paper's interest -- "for all
+  n >= 3" when the paper's theorems need n large, or a parity -- so that a
+  degenerate small case answers it. Its tractability is at most 2; say the
+  range on which it means something.
+"""
+
+
 # ------------------------------------------------------------------- driver
 class Scout:
     """Harvest, screen, read, export. One call to `run` is one day's reading."""
@@ -520,7 +543,8 @@ class Scout:
                  retrieval: Retrieval | None = None,
                  log: Callable[[str], None] | None = None,
                  fetch: Callable[[str], Any] = fetch_arxiv,
-                 feed: Callable[..., list[FeedEntry]] = harvest):
+                 feed: Callable[..., list[FeedEntry]] = harvest,
+                 referee: Referee | None = None):
         self.cfg = cfg
         self.store = store
         self.llm = llm
@@ -532,6 +556,8 @@ class Scout:
         self.spec = cfg.scout or cfg.proposer
         self._fetch = fetch
         self._feed = feed
+        self.referee = referee or (Referee(cfg, cfg.referee or cfg.verifier, llm, self.log)
+                                   if cfg.scout_referee else None)
 
     def _avoided(self, e: FeedEntry) -> str:
         hay = f"{e.title}\n{e.abstract}\n{e.comment}"
@@ -610,6 +636,7 @@ class Scout:
                         self.corpus, self.retrieval, self.log, results=self.results)
         run = reader.read(entry, paper.text, rel, topics_text(), hint=hint)
         added = reader._added
+        self.referee_raised(added)
         self.problems.record_paper(
             entry.arxiv_id,
             verdict="read" if run.ok else "read_incomplete",
@@ -625,6 +652,40 @@ class Scout:
         )
         return {"arxiv_id": entry.arxiv_id, "added": added, "results": reader._results,
                 "resolved": reader._resolved, "ok": run.ok}
+
+    def referee_raised(self, ids: list[int]) -> None:
+        """The Referee's reviews of the problems the scout raised itself.
+
+        A problem a paper states has its quote for credentials; one the scout
+        raises has only its reader's judgement, on a cheap model, and the
+        stating pass takes it up all the same. So it is scored like the
+        Proposer's questions, and one that is vetoed or below the bar is
+        dropped, with the review as the reason.
+        """
+        raised = [p for p in (self.problems.get(i) for i in ids) if p and p.origin == "proposed"]
+        if not raised or self.referee is None:
+            return
+        reviews = self.referee.score(
+            topic=raised[0].topic, context=RAISED_CONTEXT,
+            candidates=[{"name": p.ref, "informal": p.statement, "rationale": p.rationale,
+                         "baseline": f"{p.location} of {p.source}".strip(),
+                         "axis": "raised by a reader", "source": f"{p.source} {p.source_title}"}
+                        for p in raised])
+        weights = getattr(self.cfg, "question_weights", None)
+        for p, r in zip(raised, reviews):
+            if r.error:
+                self.log(f"  scout: {p.ref} not scored ({r.error}); kept")
+                continue
+            r.axis_ok = True
+            finish(r, weights)
+            self.problems.update_meta(p.id, referee=r.to_meta())
+            self.store.log("referee", "review", None, name=p.ref, topic=p.topic, **r.to_meta())
+            if r.veto or r.score < self.cfg.question_min_score:
+                why = f"vetoed ({r.veto})" if r.veto else f"scored {r.score:.2f}"
+                self.problems.set_status(p.id, "dropped", f"referee: {why} -- {r.comment}")
+                self.log(f"  scout: {p.ref} dropped by the referee: {why}")
+            else:
+                self.log(f"  scout: {p.ref} kept by the referee ({r.score:.2f})")
 
     def run(self, *, since: dt.date | None = None, until: dt.date | None = None,
             max_papers: int | None = None, dry_run: bool = False) -> dict[str, Any]:

@@ -786,6 +786,8 @@ class KnowledgeBase:
                     self.memory.settle(fp)
             if proved.meta.get("refutes"):
                 self._disproved(proved)
+            elif proved.meta.get("open_problem_role") == "negation":
+                self._negates_problem(proved)
 
         def failed(why: str) -> None:
             self.store.update(node.id, status=before, last_error=why)
@@ -804,6 +806,26 @@ class KnowledgeBase:
         target = self.store.by_name(refutation.meta["refutes"])
         if target is None:
             return
+        self._mark_disproved(target, refutation)
+
+    def _negates_problem(self, refutation: Node) -> None:
+        """`refutation` is a list entry's `negation`, proved: the entry's own
+        `statement` theorems are false, so they leave the provers' queue.
+
+        Linked by role rather than named in `refutes`: Claude Code states a
+        refutation against the entry, and the false statement can sit beside
+        it in the queue for days otherwise.
+        """
+        from .open_problems import SETTLING_KINDS, OpenProblems
+
+        entry = OpenProblems(self.store).get(refutation.meta.get("open_problem_id") or 0)
+        for link in entry.links if entry else []:
+            target = self.store.by_name(link.get("node", ""))
+            if (link.get("role") == "statement" and target is not None
+                    and target.kind in SETTLING_KINDS and target.id != refutation.id):
+                self._mark_disproved(target, refutation)
+
+    def _mark_disproved(self, target: Node, refutation: Node) -> None:
         why = f"its negation is proved in Lean as `{refutation.name}`"
         self.memory.record_verdict(verdict="disproved", evidence=why, node=target,
                                    fingerprint=target.meta.get("retry_of") or "")

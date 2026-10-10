@@ -648,6 +648,11 @@ class Daily:
             lines += [f"- {p.ref} [{p.topic}, tractability {p.tractability}, interest "
                       f"{p.interest}, {p.origin}] {p.title} -- {p.source} {p.location}"
                       + (f" (corpus: papers/{paper})" if paper else "")]
+            rv = p.meta.get("referee") or {}
+            if rv.get("comment"):
+                # A question the scout raised: the Referee's note says what
+                # to check before stating it.
+                lines += [f"  Referee ({rv.get('score')}): {rv['comment']}"]
         # The results today's and earlier papers prove, for the stating pass:
         # each with the paper's statement and argument, so it can be stated
         # faithfully and handed to a prover with the sketch as its plan.

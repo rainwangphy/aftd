@@ -194,6 +194,33 @@ def main() -> int:
     r = add("fls2", fls.replace("fls", "fls2"), origin="operator:claude")
     check("a disproved statement is refused even to Claude Code", not r.ok, r.reason)
 
+    from aftd.kb.open_problems import OpenProblems
+    ops = OpenProblems(store)
+    entry = ops.add(title="A guess about n", statement="s " * 20, origin="proposed",
+                    topic="t", rationale="extends a theorem")
+    op_meta = {"open_problem_id": entry.id, "open_problem": True, "provenance": "original"}
+    guess = add("guess", "theorem guess (n : ℕ) : n < 9", origin="operator:claude",
+                meta={**op_meta, "open_problem_role": "statement"})
+    ops.link(entry.id, "guess", "statement")
+    neg = add("not_guess", "theorem not_guess : ¬ ∀ n : ℕ, n < 9", origin="operator:claude",
+              meta={**op_meta, "open_problem_role": "negation"})
+    ops.link(entry.id, "not_guess", "negation")
+    check("an entry's negation, proved", kb.accept_proof(neg.node, ":= by intro h; exact absurd (h 9) (by decide)"))
+    g = store.by_name("guess")
+    check("takes the entry's own statement out of the queue, as disproved",
+          g.status == "stuck" and g.meta.get("parked") and g.meta.get("disproved_by") == "not_guess",
+          f"{g.status} {g.meta}")
+    check("and the entry is settled", ops.effective_status(ops.get(entry.id)) == "settled_in_lean")
+    defn = add("count_of", "def count_of (n : ℕ) : ℕ", kind="def", origin="operator:claude",
+               body=":= n", meta={**op_meta, "open_problem_role": "statement"})
+    other = ops.add(title="What is count_of n", statement="s " * 21, origin="proposed",
+                    topic="t", rationale="extends a theorem")
+    ops.link(other.id, "count_of", "statement")
+    check("a definition linked as the statement does not settle its entry",
+          defn.ok and store.by_name("count_of").status == "proved"
+          and ops.effective_status(ops.get(other.id)) == "formalized",
+          ops.effective_status(ops.get(other.id)))
+
     print("\n[7] the triviality probe")
     env.probe = ("duplicate_of", "Nat.le_succ", ":= by exact Nat.le_succ n")
     r = add("orig_dup", "theorem orig_dup (n : ℕ) : n ≤ n.succ", origin="proposer",

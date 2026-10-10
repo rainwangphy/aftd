@@ -83,6 +83,10 @@ STORED_STATUSES = ("open", "reported_solved", "dropped")
 # How a knowledge-base node relates to a problem. Only proving a `statement` or
 # a `negation` node settles it; a `partial` result is progress, not an answer.
 LINK_ROLES = ("statement", "negation", "partial")
+# What a link must be to settle its entry: a proposition, proved. A definition
+# linked as the `statement` (the quantity an entry asks about) is "proved" the
+# moment it is accepted, and says nothing about the answer.
+SETTLING_KINDS = ("theorem", "lemma")
 
 
 def normalize(text: str) -> str:
@@ -338,7 +342,7 @@ class OpenProblems:
         """The stored status, refined by what the knowledge base says.
 
         `settled_in_lean`: a linked `statement` or `negation` theorem is proved
-        and its axioms are clean. `formalized`: a linked node exists and is not
+        and its axioms are clean (a linked definition never settles it). `formalized`: a linked node exists and is not
         rejected. Otherwise the stored status stands.
         """
         if p.status == "dropped":
@@ -349,7 +353,8 @@ class OpenProblems:
             if n is None or n.status in ("rejected", "split"):
                 continue
             live = True
-            if l.get("role") in ("statement", "negation") and n.status == "proved":
+            if (l.get("role") in ("statement", "negation") and n.status == "proved"
+                    and n.kind in SETTLING_KINDS):
                 return "settled_in_lean"
         if live:
             return "formalized"

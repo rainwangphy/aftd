@@ -258,10 +258,24 @@ def main() -> int:
                           "four, which is the next case."},
         ], "results": [{**result, "quote": "We prove that EF1 allocations exist for two agents"}]})],
     ]
+    from aftd.agents.referee import Review
+
+    class StubReferee:
+        def __init__(self, score):
+            self.n, self.calls = score, []
+
+        def score(self, *, topic, candidates, context):
+            self.calls.append([c["name"] for c in candidates])
+            return [Review(name=c["name"], scores=dict.fromkeys(
+                        ("significance", "novelty", "depth", "tractability"), self.n),
+                        axis_ok=False, comment="n up to 4 settles it")
+                    for c in candidates]
+
     store2 = Store(cfg.db_path)
+    harsh = StubReferee(2)
     scout = Scout(cfg, store2, ScriptedLLM(script), corpus=Corpus(cfg.papers_dir),
                   log=lambda m: None, fetch=lambda aid: fetched,
-                  feed=lambda **kw: list(entries))
+                  feed=lambda **kw: list(entries), referee=harsh)
     summary = scout.run(since=d0, until=d1)
     ops2 = OpenProblems(store2)
     papers = {r["arxiv_id"]: r for r in ops2.papers()}
@@ -274,6 +288,25 @@ def main() -> int:
     check("the stated one keeps its quote and source",
           any(p.origin == "stated" and p.quote and p.source == "arXiv:2610.00001" for p in added))
     check("the summary counts them", summary["added"] == 2 and summary["read"] == 1)
+    raised = next(p for p in added if p.origin == "proposed")
+    stated = next(p for p in added if p.origin == "stated")
+    check("only the problem the scout raised itself goes to the referee",
+          harsh.calls == [[raised.ref]], str(harsh.calls))
+    raised, stated = ops2.get(raised.id), ops2.get(stated.id)
+    check("one it scores below the bar is dropped, with its review as the reason",
+          raised.status == "dropped" and "n up to 4 settles it" in raised.status_note
+          and raised.meta.get("referee", {}).get("score") == 2.0, f"{raised.status} {raised.status_note}")
+    check("a stated problem is untouched", stated.status == "open" and "referee" not in stated.meta)
+    ops2.set_status(raised.id, "open")  # the Proposer's checks below use it as an open entry
+    kept = ops2.add(title="Five agents", statement="For five agents " + "x " * 20, origin="proposed",
+                    source="arXiv:2610.00001", location="after Thm 2", topic="fair_division",
+                    rationale="the next case")
+    scout.referee = StubReferee(4)
+    scout.referee_raised([kept.id])
+    kept = ops2.get(kept.id)
+    check("one it scores well stays open, its review kept for the stating pass",
+          kept.status == "open" and kept.meta["referee"]["score"] == 4.0
+          and "axis_ok" not in kept.meta["referee"], str(kept.meta))
     prs = PaperResults(store2)
     [rec] = prs.all() or [None]
     check("a proven result is recorded once its quote is the paper's",
