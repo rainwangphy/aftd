@@ -22,6 +22,7 @@ from ..lean import (
     rename_declaration,
 )
 from ..lean.source import module_suffix, negation_prop, type_fingerprint
+from .curriculum import install as install_curriculum
 from .memory import Memory, classify_reason
 from .store import _DECL_KEYWORD, BODYLESS_KINDS, Node, Store, join_body
 
@@ -160,6 +161,11 @@ class KnowledgeBase:
         is the knowledge base's to give, so each needs the other: build both here
         rather than wiring the cycle by hand at every call site.
         """
+        # A node's module path comes from its topic's domain. A topic the
+        # database has not registered yet (one the curriculum just gained)
+        # would put the module under `AFTD.Kb` with no domain, and later, once
+        # registered, the root would look for it somewhere else.
+        install_curriculum(store)
         kb: KnowledgeBase
         env = LeanEnv(
             cfg,

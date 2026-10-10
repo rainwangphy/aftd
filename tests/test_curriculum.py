@@ -113,6 +113,17 @@ def main() -> int:
         and any(t["name"] == "obsolete_but_used" for t in store.topics()),
     )
 
+    # A knowledge base opened for `aftd add` / `aftd import` registers the
+    # curriculum, so a node in a topic the database had not seen still gets
+    # its domain's module path.
+    from aftd.kb import KnowledgeBase
+    fresh = Store(Path(tempfile.mkdtemp(prefix="aftd-cur-")) / "kb.sqlite3")
+    KnowledgeBase.open(Config(), fresh)
+    fresh.add_node(name="qft_fact", kind="theorem", topic="quantum_field_theory",
+                   statement="theorem qft_fact : True", status="stated")
+    check("opening a knowledge base registers the curriculum's topics",
+          fresh.domain_of_node("qft_fact") == "physics", fresh.domain_of_node("qft_fact"))
+
     cfg = Config()
     check(
         "default config activates tcs only",
