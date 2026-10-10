@@ -1,6 +1,6 @@
 # Open problems
 
-Generated 2026-10-10 16:07 from the knowledge base (`aftd problems export`). 165 entries; the scout has screened 552 papers and read 54 in full.
+Generated 2026-10-10 17:19 from the knowledge base (`aftd problems export`). 165 entries; the scout has screened 552 papers and read 54 in full.
 
 *stated*: the source poses it (the quote is checked against the text). *proposed*: raised by the scout from what the source proves. Only a Lean proof settles an entry here.
 
@@ -1306,7 +1306,7 @@ Let α* be the supremum of approximation ratios α ∈ [0, 1] for which there ex
 
 *In Lean:* In Lean 4, one defines a finite set `α`, a valuation `f : Finset α → ℝ`, `Submodular f : ∀ s t, f (s ∪ t) + f (s ∩ t) ≤ f s + f t`, `Nonneg f : ∀ s, 0 ≤ f s`, and a matroid `M : Matroid α` (from `Mathlib.Combinatorics.Matroid.Basic`) with independence predicate `M.Indep`. A value-oracle algorithm is formalized as an oracle Turing machine or query model making at most `p(|α|)` queries for a polynomial `p`. The question asks for the existence of an algorithm guaranteeing expected solution value at least `(8/17 - ε) * max {f s | M.Indep s}`.
 
-## Formalized (a Lean statement exists, not yet settled) (30)
+## Formalized (a Lean statement exists, not yet settled) (31)
 
 ### OP-1 · Existence of a 22-multiplication algorithm for 3x3 matrix multiplication over ℤ
 
@@ -1565,6 +1565,21 @@ Let $\mathcal{G} = (G_t)_{t \ge 1}$ be a temporal graph on a set $V$ of $n$ vert
 
 *Nodes:* `temporal_connected_explore_sq` (partial), `temporal_path_snapshots_explore_n_log_n` (statement)
 
+### OP-165 · Exact edge-connectivity threshold for positive Lin-Lu-Yau curvature
+
+- **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 3/5
+- **source** arXiv:2610.10559, after Theorem 1.4 — *Edge-Connectivity versus Lin--Lu--Yau Curvature*
+
+For each integer n >= 3, let c(n) be the smallest integer k such that every connected simple graph G on n vertices with edge-connectivity kappa'(G) >= k satisfies kappa_LLY(x, y) > 0 for all edges xy in E(G). Is c(n) = ceil(2 * n / 3 - 1) for all n >= 3?
+
+*Why:* Theorem 1.3 proves that edge-connectivity at least 2n/3 - 1 guarantees kappa_LLY(x, y) > 0 for every edge. Theorem 1.4 establishes sharpness by constructing counterexamples with kappa'(G) = 2n/3 - 2 and an edge of negative curvature, but only under the hypothesis that 2n/3 is an even integer at least 6. For general values of n (especially where 2n/3 is not an even integer), the exact minimum edge-connectivity threshold ensuring everywhere positive Lin--Lu--Yau curvature is left open.
+
+*In Lean:* In Lean 4 with Mathlib, let G be a `SimpleGraph V` on `[Fintype V]` with `Fintype.card V = n`. Edge-connectivity `kappa' G` is definable using edge cuts. Lin--Lu--Yau curvature on each edge `xy` can be stated via Kantorovich duality or coupling. For small fixed n (e.g. n <= 10), checking whether kappa'(G) >= ceil(2n/3 - 1) is equivalent to positive curvature on all edges is finite and decidable by exhaustive search over graphs and LP verification.
+
+*Nodes:* `lly_positive_edge_connectivity_threshold` (statement), `lly_positive_edge_connectivity_threshold_three` (partial), `lly_curvature_pos_of_edge_connectivity_ge` (partial), `lly_positive_edge_connectivity_threshold_five` (partial), `not_forall_lly_positive_edge_connectivity_threshold_eq_ceil` (partial)
+
+*Note:* Refuted only in a degenerate case: c(3) = 0 against ceil(2*3/3 - 1) = 1 (not_forall_lly_positive_edge_connectivity_threshold_eq_ceil), below the range of the paper's Theorems 1.3-1.4. c(5) = 2 is stated, unproved. The question the paper leaves open -- the exact threshold for large n where 2n/3 is not an even integer -- is untouched.
+
 ### OP-43 · The Shield-Core conjecture for stable marriage
 
 - **topic** matching_markets · **origin** stated · **tractability** 2/5 · **interest** 3/5
@@ -1725,7 +1740,7 @@ A bimatrix game is a pair of matrices $A,B\in[0,1]^{n\times n}$ with rational en
 
 *Note:* arXiv:2610.05317: "In this paper, we resolve this open problem with a deterministic polynomial-time algorithm that improves the approximation guarantee from $1/3+\delta$ to approximately $0.30954+\delta$ ." The paper presents a deterministic polynomial-time algorithm achieving an approximation guarantee of r_* + δ ≈ 0.30954 + δ for bimatrix games with payoffs in [0,1], breaking the 1/3 barrier.
 
-## Settled in Lean (24)
+## Settled in Lean (23)
 
 ### OP-63 · Is the deterministic lower bound for finding minimal elements of a poset tight?
 
@@ -1908,19 +1923,6 @@ Let $G$ be a finite simple graph of order $n \ge 4$ without isolated vertices, a
 *In Lean:* Can be stated using `SimpleGraph` and `Fintype V` with `Fintype.card V = n`. The existence of a graph achieving $(5n-1)/6$ for small fixed $n$ (such as $n=4,5,6$) is decidable by exhaustive search over all finite graphs of order $n$ using `decide`.
 
 *Nodes:* `simple_graph_local_avg_dominating_order_le_two_mul_add_one_div_three` (partial), `simple_graph_local_avg_dominating_order_lt_of_four_le` (negation)
-
-### OP-165 · Exact edge-connectivity threshold for positive Lin-Lu-Yau curvature
-
-- **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.10559, after Theorem 1.4 — *Edge-Connectivity versus Lin--Lu--Yau Curvature*
-
-For each integer n >= 3, let c(n) be the smallest integer k such that every connected simple graph G on n vertices with edge-connectivity kappa'(G) >= k satisfies kappa_LLY(x, y) > 0 for all edges xy in E(G). Is c(n) = ceil(2 * n / 3 - 1) for all n >= 3?
-
-*Why:* Theorem 1.3 proves that edge-connectivity at least 2n/3 - 1 guarantees kappa_LLY(x, y) > 0 for every edge. Theorem 1.4 establishes sharpness by constructing counterexamples with kappa'(G) = 2n/3 - 2 and an edge of negative curvature, but only under the hypothesis that 2n/3 is an even integer at least 6. For general values of n (especially where 2n/3 is not an even integer), the exact minimum edge-connectivity threshold ensuring everywhere positive Lin--Lu--Yau curvature is left open.
-
-*In Lean:* In Lean 4 with Mathlib, let G be a `SimpleGraph V` on `[Fintype V]` with `Fintype.card V = n`. Edge-connectivity `kappa' G` is definable using edge cuts. Lin--Lu--Yau curvature on each edge `xy` can be stated via Kantorovich duality or coupling. For small fixed n (e.g. n <= 10), checking whether kappa'(G) >= ceil(2n/3 - 1) is equivalent to positive curvature on all edges is finite and decidable by exhaustive search over graphs and LP verification.
-
-*Nodes:* `lly_positive_edge_connectivity_threshold` (statement), `lly_positive_edge_connectivity_threshold_three` (partial), `lly_curvature_pos_of_edge_connectivity_ge` (partial), `not_forall_lly_positive_edge_connectivity_threshold_eq_ceil` (negation), `lly_positive_edge_connectivity_threshold_five` (partial)
 
 ### OP-56 · Optimal receiver-utility constant in bit-string persuasion
 
