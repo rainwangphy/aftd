@@ -1,6 +1,6 @@
 # Open problems
 
-Generated 2026-10-09 20:35 from the knowledge base (`aftd problems export`). 163 entries; the scout has screened 548 papers and read 53 in full.
+Generated 2026-10-10 16:07 from the knowledge base (`aftd problems export`). 165 entries; the scout has screened 552 papers and read 54 in full.
 
 *stated*: the source poses it (the quote is checked against the text). *proposed*: raised by the scout from what the source proves. Only a Lean proof settles an entry here.
 
@@ -1725,7 +1725,7 @@ A bimatrix game is a pair of matrices $A,B\in[0,1]^{n\times n}$ with rational en
 
 *Note:* arXiv:2610.05317: "In this paper, we resolve this open problem with a deterministic polynomial-time algorithm that improves the approximation guarantee from $1/3+\delta$ to approximately $0.30954+\delta$ ." The paper presents a deterministic polynomial-time algorithm achieving an approximation guarantee of r_* + δ ≈ 0.30954 + δ for bimatrix games with payoffs in [0,1], breaking the 1/3 barrier.
 
-## Settled in Lean (22)
+## Settled in Lean (24)
 
 ### OP-63 · Is the deterministic lower bound for finding minimal elements of a poset tight?
 
@@ -1883,6 +1883,19 @@ For a simple game on n players and a player i, the swing table entry T(i, k) is 
 
 *Nodes:* `weighted_game_eq_of_swing_table_eq` (statement)
 
+### OP-164 · Edge-connectivity lower bound via distance-d Lin-Lu-Yau curvature
+
+- **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 4/5
+- **source** arXiv:2610.10559, after Theorem 1.2 — *Edge-Connectivity versus Lin--Lu--Yau Curvature*
+
+Let d >= 3 be an integer. For every connected graph G with diameter diam(G) >= d, minimum degree delta(G), edge-connectivity kappa'(G), and distance-d Lin--Lu--Yau curvature kappa_LLY^(d)(G) = inf { kappa_LLY(x, y) : x, y in V(G), dist(x, y) = d }, does the inequality kappa'(G) >= (d / 2) * delta(G) * kappa_LLY^(d)(G) hold?
+
+*Why:* Theorem 1.1 shows kappa'(G) >= delta(G) * kappa_LLY^(2)(G) for diameter 2, and Theorem 1.2 proves kappa'(G) >= (3/2) * delta(G) * kappa_LLY^(3)(G) for diameter at least 3. In the proof of Theorem 1.2, vertices across a minimum edge cut can reach distance 3. When diam(G) >= d, if both components have depth at least d/2, the distance between vertices across the cut could be d, suggesting a general factor of d/2. However, asymmetric cuts where one side is small (as in Case 1 of Theorem 1.2) leave open whether the factor d/2 holds universally for all d >= 3.
+
+*In Lean:* In Lean 4 with Mathlib, represent G as `SimpleGraph V` with `Fintype V`. Lin--Lu--Yau curvature `kappa_LLY G x y` can be defined via the limit of optimal transport cost between probability measures `mu_x^p` and `mu_y^p` on the vertex set `V` as `p -> 1`, or equivalently via the assignment formulation on regular/general graphs. Edge-connectivity `kappa' G` is the minimum cardinality of an edge cut disconnecting G. For small finite graphs, edge-connectivity and distance-d curvature can be computed by solving linear programs for the Wasserstein distance.
+
+*Nodes:* `edge_connectivity_ge_half_scale_mul_min_degree_mul_lly_lower_bound` (statement), `edge_connectivity_ge_three_halves_min_degree_mul_lly_lower_bound_three` (partial), `edge_connectivity_ge_half_scale_mul_min_degree_mul_lly_lower_bound_of_eq_minDegree` (partial), `not_edge_connectivity_ge_half_scale_mul_min_degree_mul_lly_lower_bound` (negation)
+
 ### OP-135 · Sharpness of the (5n-1)/6 local average dominating set bound for n at least 4
 
 - **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 3/5
@@ -1895,6 +1908,19 @@ Let $G$ be a finite simple graph of order $n \ge 4$ without isolated vertices, a
 *In Lean:* Can be stated using `SimpleGraph` and `Fintype V` with `Fintype.card V = n`. The existence of a graph achieving $(5n-1)/6$ for small fixed $n$ (such as $n=4,5,6$) is decidable by exhaustive search over all finite graphs of order $n$ using `decide`.
 
 *Nodes:* `simple_graph_local_avg_dominating_order_le_two_mul_add_one_div_three` (partial), `simple_graph_local_avg_dominating_order_lt_of_four_le` (negation)
+
+### OP-165 · Exact edge-connectivity threshold for positive Lin-Lu-Yau curvature
+
+- **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 3/5
+- **source** arXiv:2610.10559, after Theorem 1.4 — *Edge-Connectivity versus Lin--Lu--Yau Curvature*
+
+For each integer n >= 3, let c(n) be the smallest integer k such that every connected simple graph G on n vertices with edge-connectivity kappa'(G) >= k satisfies kappa_LLY(x, y) > 0 for all edges xy in E(G). Is c(n) = ceil(2 * n / 3 - 1) for all n >= 3?
+
+*Why:* Theorem 1.3 proves that edge-connectivity at least 2n/3 - 1 guarantees kappa_LLY(x, y) > 0 for every edge. Theorem 1.4 establishes sharpness by constructing counterexamples with kappa'(G) = 2n/3 - 2 and an edge of negative curvature, but only under the hypothesis that 2n/3 is an even integer at least 6. For general values of n (especially where 2n/3 is not an even integer), the exact minimum edge-connectivity threshold ensuring everywhere positive Lin--Lu--Yau curvature is left open.
+
+*In Lean:* In Lean 4 with Mathlib, let G be a `SimpleGraph V` on `[Fintype V]` with `Fintype.card V = n`. Edge-connectivity `kappa' G` is definable using edge cuts. Lin--Lu--Yau curvature on each edge `xy` can be stated via Kantorovich duality or coupling. For small fixed n (e.g. n <= 10), checking whether kappa'(G) >= ceil(2n/3 - 1) is equivalent to positive curvature on all edges is finite and decidable by exhaustive search over graphs and LP verification.
+
+*Nodes:* `lly_positive_edge_connectivity_threshold` (statement), `lly_positive_edge_connectivity_threshold_three` (partial), `lly_curvature_pos_of_edge_connectivity_ge` (partial), `not_forall_lly_positive_edge_connectivity_threshold_eq_ceil` (negation), `lly_positive_edge_connectivity_threshold_five` (partial)
 
 ### OP-56 · Optimal receiver-utility constant in bit-string persuasion
 
