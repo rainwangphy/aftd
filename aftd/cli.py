@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import signal
 import subprocess
@@ -525,6 +526,9 @@ def cmd_daily(args, cfg: Config) -> int:
         commit=not args.no_commit,
         scout=not args.no_scout,
         explain=not args.no_explain,
+        # The day the driver fixed at its start: a step that runs past midnight
+        # still belongs to it (its News, its commit, what it proved).
+        day=os.environ.get("AFTD_DAY") or None,
     ).run(args.phase)
     return 0 if report.published != "failed" else 1
 
@@ -633,7 +637,7 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
         if batch > 1:
             kb.defer_offline()
         rt = RoundTrip(cfg, make_llm(cfg, log=_p), store, log=_p, env=kb.env) if args.roundtrip else None
-        day = dt.date.today().isoformat()
+        day = os.environ.get("AFTD_DAY") or dt.date.today().isoformat()
         for it in items:
             if kb.n_queued >= batch:
                 _p(f"building {kb.n_queued} module(s) together")

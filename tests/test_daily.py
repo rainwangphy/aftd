@@ -270,6 +270,36 @@ def main() -> int:
     check("the prove step lets the Proposer pose from the knowledge base first",
           ran == ["pose_from_kb", "triage", "prove", "explain"], str(ran))
 
+    # ------------------------------------------------- the driver's day
+    import argparse
+    import os
+    import aftd.daily
+    from aftd.cli import cmd_daily
+
+    seen = []
+
+    class DayDaily:
+        def __init__(self, cfg, **kw):
+            seen.append(kw.get("day"))
+
+        def run(self, phase):
+            return types.SimpleNamespace(published="")
+
+    args = argparse.Namespace(hours=None, cost=None, problems=None, max_papers=None,
+                              no_publish=True, no_commit=True, no_scout=True,
+                              no_explain=True, phase="publish")
+    real, aftd.daily.Daily = aftd.daily.Daily, DayDaily
+    os.environ["AFTD_DAY"] = "2026-10-11"
+    try:
+        cmd_daily(args, cfg)
+        del os.environ["AFTD_DAY"]
+        cmd_daily(args, cfg)
+    finally:
+        aftd.daily.Daily = real
+        os.environ.pop("AFTD_DAY", None)
+    check("a step past midnight keeps the day the driver fixed (AFTD_DAY)",
+          seen == ["2026-10-11", None], str(seen))
+
     # -------------------------------------------------------------- locks
     lock_path = str(tmp / "lock")
     a = DirLock(lock_path, "test", 0, lambda m: None)
