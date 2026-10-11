@@ -1,10 +1,10 @@
 # Open problems
 
-Generated 2026-10-10 17:19 from the knowledge base (`aftd problems export`). 165 entries; the scout has screened 552 papers and read 54 in full.
+Generated 2026-10-11 22:10 from the knowledge base (`aftd problems export`). 165 entries; the scout has screened 552 papers and read 54 in full.
 
 *stated*: the source poses it (the quote is checked against the text). *proposed*: raised by the scout from what the source proves. Only a Lean proof settles an entry here.
 
-## Open (110)
+## Open (108)
 
 ### OP-100 · Maximal secant variety order testable by linear flattenings in even dimensions
 
@@ -652,28 +652,6 @@ Let f(4) be the smallest integer such that every finite connected bridgeless sim
 
 *In Lean:* In Lean 4, this specializes the definition of oriented diameter to graphs of diameter 4. Since diameter 4 graphs with small vertex counts can be exhaustively generated and their orientations checked, small counterexamples or verification for bounded orders could be carried out computationally via `decide` or boolean satisfiability encoding.
 
-### OP-123 · Existence of an 8-regular triangle-distinct graph
-
-- **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2610.08478, Section 1, paragraph 2 — *Regular $K_3$-Irregular Graphs of Every Regularity at Least Nine*
-
-Does there exist a finite simple 8-regular triangle-distinct graph? That is, does there exist a finite simple graph $G = (V, E)$ such that every vertex $v \in V$ has degree $\deg_G(v) = 8$, and the triangle-degrees $\operatorname{td}_G(v) = |\{ \{u, w\} \subseteq V \setminus \{v\} : \{u, v\}, \{w, v\}, \{u, w\} \in E \}|$ are pairwise distinct for all $v \in V$?
-
-*Why:* Hak, Kozerenko, and Serdiuk (arXiv:2507.18776) showed that no r-regular triangle-distinct graph exists for r <= 7, and narrowed the possible orders of an 8-regular triangle-distinct graph to six candidate values. The present paper establishes existence for all regularities r >= 9. Consequently, r = 8 is the sole remaining regularity whose status is open.
-
-*In Lean:* In Lean 4, using `SimpleGraph`:
-```lean
-def IsTriangleDistinct {V : Type*} [Fintype V] [DecidableEq V]
-    (G : SimpleGraph V) [DecidableRel G.Adj] : Prop :=
-  Function.Injective (fun v : V =>
-    (Finset.univ.filter (fun p : V × V => p.1 < p.2 ∧ G.Adj v p.1 ∧ G.Adj v p.2 ∧ G.Adj p.1 p.2)).card)
-
-def Exists8RegularTriangleDistinct : Prop :=
-  ∃ (V : Type) [Fintype V] [DecidableEq V] (G : SimpleGraph V) [DecidableRel G.Adj],
-    (∀ v : V, G.degree v = 8) ∧ IsTriangleDistinct G
-```
-Because prior work narrowed the candidate orders of an 8-regular triangle-distinct graph to at most six specific integers, each finite candidate order can in principle be verified or refuted computationally.
-
 ### OP-144 · Equality of tree stacking number and the tree estimate
 
 - **topic** graphs · **origin** stated · **tractability** 3/5 · **interest** 4/5
@@ -868,17 +846,6 @@ Let $n \\ge 4$ be an integer. A connected graph $G$ is matching covered if every
 *Why:* Theorem 1.2 establishes that every simple solid brick of order 2n has at most n^2 edges for n >= 4. However, the authors do not determine whether this bound is tight for any or all n >= 4, nor do they characterize the extremal simple solid bricks. The extremal graphs A_n, B_n, D_n that achieve n^2 + 2 edges in Theorem 1.3 are not bricks because each contains a nontrivial tight cut for n >= 3, and complete bipartite graphs K_{n,n} are bipartite and thus not bricks. Hence, the sharpness of the n^2 bound for simple solid bricks remains open.
 
 *In Lean:* In Lean 4, using Mathlib's `SimpleGraph V` with `[Fintype V]` such that `Fintype.card V = 2 * n` for `n >= 4`. Define a matching covered graph (`∀ e ∈ G.edgeSet, ∃ M : SimpleGraph.IsMatching G, e ∈ M.edgeFinset ∧ M.card * 2 = 2 * n`), a brick (matching covered, 3-connected, bicritical), and solid (no two disjoint odd cycles whose complement has a perfect matching, per Carvalho-Lucchesi-Murty / Lovasz). The question asks: `∀ n ≥ 4, (∃ G : SimpleGraph (Fin (2 * n)), IsSimpleSolidBrick G ∧ G.edgeFinset.card = n ^ 2)`. Small cases (e.g. n = 4) are finite and decidable by exhaustive graph enumeration.
-
-### OP-160 · Diameter and finiteness of graphs whose powers are all well-covered
-
-- **topic** graphs · **origin** stated · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.09300, Question 3.9 — *On graphs whose powers are well-covered*
-
-Let $G$ be a finite simple connected graph such that for every positive integer $d \geq 1$, the power graph $G^d$ is well-covered (every maximal independent set of $G^d$ has the same cardinality). Is the diameter of $G$ at most 3? Furthermore, if $\operatorname{diam}(G) = 3$, are there only finitely many such graphs up to isomorphism that contain no true twins (pairs of adjacent vertices $u, v$ such that $N[u] = N[v]$)?
-
-> Let $G$ be a simple connected graph such that $G^{d}$ is well-covered for all $d\geq 1$ . Is it true that $\operatorname{diam}(G)\leq 3$ ? Furthermore, if $\operatorname{diam}(G)=3$ , are there only finitely many such graphs without true twins?
-
-*In Lean:* Given `G : SimpleGraph V` on `Fintype V`, define `power G d` with adjacency `u ≠ v ∧ G.dist u v ≤ d`. Define `IsWellCovered G` as `∀ s t : Set V, G.IsMaximal (G.IsAntichain (· ∈ ·) s) → G.IsMaximal (G.IsAntichain (· ∈ ·) t) → s.encard = t.encard`. Two vertices are true twins if `G.Adj u v ∧ G.closedNeighborSet u = G.closedNeighborSet v`. The question asks if `(∀ d ≥ 1, IsWellCovered (power G d)) → SimpleGraph.diameter G ≤ 3`, and if diameter 3 implies finiteness of isomorphism classes of twin-free graphs. Finite instances can be searched algorithmically.
 
 ### OP-107 · Fractional majority coloring bound of 8/3 for digraphs without terminal directed triangles
 
@@ -1306,7 +1273,7 @@ Let α* be the supremum of approximation ratios α ∈ [0, 1] for which there ex
 
 *In Lean:* In Lean 4, one defines a finite set `α`, a valuation `f : Finset α → ℝ`, `Submodular f : ∀ s t, f (s ∪ t) + f (s ∩ t) ≤ f s + f t`, `Nonneg f : ∀ s, 0 ≤ f s`, and a matroid `M : Matroid α` (from `Mathlib.Combinatorics.Matroid.Basic`) with independence predicate `M.Indep`. A value-oracle algorithm is formalized as an oracle Turing machine or query model making at most `p(|α|)` queries for a polynomial `p`. The question asks for the existence of an algorithm guaranteeing expected solution value at least `(8/17 - ε) * max {f s | M.Indep s}`.
 
-## Formalized (a Lean statement exists, not yet settled) (31)
+## Formalized (a Lean statement exists, not yet settled) (33)
 
 ### OP-1 · Existence of a 22-multiplication algorithm for 3x3 matrix multiplication over ℤ
 
@@ -1539,6 +1506,30 @@ Inverse power problem: given a target distribution m over players and quota q, c
 
 *Nodes:* `banzhaf_strict_majority_veto_distortion_ge_five_thirds` (partial)
 
+### OP-123 · Existence of an 8-regular triangle-distinct graph
+
+- **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 4/5
+- **source** arXiv:2610.08478, Section 1, paragraph 2 — *Regular $K_3$-Irregular Graphs of Every Regularity at Least Nine*
+
+Does there exist a finite simple 8-regular triangle-distinct graph? That is, does there exist a finite simple graph $G = (V, E)$ such that every vertex $v \in V$ has degree $\deg_G(v) = 8$, and the triangle-degrees $\operatorname{td}_G(v) = |\{ \{u, w\} \subseteq V \setminus \{v\} : \{u, v\}, \{w, v\}, \{u, w\} \in E \}|$ are pairwise distinct for all $v \in V$?
+
+*Why:* Hak, Kozerenko, and Serdiuk (arXiv:2507.18776) showed that no r-regular triangle-distinct graph exists for r <= 7, and narrowed the possible orders of an 8-regular triangle-distinct graph to six candidate values. The present paper establishes existence for all regularities r >= 9. Consequently, r = 8 is the sole remaining regularity whose status is open.
+
+*In Lean:* In Lean 4, using `SimpleGraph`:
+```lean
+def IsTriangleDistinct {V : Type*} [Fintype V] [DecidableEq V]
+    (G : SimpleGraph V) [DecidableRel G.Adj] : Prop :=
+  Function.Injective (fun v : V =>
+    (Finset.univ.filter (fun p : V × V => p.1 < p.2 ∧ G.Adj v p.1 ∧ G.Adj v p.2 ∧ G.Adj p.1 p.2)).card)
+
+def Exists8RegularTriangleDistinct : Prop :=
+  ∃ (V : Type) [Fintype V] [DecidableEq V] (G : SimpleGraph V) [DecidableRel G.Adj],
+    (∀ v : V, G.degree v = 8) ∧ IsTriangleDistinct G
+```
+Because prior work narrowed the candidate orders of an 8-regular triangle-distinct graph to at most six specific integers, each finite candidate order can in principle be verified or refuted computationally.
+
+*Nodes:* `exists_regular_eight_triangle_distinct` (statement), `card_le_twenty_nine_of_regular_eight_triangle_distinct` (partial), `exists_nonempty_regular_eight_triangle_distinct` (statement), `regular_eight_triangle_distinct_card_ge_fifteen` (partial)
+
 ### OP-134 · Local average order of dominating sets containing a stem
 
 - **topic** graphs · **origin** stated · **tractability** 3/5 · **interest** 4/5
@@ -1579,6 +1570,19 @@ For each integer n >= 3, let c(n) be the smallest integer k such that every conn
 *Nodes:* `lly_positive_edge_connectivity_threshold` (statement), `lly_positive_edge_connectivity_threshold_three` (partial), `lly_curvature_pos_of_edge_connectivity_ge` (partial), `lly_positive_edge_connectivity_threshold_five` (partial), `not_forall_lly_positive_edge_connectivity_threshold_eq_ceil` (partial)
 
 *Note:* Refuted only in a degenerate case: c(3) = 0 against ceil(2*3/3 - 1) = 1 (not_forall_lly_positive_edge_connectivity_threshold_eq_ceil), below the range of the paper's Theorems 1.3-1.4. c(5) = 2 is stated, unproved. The question the paper leaves open -- the exact threshold for large n where 2n/3 is not an even integer -- is untouched.
+
+### OP-160 · Diameter and finiteness of graphs whose powers are all well-covered
+
+- **topic** graphs · **origin** stated · **tractability** 2/5 · **interest** 4/5
+- **source** arXiv:2610.09300, Question 3.9 — *On graphs whose powers are well-covered*
+
+Let $G$ be a finite simple connected graph such that for every positive integer $d \geq 1$, the power graph $G^d$ is well-covered (every maximal independent set of $G^d$ has the same cardinality). Is the diameter of $G$ at most 3? Furthermore, if $\operatorname{diam}(G) = 3$, are there only finitely many such graphs up to isomorphism that contain no true twins (pairs of adjacent vertices $u, v$ such that $N[u] = N[v]$)?
+
+> Let $G$ be a simple connected graph such that $G^{d}$ is well-covered for all $d\geq 1$ . Is it true that $\operatorname{diam}(G)\leq 3$ ? Furthermore, if $\operatorname{diam}(G)=3$ , are there only finitely many such graphs without true twins?
+
+*In Lean:* Given `G : SimpleGraph V` on `Fintype V`, define `power G d` with adjacency `u ≠ v ∧ G.dist u v ≤ d`. Define `IsWellCovered G` as `∀ s t : Set V, G.IsMaximal (G.IsAntichain (· ∈ ·) s) → G.IsMaximal (G.IsAntichain (· ∈ ·) t) → s.encard = t.encard`. Two vertices are true twins if `G.Adj u v ∧ G.closedNeighborSet u = G.closedNeighborSet v`. The question asks if `(∀ d ≥ 1, IsWellCovered (power G d)) → SimpleGraph.diameter G ≤ 3`, and if diameter 3 implies finiteness of isomorphism classes of twin-free graphs. Finite instances can be searched algorithmically.
+
+*Nodes:* `forall_power_well_covered_diam_le_three_and_twin_free_bounded` (statement), `diam_le_three_of_forall_power_well_covered` (partial), `diam_le_one_of_forall_power_well_covered_of_degree_eq_one` (partial)
 
 ### OP-43 · The Shield-Core conjecture for stable marriage
 
