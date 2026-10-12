@@ -25,6 +25,7 @@ from aftd.search.feeds import (
     FeedEntry,
     category_query,
     harvest,
+    oai_set,
     open_problem_passages,
     parse_feed,
     venue_query,
@@ -92,6 +93,29 @@ Abstract: We study money.</summary>
     <summary>Abstract: y</summary><arxiv:announce_type>replace</arxiv:announce_type></entry>
 </feed>"""
 
+def oai_record(aid: str, cats: str, *, comment: str = "", stamp: str = "2026-10-12",
+               title: str = "A paper") -> str:
+    return f"""<record><header><identifier>oai:arXiv.org:{aid}</identifier>
+<datestamp>{stamp}</datestamp></header><metadata>
+<arXivRaw xmlns="http://arxiv.org/OAI/arXivRaw/"><id>{aid}</id>
+<version version="v1"><date>Sun, 16 Aug 2026 10:41:31 GMT</date></version>
+<title>{title}</title><authors>A. Author and B. Author</authors>
+<categories>{cats}</categories>{f"<comments>{comment}</comments>" if comment else ""}
+<abstract>We study &amp; prove.</abstract></arXivRaw></metadata></record>"""
+
+
+def oai_page(records: list[str], token: str = "") -> str:
+    tok = f"<resumptionToken>{token}</resumptionToken>" if token else "<resumptionToken/>"
+    return ('<?xml version="1.0" encoding="UTF-8"?>'
+            '<OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/"><ListRecords>'
+            + "".join(records) + tok + "</ListRecords></OAI-PMH>")
+
+
+OAI_EMPTY = ('<?xml version="1.0" encoding="UTF-8"?>'
+             '<OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/">'
+             '<error code="noRecordsMatch">No records</error></OAI-PMH>')
+
+
 PAPER = (
     "Introduction. We prove that EF1 allocations exist for two agents.\n"
     + "Filler text. " * 200
@@ -124,6 +148,8 @@ def main() -> int:
 
     def fake_get(url: str) -> str:
         urls.append(url)
+        if "oaipmh.arxiv.org" in url:
+            raise RuntimeError("HTTP 503")
         if "rss.arxiv.org" in url:
             return RSS_FEED
         if "cat%3A" in url:
@@ -133,6 +159,8 @@ def main() -> int:
     got = harvest(categories=["cs.GT", "econ.TH"],
                   venues={"EC": ["EC", "Economics and Computation"], "SODA": ["SODA"]},
                   since=d0, until=d1, get=fake_get, pause=0)
+    check("a failed OAI-PMH harvest falls back to the search API",
+          "oaipmh.arxiv.org" in urls[0] and "export.arxiv.org" in urls[1], str(urls))
     check("all venues go out as one query, after the category one",
           sum("export.arxiv.org" in u for u in urls) == 2, str(urls))
     check("a refused category query falls back to the RSS announcement",
@@ -144,6 +172,57 @@ def main() -> int:
           by["2610.03146"].abstract == "We study money." and by["2610.03146"].authors == "C. Author")
     check("a venue paper is credited to the venue its comment names",
           by["2610.02143"].via == ["venue:EC"], str(by["2610.02143"].via))
+    check("archive groups are OAI sets; other archives sit under physics",
+          [oai_set(c) for c in ("cs.GT", "econ.TH", "math.CO", "quant-ph")]
+          == ["cs", "econ", "math", "physics:quant-ph"])
+    pages = {
+        "set=cs": oai_page([oai_record("2610.12477", "cs.GT econ.TH", comment="EC 2026"),
+                            oai_record("2011.08174", "cs.GT", title="Revised old paper")],
+                           token="tok1"),
+        "resumptionToken=tok1": oai_page([
+            oai_record("2610.20001", "cs.LG", comment="to appear at SODA 2027"),
+            oai_record("2610.20002", "cs.LG", comment="SODA 2019 version"),
+            oai_record("2610.20003", "cs.LG")]),
+        "set=econ": OAI_EMPTY,
+    }
+    urls.clear()
+
+    def oai_get(url: str) -> str:
+        urls.append(url)
+        return next(v for k, v in pages.items() if k in url)
+
+    got = harvest(categories=["cs.GT", "cs.DS", "econ.TH"],
+                  venues={"EC": ["EC"], "SODA": ["SODA"]},
+                  since=dt.date(2026, 10, 9), until=dt.date(2026, 10, 12),
+                  get=oai_get, pause=0)
+    by = {e.arxiv_id: e for e in got}
+    check("OAI-PMH: one harvest per archive group, pages followed, nothing else asked",
+          len(urls) == 3 and all("oaipmh.arxiv.org" in u for u in urls)
+          and "from=2026-10-09" in urls[0] and "until=2026-10-12" in urls[0], str(urls))
+    check("a new paper in the categories is kept, though submitted months before",
+          "2610.12477" in by and by["2610.12477"].via == ["arxiv:cs.GT,cs.DS,econ.TH", "venue:EC"],
+          str(by.get("2610.12477")))
+    check("its fields are read from arXivRaw",
+          by["2610.12477"].abstract == "We study & prove."
+          and by["2610.12477"].categories == ("cs.GT", "econ.TH")
+          and by["2610.12477"].published == "2026-10-12")
+    check("an old paper revised in the window is not new", "2011.08174" not in by)
+    check("a paper outside the categories comes in through the venue its comment names",
+          by.get("2610.20001") is not None and by["2610.20001"].via == ["venue:SODA"])
+    check("a venue named with another year, or none, does not",
+          "2610.20002" not in by and "2610.20003" not in by, str(sorted(by)))
+    check("authors read as the API lists them",
+          by["2610.12477"].authors == "A. Author, B. Author", by["2610.12477"].authors)
+    urls.clear()
+
+    def busy(url: str) -> str:
+        urls.append(url)
+        return "<html><body>busy</body></html>" if "oaipmh" in url else FEED
+
+    harvest(categories=["cs.GT"], venues={}, since=dt.date(2026, 10, 9),
+            until=dt.date(2026, 10, 12), pause=0, get=busy)
+    check("a page that is not OAI-PMH is a failure, not an empty day",
+          any("export.arxiv.org" in u for u in urls), str(urls))
     check("venue names match whole words only",
           venues_named("to appear at SODA 2027", {"EC": ["EC"], "SODA": ["SODA"]}) == ["SODA"])
     check("Retry-After is honoured, else the wait doubles, within the cap",
@@ -274,7 +353,7 @@ def main() -> int:
     store2 = Store(cfg.db_path)
     harsh = StubReferee(2)
     scout = Scout(cfg, store2, ScriptedLLM(script), corpus=Corpus(cfg.papers_dir),
-                  log=lambda m: None, fetch=lambda aid: fetched,
+                  log=lambda m: None, fetch=lambda aid, **kw: fetched,
                   feed=lambda **kw: list(entries), referee=harsh)
     summary = scout.run(since=d0, until=d1)
     ops2 = OpenProblems(store2)

@@ -1,7 +1,13 @@
 """New papers, by day: arXiv categories and conference proceedings.
 
-The scout reads what appeared since its last run. Both kinds of feed go through
-the arXiv API, because that is where the full text is:
+The scout reads what appeared since its last run, from arXiv's OAI-PMH
+interface: the records announced in the window, in the archive groups of the
+configured categories (`cs`, `econ`, `math`), with their categories and
+comments. OAI-PMH is arXiv's interface for harvesting and has answered while
+the search API refused (`Rate exceeded.` for hours, from arXiv's side). It
+carries no full text, and needs none: the scout fetches each paper it reads
+from arxiv.org itself (HTML, ar5iv, PDF -- `literature.fetch_arxiv`). From
+the same records it finds both kinds of paper:
 
 * **categories** -- `cat:cs.GT` and friends, restricted to a submission-date
   window. This is the daily stream.
@@ -12,10 +18,12 @@ the arXiv API, because that is where the full text is:
   OpenAlex files each year's proceedings as a separate, patchily covered
   source; the comment field is the one that works every day.
 
-All venues go out as one query, and each paper's venues are read back off its
-comment: arXiv throttles per IP, and a dozen queries in a row is what got the
-scout a wall of 429s. When the category query is refused anyway, the day's
-announcement list from rss.arxiv.org (a separate service) stands in for it.
+When OAI-PMH fails, the search API stands in: the category query, then all
+venues as one query, each paper's venues read back off its comment (a dozen
+queries in a row is what got the scout a wall of 429s). When the category
+query is refused too, the announcement list from rss.arxiv.org (a third
+service) stands in for it; it is rebuilt at midnight US Eastern, so before
+that it holds the previous announcement.
 
 arXiv announces a paper a day or so after it is submitted, and a weekend can
 stretch that. So the window is "the last few days", not "since the last run",
@@ -29,13 +37,19 @@ import html
 import re
 import time
 import urllib.parse
+import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from typing import Callable, Iterable
 
 from .literature import _get
 
 API = "https://export.arxiv.org/api/query"
+OAI = "https://oaipmh.arxiv.org/oai"
 RSS = "https://rss.arxiv.org/atom/"
+# The archive groups that are OAI sets of their own; any other archive
+# (quant-ph, hep-th, ...) is a set under `physics`.
+OAI_GROUPS = ("cs", "econ", "eess", "math", "q-bio", "q-fin", "stat")
+_OAI_NS = {"o": "http://www.openarchives.org/OAI/2.0/", "r": "http://arxiv.org/OAI/arXivRaw/"}
 PAGE = 200
 # arXiv asks API clients for three seconds between calls.
 PAUSE = 3.0
@@ -145,6 +159,72 @@ def parse_rss(xml: str) -> list[FeedEntry]:
     return out
 
 
+def oai_set(category: str) -> str:
+    archive = category.split(".")[0]
+    return archive if archive in OAI_GROUPS else f"physics:{archive}"
+
+
+def parse_oai(xml: str) -> tuple[list[FeedEntry], str | None]:
+    """The records of one OAI-PMH ListRecords page (arXivRaw), and the token of
+    the next page. `published` is the day the record was stamped, which for a
+    new paper is the day it was announced."""
+    root = ET.fromstring(xml)
+    if root.tag != f"{{{_OAI_NS['o']}}}OAI-PMH":  # an error page served as 200
+        raise RuntimeError(f"not an OAI-PMH response: <{root.tag}>")
+    err = root.find("o:error", _OAI_NS)
+    if err is not None:
+        if err.get("code") == "noRecordsMatch":  # a day with no announcement
+            return [], None
+        raise RuntimeError(f"OAI-PMH {err.get('code')}: {(err.text or '').strip()}")
+    lr = root.find("o:ListRecords", _OAI_NS)
+    out = []
+    for rec in lr.findall("o:record", _OAI_NS) if lr is not None else []:
+        head = rec.find("o:header", _OAI_NS)
+        raw = rec.find("o:metadata/r:arXivRaw", _OAI_NS)
+        if head is None or head.get("status") == "deleted" or raw is None:
+            continue
+
+        def tag(name: str) -> str:
+            return _clean(raw.findtext(f"r:{name}", default="", namespaces=_OAI_NS))
+
+        out.append(FeedEntry(
+            arxiv_id=tag("id"),
+            title=tag("title"),
+            # "A, B and C", as the API lists them: "A, B, C".
+            authors=re.sub(r",?\s+and\s+", ", ", tag("authors")),
+            abstract=tag("abstract"),
+            published=head.findtext("o:datestamp", default="", namespaces=_OAI_NS)[:10],
+            categories=tuple(tag("categories").split()),
+            comment=tag("comments"),
+        ))
+    tok = lr.find("o:resumptionToken", _OAI_NS) if lr is not None else None
+    return out, ((tok.text or "").strip() or None) if tok is not None else None
+
+
+def _oai(
+    categories: list[str], since: dt.date, until: dt.date, *,
+    get: Callable[[str], str], pause: float,
+) -> list[FeedEntry]:
+    """Every record stamped in [since, until] in the categories' archive groups
+    that is a new paper: arXiv numbers a paper when it announces it, so a number
+    from before the window's month is an old paper revised or edited since."""
+    first = f"{since:%y%m}"
+    out: list[FeedEntry] = []
+    calls = 0
+    for s in dict.fromkeys(oai_set(c) for c in categories):
+        params = {"verb": "ListRecords", "metadataPrefix": "arXivRaw", "set": s,
+                  "from": since.isoformat(), "until": until.isoformat()}
+        while params:
+            if calls:
+                time.sleep(pause)
+            calls += 1
+            page, token = parse_oai(get(OAI + "?" + urllib.parse.urlencode(params)))
+            out += [e for e in page if re.match(r"\d{4}\.", e.arxiv_id)
+                    and e.arxiv_id[:4] >= first]
+            params = {"verb": "ListRecords", "resumptionToken": token} if token else {}
+    return out
+
+
 def _window(since: dt.date, until: dt.date) -> str:
     return f"submittedDate:[{since:%Y%m%d}0000 TO {until:%Y%m%d}2359]"
 
@@ -208,7 +288,8 @@ def harvest(
     pause: float = PAUSE,
     log: Callable[[str], None] = lambda m: None,
 ) -> list[FeedEntry]:
-    """Everything submitted in [since, until] in the categories or venues.
+    """Everything announced in [since, until] in the categories or venues
+    (through the API, submitted in it), at most `limit` of each, newest first.
 
     One entry per paper, however many feeds found it; `via` lists them all.
     A feed that fails is logged and skipped: one venue being down is no reason
@@ -229,6 +310,28 @@ def harvest(
             for v in via(e):
                 if v not in cur.via:
                     cur.via.append(v)
+
+    if cats:
+        try:
+            records = _oai(cats, since, until, get=get, pause=pause)
+        except Exception as e:
+            log(f"  scout: OAI-PMH failed: {type(e).__name__}: {e}; the search API instead")
+        else:
+            via = "arxiv:" + ",".join(cats)
+            wanted = set(cats)
+            newest = sorted((e for e in records if wanted & set(e.categories)),
+                            key=lambda e: (e.published, e.arxiv_id), reverse=True)
+            keep(newest[:limit], lambda e: [via])
+            # A venue paper names the venue and a year in its comment, as the
+            # API's `co:` query asks.
+            named = [e for e in records if any(str(y) in e.comment for y in years)
+                     and venues_named(e.comment, venues)]
+            keep(named, lambda e: [f"venue:{n}" for n in venues_named(e.comment, venues)])
+            n = sum(1 for e in by_id.values() if any(v.startswith("venue:") for v in e.via))
+            log(f"  scout: {via} (OAI-PMH): {len(by_id)} paper(s) of "
+                f"{len(records)} new in the groups, {n} naming a venue")
+            return sorted(by_id.values(), key=lambda e: (e.published, e.arxiv_id),
+                          reverse=True)
 
     if cats:
         via = "arxiv:" + ",".join(cats)
