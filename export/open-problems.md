@@ -1,10 +1,10 @@
 # Open problems
 
-Generated 2026-10-11 22:10 from the knowledge base (`aftd problems export`). 165 entries; the scout has screened 552 papers and read 54 in full.
+Generated 2026-10-12 19:46 from the knowledge base (`aftd problems export`). 165 entries; the scout has screened 552 papers and read 54 in full.
 
 *stated*: the source poses it (the quote is checked against the text). *proposed*: raised by the scout from what the source proves. Only a Lean proof settles an entry here.
 
-## Open (108)
+## Open (107)
 
 ### OP-100 · Maximal secant variety order testable by linear flattenings in even dimensions
 
@@ -652,19 +652,6 @@ Let f(4) be the smallest integer such that every finite connected bridgeless sim
 
 *In Lean:* In Lean 4, this specializes the definition of oriented diameter to graphs of diameter 4. Since diameter 4 graphs with small vertex counts can be exhaustively generated and their orientations checked, small counterexamples or verification for bounded orders could be carried out computationally via `decide` or boolean satisfiability encoding.
 
-### OP-144 · Equality of tree stacking number and the tree estimate
-
-- **topic** graphs · **origin** stated · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2610.09650, Conjecture 5.6 — *The Almost Stacked Hypothesis: A Conjectural Analogue of Sjöstrand's Cover Pebbling Theorem*
-
-Let $T$ be any finite tree. The stacking number $\operatorname{stack}(T)$ is the minimum integer $t \ge 2$ such that every configuration of $t$ pebbles on $T$ can be transformed, by standard pebbling steps (removing 2 pebbles from a vertex and placing 1 on an adjacent vertex), into a configuration supported on a single vertex. For a vertex $r \in V(T)$, let $\operatorname{leaf}_T(r)$ be the number of leaves of $T$ distinct from $r$, and let $\rho_T(r) = \sum_{v \in V(T),\, v = r \text{ or } \deg(v) > 1} \deg(v) \cdot 2^{\operatorname{dist}_T(r, v)}$. Define $\operatorname{estim}(T) = \max\left\{2,\, 1 + \max_{r \in V(T)} (\rho_T(r) + \operatorname{leaf}_T(r))\right\}$. Does the equality $\operatorname{stack}(T) = \operatorname{estim}(T)$ hold unconditionally for every finite tree $T$?
-
-> We prove unconditionally that  $\operatorname{stack}(T)\geq\operatorname{estim}(T)$ and prove the reverse inequality under ASH. Consequently, ASH yields $\operatorname{stack}(T)=\operatorname{estim}(T)$ , and we conjecture that this equality holds unconditionally.
-
-*Why:* The paper proves the lower bound unconditionally (Theorem 5.2) and the upper bound assuming the Almost Stacked Hypothesis (Theorem 5.4), but the unconditional equality for arbitrary configurations remains open.
-
-*In Lean:* Represent a finite tree as a `SimpleGraph V` on `[Fintype V]` that is connected and acyclic. Define a configuration as `c : V → ℕ`, with pebbling moves defined as an inductive reachability relation. Define `stack T` as the least integer `t ≥ 2` such that every configuration of size `t` is stackable. Define `estim T` via graph distance `dist r v`, degrees, and leaf counting. The statement is `∀ (T : SimpleGraph V) [Fintype V] [DecidableRel T.Adj], T.Connected → T.IsTree → stack T = estim T`. Small cases for trees up to 10 vertices are decidable by finite state space exploration (`decide`).
-
 ### OP-114 · Hamilton cycle threshold for digraph connectivity in terms of two-cycle independence number
 
 - **topic** graphs · **origin** stated · **tractability** 2/5 · **interest** 5/5
@@ -1273,7 +1260,7 @@ Let α* be the supremum of approximation ratios α ∈ [0, 1] for which there ex
 
 *In Lean:* In Lean 4, one defines a finite set `α`, a valuation `f : Finset α → ℝ`, `Submodular f : ∀ s t, f (s ∪ t) + f (s ∩ t) ≤ f s + f t`, `Nonneg f : ∀ s, 0 ≤ f s`, and a matroid `M : Matroid α` (from `Mathlib.Combinatorics.Matroid.Basic`) with independence predicate `M.Indep`. A value-oracle algorithm is formalized as an oracle Turing machine or query model making at most `p(|α|)` queries for a polynomial `p`. The question asks for the existence of an algorithm guaranteeing expected solution value at least `(8/17 - ε) * max {f s | M.Indep s}`.
 
-## Formalized (a Lean statement exists, not yet settled) (33)
+## Formalized (a Lean statement exists, not yet settled) (34)
 
 ### OP-1 · Existence of a 22-multiplication algorithm for 3x3 matrix multiplication over ℤ
 
@@ -1542,6 +1529,21 @@ Let $G$ be a finite simple graph of order $n \ge 2$ without isolated vertices. A
 *In Lean:* Given `(G : SimpleGraph V)` with `[Fintype V]` and `[DecidableRel G.Adj]`, define `IsDominating (S : Finset V) : Prop := ∀ v : V, v ∈ S ∨ ∃ u ∈ S, G.Adj u v`. Let `localDomSets (v : V) : Finset (Finset V)` be `{S : Finset V | IsDominating S ∧ v ∈ S}`. Define `avd_v (v : V) : ℚ := (∑ S ∈ localDomSets v, (S.card : ℚ)) / (localDomSets v).card`. An $l$-stem is a vertex whose `neighborFinset` contains exactly $l$ vertices of degree 1. The conjecture is a universal statement over finite graphs, decidable by exhaustive enumeration for small orders.
 
 *Nodes:* `simple_graph_local_avg_dominating_order_stem_le` (statement), `simple_graph_local_avg_dominating_order_lt_of_two_le_stem` (partial)
+
+### OP-144 · Equality of tree stacking number and the tree estimate
+
+- **topic** graphs · **origin** stated · **tractability** 3/5 · **interest** 4/5
+- **source** arXiv:2610.09650, Conjecture 5.6 — *The Almost Stacked Hypothesis: A Conjectural Analogue of Sjöstrand's Cover Pebbling Theorem*
+
+Let $T$ be any finite tree. The stacking number $\operatorname{stack}(T)$ is the minimum integer $t \ge 2$ such that every configuration of $t$ pebbles on $T$ can be transformed, by standard pebbling steps (removing 2 pebbles from a vertex and placing 1 on an adjacent vertex), into a configuration supported on a single vertex. For a vertex $r \in V(T)$, let $\operatorname{leaf}_T(r)$ be the number of leaves of $T$ distinct from $r$, and let $\rho_T(r) = \sum_{v \in V(T),\, v = r \text{ or } \deg(v) > 1} \deg(v) \cdot 2^{\operatorname{dist}_T(r, v)}$. Define $\operatorname{estim}(T) = \max\left\{2,\, 1 + \max_{r \in V(T)} (\rho_T(r) + \operatorname{leaf}_T(r))\right\}$. Does the equality $\operatorname{stack}(T) = \operatorname{estim}(T)$ hold unconditionally for every finite tree $T$?
+
+> We prove unconditionally that  $\operatorname{stack}(T)\geq\operatorname{estim}(T)$ and prove the reverse inequality under ASH. Consequently, ASH yields $\operatorname{stack}(T)=\operatorname{estim}(T)$ , and we conjecture that this equality holds unconditionally.
+
+*Why:* The paper proves the lower bound unconditionally (Theorem 5.2) and the upper bound assuming the Almost Stacked Hypothesis (Theorem 5.4), but the unconditional equality for arbitrary configurations remains open.
+
+*In Lean:* Represent a finite tree as a `SimpleGraph V` on `[Fintype V]` that is connected and acyclic. Define a configuration as `c : V → ℕ`, with pebbling moves defined as an inductive reachability relation. Define `stack T` as the least integer `t ≥ 2` such that every configuration of size `t` is stackable. Define `estim T` via graph distance `dist r v`, degrees, and leaf counting. The statement is `∀ (T : SimpleGraph V) [Fintype V] [DecidableRel T.Adj], T.Connected → T.IsTree → stack T = estim T`. Small cases for trees up to 10 vertices are decidable by finite state space exploration (`decide`).
+
+*Nodes:* `simple_graph_is_tree_stacking_number_eq_tree_estimate` (statement), `simple_graph_is_tree_tree_estimate_le_stacking_number` (partial), `path_graph_two_stacking_number_eq_tree_estimate` (partial), `path_graph_three_stacking_number_eq_tree_estimate` (partial), `star_graph_four_stacking_number_eq_tree_estimate` (partial)
 
 ### OP-80 · Exploration time lower bound for temporal graphs with path snapshots
 
