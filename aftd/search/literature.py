@@ -398,14 +398,20 @@ _API_COOLDOWN = 600.0
 _api_down_until = 0.0
 
 
-def fetch_arxiv(ident: str, *, full_text: bool = True) -> ArxivPaper:
-    """Metadata (always) and HTML full text (when arXiv has it) for one paper."""
+def fetch_arxiv(ident: str, *, full_text: bool = True,
+                meta: tuple[str, str, str] | None = None) -> ArxivPaper:
+    """Metadata (always) and HTML full text (when arXiv has it) for one paper.
+
+    `meta` -- title, authors, abstract -- when the caller has them already (the
+    scout, from the feed): then nothing is asked of the API."""
     m = _ARXIV_ID.search(ident)
     if not m:
         raise ValueError(f"not an arXiv id or URL: {ident!r}")
     aid = m.group(1)
     global _api_down_until
-    if time.monotonic() < _api_down_until:
+    if meta:
+        title, authors, abstract = meta
+    elif time.monotonic() < _api_down_until:
         title, authors, abstract = _meta_from_abs(aid)
     else:
         try:

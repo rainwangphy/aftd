@@ -542,7 +542,7 @@ class Scout:
     def __init__(self, cfg, store, llm, *, corpus: Corpus | None = None,
                  retrieval: Retrieval | None = None,
                  log: Callable[[str], None] | None = None,
-                 fetch: Callable[[str], Any] = fetch_arxiv,
+                 fetch: Callable[..., Any] = fetch_arxiv,
                  feed: Callable[..., list[FeedEntry]] = harvest,
                  referee: Referee | None = None):
         self.cfg = cfg
@@ -613,7 +613,9 @@ class Scout:
              paper: Any = None) -> dict[str, Any]:
         """Fetch one paper, save it to the corpus, and turn it into list entries."""
         try:
-            paper = paper or self._fetch(entry.arxiv_id)
+            meta = ((entry.title, entry.authors, entry.abstract)
+                    if entry.title and entry.abstract else None)
+            paper = paper or self._fetch(entry.arxiv_id, meta=meta)
         except Exception as e:
             self.problems.record_paper(entry.arxiv_id, verdict="error",
                                        note=f"fetch failed: {e}", **_paper_fields(entry))
