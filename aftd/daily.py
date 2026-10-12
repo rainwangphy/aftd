@@ -23,9 +23,11 @@ part it does in the main loop:
    left over stays in the knowledge base as unproved and is picked up again;
 5. **explain** -- the Interpreter writes the explanation of every theorem
    proved today;
-6. **publish** -- a News entry for the day (and, on `weekly_weekday` and `monthly_day`, the
-   Interpreter's report on the week just ended), a commit of exactly the files
-   the run produced, and `scripts/publish.py --push`, which redeploys the site.
+6. **publish** -- a News entry for the day, a commit of exactly the files the
+   run produced, and `scripts/publish.py --push`, which redeploys the site;
+7. **weekly** -- on a Sunday, once the day is published and explained, the
+   Interpreter's report on the week that day ends (on the last day of a month,
+   on the month too), committed and published on its own.
 
 The scheduler is the same deterministic code as `aftd run`; this module only
 decides which nodes the day is about.
@@ -149,6 +151,8 @@ class Daily:
         `publish`  explanations still missing (unless --no-explain), News,
                    commit, site
         `explain`  explanations still missing, then the site again
+        `weekly`   on the last day of a week (of a month), its report, once the
+                   day's results and explanations are out; commit, site
         `report`   `logs/daily-<day>.md`: what is waiting to be done
         `machine`  the agents alone: read, formalize, pose, triage, prove, explain
         `all`      machine, then publish (the day without Claude Code)
@@ -176,6 +180,15 @@ class Daily:
             if self.publish and self.report.explained:
                 self.publish_site()
             self.log(f"daily: explained {len(self.report.explained)} theorem(s)")
+        if phase in ("all", "weekly") and self.publish:
+            # Last, so the week's material holds the day's own proofs, its
+            # News entry and its explanations.
+            self.open_store()
+            self.write_weekly()
+            if self.weekly_files:
+                if self.commit:
+                    self.commit_reports()
+                self.publish_site()
         if phase == "report":
             self.open_store()
             self.load_day()
@@ -258,7 +271,6 @@ class Daily:
             self.explain_leftovers()
         self.tally()
         self.export_list()
-        self.write_weekly()
         self.write_news()
         if self.commit:
             self.commit_files()
@@ -843,23 +855,18 @@ class Daily:
         }
 
     def write_weekly(self) -> None:
-        """On `weekly_weekday`, the report on the week just ended; on
-        `monthly_day`, the report on the month just ended -- each once: a report
-        already on file is not rewritten by a second run that day. A failure
-        here costs the report, never the day's publication."""
+        """On a Sunday, the report on the week it ends; on the last day of a
+        month, the report on that month -- each once: a report already on file
+        is not rewritten by a second run. A failure here costs the report,
+        never the day's publication."""
         from .agents import weekly
 
         self.weekly_files: list[Path] = []
         today = dt.date.fromisoformat(self.day)
-        if self.cfg.weekly_weekday >= 0 and today.weekday() == self.cfg.weekly_weekday:
-            monday = weekly.parse_week(None, today)
-            if monday + dt.timedelta(days=7) > today:  # the week is not over
-                monday -= dt.timedelta(days=7)
-            self._write_report("week", monday, today)
-        if self.cfg.monthly_day > 0 and today.day == self.cfg.monthly_day:
-            # The month just ended: the one before today's.
-            self._write_report("month", (today.replace(day=1) - dt.timedelta(days=1))
-                               .replace(day=1), today)
+        if self.cfg.weekly_report and today.weekday() == 6:
+            self._write_report("week", today - dt.timedelta(days=6), today)
+        if self.cfg.monthly_report and (today + dt.timedelta(days=1)).day == 1:
+            self._write_report("month", today.replace(day=1), today)
 
     def _write_report(self, period: str, start: dt.date, today: dt.date) -> None:
         from .agents import weekly
@@ -870,7 +877,11 @@ class Daily:
         if weekly.report_path(self.root, label, period).is_file():
             return
         try:
-            m = weekly.gather(self.store, weekly.load_news(self.root), start, period=period)
+            # The period's last day is over once its daily is, though before
+            # midnight: the report is on the whole period, not "so far".
+            over = dt.datetime.combine(today + dt.timedelta(days=1), dt.time())
+            m = weekly.gather(self.store, weekly.load_news(self.root), start, period=period,
+                              now=over)
             if not m.theorems:
                 self.log(f"daily: {m.week}: nothing proved, no {name} report")
                 return
@@ -923,8 +934,6 @@ class Daily:
             rel = "lean/" + module_of(n.name, dom).replace(".", "/") + ".lean"
             if (self.root / rel).is_file():
                 files.append(rel)
-        files += [str(p.relative_to(self.root)) for p in getattr(self, "weekly_files", [])
-                  if p.relative_to(self.root) != NEWS_PATH]
         for rel in (str(NEWS_PATH), str(self.cfg.open_problems_md.relative_to(self.root))
                     if self.cfg.open_problems_md else ""):
             if rel and (self.root / rel).is_file():
@@ -939,6 +948,19 @@ class Daily:
                      f"modules ({', '.join(missing[:5])})")
         else:
             files.append(root_file)
+        msg = (f"Daily reading {self.day}: {len(self.report.proved)} proved, "
+               f"{len(self.report.open)} open\n\n" + self.report.summary() + "\n")
+        self._commit(files, msg)
+
+    def commit_reports(self) -> None:
+        """Commit the week's (and month's) report and its News item, alone."""
+        pages = [json.loads(p.read_text(encoding="utf-8"))
+                 for p in self.weekly_files if p.relative_to(self.root) != NEWS_PATH]
+        msg = ", ".join(f"{r['period']}ly report {r['week']}" for r in pages)
+        self._commit([str(p.relative_to(self.root)) for p in self.weekly_files],
+                     msg[0].upper() + msg[1:] + "\n")
+
+    def _commit(self, files: list[str], msg: str) -> None:
         changed = set(self._git("status", "--porcelain", "--", *files).splitlines())
         if not changed:
             self.log("daily: nothing to commit")
@@ -952,8 +974,6 @@ class Daily:
             return
         try:
             self._git("add", "--", *files)
-            msg = (f"Daily reading {self.day}: {len(self.report.proved)} proved, "
-                   f"{len(self.report.open)} open\n\n" + self.report.summary() + "\n")
             self._git("commit", "-q", "-m", msg, "--", *files)
             # The user also pushes from elsewhere: merge that in first.
             if gitsync.push(self.root, self.log):

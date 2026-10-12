@@ -1596,13 +1596,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument(
         "--phase",
-        choices=["all", "machine", "read", "prove", "report", "publish", "explain"],
+        choices=["all", "machine", "read", "prove", "report", "publish", "explain",
+                 "weekly"],
         default="all",
         help="read: the papers into the open-problem list. prove: triage, the Prover "
         "over the whole queue, explanations. publish: News, commit and site. explain: "
-        "missing explanations, then the site again. report: "
+        "missing explanations, then the site again. weekly: on a Sunday (the last day "
+        "of a month), the week's (month's) report, commit and site. report: "
         "logs/daily-<day>.md, what is waiting. machine: the agents do everything "
-        "(read, formalize, pose, prove, explain). all: machine, then publish.",
+        "(read, formalize, pose, prove, explain). all: machine, publish, weekly.",
     )
     p.set_defaults(fn=cmd_daily)
 

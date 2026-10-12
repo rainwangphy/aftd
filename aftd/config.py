@@ -153,12 +153,12 @@ class Config:
     # Tool-calling turns per theorem: the submissions above plus a few
     # `lean_check` look-ups when the goal states leave something unclear.
     interpreter_max_turns: int = 8
-    # The day of the week (0 = Monday, 6 = Sunday) on which `aftd daily`
-    # publishes the previous week's report (`aftd interpret --week`); -1 never.
-    weekly_weekday: int = 0
-    # The day of the month (1-28) on which `aftd daily` publishes the previous
-    # month's report (`aftd interpret --month`); 0 never.
-    monthly_day: int = 1
+    # Whether `aftd daily --phase weekly` publishes the week's report on a
+    # Sunday, after that day's daily (`aftd interpret --week`).
+    weekly_report: bool = True
+    # Whether it publishes the month's report on the month's last day
+    # (`aftd interpret --month`).
+    monthly_report: bool = True
     # How many times a weekly report that fails its mechanical checks (word
     # limits, undefined abbreviations, a name Lean did not accept...) is sent
     # back before it is kept, flagged and unpublished.

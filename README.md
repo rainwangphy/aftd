@@ -475,8 +475,10 @@ python3 -m aftd interpret --week 2026-10-01 --out export/weekly.md --lang 简体
   `build.py` 为每周生成一页（有中文版再加 `zh/` 一页），点名的声明不是 Lean 验证过的定理、
   结论标签不认识、格式版本不对、中文版条数和英文对不上，构建都会失败。
 
-`aftd daily` 的发布阶段在 `weekly_weekday`（默认 0 = 周一，-1 关闭）自动写上一周的周报，
-已有就不重写；周报失败不影响当天的发布。单元测试在 `tests/test_weekly.py`。
+周报是 daily 之后单独的一步（`aftd daily --phase weekly`，`scripts/daily.sh` 在 `explain`
+之后跑）：周日那天的 daily 发布完、解释写完，再写这一周（周一到周日）的周报，单独提交、
+单独更新网站；月末最后一天同样写这个月的月报。`weekly_report` / `monthly_report` 设成 false
+就不写。已有就不重写；周报失败不影响当天的发布。单元测试在 `tests/test_weekly.py`。
 
 ## 每日循环：读论文 → Lean → 证明 → 解释 → 网站
 
@@ -520,6 +522,8 @@ python3 -m aftd interpret --week 2026-10-01 --out export/weekly.md --lang 简体
    尚未证明"和"模型的 Prover 试过但失败"的命题（附最后的错误），由它判断哪些值得证、证得
    出来，然后证；判断够不着的留作未证明。证出命题为假时，不改原命题，另立反命题来证。
 5. `aftd daily --phase publish`：补写解释、当天新闻、提交、推送、更新网站。
+6. `aftd daily --phase weekly`：周日写这一周的周报，月末最后一天写这个月的月报，单独提交、
+   更新网站；其他日子什么也不做。
 
 当天从第一个阶段开始记录起点（`daily_start` 事件），后面各阶段——各自是独立进程——据此
 只把当天的工作算进报告和提交。找不到 Claude Code 时退回 `aftd daily`（模型独自跑完全天，

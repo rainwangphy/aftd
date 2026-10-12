@@ -55,9 +55,9 @@ issues listed, and `--write` will not publish it.
 
 Reports live in `platform/web/weekly/<week>.json` and
 `platform/web/monthly/<month>.json`; the site builds a page for each and the
-News section links to it. `aftd daily` writes the previous week's report on
-`weekly_weekday` (Monday by default) and the previous month's on `monthly_day`
-(the 1st by default).
+News section links to it. `aftd daily --phase weekly`, run after Sunday's
+daily is published and explained, writes the report on the week that Sunday
+ends, and after the last day of a month, the month's.
 """
 
 from __future__ import annotations
@@ -898,8 +898,9 @@ class WeeklyReport:
                 f"每个定理都经过 Lean 检查；本摘要只是阅读辅助，本身未经机器检查。")
 
     def news_entry(self, today: dt.date | None = None) -> dict[str, Any]:
-        """The News item that points at the report's page. Dated the day after
-        the period ends (when the run after it publishes it), or today if earlier."""
+        """The News item that points at the report's page. Dated the day it is
+        published (the period's last day, after its daily), at the latest the
+        day after the period ends."""
         today = today or dt.date.today()
         date = min(dt.date.fromisoformat(self.end) + dt.timedelta(days=1), today)
         lines = [f"{OUTCOMES[r['outcome']]}. {r['headline']}"

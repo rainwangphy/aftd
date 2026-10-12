@@ -21,7 +21,9 @@ steps, do the mathematics that is yours, and fix the code when a step breaks.
 4. **Yours: prove what you kept and what the agents failed on.** Read
    `scripts/daily_claude_prove.md` and do what it says, with a deadline three
    hours after you start it, as in 2.
-5. Agents' step `publish` (News, commit, push, site), then step `explain`.
+5. Agents' step `publish` (News, commit, push, site), then step `explain`,
+   then step `weekly` (on a Sunday the week's report, on a month's last day
+   the month's; other days it does nothing).
 
 Those two files were written for a pass started by a shell script; here you
 are that pass. Their rules on the mathematics hold in full (only Lean

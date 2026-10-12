@@ -14,13 +14,15 @@
 #      it judges that worth it (scripts/daily_claude_prove.md)
 #   5. News, commit, site. Both pushes first merge what was pushed from
 #      elsewhere (aftd/gitsync.py; scripts/publish.py for the site)
+#   6. on a Sunday, the week's report (on a month's last day, the month's),
+#      committed and published after the day's own
 #
 # Without a Claude Code binary the agents run the whole day alone (`aftd daily`).
 #
 #   zsh scripts/daily.sh                 the whole day
 #   zsh scripts/daily.sh --agents-only   the whole day without Claude Code
 #   zsh scripts/daily.sh --step NAME     one of the agents' steps: sync, read,
-#                                        prove, publish, explain; the log ends
+#                                        prove, publish, explain, weekly; the log ends
 #                                        with its exit status
 #
 #   AFTD_PYTHON       the Python with aftd's dependencies
@@ -70,6 +72,10 @@ step() {
       "$AFTD_PYTHON" -m aftd daily --phase publish --no-explain ;;
     explain) print "driver: explaining"
       "$AFTD_PYTHON" -m aftd daily --phase explain ;;
+    # On a Sunday (the last day of a month) the report on the week (month),
+    # once the day's own results and explanations are in; other days nothing.
+    weekly) print "driver: summary reports"
+      "$AFTD_PYTHON" -m aftd daily --phase weekly ;;
     *) print "driver: no step '$1'"; return 2 ;;
   esac
 }
@@ -86,6 +92,7 @@ step() {
     claude_pass "proving what the agents could not" scripts/daily_claude_prove.md "${AFTD_PROVE_HOURS:-3}"
     step publish
     step explain
+    step weekly
   else
     step sync
     print "driver: agents only"

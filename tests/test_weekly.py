@@ -474,28 +474,51 @@ def main() -> int:
           "Disproved. Envy-free" in ws[0]["body"]
           and ws[0]["links"][0]["href"] == "weekly/2026-W40/")
 
-    print("6. the daily run writes it on Mondays, once")
+    print("6. the daily run writes it after Sunday's daily, once")
     from aftd.daily import Daily
 
     calls = []
     real = weekly.WeeklyReporter.write
-    weekly.WeeklyReporter.write = lambda self, mm: (calls.append(mm.week), rep)[1]
+    weekly.WeeklyReporter.write = lambda self, mm: (calls.append((mm.week, mm.partial)), rep)[1]
     try:
-        cfg.weekly_weekday = 0
+        cfg.weekly_report = True
+        cfg.monthly_report = False
         weekly.report_path(tmp, "2026-W40").unlink()
-        for day in ("2026-10-06", "2026-10-05", "2026-10-05"):
+        for day in ("2026-10-03", "2026-10-04", "2026-10-04", "2026-10-05"):
             d = Daily(cfg, log=lambda *_: None, day=day)
             d.store = store
             d.orch = types.SimpleNamespace(llm=ScriptedLLM([]))
             d.write_weekly()
-        check("written on Monday for the week just ended, and only once",
-              calls == ["2026-W40"], str(calls))
-        cfg.weekly_weekday = -1
+        check("written on Sunday for the week it ends, and only once",
+              [w for w, _ in calls] == ["2026-W40"], str(calls))
+        check("on the whole week, not the week so far", calls[0][1] is False, str(calls))
+
         weekly.report_path(tmp, "2026-W40").unlink()
-        d = Daily(cfg, log=lambda *_: None, day="2026-10-05")
+        steps = []
+        d = Daily(cfg, log=lambda *_: None, day="2026-10-04")
+        d.store = store
+        d.orch = types.SimpleNamespace(llm=ScriptedLLM([]))
+        d.publish_day = lambda: steps.append("publish")
+        d.commit_reports = lambda: steps.append("commit")
+        d.publish_site = lambda: steps.append("site")
+        d.run("publish")
+        check("the day's publication writes no report",
+              steps == ["publish"] and not weekly.report_path(tmp, "2026-W40").is_file(),
+              str(steps))
+        d.run("weekly")
+        check("its own step writes it, commits it alone and updates the site",
+              steps == ["publish", "commit", "site"]
+              and weekly.report_path(tmp, "2026-W40").is_file(), str(steps))
+        d.run("weekly")
+        check("run again, it commits and publishes nothing",
+              steps == ["publish", "commit", "site"], str(steps))
+
+        cfg.weekly_report = False
+        weekly.report_path(tmp, "2026-W40").unlink()
+        d = Daily(cfg, log=lambda *_: None, day="2026-10-04")
         d.store = store
         d.write_weekly()
-        check("weekly_weekday = -1 turns it off", calls == ["2026-W40"])
+        check("weekly_report = False turns it off", len(calls) == 2, str(calls))
     finally:
         weekly.WeeklyReporter.write = real
 
@@ -551,22 +574,22 @@ def main() -> int:
     real = weekly.WeeklyReporter.write
     weekly.WeeklyReporter.write = lambda self, m_: (calls.append((m_.period, m_.week)), mrep)[1]
     try:
-        cfg.weekly_weekday = -1
-        cfg.monthly_day = 1
+        cfg.weekly_report = False
+        cfg.monthly_report = True
         weekly.report_path(tmp, "2026-09", "month").unlink()
-        for day in ("2026-09-30", "2026-10-01", "2026-10-01", "2026-10-02"):
+        for day in ("2026-09-29", "2026-09-30", "2026-09-30", "2026-10-01"):
             d = Daily(cfg, log=lambda *_: None, day=day)
             d.store = store
             d.orch = types.SimpleNamespace(llm=ScriptedLLM([]))
             d.write_weekly()
-        check("written on the 1st for the month just ended, and only once",
+        check("written on the month's last day, after its daily, and only once",
               calls == [("month", "2026-09")], str(calls))
-        cfg.monthly_day = 0
+        cfg.monthly_report = False
         weekly.report_path(tmp, "2026-09", "month").unlink()
-        d = Daily(cfg, log=lambda *_: None, day="2026-10-01")
+        d = Daily(cfg, log=lambda *_: None, day="2026-09-30")
         d.store = store
         d.write_weekly()
-        check("monthly_day = 0 turns it off", calls == [("month", "2026-09")])
+        check("monthly_report = False turns it off", calls == [("month", "2026-09")])
     finally:
         weekly.WeeklyReporter.write = real
 
