@@ -23,7 +23,7 @@ from ..lean import (
 )
 from ..lean.source import module_suffix, negation_prop, type_fingerprint
 from .curriculum import install as install_curriculum
-from .memory import Memory, classify_reason
+from .memory import FINAL, Memory, classify_reason
 from .store import _DECL_KEYWORD, BODYLESS_KINDS, Node, Store, join_body
 
 # The comment `write_node_file` puts after the imports.
@@ -71,6 +71,16 @@ def opened_namespaces(text: str) -> list[str]:
 _TRACELESS_KINDS = ("theorem", "lemma", "instance")
 # What Lean generates under a declaration's name.
 _GENERATED = re.compile(r"(?:proof|match|eq|_?sunfold|_unfold|_simp|_auxLemma|_cstage|_spec|_rarg|_lambda)(?:_\d+)?|_.*|eq_def|induct|mutual_induct|fun_cases")
+# What Lean makes once per type and reuses: a later declaration elaborated in
+# the same REPL session (where nothing is elaborated in the background) takes
+# `foo._simp_1`, `foo.proof_1` or `foo.match_1` made for an earlier one instead
+# of its own. In the term it reads as a use of `foo`; it is none, and in its
+# own module the declaration makes its own.
+_SHARED_AUX = re.compile(r"_?proof_\d+(?:_\d+)*|_simp_\d+(?:_\d+)*|match_\d+|_auxLemma")
+
+
+def shared_aux(const: str) -> bool:
+    return any(_SHARED_AUX.fullmatch(p) for p in const.split(".")[1:])
 
 
 @dataclass
@@ -696,6 +706,8 @@ class KnowledgeBase:
         mine = set(declared) | {node.name}
         used: dict[str, Node] = {}
         for c in set().union(*consts.values()) if consts else ():
+            if shared_aux(c):
+                continue
             dep = self._node_of_constant(c)
             if dep is not None and dep.name not in mine and dep.status == "proved":
                 used[dep.id] = dep
@@ -1239,7 +1251,10 @@ class KnowledgeBase:
         is parked as `stuck` -- "needs help" -- and leaves the prove queue until
         someone unparks it.
         """
-        if node.meta.get("open_problem"):
+        verdict = classify_reason(reason) if verdict is None else verdict
+        # A statement that is wrong as stated (vacuous, disproved, a duplicate)
+        # is retired though it is an open problem's: only reach is no verdict.
+        if node.meta.get("open_problem") and verdict not in FINAL:
             meta = dict(node.meta)
             meta["parked"] = True
             self.store.update(node.id, status="stuck", last_error=reason, meta=meta)
@@ -1251,7 +1266,6 @@ class KnowledgeBase:
         self.env.remove_node_file(node.name)
         self.env.regenerate_root([n.name for n in self.store.nodes(status="proved")])
         self.store.log(agent, "node_rejected", node.id, name=node.name, reason=reason)
-        verdict = classify_reason(reason) if verdict is None else verdict
         self.memory.record_attempt(kind="retire", outcome="rejected", node=node, agent=agent,
                                    failure_class=verdict, error_excerpt=reason)
         if verdict:

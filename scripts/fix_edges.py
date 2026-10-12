@@ -37,7 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from aftd.config import Config  # noqa: E402
 from aftd.kb import KnowledgeBase  # noqa: E402
-from aftd.kb.knowledge_base import _GENERATED, _IDENT, context_prefix, opened_namespaces  # noqa: E402
+from aftd.kb.knowledge_base import _GENERATED, _IDENT, context_prefix, opened_namespaces, shared_aux  # noqa: E402
 from aftd.kb.store import Store  # noqa: E402
 from aftd.lean.source import module_of  # noqa: E402
 
@@ -81,6 +81,8 @@ def main() -> int:
     by_name = {n.name: n for n in proved}
 
     def owner_of(c: str) -> str | None:
+        if shared_aux(c):
+            return None
         if c in by_name:
             return by_name[c].id
         parts = c.split(".")

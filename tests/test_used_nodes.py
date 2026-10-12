@@ -124,6 +124,13 @@ def main() -> int:
     check("a generated `proof_1` is a use of its declaration", "weight" in got)
     check("and the named lemma is there", "helper_lemma" in got)
 
+    add2("earlier_lemma", kind="theorem")
+    got = deps2("u5b", "theorem u5b (n : Nat) : n ∈ Finset.Icc 1 n ∨ n = 0 := by simp only [Finset.mem_Icc]; omega",
+                {"earlier_lemma._simp_1", "earlier_lemma.proof_2", "earlier_lemma.match_1",
+                 "Finset.mem_Icc"})
+    check("what Lean reused from an earlier declaration in the session is no use of it",
+          "earlier_lemma" not in got)
+
     add2("instCoeWeight", kind="instance")
     got = deps2("u7", "theorem u7 : ((3 : Nat) : Int) = 3 := by simp [instCoeWeight]",
                 {"Int.ofNat", "Eq"})

@@ -62,6 +62,11 @@ def main() -> int:
     check("a parked open problem leaves the prove queue",
           open_node.id not in {n.id for n in store.ready_to_prove()})
 
+    vacuous = add("vacuous_target", {"open_problem": True})
+    check("an open problem's statement that is wrong as stated is rejected, not parked",
+          kb.reject(vacuous, "vacuous: true at n = 0") is True
+          and store.get(vacuous.id).status == "rejected")
+
     check("reject reports an ordinary node as rejected", kb.reject(plain, "wrong") is True)
     check("an ordinary node is rejected", store.get(plain.id).status == "rejected")
 
