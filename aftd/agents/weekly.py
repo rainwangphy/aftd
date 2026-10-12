@@ -460,9 +460,11 @@ def gather(
             "AND node_id IS NOT NULL GROUP BY node_id"
         )
     }
+    # Declarations imported from a Lean library are proved, but not the week's
+    # work: one import would bury the week's results under thousands.
     week_nodes: list[Node] = []
     for n in store.nodes(status="proved"):
-        if n.kind != "theorem" or not _clean(n):
+        if n.kind != "theorem" or not _clean(n) or n.meta.get("lean_from"):
             continue
         if t0 <= first.get(n.id, n.created_at) < t1:
             week_nodes.append(n)

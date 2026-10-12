@@ -82,6 +82,9 @@ def main() -> int:
          meta={"source": "arXiv:2601.00001 Prop. 3.1", "provenance": "literature"})
     node("next_week", when=at(MONDAY + dt.timedelta(days=8)), informal="Too late.")
     node("uses_sorry", when=at(wed), axioms="sorryAx", informal="Not verified.")
+    node("imported_lemma", when=at(wed), informal="From a Lean library.",
+         meta={"provenance": "literature",
+               "lean_from": {"repo": "https://example.org/lib", "file": "Lib/A.lean"}})
     node("no_event", when=at(MONDAY + dt.timedelta(days=6), 23), event=False,
          informal="Inserted proved on Sunday night.")
     node("still_open", when=at(wed), status="stated", informal="An open conjecture.")
@@ -132,6 +135,7 @@ def main() -> int:
     check("other weeks are out", "next_week" not in names)
     check("a re-verification is not a new result", "reproved" not in names)
     check("untrusted axioms are out", "uses_sorry" not in names)
+    check("declarations imported from a Lean library are out", "imported_lemma" not in names)
     check("definitions and open statements are not theorems proved",
           "a_def" not in names and "still_open" not in names)
     check("only the week's announcements", [a["title"] for a in m.announcements]
