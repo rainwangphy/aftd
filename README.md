@@ -564,12 +564,16 @@ python3 -m aftd problems export            # -> export/open-problems.md（每次
 
 **一次阅读分四步。**
 
-1. **抓取。** arXiv API，按提交日期窗口取 `scout_categories`（默认 cs.GT、econ.TH、cs.DS、
-   cs.CC、cs.DM）。**会议论文**也走 arXiv：作者会在 comment 里写 "Full version of the EC 2026
-   paper"、"to appear in SODA 2027"，所以 `scout_venues` 是"会议 → comment 短语"，和年份一起
-   用 `co:` 搜（DBLP 有反爬挑战，OpenAlex 的会议覆盖不全，这是唯一每天都可靠的办法）。arXiv
-   提交后一天左右才公开，周末更久，所以窗口是"最近 `scout_lookback_days` 天"，读过的论文记在
-   `scouted_papers` 里不再读。命中 `scout_avoid`（正则）的直接跳过。
+1. **抓取。** arXiv 的 OAI-PMH（`oaipmh.arxiv.org`，arXiv 给批量抓取用的接口）：按
+   `scout_categories`（默认 cs.GT、econ.TH、cs.DS、cs.CC、cs.DM）所在的分组（cs、econ、math）
+   取窗口内公告的记录，编号不早于窗口起始月份的才算新论文（编号在公告时才分配，所以审核压了
+   几周的论文也算，修订的旧论文不算）。**会议论文**也走 arXiv：作者会在 comment 里写 "Full
+   version of the EC 2026 paper"、"to appear in SODA 2027"，所以 `scout_venues` 是"会议 →
+   comment 短语"，在同一批记录的 comment 里连同年份一起匹配（DBLP 有反爬挑战，OpenAlex 的
+   会议覆盖不全，这是唯一每天都可靠的办法）。OAI-PMH 失败时退回 arXiv 搜索 API（按提交日期
+   窗口、`co:` 搜会议），再失败退回 rss.arxiv.org 的公告列表（美东午夜才重建，之前是上一次
+   公告）。窗口是"最近 `scout_lookback_days` 天"，读过的论文记在 `scouted_papers` 里不再读。
+   命中 `scout_avoid`（正则）的直接跳过。全文不走这些接口，见第 3 步。
 2. **筛选。** 摘要每 40 篇一批交给模型，只留"有可形式化的数学内容，**且** 留了问题或
    有一个证明不长、对象可形式化的结果"的，并指定 topic（必须是课程表里的）。
 3. **精读。** 全文进语料库 `papers/scout/`（之后 Proposer 也能 `paper_search` 它）。
