@@ -1,10 +1,10 @@
 # Open problems
 
-Generated 2026-10-12 19:46 from the knowledge base (`aftd problems export`). 165 entries; the scout has screened 552 papers and read 54 in full.
+Generated 2026-10-13 18:52 from the knowledge base (`aftd problems export`). 191 entries; the scout has screened 661 papers and read 66 in full.
 
 *stated*: the source poses it (the quote is checked against the text). *proposed*: raised by the scout from what the source proves. Only a Lean proof settles an entry here.
 
-## Open (107)
+## Open (123)
 
 ### OP-100 · Maximal secant variety order testable by linear flattenings in even dimensions
 
@@ -176,6 +176,19 @@ Let $D=(V,E)$ be a finite strongly connected digraph, and let $\prec$ be a total
 
 *In Lean:* In Lean 4, define a directed graph `D = (V, E)` on a finite type `V`, its Laplacian matrix `Δ_D`, and the priority map `Φ : (V → ℕ) → (V → ℕ)` choosing the `≺`-least legal vertex. Define active periodic orbits and their firing words as elements of `List V` modulo cyclic equivalence. For small graphs and small chip configurations, realizable firing words are computable via finite state graph traversal using `decide`.
 
+### OP-180 · Game Chromatic Number of Complete Multipartite Graphs with Triples
+
+- **topic** combinatorial_games · **origin** stated · **tractability** 2/5 · **interest** 3/5
+- **source** arXiv:2610.12508, Open problem 5.1 — *The Game Chromatic Number of Complete Multipartite Graphs with Singletons and Large Parts*
+
+Let A, C, D be non-negative integers with A + C + D ≥ 1, and let r₁ ≥ r₂ ≥ ... ≥ r_D ≥ 4 be integers. Let K_{1^A, 3^C, r₁, ..., r_D} denote the complete multipartite graph with A singleton parts, C parts of size 3, and D parts of sizes r₁, ..., r_D. In the graph coloring game played on a graph G with k colors, Alice and Bob alternate coloring uncolored vertices of G with a legal color from {1, ..., k} such that no two adjacent vertices share a color, with Alice playing first. Alice wins if all vertices are successfully colored, and Bob wins if at any point an uncolored vertex cannot be legally colored. The game chromatic number χ_g(G) is the minimum integer k for which Alice has a winning strategy. What is an exact closed-form expression for χ_g(K_{1^A, 3^C, r₁, ..., r_D}) in terms of A, C, D and the sequence (r₁, ..., r_D)?
+
+> Find the exact formula for $\chi_{g}$ for all complete multipartite graphs $K_{1^{A},3^{C},r_{1},\dots,r_{D}}$ where $r_{1}\geq r_{2}\geq\dots\geq r_{D}\geq 4$ .
+
+*Why:* The paper completely resolves the case C = 0 (no parts of size 3) when all non-singleton parts have size at least 4, but explicitly poses finding an exact formula when parts of size 3 are also present.
+
+*In Lean:* The graph coloring game on a finite graph G can be formalized as an extensive-form game of perfect information with finite horizon (at most |V(G)| moves), or recursively via minimax on the game tree of valid partial proper colorings σ : V(G) → Option(Fin k). Complete multipartite graphs are defined in Mathlib as `completeMultipartiteGraph`. For any fixed small tuple (A, C, D, r₁,...,r_D), the exact value of χ_g is computable by finite game-tree search and decidable by `decide`.
+
 ### OP-40 · Guy's Conjecture: Finite Octal Games Are Eventually Periodic
 
 - **topic** combinatorial_games · **origin** stated · **tractability** 1/5 · **interest** 4/5
@@ -241,6 +254,17 @@ Let $H$ be a fixed hypergraph on $h \ge 1$ vertices, and let $\alpha \ge 0$. Sup
 *Why:* Theorem 1 establishes that if $\operatorname{ex}_j(s, \operatorname{Tr}(H)) \le D_j s^\alpha$ for all fixed $j$, then $\operatorname{ex}_r(m, \operatorname{Tr}(H)) \le C_{H,\alpha,\varepsilon} r^{h-1-\alpha+\varepsilon} m^\alpha$ for every $\varepsilon > 0$. The factor $r^\varepsilon$ is introduced by setting the restriction size $s = \lfloor m / r^{1+\delta} \rfloor$ with $\delta > 0$ so that the probability of large trace sizes decays as $r^{-\delta L}$. It remains open whether this loss can be removed to give $\operatorname{ex}_r(m, \operatorname{Tr}(H)) \le C_{H,\alpha} r^{h-1-\alpha} m^\alpha$, or at least with polylogarithmic dependence $r^{h-1-\alpha} (\log r)^c$.
 
 *In Lean:* Can be stated in Lean using `Finset (Finset α)`, `Finset.vcDim`, and an upper bound predicate $\forall m \ge r \ge 2, \operatorname{ex}_r(m, \operatorname{Tr}(H)) \le C \cdot r^{h-1-\alpha} \cdot m^\alpha$. Small cases $r=2,3$ and small $m$ are decidable by finite exhaustive search over families of subsets.
+
+### OP-179 · Additive Basis Bound for C_p + C_np Sufficient for the Zero-Sum Conjecture
+
+- **topic** combinatorics · **origin** proposed · **tractability** 3/5 · **interest** 3/5
+- **source** arXiv:2610.13103, Sec. 5, after Conjecture — *Additive bases and the zero-sum invariant $\mathsf{N}(G)$ for groups $C_p\oplus C_{np}$*
+
+Let $p \geq 3$ be a prime and $n \geq 2$ an integer such that the smallest prime divisor of $np$ is $p$ and $p \nmid n$. Let $G = (\mathbb{Z}/p\mathbb{Z}) \oplus (\mathbb{Z}/np\mathbb{Z})$. A sequence (multiset) $S$ over $G$ is called regular if for every proper subgroup $H < G$, the number of terms of $S$ belonging to $H$ is at most $|H| - 1$. The sequence $S$ is an additive basis if every element of $G$ is a sum of a nonempty subsequence of $S$. Let $c_0(G)$ be the minimal integer $l$ such that every regular sequence $S$ over $G$ of length $|S| \geq l$ is an additive basis of $G$. Is $c_0(G) \leq \lceil(4np - 2)/3\rceil$?
+
+*Why:* Theorem 1.4 proves N(C_p ⊕ C_np) = 2np - 1 when p divides n. In Section 5, the author notes that for p not dividing n, the non-regular case in the proof already holds for all sequences with |S| ≥ 2np - 1; by Proposition 4.2, establishing c_0(C_p ⊕ C_np) ≤ ⌈(4np - 2)/3⌉ would immediately complete the proof of the conjecture N(G) = 2np - 1. The best upper bounds proven in the paper (Theorem 1.2 / Lemma 4.1) are ⌈(25np - 20)/6⌉ for p ≥ 5 and ⌈(16np - 12)/5⌉ for p = 3, leaving the tighter bound ⌈(4np - 2)/3⌉ open.
+
+*In Lean:* In Lean 4, let G be `ZMod p × ZMod (n * p)`. A subgroup is `H : Subgroup G`. A sequence `S : Multiset G` is regular if `∀ H : Subgroup G, H < ⊤ → (S.filter (· ∈ H)).card ≤ Nat.card H - 1`. The sub-sumset is the set of `T.sum` for `T ≤ S, T ≠ 0`. S is an additive basis if this sub-sumset equals all of G (`Finset.univ`). The threshold c_0(G) is the least `l` such that every regular S with `S.card ≥ l` is an additive basis. For concrete small values of p and n, this property is finite and decidable by exhaustive computation.
 
 ### OP-82 · Explicit polynomial-size robust subspace designs for all dimensions
 
@@ -335,6 +359,19 @@ Let $k \ge 2$ be an integer, and let $n = 4k$. Let $F = k P_4$ be the spanning l
 *Why:* Theorem 3.3 establishes that every spanning even linear forest on $n \ge 6$ vertices with at least one component isomorphic to $P_2$ satisfies $\mathrm{AR}(n, F) = \mathrm{AR}(n, (n/2)P_2)$. The proof relies fundamentally on embedding $F$ as a subgraph of $P_{n-2} \cup P_2$. However, when all path components have length at least 3 (i.e. at least 4 vertices), such as $k P_4$ with $k \ge 2$, $F$ has no $P_2$ component and cannot be embedded in $P_{n-2} \cup P_2$. Moreover, assigning a single color to all edges incident to a fixed pair of vertices $\{x, y\}$ and distinct colors to all other $\binom{n-2}{2}$ edges of $K_n$ yields a coloring with $\binom{n-2}{2} + 1$ colors that contains no rainbow copy of any spanning forest without isolated edges (since every copy must use at least two edges incident to $\{x, y\}$). This demonstrates that $\mathrm{AR}(n, F) \ge \binom{n-2}{2} + 1 > \mathrm{AR}(n, (n/2)P_2)$ whenever $F$ has no isolated edges, so the equality from Theorem 3.3 fails and the exact value of $\mathrm{AR}(4k, k P_4)$ remains undetermined.
 
 *In Lean:* In Lean 4 using Mathlib's `SimpleGraph` library, define edge-colorings on complete graphs as functions $c : \mathrm{Sym2}\, V \to C$, rainbow subgraphs, and the anti-Ramsey number $\mathrm{AR}(n, F)$ as the maximum number of colors among colorings avoiding any rainbow subgraph isomorphic to $F$. The graph $k P_4$ is defined as the disjoint union of $k$ copies of the path graph on 4 vertices. For $k=2$ ($n=8$), the question asks for $\mathrm{AR}(8, 2P_4)$, which is finite and decidable by exhaustive computation over colorings of $K_8$.
+
+### OP-178 · Zero-Sum Multiplicity Invariant for Direct Sums C_p + C_np When p Does Not Divide n
+
+- **topic** combinatorics · **origin** stated · **tractability** 2/5 · **interest** 4/5
+- **source** arXiv:2610.13103, Sec. 5, Conjecture — *Additive bases and the zero-sum invariant $\mathsf{N}(G)$ for groups $C_p\oplus C_{np}$*
+
+Let $p \geq 3$ be a prime, and let $n \geq 2$ be an integer such that the smallest prime divisor of $np$ is $p$ and $p \nmid n$. Let $G = (\mathbb{Z}/p\mathbb{Z}) \oplus (\mathbb{Z}/np\mathbb{Z})$. A sequence over $G$ is a finite multiset $S$ of elements of $G$. The sequence $S$ is weak-regular if $\mathsf{v}_g(S) \leq \operatorname{ord}(g)$ for every $g \in G$, where $\mathsf{v}_g(S)$ is the multiplicity of $g$ in $S$. Let $\mathsf{N}(G)$ be the least integer $l$ such that every weak-regular sequence $S$ over $G$ with $|S| \geq l$ contains a nonempty zero-sum subsequence $T$ ($\sum_{t \in T} t = 0$) satisfying $\mathsf{v}_g(T) = \mathsf{v}_g(S)$ for some $g$ appearing in $S$. Is $\mathsf{N}(G) = 2np - 1$?
+
+> We conjecture that $\mathsf{N}(C_{p}\oplus C_{np})=2np-1$ whenever  $n\geq 2$ and $p\geq 3$ is the smallest prime dividing $np$ .
+
+*Why:* Theorem 1.4 establishes N(C_p ⊕ C_{np}) = 2np - 1 when p divides n, and gives upper bounds 5np - 4 (p ≥ 5) and 4np - 3 (p = 3) when p does not divide n. The paper conjectures the exact value 2np - 1 for all n ≥ 2.
+
+*In Lean:* In Lean 4, represent G as `ZMod p × ZMod (n * p)` with `p` prime. A sequence is a `Multiset G`. It is weak-regular if `∀ g : G, S.count g ≤ orderOf g`. A subsequence `T ≤ S` is nonempty zero-sum if `T ≠ 0 ∧ T.sum = 0`. The condition that T contains all copies of some element of S is `∃ g ∈ S, S.count g = T.count g`. The invariant N(G) is the least integer `l` such that every weak-regular sequence S with `S.card ≥ l` contains such a subsequence T. Small instances (e.g. p = 3, n = 5) are finite combinatorial questions decidable by exhaustive search, though computationally challenging due to multiset space size.
 
 ### OP-120 · Sublinear Minimum Edge Completion for Consecutive Cycle Sums
 
@@ -731,6 +768,28 @@ Let $G$ be a finite connected simple planar graph with at least two vertices. Ch
 
 *In Lean:* Represent $G$ as a `SimpleGraph V` on a `Fintype V` satisfying a planarity predicate (such as Kuratowski/Wagner minor exclusion or existence of a planar embedding). For small orders ($|V| \le 12$), all planar graphs and their powers can be checked by evaluating `decide` on the well-coveredness property.
 
+### OP-173 · KNRS homomorphism density conjecture for distance-hereditary graphs
+
+- **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 3/5
+- **source** arXiv:2610.13820, after Theorem 1.2 — *Counting cographs in locally dense graphs*
+
+Let $F$ be a finite distance-hereditary graph (a connected graph in which every induced path between any two vertices is a shortest path, or equivalently any graph generated from a single vertex by repeatedly adding pendant vertices, true twins, or false twins). Is $F$ a KNRS graph? That is, for every $d \in (0, 1]$ and every $\varepsilon > 0$, does there exist $\rho > 0$ such that every sufficiently large $(\rho, d)$-dense graph $G$ satisfies $q(F, G) \ge d^{e(F)} - \varepsilon$?
+
+*Why:* Theorem 1.2 proves that every cograph is KNRS, using the fact that cographs are generated from a single vertex by disjoint unions (false twins) and joins (true twins). Distance-hereditary graphs strictly generalize cographs by allowing one additional operation: attaching a pendant vertex (leaf) to an existing vertex. Since trees are known to be KNRS and cographs are now KNRS, distance-hereditary graphs represent the most natural common generalization whose KNRS status is left open.
+
+*In Lean:* Distance-hereditary graphs can be characterized in Lean either via isometric induced paths (for any two vertices u, v, every induced path between u and v has the same length) or inductively via single-vertex graphs closed under adding leaves, false twins, and true twins. The property `IsKNRS F` is defined as in the Kohayakawa-Nagle-Rödl-Schacht conjecture. The open question is `∀ (F : SimpleGraph α) [Fintype α], IsDistanceHereditary F → IsKNRS F`.
+
+### OP-175 · Spectral Wegner equality for graphs with spectral radius up to 3/sqrt(2)
+
+- **topic** graphs · **origin** stated · **tractability** 3/5 · **interest** 3/5
+- **source** arXiv:2610.13852, Sec. 6, after Theorem 6.4 — *Clique and chromatic numbers of graph powers: spectral bounds and anticodes*
+
+Let $k \ge 1$ be an integer and $r \in [1, 3/\sqrt{2}]$. Let $\omega_\lambda(k, r) = \max \{\omega(G^k) \mid \lambda_1(G) \le r\}$ and $\chi_\lambda(k, r) = \max \{\chi(G^k) \mid \lambda_1(G) \le r\}$, where the maximum is taken over all finite simple graphs $G$ with spectral radius $\lambda_1(G) \le r$. Does $\omega_\lambda(k, r) = \chi_\lambda(k, r)$ hold for all $k \ge 1$ and all $r \in [1, 3/\sqrt{2}]$?
+
+> The next natural step is to prove Conjecture 6.2 for $r\leq 3/\sqrt{2}$ and $k\geq 1$ . We can prove this for small values of $k$ , but proving it for all $k$ remains challenging as the classification includes graphs whose powers are difficult to analyze. We leave this problem for interested readers.
+
+*In Lean:* Formalizable in Lean using `SimpleGraph.cliqueNum` and `SimpleGraph.chromaticNumber` applied to $G^k$, with `SimpleGraph.adjMatrix` eigenvalues bounded by $3/\sqrt{2}$. The known classification by Woo and Neumaier restricts $G$ to explicit graph families (trees, cycles, and small exceptions), reducing the problem to analysis of powers within these classes.
+
 ### OP-79 · Tightness of exploration time lower bound for degree-bounded temporal graphs
 
 - **topic** graphs · **origin** stated · **tractability** 2/5 · **interest** 4/5
@@ -834,6 +893,61 @@ Let $n \\ge 4$ be an integer. A connected graph $G$ is matching covered if every
 
 *In Lean:* In Lean 4, using Mathlib's `SimpleGraph V` with `[Fintype V]` such that `Fintype.card V = 2 * n` for `n >= 4`. Define a matching covered graph (`∀ e ∈ G.edgeSet, ∃ M : SimpleGraph.IsMatching G, e ∈ M.edgeFinset ∧ M.card * 2 = 2 * n`), a brick (matching covered, 3-connected, bicritical), and solid (no two disjoint odd cycles whose complement has a perfect matching, per Carvalho-Lucchesi-Murty / Lovasz). The question asks: `∀ n ≥ 4, (∃ G : SimpleGraph (Fin (2 * n)), IsSimpleSolidBrick G ∧ G.edgeFinset.card = n ^ 2)`. Small cases (e.g. n = 4) are finite and decidable by exhaustive graph enumeration.
 
+### OP-172 · Classification of uniform hypergraphs satisfying the KNRS property
+
+- **topic** graphs · **origin** stated · **tractability** 2/5 · **interest** 4/5
+- **source** arXiv:2610.13820, Question 2.1 — *Counting cographs in locally dense graphs*
+
+For $k \ge 3$, which $k$-uniform hypergraphs $F$ satisfy the hypergraph KNRS property? That is, for which $k$-uniform hypergraphs $F$ is it true that for all real numbers $d, \varepsilon > 0$, there exists $\rho > 0$ such that every $(\rho, d)$-dense weighted $k$-graph $H$ on $n$ vertices satisfies $t(F, H) \ge (d^{e(F)} - \varepsilon) n^{v(F)}$? In particular, can one determine necessary and sufficient structural conditions for a $k$-uniform hypergraph to be KNRS, given that having vanishing uniform Turán density is necessary but not sufficient (as demonstrated by the 3-uniform loose triangle)?
+
+> We raise a question about which hypergraphs satisfy the natural hypergraph variant of Conjecture 1.1 .
+
+*In Lean:* A k-uniform hypergraph F is represented on a finite vertex type V as a collection of k-element subsets of V. A weighted k-graph on n vertices is a map H from k-element subsets of Fin n to the unit interval [0, 1]. The weighted homomorphism count t(F, H) is the sum over maps φ : V(F) → Fin n of the product of edge weights H(φ(e)). The denseness condition states that for all U ⊆ Fin n with card(U) ≥ ρ n, t(K_k^(k), H[U]) ≥ d * (card U)^k. The KNRS property for F is a predicate quantifying over d, ε > 0 with an existential ρ > 0. The open problem asks for a structural classification or decidable characterization of which finite k-graphs satisfy this property.
+
+### OP-174 · Spectral analogue of Wegner's conjecture on graph powers
+
+- **topic** graphs · **origin** stated · **tractability** 2/5 · **interest** 4/5
+- **source** arXiv:2610.13852, Conjecture 6.2 — *Clique and chromatic numbers of graph powers: spectral bounds and anticodes*
+
+Let $k \ge 1$ be an integer and $r \ge 1$ be a real number. For a finite simple graph $G$, let $\lambda_1(G)$ denote the spectral radius of its adjacency matrix, and let $G^k$ denote the $k$-th graph power of $G$, where distinct vertices are adjacent if and only if their shortest-path distance in $G$ is at most $k$. Define $\omega_\lambda(k, r) := \max_{\lambda_1(G) \le r} \omega(G^k)$ and $\chi_\lambda(k, r) := \max_{\lambda_1(G) \le r} \chi(G^k)$, where the maximum is over all finite simple graphs $G$ with $\lambda_1(G) \le r$, and $\omega$ and $\chi$ are the clique number and chromatic number respectively. Does the equality $\omega_\lambda(k, r) = \chi_\lambda(k, r)$ hold for all $k \ge 1$ and all real $r \ge 1$?
+
+> For any integer $k\geq 1$ and real number $r\geq 1$ , we have    $\omega_{\lambda}(k,r)=\chi_{\lambda}(k,r).$
+
+*In Lean:* Can be stated in Lean using Mathlib's `SimpleGraph`, `SimpleGraph.cliqueNum`, `SimpleGraph.chromaticNumber`, and the adjacency matrix eigenvalues from `SimpleGraph.AdjMatrix` / `Matrix.spectral`. The graph power $G^k$ is defined by `G.dist u v ≤ k ∧ u ≠ v`. Small cases for fixed small graphs can be evaluated by computational search.
+
+### OP-176 · Upper bound of ceil(n/2) on the fault-tolerant metric dimension of maximal outerplanar graphs
+
+- **topic** graphs · **origin** stated · **tractability** 2/5 · **interest** 4/5
+- **source** arXiv:2610.13374, Sec. 4, Open problem 4 — *On the fault-tolerant metric dimension of maximal outerplanar graphs*
+
+Let $G = (V, E)$ be a connected simple graph. For vertices $u, v \in V$, let $d(u, v)$ denote the shortest-path distance. A subset $W \subseteq V$ is a resolving set of $G$ if for every pair of distinct vertices $x, y \in V$, there exists $w \in W$ such that $d(w, x) \ne d(w, y)$. A resolving set $W$ is fault-tolerant if for every $w \in W$, $W \setminus \{w\}$ is also a resolving set of $G$. The fault-tolerant metric dimension $\beta'(G)$ is the minimum cardinality of a fault-tolerant resolving set of $G$. A maximal outerplanar graph (MOP) is a simple graph admitting a planar embedding where all vertices lie on the boundary of the unbounded face and every interior face is a 3-cycle. For every maximal outerplanar graph $G$ of order $n \ge 7$, is $\beta'(G) \le \lceil n/2 \rceil$?
+
+> Prove or disprove that $\beta^{\prime}(G)\leq\left\lceil\frac{n}{2}\right\rceil$ , for every MOP $G$ of order $n\geq 7$ .
+
+*In Lean:* Can be formalized using `SimpleGraph` and the shortest-path metric `SimpleGraph.dist`. A maximal outerplanar graph can be defined via 2-trees or as a triangulated polygon (a simple graph with a Hamiltonian cycle whose internal chords do not cross). A fault-tolerant resolving set is a `Finset V` such that for every `w ∈ W`, `W \ {w}` resolves all vertex pairs. For small n, deciding whether all MOPs satisfy the bound can be done by finite search over triangulations.
+
+### OP-188 · Two-frugal coloring bound of Delta + 5 for planar graphs of maximum degree 6 and 7
+
+- **topic** graphs · **origin** stated · **tractability** 2/5 · **interest** 4/5
+- **source** arXiv:2610.12640, Sec. 4 — *Frugal coloring in planar graphs with maximum degree 4 and 5*
+
+Let $G$ be a finite simple planar graph with maximum degree $\Delta \in \{6, 7\}$. A proper vertex coloring of $G$ is called $2$-frugal if no color appears more than twice in the open neighborhood of any vertex of $G$. Does every such planar graph admit a $2$-frugal coloring using at most $\Delta + 5$ colors (that is, at most 11 colors when $\Delta = 6$, and at most 12 colors when $\Delta = 7$)?
+
+> The next step in the context of this paper would be to resolve Problem 1.2 for the remaining two maximum degrees, that is, $\Delta\in\{6,7\}$ . We think this may be even more involved than the case $\Delta=5$ .
+
+*In Lean:* Let `G : SimpleGraph V` be a finite graph on a fintype `V`. A proper vertex coloring `c : G.Coloring (Fin k)` is 2-frugal if for all `v : V` and `a : Fin k`, `{u ∈ G.neighborFinset v | c u = a}.card ≤ 2`. Planarity can be formulated via forbidden topological minors (Kuratowski) or combinatorial embeddings. The statement asserts that for Δ ∈ {6, 7}, any planar graph with `G.maxDegree ≤ Δ` satisfies `∃ c : G.Coloring (Fin (Δ + 5)), IsTwoFrugal c`. Finite instances are decidable via SAT encodings.
+
+### OP-189 · Two-frugal coloring bound for planar graphs of maximum degree at least 8
+
+- **topic** graphs · **origin** stated · **tractability** 2/5 · **interest** 4/5
+- **source** arXiv:2610.12640, Sec. 4, Problem 4.1 — *Frugal coloring in planar graphs with maximum degree 4 and 5*
+
+Let $G$ be a finite simple planar graph with maximum degree $\Delta \geq 8$. A proper vertex coloring of $G$ is $2$-frugal if no color appears more than twice in the open neighborhood of any vertex. Does every such planar graph admit a $2$-frugal coloring using at most $\lfloor \frac{3\Delta}{2} \rfloor + 1$ colors?
+
+> The next step in the context of this paper would be to resolve Problem 1.2 for the remaining two maximum degrees, that is, $\Delta\in\{6,7\}$ . We think this may be even more involved than the case $\Delta=5$ . In the light of Conjecture 1.1 , the following problem is also natural.
+
+*In Lean:* Let `G : SimpleGraph V` be a finite planar graph with `G.maxDegree ≤ Δ` where `Δ ≥ 8`. The statement asserts that `G` admits a 2-frugal coloring using at most `Nat.floor (3 * Δ / 2) + 1` colors. Planarity requires a graph planarity predicate. Finite small instances can be tested by computational search / SAT solvers.
+
 ### OP-107 · Fractional majority coloring bound of 8/3 for digraphs without terminal directed triangles
 
 - **topic** graphs · **origin** stated · **tractability** 2/5 · **interest** 3/5
@@ -912,6 +1026,39 @@ Let $G$ be a connected finite simple graph on $n$ vertices. Can the edge set of 
 > Gallai conjectured that every connected graph on $n$ vertices can be decomposed into at most $\lceil n/2\rceil$ paths (see [ 13 ] ), and this conjecture is still open.
 
 *In Lean:* In Mathlib, a path in `G : SimpleGraph V` is a walk `p : G.Walk u v` with `p.IsPath`. A path decomposition is a partition of `G.edgeFinset` into the edge sets of simple paths. The conjecture asks whether every connected graph on $n$ vertices has a path decomposition of size at most `(n + 1) / 2`. For fixed small graphs, this is decidable by exhaustive search.
+
+### OP-169 · Covering bridgeless claw-free cubic graphs with four perfect matchings
+
+- **topic** graphs · **origin** stated · **tractability** 1/5 · **interest** 5/5
+- **source** arXiv:2610.01137, Sec. 1, after Theorem 1.5 — *Covering Bridgeless Claw-Free Cubic Graphs with Perfect Matchings*
+
+Does every finite connected bridgeless claw-free cubic graph admit four perfect matchings whose union contains all edges of the graph?
+
+> It remains open whether every bridgeless claw-free cubic graph can be covered by four perfect matchings.
+
+*In Lean:* Can be formulated using Mathlib's `SimpleGraph` and `SimpleGraph.Subgraph.IsPerfectMatching`. Bridgelessness corresponds to 2-edge-connectedness (`G.EdgeConnected 2` or lack of bridges). Claw-freeness means no induced subgraph is isomorphic to the complete bipartite graph $K_{1,3}$. The problem asks for the existence of four subgraphs $M_1, M_2, M_3, M_4$ each satisfying `M_i.IsPerfectMatching` such that $\bigcup_{i=1}^4 M_i.edgeSet = G.edgeSet$. For any fixed finite graph, the existence of such a 4-cover is decidable by exhaustive search.
+
+### OP-171 · Kohayakawa-Nagle-Rödl-Schacht conjecture on homomorphism density in locally dense graphs
+
+- **topic** graphs · **origin** stated · **tractability** 1/5 · **interest** 5/5
+- **source** arXiv:2610.13820, Conjecture 1.1 — *Counting cographs in locally dense graphs*
+
+Let $F$ be a finite simple graph. For every $d \in (0, 1]$ and every $\varepsilon > 0$, does there exist $\rho > 0$ and an integer $n_0 \ge 1$ such that for every finite simple graph $G$ on $n \ge n_0$ vertices that is $(\rho, d)$-dense (meaning that for every subset $U \subseteq V(G)$ of size at least $\rho n$, the induced subgraph $G[U]$ contains at least $\frac{d}{2}|U|^2$ edges), the homomorphism density $q(F, G) \coloneqq \frac{|\mathrm{Hom}(F, G)|}{|V(G)|^{|V(F)|}}$ satisfies $q(F, G) \ge d^{e(F)} - \varepsilon$?
+
+> The conjecture of Kohayakawa, Nagle, Rödl, and Schacht then asserts that every graph is KNRS.
+
+*In Lean:* In Lean 4 / Mathlib, this can be stated using `SimpleGraph V` for finite types `V`. A graph G is (ρ, d)-dense if `∀ (U : Finset V), U.card ≥ ρ * Fintype.card V → (G.induce (U : Set V)).edgeFinset.card ≥ (d / 2) * (U.card : ℝ)^2`. The homomorphism density is `q(F, G) = (Fintype.card (F →g G) : ℝ) / (Fintype.card V ^ Fintype.card (Vertex F))`. The conjecture states that for every finite simple graph F, and every d ∈ (0, 1] and ε > 0, there exist ρ > 0 and n₀ ∈ ℕ such that every graph G with card(V) ≥ n₀ that is (ρ, d)-dense satisfies q(F, G) ≥ d^(card(edgeFinset F)) - ε. This cannot be checked by `decide` in general because of the unbounded quantification over all host graphs G.
+
+### OP-187 · Hamiltonicity of simple polytopes in dimension at least four
+
+- **topic** graphs · **origin** stated · **tractability** 1/5 · **interest** 5/5
+- **source** arXiv:2610.12836, Conjecture 1.11 — *Connectivity, toughness, and hamiltonicity of simplicial polytopes*
+
+Let $d \ge 4$ be an integer. Is every simple $d$-polytope (that is, a convex $d$-polytope in $\mathbb{R}^d$ whose polar dual is simplicial, or equivalently whose 1-skeleton graph is $d$-regular) hamiltonian, in the sense that its 1-skeleton graph contains a Hamiltonian cycle?
+
+> Barnette’s conjecture for simple $4$ -polytopes [ 7 , Conj. 1.5] has the following higher-dimensional form.  ### Conjecture 1.11 (Barnette’s conjecture, higher-dimensional form) .    Every simple $d$ -polytope with $d\geq 4$ is hamiltonian.
+
+*In Lean:* A simple d-polytope in `ℝ^d` is a convex polytope where every vertex has degree d in its 1-skeleton, or equivalently whose polar dual is simplicial. Hamiltonicity of a simple graph is defined in Mathlib via `SimpleGraph.IsHamiltonian` (`Mathlib.Combinatorics.SimpleGraph.Hamiltonian`). For any explicit simple polytope with moderately many vertices, checking hamiltonicity of its 1-skeleton is decidable by computation (via cycle enumeration or boolean satisfiability).
 
 ### OP-90 · Undirected Multiple-Unicast Coding Advantage over the Binary Field
 
@@ -1122,6 +1269,39 @@ Let N : [0,1] → ℝ be a feedforward ReLU neural network with rational weights
 
 *In Lean:* A feedforward ReLU network is represented by an alternating composition of affine maps and coordinate-wise ReLU activations x ↦ max(x, 0). The width is the maximum dimension of the hidden layers. The verification problem asks whether {N | ∃ x ∈ [0,1], N(x) = 0} is NP-hard for width-2 networks under polynomial-time many-one reductions from 3-SAT, or alternatively decidable in polynomial time. Mathlib provides real arithmetic, continuous piecewise-affine functions, and basic complexity/computability primitives.
 
+### OP-182 · Approximation Ratio Beyond 1/2 for Pandora's Problem with Deferred-to-Deadline Commitment
+
+- **topic** online_algorithms · **origin** stated · **tractability** 3/5 · **interest** 4/5
+- **source** arXiv:2610.13775, Sec. 5, para. 2 — *A $1/2$-Approximation for Pandora's Problem with Deadlines*
+
+For Pandora's problem with deadlines, can an efficient policy exploiting deferred-to-deadline commitment achieve an approximation ratio strictly greater than $1/2$ against the fully adaptive optimum with deferred-until-stopping commitment?
+
+> One direction is to exploit deferred-to-deadline commitment, which allows a policy to gather additional observations while retaining the option to select earlier boxes that have not expired. Neither our algorithm nor that of Berger et al. (2024) exploits this flexibility. Can it improve the approximation ratio beyond $1/2$ ?
+
+*In Lean:* In Lean, define a Pandora's box instance with deadlines as a finite set of boxes $i \in [n]$ with independent non-negative random variables $v_i$, costs $c_i \ge 0$, and integer deadlines $d_i \ge 1$. An online policy with deferred-to-deadline commitment may open at most one box per step $t$, opening box $i$ only if $t \le d_i$, and may choose to commit to any previously opened box $i$ at round $t$ provided $t \le d_i$. The question asks whether there exists a polynomial-time algorithm (or general policy) whose expected utility is at least $c \cdot \mathrm{OPT}$ for some constant $c > 1/2$, where $\mathrm{OPT}$ is the fully adaptive optimum with deferred-until-stopping commitment (or deferred-to-deadline commitment). For small instances with 3 or 4 boxes with small discrete support, the optimal policies can be computed by dynamic programming.
+
+### OP-183 · Fully Adaptive vs. Partially Adaptive Approximation Ratios under Deferred Commitment
+
+- **topic** online_algorithms · **origin** stated · **tractability** 3/5 · **interest** 4/5
+- **source** arXiv:2610.13775, Sec. 5, para. 3 — *A $1/2$-Approximation for Pandora's Problem with Deadlines*
+
+Under a common deferred commitment rule (either deferred-to-deadline or deferred-until-stopping) in Pandora's problem with deadlines, can efficient fully adaptive algorithms achieve a strictly better worst-case approximation ratio against the fully adaptive optimum than partially adaptive algorithms?
+
+> In the classical Pandora’s problem, Weitzman’s partially adaptive rule is optimal even against fully adaptive policies, whereas our separation shows that deadlines make partial adaptivity strictly weaker. Under a common deferred commitment rule, can efficient fully adaptive algorithms achieve better approximation guarantees than partially adaptive algorithms?
+
+*In Lean:* Formalize the classes of fully adaptive and partially adaptive policies under a chosen deferred commitment rule (either deferred-to-deadline or deferred-until-stopping). The question asks for the supremum over all instances of the adaptivity gap: whether $\inf_{\mathcal{I}} (\sup_{\pi \in \mathrm{FA}} u(\pi) / \sup_{\pi \in \mathrm{PA}} u(\pi)) > 1$ implies that polynomial-time fully adaptive policies can guarantee a strictly better approximation factor against the optimum than any polynomial-time partially adaptive policy can. Finite discrete distributions allow checking specific instances computationally via Markov decision processes.
+
+### OP-184 · Tight Adaptivity Gap for Partially Adaptive Policies in Pandora's Problem with Deadlines
+
+- **topic** online_algorithms · **origin** proposed · **tractability** 3/5 · **interest** 3/5
+- **source** arXiv:2610.13775, Sec. 4 and Sec. 5 — *A $1/2$-Approximation for Pandora's Problem with Deadlines*
+
+What is the tight worst-case approximation ratio $\sup \{ \alpha \in [0, 1] : \forall \mathcal{I}, \, \mathrm{OPT}_{\mathrm{PA}}(\mathcal{I}) \ge \alpha \, \mathrm{OPT}_{\mathrm{FA}}(\mathcal{I}) \}$ of partially adaptive policies against the fully adaptive optimum in Pandora's problem with deadlines under deferred-until-stopping commitment? In particular, is this ratio strictly greater than $1/2$?
+
+*Why:* The paper establishes that a partially adaptive immediate-commitment policy achieves a 1/2-approximation, while no partially adaptive policy can exceed 0.778 against the fully adaptive optimum even under deferred-until-stopping commitment. It leaves open the exact worst-case approximation ratio for partially adaptive policies with deferred commitment: whether the 1/2 bound is tight even when partial adaptivity is granted deferred commitment, or whether the true ratio lies strictly between 1/2 and 0.778.
+
+*In Lean:* Define the worst-case approximation ratio $\rho_{\mathrm{PA}} = \inf_{\mathcal{I}} \frac{\mathrm{OPT}_{\mathrm{PA}}(\mathcal{I})}{\mathrm{OPT}_{\mathrm{FA}}(\mathcal{I})}$ where both benchmark and policy operate under deferred-until-stopping commitment (or deferred-to-deadline commitment). The question asks for the exact value of $\rho_{\mathrm{PA}}$. By Theorem 1 and Theorem 3, $1/2 \le \rho_{\mathrm{PA}} \le 0.778$. Computing $\rho_{\mathrm{PA}}$ for two-point distributions with $k$ boxes is a finite-dimensional optimization problem that can be explored numerically.
+
 ### OP-30 · Optimal Competitive Ratio for Prophet Secretary
 
 - **topic** online_algorithms · **origin** stated · **tractability** 2/5 · **interest** 4/5
@@ -1260,7 +1440,7 @@ Let α* be the supremum of approximation ratios α ∈ [0, 1] for which there ex
 
 *In Lean:* In Lean 4, one defines a finite set `α`, a valuation `f : Finset α → ℝ`, `Submodular f : ∀ s t, f (s ∪ t) + f (s ∩ t) ≤ f s + f t`, `Nonneg f : ∀ s, 0 ≤ f s`, and a matroid `M : Matroid α` (from `Mathlib.Combinatorics.Matroid.Basic`) with independence predicate `M.Indep`. A value-oracle algorithm is formalized as an oracle Turing machine or query model making at most `p(|α|)` queries for a polynomial `p`. The question asks for the existence of an algorithm guaranteeing expected solution value at least `(8/17 - ε) * max {f s | M.Indep s}`.
 
-## Formalized (a Lean statement exists, not yet settled) (34)
+## Formalized (a Lean statement exists, not yet settled) (36)
 
 ### OP-1 · Existence of a 22-multiplication algorithm for 3x3 matrix multiplication over ℤ
 
@@ -1358,6 +1538,21 @@ For an odd prime $p$, let $m(p)$ denote the minimum size of a subset $A \subsete
 *In Lean:* In Lean 4, representing F_p as `ZMod p`, a subset A is `Finset (ZMod p)`. The NUS condition `IsNUS A` states `A.card ≥ 2` and for every `s ∈ A + A`, the fiber over `s` of the addition map on `Sym2 A` has cardinality at least 2. Then `m(p)` is the infimum/minimum of `A.card` over all NUS subsets `A`. The open problem is stated as: `∃ c > 0, ∃ p₀ : ℕ, ∀ p ≥ p₀, p.Prime → (m p : ℝ) ≥ c * (Real.log p)^2`. Small prime values of `m(p)` can be computed by finite search over subsets of `ZMod p`.
 
 *Nodes:* `finset_card_ge_one_add_clog_of_midpoint_balanced` (partial), `nus_min_card_ge_one_add_clog` (partial), `nus_min_card_ge_c_log_sq` (statement)
+
+### OP-191 · Reconstructibility of Finite Posets of Height One
+
+- **topic** combinatorics · **origin** stated · **tractability** 2/5 · **interest** 4/5
+- **source** arXiv:2610.12690, Conclusions, Section 9 — *Reconstruction of Finite Posets of Width Three*
+
+Is every finite ordered set of height 1 and cardinality at least 4 reconstructible from its deck of one-element deleted suborders? That is, if P and Q are finite posets of height 1 with |P| ≥ 4 having the same multiset of isomorphism types of one-element deletions, is P isomorphic to Q?
+
+> In particular, the separate reconstruction question for ordered sets of height one and arbitrary width is not addressed here.
+
+*Why:* This problem was originally posed by Schröder (2016) in Ordered Sets (Chapter 2, Remarks and Open Problems, item 9, p. 50). The current paper settles the width-three part of Schröder's problem, explicitly leaving the height-one case open.
+
+*In Lean:* In Lean 4, a finite ordered set is `[PartialOrder α] [Fintype α]`. The height of `α` is the supremum of lengths of chains in `α`, which equals 1 when every chain has at most 2 elements (each element is minimal or maximal, with at least one strict inequality). A card is the induced partial order on the subtype `{y : α // y ≠ x}` for `x : α`. The deck `D(α)` is the multiset of isomorphism classes of cards (as elements of a quotient of partial order types). The question asks: for all finite posets `P, Q` of height 1 with `Fintype.card P ≥ 4`, if `deck P = deck Q`, then `Nonempty (P ≃o Q)`. Small finite cases are decidable by exhaustively enumerating bipartite comparability graphs.
+
+*Nodes:* `poset_height_one_reconstructible` (statement), `poset_hypomorphic_card_lt_pairs_eq` (partial)
 
 ### OP-44 · Weakly consecutive sequences begin or end with 1
 
@@ -1515,7 +1710,7 @@ def Exists8RegularTriangleDistinct : Prop :=
 ```
 Because prior work narrowed the candidate orders of an 8-regular triangle-distinct graph to at most six specific integers, each finite candidate order can in principle be verified or refuted computationally.
 
-*Nodes:* `exists_regular_eight_triangle_distinct` (statement), `card_le_twenty_nine_of_regular_eight_triangle_distinct` (partial), `exists_nonempty_regular_eight_triangle_distinct` (statement), `regular_eight_triangle_distinct_card_ge_fifteen` (partial)
+*Nodes:* `card_le_twenty_nine_of_regular_eight_triangle_distinct` (partial), `exists_nonempty_regular_eight_triangle_distinct` (statement), `regular_eight_triangle_distinct_card_ge_fifteen` (partial)
 
 ### OP-134 · Local average order of dominating sets containing a stem
 
@@ -1585,6 +1780,19 @@ Let $G$ be a finite simple connected graph such that for every positive integer 
 *In Lean:* Given `G : SimpleGraph V` on `Fintype V`, define `power G d` with adjacency `u ≠ v ∧ G.dist u v ≤ d`. Define `IsWellCovered G` as `∀ s t : Set V, G.IsMaximal (G.IsAntichain (· ∈ ·) s) → G.IsMaximal (G.IsAntichain (· ∈ ·) t) → s.encard = t.encard`. Two vertices are true twins if `G.Adj u v ∧ G.closedNeighborSet u = G.closedNeighborSet v`. The question asks if `(∀ d ≥ 1, IsWellCovered (power G d)) → SimpleGraph.diameter G ≤ 3`, and if diameter 3 implies finiteness of isomorphism classes of twin-free graphs. Finite instances can be searched algorithmically.
 
 *Nodes:* `forall_power_well_covered_diam_le_three_and_twin_free_bounded` (statement), `diam_le_three_of_forall_power_well_covered` (partial), `diam_le_one_of_forall_power_well_covered_of_degree_eq_one` (partial)
+
+### OP-166 · Symmetry of the inversion number under tournament dijoins
+
+- **topic** graphs · **origin** stated · **tractability** 2/5 · **interest** 4/5
+- **source** arXiv:2610.13798, Conjecture 4.1 — *On the failure of additivity of inversion numbers for dijoins*
+
+Let $D_1$ and $D_2$ be finite tournaments. For any tournament $D$, let $\operatorname{inv}(D)$ denote the inversion number of $D$, defined as the minimum number of subsets $X \subseteq V(D)$ whose successive inversions (reversing the direction of all directed edges with both endpoints in $X$) transform $D$ into an acyclic (transitive) tournament. Let $D_1 \to D_2$ denote the dijoin of $D_1$ and $D_2$, which is the tournament on vertex set $V(D_1) \sqcup V(D_2)$ with all directed edges of $D_1$, all directed edges of $D_2$, and all directed edges $u \to v$ for $u \in V(D_1)$ and $v \in V(D_2)$. Is it true that $\operatorname{inv}(D_1 \to D_2) = \operatorname{inv}(D_2 \to D_1)$ for all finite tournaments $D_1$ and $D_2$?
+
+> Theorem 1.1 raises the related interesting question of whether the inversion number of a dijoin is symmetric, that is, whether $\operatorname{inv}(D_{1}\to D_{2})=\operatorname{inv}(D_{2}\to D_{1})$ holds for all tournaments $D_{1}$ and $D_{2}$ .
+
+*In Lean:* In Lean, a tournament on a `Fintype` vertex type can be defined as an irreflexive, asymmetric relation `R : V → V → Prop` such that for all `u ≠ v`, `R u v ∨ R v u`. A subset inversion along `X : Finset V` reverses the orientation between all pairs in `X`. The inversion number `inv D` is the minimum `k` such that there exist subsets `X₁, ..., X_k` whose successive inversions make `D` acyclic. The dijoin `D₁ → D₂` on `V₁ ⊕ V₂` preserves edges within `V₁` and `V₂` and directs all cross-edges from `V₁` to `V₂`. The symmetry question `inv (D₁ → D₂) = inv (D₂ → D₁)` can be stated directly. For small orders (e.g. |V₁| + |V₂| ≤ 7), the question is decidable by exhaustive search (`decide`).
+
+*Nodes:* `tournament_dijoin_inversion_number_symm` (statement), `tournament_dijoin_inversion_number_le_add` (partial), `tournament_dijoin_inversion_number_le_symm_add_two` (partial), `tournament_inversion_number_le_dijoin` (partial), `tournament_dijoin_inversion_number_symm_of_is_acyclic_left` (partial), `tournament_dijoin_swap_inversion_number_eq_reverse` (partial)
 
 ### OP-43 · The Shield-Core conjecture for stable marriage
 
@@ -2046,3 +2254,109 @@ The Plackett–Luce model with weights w_1, ..., w_m draws a ranking of m altern
 *Why:* Theorem 12 of the source proves entropy O(m) for phi in (0, 1/2]; its proof uses that removing entries does not increase the entropy of the weight vector, which needs phi <= 1/2.
 
 *Nodes:* `plackett_luce_geometric_entropy_linear` (statement)
+
+## Dropped (8)
+
+### OP-181 · Game Chromatic Number of Complete Multipartite Graphs with Pairs
+
+- **topic** combinatorial_games · **origin** proposed · **tractability** 2/5 · **interest** 3/5
+- **source** arXiv:2610.12508, Section 5, paragraph 2 — *The Game Chromatic Number of Complete Multipartite Graphs with Singletons and Large Parts*
+
+Let A, B, D be non-negative integers with A + B + D ≥ 1, and let r₁ ≥ r₂ ≥ ... ≥ r_D ≥ 4 be integers. Let K_{1^A, 2^B, r₁, ..., r_D} denote the complete multipartite graph with A singleton parts, B parts of size 2, and D parts of sizes r₁, ..., r_D. What is an exact formula for the game chromatic number χ_g(K_{1^A, 2^B, r₁, ..., r_D}) in terms of A, B, D and the sequence (r₁, ..., r_D)?
+
+*Why:* The paper determines χ_g for all complete multipartite graphs whose parts are either singletons or of size at least 4. It explicitly highlights in Section 5 that allowing parts of size two or three is the natural next step toward a complete classification, but that its monotonicity techniques fail when parts of size two or three are present. While Open Problem 5.1 focuses on parts of size 3, parts of size 2 remain completely open.
+
+*In Lean:* Stated via Mathlib's `completeMultipartiteGraph` and a minimax evaluation predicate for the graph coloring game. For fixed small parameters A, B, D and r_i, the game chromatic number can be decided by computation (`decide`).
+
+*Note:* referee: vetoed (tractability 1) -- The question asks for an open-ended exact formula without proposing a conjecture, so it cannot be stated in Lean until a concrete candidate formula is pinned down. Furthermore, game coloring theory is completely absent from Mathlib, and the baseline paper notes that existing monotonicity techniques break down when parts of size 2 are present.
+
+### OP-185 · Uniform threshold for codegree-constrained Turán number of F_5 near n/3
+
+- **topic** combinatorics · **origin** proposed · **tractability** 3/5 · **interest** 4/5
+- **source** arXiv:2610.12905, after Theorem 1.1 — *Codegree-Constrained Tur\'an Problems for $F_5$ and Its Blow-ups*
+
+Does there exist an absolute threshold n₀ ∈ ℕ such that for all integers n ≥ n₀ and all integers m satisfying ⌈n/3⌉ ≤ m ≤ n - 2, the maximum number of edges in an F₅-free 3-uniform hypergraph H on n vertices with maximum pair codegree Δ₂(H) ≥ m is exactly m ⌈(n - m)/2⌉ ⌊(n - m)/2⌋, with the complete tripartite hypergraph K³_{m, ⌈(n - m)/2⌉, ⌊(n - m)/2⌋} as the unique extremal configuration?
+
+*Why:* Theorem 1.1 proves that ex_{Δ₂ ≥ m}(n, F₅) = m ⌈(n-m)/2⌉ ⌊(n-m)/2⌋ whenever m = cn for a fixed constant c ∈ (1/3, 1), but the threshold n₀(c) depends on c and could diverge as c approaches 1/3 from above. The paper leaves open whether there is an absolute threshold n₀ such that the exact result holds for all m ≥ ⌈n/3⌉, all the way down to the critical boundary m = ⌈n/3⌉ where the bound coincides with the classical unconstrained Turán theorem of Frankl and Füredi.
+
+*In Lean:* In Lean 4, 3-uniform hypergraphs on n vertices can be represented as subcollections of `Finset (Fin n)` of uniform size 3. For any such hypergraph H, the codegree of a pair {u, v} is the cardinality of {w : {u, v, w} ∈ E(H)}, and Δ₂(H) is the supremum over distinct pairs. The property of being F₅-free is a finite subgraph-containment check. The conjecture states that for all n ≥ n₀ and m with ⌈n/3⌉ ≤ m ≤ n - 2, every F₅-free 3-graph H with Δ₂(H) ≥ m has at most m * ⌈(n-m)/2⌉ * ⌊(n-m)/2⌋ edges, with equality if and only if H is isomorphic to K³_{m, ⌈(n-m)/2⌉, ⌊(n-m)/2⌋}. For any fixed small n and m, this is decidable by exhaustive computation.
+
+*Note:* referee: vetoed (tractability 1) -- While obtaining an absolute threshold uniform down to the Frankl–Füredi boundary is a natural question in hypergraph Turán theory, it is mathematically open, likely requiring non-trivial stability arguments, and completely out of reach for Lean formalization given the absence of hypergraph extremal theory in Mathlib.
+
+### OP-170 · Improved edge coverage ratio of four perfect matchings in bridgeless claw-free cubic graphs
+
+- **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 3/5
+- **source** arXiv:2610.01137, after Theorem 1.6 — *Covering Bridgeless Claw-Free Cubic Graphs with Perfect Matchings*
+
+Does there exist a real constant $c > \frac{299}{315}$ such that every finite connected bridgeless claw-free cubic graph $G$ admits four perfect matchings whose union contains at least $c |E(G)|$ edges?
+
+*Why:* The paper proves that every bridgeless claw-free cubic graph has four perfect matchings covering at least $299/315 \approx 94.92\%$ of its edges. If the four-matching cover conjecture holds for claw-free cubic graphs, the coverage fraction is 1. Short of resolving the full conjecture, it is open whether the ratio $299/315$ is optimal for this core-reduction method or whether a strictly higher universal constant $c \in (299/315, 1]$ holds for all bridgeless claw-free cubic graphs.
+
+*In Lean:* Expressible in Lean using `SimpleGraph` and `SimpleGraph.Subgraph.IsPerfectMatching`. For a finite graph $G$, edge coverage by four perfect matchings is measured by `(⋃ i, (M i).edgeSet).toFinset.card`. The open problem asks whether there exists a fixed rational constant $c > 299/315$ such that for all finite bridgeless claw-free cubic graphs $G$, there exist four perfect matchings covering at least $c \cdot |E(G)|$ edges. Finite instances can be verified by integer linear programming or SAT solving.
+
+*Note:* referee: vetoed (tractability 1) -- While a natural quantitative question following the paper's bound, this is an open problem in structural graph theory whose resolution requires either finding an explicit extremal family or refining the core-reduction technique. It is currently intractable for Lean formalization because Mathlib lacks matching cover theory and claw-free graph decompositions.
+
+### OP-177 · Bounded fault-tolerant metric dimension for maximal outerplanar graphs of fixed metric dimension
+
+- **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 3/5
+- **source** arXiv:2610.13374, after Theorem 2 — *On the fault-tolerant metric dimension of maximal outerplanar graphs*
+
+Let $G = (V, E)$ be a maximal outerplanar graph. Let $\beta(G)$ denote the metric dimension of $G$ (the minimum cardinality of a resolving set of $G$) and $\beta'(G)$ denote the fault-tolerant metric dimension of $G$ (the minimum cardinality of a fault-tolerant resolving set of $G$). For each integer $k \ge 3$, does there exist a constant $C(k)$, depending only on $k$, such that every maximal outerplanar graph $G$ with $\beta(G) = k$ satisfies $\beta'(G) \le C(k)$?
+
+*Why:* Theorem 2 proves that every MOP of order at least 7 with metric dimension β(G) = 2 has fault-tolerant metric dimension bounded between 4 and 6, independently of the order n of the graph. On the other hand, the paper conjectures that the general maximum of β'(G) is ceil(n/2), attained by fan graphs, which have metric dimension growing with n. It is left completely open whether fixing the metric dimension β(G) = k to any constant k ≥ 3 forces the fault-tolerant metric dimension β'(G) to remain bounded by a constant C(k) independent of n.
+
+*In Lean:* Stated in Lean over `SimpleGraph V` with `Fintype V`. The metric dimension `β(G)` is the minimum size of a resolving set, and `β'(G)` is the minimum size of a fault-tolerant resolving set. The open question is an existential statement: `∀ k ≥ 3, ∃ C : ℕ, ∀ G : SimpleGraph V, IsMOP G → β G = k → β' G ≤ C`. Small cases can be explored computationally for small orders.
+
+*Note:* referee: vetoed (tractability 1) -- While a natural follow-up to the paper's k = 2 result, this question is an open combinatorial problem whose truth value is unknown, and Mathlib currently lacks both outerplanar graph theory and metric dimension basics. A more viable target would be to define resolving sets in Lean and formalize the baseline theorem for k = 2 first.
+
+### OP-190 · Optimality of the 7-color bound for 2-frugal coloring of maximum degree 4 planar graphs
+
+- **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 3/5
+- **source** arXiv:2610.12640, after Theorem 1.3 — *Frugal coloring in planar graphs with maximum degree 4 and 5*
+
+Does there exist a finite simple planar graph $G$ with maximum degree at most 4 that requires 7 colors for every $2$-frugal proper vertex coloring (that is, such that $\chi_2^f(G) = 7$), or is the maximum value of $\chi_2^f(G)$ over all planar graphs with $\Delta(G) \le 4$ at most 6?
+
+*Why:* Theorem 1.3 proves that every planar graph with maximum degree at most 4 has a 2-frugal coloring with at most 7 colors. However, the paper gives no lower bound construction or example of a planar graph with maximum degree 4 that actually requires 7 colors for a 2-frugal coloring, leaving open whether the true maximum chromatic number is 7 or at most 6.
+
+*In Lean:* Stated as an existential proposition: `∃ (V : Type) [Fintype V] (G : SimpleGraph V) (h_planar : IsPlanar G) (h_deg : G.maxDegree ≤ 4), ∀ (c : G.Coloring (Fin 6)), ¬ IsTwoFrugal c`. For any fixed small order, existence of a 4-regular planar graph requiring 7 colors is decidable by exhaustive enumeration and SAT checking.
+
+*Note:* referee: vetoed (tractability 1) -- Settling whether the bound is 6 or 7 is an open graph-coloring problem requiring either a nontrivial lower-bound construction or a refined discharging argument; moreover, Mathlib currently lacks a theory of planar graphs and discharging.
+
+### OP-167 · Symmetry of tournament minimum rank under dijoins
+
+- **topic** graphs · **origin** proposed · **tractability** 2/5 · **interest** 4/5
+- **source** arXiv:2610.13798, after Conjecture 4.1 — *On the failure of additivity of inversion numbers for dijoins*
+
+Let $D$ be a finite tournament on vertex set $\{v_1, \dots, v_n\}$. A symmetric matrix $M \in \mathbb{F}_2^{n \times n}$ is called a decycling matrix for $D$ if reversing the orientation of all directed edges $v_i v_j$ for which $M_{ij} = 1$ yields an acyclic tournament. The tournament minimum rank $\operatorname{tmr}(D)$ is the minimum of $\operatorname{rank}_{\mathbb{F}_2}(M)$ over all decycling matrices $M$ for $D$. For any two finite tournaments $D_1$ and $D_2$, does the equality $\operatorname{tmr}(D_1 \to D_2) = \operatorname{tmr}(D_2 \to D_1)$ hold?
+
+*Why:* Conjecture 4.1 poses symmetry for the inversion number. The authors observe that the rank of a decycling matrix for a dijoin depends on how the transitive orders of the two tournaments intertwine, and reversing the dijoin alters this intertwining. They explicitly note their suspicion that asymmetry can occur for large tournaments and that the same question applies with tournament minimum rank in place of inversion number ('and similarly with tmr in place of inv'). Settling symmetry for tournament minimum rank is the natural linear algebraic formulation of the problem.
+
+*In Lean:* In Lean, decycling matrices can be represented as symmetric matrices `M : Matrix (Fin n) (Fin n) (ZMod 2)` using Mathlib's linear algebra library. A matrix decycles a tournament on `Fin n` if flipping arcs where `M i j = 1` results in an acyclic tournament. The tournament minimum rank `tmr D` is the infimum of `M.rank` over all decycling symmetric matrices `M`. The symmetry statement `tmr (D₁ → D₂) = tmr (D₂ → D₁)` is a direct equality of natural numbers. For tournaments of small order (e.g. `n₁ + n₂ ≤ 6`), this is decidable by exhaustive computation (`decide`).
+
+*Note:* referee: scored 2.54 -- A finite search over small tournaments (pairs of tournaments on 3 to 6 vertices, such as the 3-cycle and transitive tournaments) is very likely to settle this question, especially given the suspicion that asymmetry can occur. If small cases already refute symmetry, significance and depth are at most 2.
+
+### OP-186 · Shortness exponent of r-connected simplicial d-polytopes in dimension at least five
+
+- **topic** graphs · **origin** proposed · **tractability** 2/5 · **interest** 4/5
+- **source** arXiv:2610.12836, after Cor. 1.10 — *Connectivity, toughness, and hamiltonicity of simplicial polytopes*
+
+Let $d \ge 5$ and $r \ge d$ be integers, and let $\mathcal{S}_{d,r}$ denote the family of 1-skeleta (graphs) of simplicial $d$-polytopes having vertex connectivity exactly $r$. Is the Grünbaum--Walther shortness exponent $\sigma(\mathcal{S}_{d,r}) := \liminf_{G \in \mathcal{S}_{d,r}, |V(G)| \to \infty} \frac{\log c(G)}{\log |V(G)|}$ strictly less than $1/2$, where $c(G)$ denotes the circumference (length of a longest cycle) of $G$? In particular, can it achieve the Moon--Moser value $\log_d 2$?
+
+*Why:* The paper proves (Corollary 1.10) that for every d >= 4 and every r >= d, the family of graphs of simplicial d-polytopes with connectivity exactly r has shortness exponent at most 1/2. For d = 4, this matches the Moon--Moser (1967) bound of log_4 2 = 1/2. However, for d >= 5, Moon and Moser obtained a shortness exponent of at most log_d 2 < 1/2 using Kleetopes of a simplex, whose 1-skeleta have connectivity exactly d. The paper leaves open whether the shortness exponent of the family of simplicial d-polytopes with prescribed connectivity r can be strictly less than 1/2 when d >= 5 and r >= d (for instance reaching log_d 2), or whether the connectivity requirement or the bipartite-like obstruction forces 1/2 as the optimal exponent.
+
+*In Lean:* In Lean 4, graphs are represented using `SimpleGraph V`. Defining convex polytopes and their 1-skeleta requires formalizing the face lattice of bounded convex polyhedra in `ℝ^d`. A simplicial d-polytope is one whose proper faces are simplices. Vertex connectivity is defined via `SimpleGraph.Connected` under vertex deletion. The circumference `c(G)` is the maximum length of a cycle in `SimpleGraph.Walk.IsCycle`. The shortness exponent is defined as the liminf of `Real.log (c(G)) / Real.log (Fintype.card V)` over sequences in `S_{d,r}` with vertex count tending to infinity.
+
+*Note:* referee: scored 2.17 -- Quantified too widely: for the boundary case r = d, Moon and Moser (1963) already established that iterated Kleetopes of a simplex have vertex connectivity exactly d and shortness exponent log_d 2 < 1/2. The problem only becomes meaningful and open in the range r ≥ d + 1.
+
+### OP-168 · Failure of additivity of inversion numbers for all pairs of size at least 3
+
+- **topic** graphs · **origin** proposed · **tractability** 2/5 · **interest** 3/5
+- **source** arXiv:2610.13798, after Theorem 1.4 — *On the failure of additivity of inversion numbers for dijoins*
+
+For every pair of integers $\ell, r \ge 3$, do there exist finite tournaments $D_1$ and $D_2$ such that $\operatorname{inv}(D_1) = \ell$, $\operatorname{inv}(D_2) = r$, and $\operatorname{inv}(D_1 \to D_2) < \operatorname{inv}(D_1) + \operatorname{inv}(D_2)$?
+
+*Why:* Conjecture 1.3 originally posited that sub-additivity occurs for all pairs (l, r) with l ≥ 3 or r ≥ 3. Prior work showed this is false when one parameter is 1 and the other is even. Theorem 1.4 proves that sub-additivity does hold whenever l, r ≥ k for some constant k (the proof gives k = 33). Whether the phenomenon holds for all pairs with l, r ≥ 3 remains completely open.
+
+*In Lean:* Stated in Lean as: `∀ l r : ℕ, 3 ≤ l → 3 ≤ r → ∃ (D₁ D₂ : Tournament), inv D₁ = l ∧ inv D₂ = r ∧ inv (dijoin D₁ D₂) < l + r`. Here `Tournament`, `inv`, and `dijoin` are as defined above. For small fixed pairs such as `l = 3, r = 3`, the existence of such a counterexample on small orders is decidable by finite exhaustive search.
+
+*Note:* referee: scored 2.77 -- The universal quantification over all pairs ℓ, r ≥ 3 is too broad: the asymptotic techniques of Theorem 1.4 require large parameters (k = 33), and small pairs like (3, 3) or (3, 4) may behave degenerately or require case-by-case construction. The meaningful question concerns either determining the sharp threshold k or analyzing the small fixed pairs independently.
