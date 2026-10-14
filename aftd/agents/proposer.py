@@ -805,7 +805,7 @@ class Proposer(Agent):
 
         Returns the score board and the (name, reason) of those not approved.
         One pitched again unchanged keeps its score. The Referee failing to run
-        is no verdict on the questions: the first ones are approved, flagged.
+        approves nothing: the questions may be pitched again.
         """
         refused: list[tuple[str, str]] = []
         if not passed:
@@ -835,14 +835,17 @@ class Proposer(Agent):
                 context=self._referee_context(),
             )
             if all(r.error for r in reviews):
-                for (it, m), r in zip(to_score[:slots], reviews):
-                    self._kept[it.get("name")] = r
-                    self._kept_items[it.get("name")] = (it, m)
-                refused += [(it.get("name", "?"), f"the referee could not run ({reviews[0].error}); "
-                             f"only the first {slots} are approved, unscored")
-                            for it, _ in to_score[slots:]]
-                return (f"Referee unavailable ({reviews[0].error}): the first {slots} "
-                        f"question(s) are approved unscored, flagged for triage."), refused
+                # Fails closed: an unscored question is not an approved one.
+                # On 10-12/13 a failing Referee let five textbook statements
+                # through, one of them a re-pitch of a question vetoed the day
+                # before.
+                refused += [(it.get("name", "?"), f"the referee could not run "
+                             f"({reviews[0].error}); not approved unscored -- pitch it again")
+                            for it, _ in to_score]
+                self.store.log("referee", "unavailable", None, topic=self._topic,
+                               error=reviews[0].error, pitched=len(to_score))
+                return (f"Referee unavailable ({reviews[0].error}): nothing is approved "
+                        f"unscored."), refused
             for (it, m), r in zip(to_score, reviews):
                 if r.error:
                     continue

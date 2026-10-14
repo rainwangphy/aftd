@@ -355,10 +355,11 @@ def main() -> int:
     p, kb, added = make(FakeReferee(table, fail=True))
     out = p._pitch({"questions": [pitch("q_good"), pitch("q_ok", baseline="arXiv:y"),
                                   pitch("q_weak", baseline="arXiv:z")]})
-    check("the first `keep` are approved unscored", list(p._kept) == ["q_good", "q_ok"],
-          str(list(p._kept)))
+    check("nothing is approved unscored", list(p._kept) == [], str(list(p._kept)))
+    check("and the agent is told to pitch again",
+          "could not run" in out.content and "pitch it again" in out.content, out.content)
     p._submit({"statements": [q("q_good")]})
-    check("flagged for triage", added[0]["meta"]["review"].get("error") == "RuntimeError")
+    check("an unscored original is not inserted", added == [], str(added))
     p, kb, added = make(None)
     check("no referee: no pitch tool", "pitch_questions" not in [t.name for t in p.tools()])
     p._submit({"statements": [q("q_good"), q("q_ok", baseline="arXiv:y"), q("q_weak", baseline="arXiv:z")]})
