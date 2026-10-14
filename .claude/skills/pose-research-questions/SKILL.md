@@ -73,14 +73,21 @@ Name the pattern your question follows in `pattern`.
 Every question that turned out well here started from a computation. Before
 you pitch:
 
-1. Write a computable version of the objects (a `Finset`/`List` enumeration
-   that `#eval` can run), and compute the quantity or check the claim on every
-   instance up to the largest size that finishes in a few seconds.
+1. Compute the quantity, or check the claim, on every instance up to the
+   largest size that finishes. `compute` runs Python in a sandbox with SymPy,
+   NumPy/SciPy, NetworkX, PySAT, Z3, PuLP, PARI (cypari2) and nauty's `geng`
+   (every graph on n vertices up to isomorphism): use it for searches and
+   exact values. `experiment` runs Lean's `#eval` on a computable mirror of the
+   knowledge base's own definitions, which checks that your Python computes
+   the same thing the Lean statement will say.
 2. Read the data. Does the published bound look tight? Is there a pattern?
    Is there a counterexample? Most of the time the data changes the question.
 3. Pitch the question the data supports, and cite the computations in
-   `evidence_ids` (the `experiment` tool gives each one an id). The Referee
-   sees the code and the output.
+   `evidence_ids` (`compute` and `experiment` give each run an id). The
+   Referee sees the code and the output.
+4. A counterexample or a value found in Python is not yet a result. Write the
+   instance down in Lean and check it there (`decide`, or a short proof)
+   before you claim anything.
 
 When a question has no small cases to compute (a statement about measures,
 say), say why in `no_computation`. The Referee reads that too.

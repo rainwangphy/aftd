@@ -88,7 +88,9 @@ With time left, pose new questions of your own. First read
 `.claude/skills/pose-research-questions/SKILL.md` (the skill
 `pose-research-questions`) and follow it: start from today's papers, the
 open-problem list and the paper results rather than from textbook nodes, name
-the pattern you follow, and compute small cases (Python is fine for you)
+the pattern you follow, and compute small cases (the interpreter named by
+`compute_python` in `aftd.config.json` has SymPy, NetworkX, PySAT, Z3, PuLP,
+PARI and nauty's `geng`)
 before you conjecture -- say in the `rationale` what the computation showed.
 Pose them with `provenance: "original"` and a `rationale`. Each one is a known
 result moved along one named axis, and says so in three fields (`aftd add`

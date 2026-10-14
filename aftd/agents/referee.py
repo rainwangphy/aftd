@@ -256,7 +256,8 @@ class Referee:
             if c.get("evidence"):
                 lines.append(f"What the proposer says the computations showed: {c['evidence'].strip()}")
             for j, e in enumerate(c.get("experiments") or [], 1):
-                lines.append(f"Computation {j} ({e.get('question', '').strip()}):\n```lean\n"
+                lines.append(f"Computation {j} ({e.get('question', '').strip()}):\n"
+                             f"```{e.get('language') or 'lean'}\n"
                              f"{e.get('code', '').strip()[:1500]}\n```\nLean's output:\n```\n"
                              f"{e.get('output', '').strip()[:1500]}\n```")
             if c.get("no_computation"):

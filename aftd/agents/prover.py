@@ -8,6 +8,7 @@ from .base import Agent, AgentRun, Tool, ToolOutcome
 from .prompts import PROVER_SYSTEM
 from .tools import (
     check_statement_tool,
+    compute_tool,
     experiment_tool,
     lean_check_tool,
     memory_ask_tools,
@@ -83,6 +84,8 @@ class Prover(Agent):
                 self.kb.memory, self.kb.env, agent=self.name,
                 topic=self.node.topic if self.node else "",
             ),
+            *filter(None, [compute_tool(self.kb.memory, self.cfg, agent=self.name,
+                                        topic=self.node.topic if self.node else "")]),
             self.debrief_tool(),
             Tool(
                 "submit_proof",

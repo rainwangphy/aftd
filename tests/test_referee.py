@@ -407,7 +407,8 @@ def main() -> int:
     cand = p.referee.calls[0][0] if p.referee.calls else {}
     check("the referee gets the code and the output, not just the claim",
           cand.get("experiments") == [{"question": "max avd for n <= 6",
-                                        "code": "#eval maxAvd 6", "output": "13/3"}]
+                                        "code": "#eval maxAvd 6", "output": "13/3",
+                                        "language": "lean"}]
           and cand.get("pattern") == "small_cases", str(cand))
     llm = ScriptedLLM([{"reviews": [{"name": "q_data", **scores(3, 3, 3, 3), "axis_ok": True,
                                      "comment": "c"}]}])

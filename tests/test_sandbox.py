@@ -1,0 +1,122 @@
+"""Agents' Python runs sandboxed: it computes, and it cannot reach the network,
+the user's files or the keys, or outlive its limits.
+
+Run with `python3 tests/test_sandbox.py` (needs bubblewrap; no Lean, no API).
+The interpreter is `$AFTD_COMPUTE_PYTHON`, or this one.
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+import tempfile
+import time
+import types
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from aftd.agents.tools import compute_tool
+from aftd.config import Config
+from aftd.kb import Store
+from aftd.kb.memory import Memory
+from aftd.sandbox import run_python, unavailable
+
+FAILS = 0
+ROOT = Path(__file__).resolve().parent.parent
+PY = os.environ.get("AFTD_COMPUTE_PYTHON") or sys.executable
+
+
+def check(label: str, cond: bool, detail: str = "") -> None:
+    global FAILS
+    print(("  PASS  " if cond else "  FAIL  ") + label + ("" if cond else f"   {detail}"))
+    if not cond:
+        FAILS += 1
+
+
+def run(code: str, **kw):
+    kw.setdefault("timeout", 30)
+    return run_python(code, python=PY, **kw)
+
+
+def main() -> int:
+    why = unavailable(PY)
+    if why:
+        print(f"SKIP: {why}")
+        return 0
+
+    print("[1] it computes")
+    r = run("print(sum(range(10)))")
+    check("a script runs and its output comes back", r.ok and r.stdout.strip() == "45", r.report())
+    r = run("import sys; sys.exit(3)")
+    check("a failing script is reported as failed", not r.ok and r.returncode == 3, r.report())
+    r = run("raise ValueError('boom')")
+    check("with its traceback", "ValueError: boom" in r.stderr and not r.error, r.report())
+
+    print("\n[2] it is shut in")
+    r = run("import socket\n"
+            "try:\n socket.create_connection(('1.1.1.1', 53), timeout=3); print('connected')\n"
+            "except OSError as e: print('blocked', e)")
+    check("no network", r.stdout.startswith("blocked"), r.report())
+    secret = ROOT / "aftd.config.json"
+    r = run(f"import os\n"
+            f"for p in [{str(secret)!r}, {str(ROOT / 'api_keys')!r}, {str(Path.home())!r}]:\n"
+            f"    print(p, os.path.exists(p))")
+    check("the user's files and keys are not there",
+          r.ok and "True" not in r.stdout, r.report())
+    r = run("open('/usr/aftd_probe', 'w')")
+    check("the system is read-only", not r.ok and ("Read-only" in r.stderr or "denied" in r.stderr),
+          r.report())
+    r = run("open('scratch.txt', 'w').write('x' * 10); print(open('scratch.txt').read())")
+    check("its own working directory is writable", r.ok and r.stdout.strip() == "x" * 10, r.report())
+    os.environ["AFTD_TEST_SECRET"] = "sk-test"
+    r = run("import os; print(sorted(k for k in os.environ if 'SECRET' in k or 'KEY' in k))")
+    check("the environment is cleared", r.ok and r.stdout.strip() == "[]", r.report())
+
+    print("\n[3] it is bounded")
+    t0 = time.monotonic()
+    r = run("while True: pass", timeout=3)
+    check("an endless loop is killed at the wall-clock limit",
+          r.timed_out and not r.ok and time.monotonic() - t0 < 15, r.report())
+    r = run("import subprocess\nsubprocess.Popen(['sleep', '300'])\nwhile True: pass", timeout=3)
+    time.sleep(0.5)
+    left = os.popen("ps -eo args | grep -c '^sleep 300$'").read().strip()
+    check("and its children die with it", r.timed_out and left == "0", f"{r.report()} left={left}")
+    r = run("b = bytearray(2 * 1024**3); b[::4096] = b'x' * len(b[::4096]); print('allocated')",
+            mem_mb=512)
+    check("memory is capped", not r.ok and "allocated" not in r.stdout, r.report())
+    r = run("import threading, time\n"
+            "ts = [threading.Thread(target=time.sleep, args=(0.5,)) for _ in range(400)]\n"
+            "[t.start() for t in ts]; [t.join() for t in ts]; print('400 threads')", mem_mb=2048)
+    check("but a thread per core of this machine is not mistaken for memory",
+          r.ok and "400 threads" in r.stdout, r.report())
+    r = run("print('x' * 5_000_000)")
+    check("a flood of output is cut, not kept whole", len(r.stdout) <= 200_000, str(len(r.stdout)))
+
+    print("\n[4] the agents' tool")
+    cfg = Config()
+    check("no compute environment configured: no tool", compute_tool(None, cfg, agent="a") is None)
+    cfg.compute_python, cfg.compute_timeout = PY, 30
+    store = Store(Path(tempfile.mkdtemp()) / "kb.sqlite3")
+    memory = Memory(cfg, store)
+    tool = compute_tool(memory, cfg, agent="proposer", topic="graphs")
+    out = tool.fn({"question": "triangles in K4", "code": "from itertools import combinations\n"
+                   "print(len(list(combinations(range(4), 3))))"})
+    aid = int(out.content.split("experiment ")[1].split(";")[0])
+    row = memory.attempt(aid)
+    check("a run is recorded as an experiment, with its id given back",
+          row and row["kind"] == "experiment" and row["agent"] == "proposer"
+          and row["outcome"] == "ok" and row["meta"]["language"] == "python"
+          and "4" in row["meta"]["output"], str(row))
+    bad = Config()
+    bad.compute_python = "/nonexistent/python"
+    check("a missing interpreter: no tool, rather than a broken one",
+          compute_tool(memory, bad, agent="a") is None)
+    check("and the sandbox says why", "does not exist" in unavailable("/nonexistent/python"))
+
+    print(f"\n{'ALL PASSED' if FAILS == 0 else f'{FAILS} FAILURE(S)'}")
+    return 1 if FAILS else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

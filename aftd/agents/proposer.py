@@ -17,6 +17,7 @@ from .roundtrip import RoundTrip, RoundTripResult
 from .tools import (
     check_statement_tool,
     compose_decl,
+    compute_tool,
     experiment_tool,
     lean_check_tool,
     literature_tools,
@@ -190,8 +191,8 @@ PITCH_SCHEMA = {
         "evidence": {**_STR, "description": "what the computations showed, in a sentence"},
         "evidence_ids": {
             "type": "array", "items": {"type": "integer"},
-            "description": "the ids of the `experiment` runs of this call that the "
-            "question rests on; the referee sees their code and output",
+            "description": "the ids of the `compute` or `experiment` runs of this call "
+            "that the question rests on; the referee sees their code and output",
         },
         "no_computation": {
             **_STR,
@@ -601,6 +602,8 @@ class Proposer(Agent):
             *memory_ask_tools(self, topic=getattr(self, "_topic", "")),
             experiment_tool(memory, self.kb.env, agent=self.name,
                             topic=getattr(self, "_topic", "")),
+            *filter(None, [compute_tool(memory, self.cfg, agent=self.name,
+                                        topic=getattr(self, "_topic", ""))]),
         ]
 
     def _counterexample(self, a: dict) -> ToolOutcome:
@@ -678,9 +681,9 @@ class Proposer(Agent):
         if why:
             return why
         if not runs and not (it.get("no_computation") or "").strip():
-            return ("no computation behind it: run `experiment` on the small cases and "
-                    "cite the runs in `evidence_ids`, or say in `no_computation` why the "
-                    "question has none")
+            return ("no computation behind it: run `compute` or `experiment` on the small "
+                    "cases and cite the runs in `evidence_ids`, or say in `no_computation` "
+                    "why the question has none")
         return ""
 
     def _memory_refusal(self, it: dict) -> str:
@@ -754,7 +757,8 @@ class Proposer(Agent):
         c.update({k: m.get(k, "") for k in ("axis", "baseline", "delta", "axis_check")})
         runs, _ = self._experiments_cited(it)
         c["experiments"] = [{"question": r["approach"], "code": r["meta"].get("code", ""),
-                             "output": r["meta"].get("output", "")} for r in runs[:3]]
+                             "output": r["meta"].get("output", ""),
+                             "language": r["meta"].get("language", "lean")} for r in runs[:3]]
         store = getattr(self.kb, "store", None)
         base = store.by_name(c["baseline"]) if store is not None and c["baseline"] else None
         if base is not None:
@@ -1385,9 +1389,9 @@ right, and anything still unsubmitted when the budget runs out is discarded.
 candidates in words with `pitch_questions` -- each precise enough to be scored
 and formalized, as different from each other as you can make them (different
 baselines, different patterns) -- within your first {early} turns or so: survey
-enough to pitch well, not more. Compute first: a pitch cites the `experiment`
-runs it rests on in `evidence_ids`, or says in `no_computation` why it has no
-small cases, and is refused otherwise. A referee scores them blind -- significance,
+enough to pitch well, not more. Compute first: a pitch cites the `compute`
+(Python) or `experiment` (Lean) runs it rests on in `evidence_ids`, or says in
+`no_computation` why it has no small cases, and is refused otherwise. A referee scores them blind -- significance,
 novelty, depth, tractability, against what this topic already holds -- and
 approves the best {k} scoring at least {self.cfg.question_min_score:.1f} of 5. It
 cannot see your `interest`; it reads your `rationale`, so make the case there:

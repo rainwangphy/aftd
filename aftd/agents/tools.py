@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from ..kb.store import join_body
 from ..lean import LeanEnv, banned_constructs, declared_names
+from ..sandbox import run_python, unavailable
 from ..search import Corpus, Retrieval, fetch_arxiv
 from .base import Tool, ToolOutcome
 
@@ -481,6 +482,70 @@ def experiment_tool(memory, env: LeanEnv, *, agent: str, topic: str = "") -> Too
             "properties": {
                 "question": {**_STR, "description": "what this computation is meant to find out"},
                 "code": {**_STR, "description": "Lean 4 source, no `import` lines"},
+                "channel": {
+                    "type": "string",
+                    "enum": ["toy_example", "counterexample", "computation"],
+                },
+                "about": {**_STR, "description": "the statement or node it concerns, if any"},
+            },
+            "required": ["question", "code"],
+        },
+        run,
+    )
+
+
+COMPUTE_LIBRARIES = (
+    "SymPy (symbolic algebra, exact rationals, polynomials, sums, solve), NumPy/SciPy, "
+    "mpmath, NetworkX (graphs), PySAT (`from pysat.solvers import Cadical153`), Z3 "
+    "(`import z3`), PuLP (integer programs, with CBC), PARI/GP (`import cypari2; "
+    "pari = cypari2.Pari()`: number theory), and nauty's `geng` (all graphs on n "
+    "vertices up to isomorphism, e.g. `subprocess.run(['geng', '-c', '6'], "
+    "capture_output=True)`, read with `networkx.from_graph6_bytes`)"
+)
+
+
+def compute_tool(memory, cfg, *, agent: str, topic: str = "") -> Tool | None:
+    """Python in a sandbox, for searches Lean's `#eval` is too slow for; recorded like `experiment`."""
+    if unavailable(cfg.compute_python):
+        return None
+
+    def run(a: dict) -> ToolOutcome:
+        code = a.get("code", "")
+        if not code.strip():
+            return ToolOutcome("Empty code.", is_error=True)
+        res = run_python(code, python=cfg.compute_python, timeout=cfg.compute_timeout,
+                         mem_mb=cfg.compute_mem_mb, threads=cfg.compute_threads)
+        out = res.report()
+        if res.error:
+            return ToolOutcome(out, is_error=True)
+        aid = memory.record_attempt(
+            kind="experiment",
+            outcome="ok" if res.ok else "error",
+            name=(a.get("about") or "").strip(),
+            agent=agent,
+            channel=a.get("channel") or "computation",
+            approach=(a.get("question") or "").strip(),
+            elapsed=res.elapsed,
+            meta={"language": "python", "code": code[:8000], "output": out[:8000],
+                  "topic": topic},
+        )
+        return ToolOutcome(f"(recorded in memory as experiment {aid}; cite it by that id)\n{out}")
+
+    return Tool(
+        "compute",
+        "Run a Python script in a sandbox and keep the result in memory, like `experiment`: "
+        "exhaustive search over small instances, a counterexample hunt, exact values for "
+        "small parameters, symbolic simplification. Available: " + COMPUTE_LIBRARIES + ". "
+        f"No network, no files outside the working directory, {cfg.compute_timeout:.0f}s "
+        f"and {cfg.compute_mem_mb // 1024} GB at most; print what you want to see. "
+        "What it finds is evidence, not a result: a counterexample or a value it finds "
+        "still has to be written down in Lean (an explicit instance, checked by `decide` "
+        "or a proof) before anything is claimed.",
+        {
+            "type": "object",
+            "properties": {
+                "question": {**_STR, "description": "what this computation is meant to find out"},
+                "code": {**_STR, "description": "a Python 3 script; print the results"},
                 "channel": {
                     "type": "string",
                     "enum": ["toy_example", "counterexample", "computation"],

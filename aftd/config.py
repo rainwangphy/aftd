@@ -218,6 +218,13 @@ class Config:
     # How many recent paper results of its topic the Proposer is shown per call.
     paper_results_in_prompt: int = 8
 
+    # --- computing (aftd/sandbox.py): Python with SymPy, NetworkX, SAT/SMT, PARI,
+    # nauty, run under bubblewrap. Empty: agents have only Lean's `#eval`.
+    compute_python: str = ""  # the interpreter of the separate compute environment
+    compute_timeout: float = 120.0  # wall-clock seconds per run
+    compute_mem_mb: int = 8192
+    compute_threads: int = 4
+
     # --- the daily run (`aftd daily`, see daily.py) ---
     daily_formalize: int = 4  # list entries the Proposer formalizes per day
     daily_kb_proposals: int = 1  # Proposer batches drawn from the knowledge base
