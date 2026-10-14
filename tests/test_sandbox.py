@@ -114,6 +114,22 @@ def main() -> int:
           compute_tool(memory, bad, agent="a") is None)
     check("and the sandbox says why", "does not exist" in unavailable("/nonexistent/python"))
 
+    print("\n[5] the agents are told")
+    from aftd.agents.proposer import Proposer
+    from aftd.agents.prover import Prover
+    for label, py in (("configured", PY), ("not configured", "")):
+        c = Config()
+        c.compute_python = py
+        on = bool(py)
+        for cls in (Proposer, Prover):
+            sp = cls.system_prompt(types.SimpleNamespace(cfg=c))
+            check(f"{cls.__name__}, compute {label}: the system prompt "
+                  f"{'teaches' if on else 'does not mention'} it",
+                  ("## Computing" in sp and "`geng`" in sp and "PySAT" in sp) == on)
+    sp = Prover.system_prompt(types.SimpleNamespace(cfg=cfg))
+    check("the Prover is told to search for a counterexample before a long proof",
+          "search for a\n  counterexample with `compute`" in sp)
+
     print(f"\n{'ALL PASSED' if FAILS == 0 else f'{FAILS} FAILURE(S)'}")
     return 1 if FAILS else 0
 

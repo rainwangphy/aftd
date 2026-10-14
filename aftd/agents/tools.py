@@ -494,6 +494,11 @@ def experiment_tool(memory, env: LeanEnv, *, agent: str, topic: str = "") -> Too
     )
 
 
+def computing(cfg) -> bool:
+    """Whether the agents have `compute` (a compute environment and bubblewrap)."""
+    return not unavailable(cfg.compute_python)
+
+
 COMPUTE_LIBRARIES = (
     "SymPy (symbolic algebra, exact rationals, polynomials, sums, solve), NumPy/SciPy, "
     "mpmath, NetworkX (graphs), PySAT (`from pysat.solvers import Cadical153`), Z3 "

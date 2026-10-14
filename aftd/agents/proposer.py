@@ -11,13 +11,14 @@ from ..lean import DEFINITION_KINDS, name_overreach
 from ..lean.source import negation_prop, statement_fingerprint
 from ..search import Corpus, Retrieval
 from .base import Agent, AgentRun, Tool, ToolOutcome
-from .prompts import PROPOSER_SYSTEM
+from .prompts import COMPUTING, PROPOSER_SYSTEM
 from .referee import Referee, Review, rank
 from .roundtrip import RoundTrip, RoundTripResult
 from .tools import (
     check_statement_tool,
     compose_decl,
     compute_tool,
+    computing,
     experiment_tool,
     lean_check_tool,
     literature_tools,
@@ -262,7 +263,7 @@ class Proposer(Agent):
         self._rounds: dict[str, int] = {}
 
     def system_prompt(self) -> str:
-        return PROPOSER_SYSTEM
+        return PROPOSER_SYSTEM + ("\n" + COMPUTING if computing(self.cfg) else "")
 
     def tools(self) -> list[Tool]:
         extra = []
@@ -1355,7 +1356,7 @@ its `baseline` from the research material above -- the open problems and the
 recent theorems from papers -- wherever you can; a textbook baseline rarely
 leads to a question worth asking. Move it along one `axis`, say the `delta`,
 and name the `pattern` you followed (see the guide below).{self._scoring_note()} Try it on small cases with
-`experiment` before you state it in general (and `record_counterexample` when
+{'`compute` (Python) or ' if computing(self.cfg) else ''}`experiment` before you state it in general (and `record_counterexample` when
 it fails), type-check every statement with `check_statement`, then call
 `submit_statements`. Aim for a batch that is
 provable in the near term: prefer statements whose dependencies are already
@@ -1454,10 +1455,13 @@ Formalization note from the reading: {problem.formalization or "(none)"}
    `open_problem: "{problem.ref}"` and `open_problem_role: "statement"`. If the
    evidence says it is false, state the refutation instead, with role
    `negation`. Do not weaken it to make it provable -- weaker versions are
-   step 3.
+   step 3. Before you decide which, search the small cases for a
+   counterexample{' with `compute`' if computing(self.cfg) else ''}: a problem a
+   search refutes is settled by its negation.
 3. One to four **partial results** that look provable now, each with
-   `open_problem: "{problem.ref}"` and role `partial`: the smallest cases
-   (often decidable on a computable mirror of the definitions), special
+   `open_problem: "{problem.ref}"` and role `partial`: the smallest open cases
+   (compute them first; often decidable on a computable mirror of the
+   definitions -- but a degenerate case like n = 0 answers nothing), special
    cases, one direction of an equivalence, the bound the paper already
    proves restated in this setting. Wire them with `depends_on` where the
    main statement would use them.

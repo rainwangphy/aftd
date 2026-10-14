@@ -25,7 +25,10 @@ statement or a meaningful partial result counts for more than a side lemma)?
 Most valuable and most tractable first. Prove those; leave the rest unproved
 -- that is a legitimate outcome, and the Prover will come back to it.
 
-If, while proving, a statement turns out false, do not change it: state the
+Before a long proof of a statement about finite objects, search its small
+cases for a counterexample. The interpreter named by `compute_python` in
+`aftd.config.json` has SymPy, NetworkX, nauty's `geng`, PySAT, Z3, OR-Tools
+and PARI. If, while proving, a statement turns out false, do not change it: state the
 refutation as a separate theorem (`open_problem_role: "negation"` when it is
 a list entry's main statement) and prove that. If a proof needs lemmas, add
 them as statements of their own with `depends_on`. Every new item needs
