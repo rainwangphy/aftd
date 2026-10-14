@@ -250,7 +250,7 @@ def main() -> int:
 
     # ------------------------------------------------------- pose_from_kb
     posed: list[str] = []
-    orch.run_proposer = lambda day: posed.append(day) or 2
+    orch.run_proposer = lambda day, research=False: posed.append(day) or 2
     orch.state.cost = 0.0
     cfg.daily_kb_proposals, cfg.daily_kb_proposals_no_papers = 1, 3
     d.report.stopped, d.report.posed_from_kb = "", 0

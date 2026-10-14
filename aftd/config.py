@@ -215,11 +215,16 @@ class Config:
     open_problems_md: Path | None = ROOT / "export" / "open-problems.md"
     # How many open entries of its topic the Proposer is shown per call.
     open_problems_in_prompt: int = 6
+    # How many recent paper results of its topic the Proposer is shown per call.
+    paper_results_in_prompt: int = 8
 
     # --- the daily run (`aftd daily`, see daily.py) ---
     daily_formalize: int = 4  # list entries the Proposer formalizes per day
     daily_kb_proposals: int = 1  # Proposer batches drawn from the knowledge base
     daily_kb_proposals_no_papers: int = 3  # the same on a day no paper was read (arXiv announces nothing on weekends)
+    # Those batches go to the topic with the most research material (open
+    # problems, recent paper results), not the thinnest curriculum topic.
+    daily_pose_from_frontier: bool = True
     daily_hours: float = 3.0  # wall-clock cap for the whole run, 0 = none
     daily_cost_usd: float = 5.0  # spending cap for the whole run, 0 = none
     # Reading and formalizing stop starting new work past this share of the

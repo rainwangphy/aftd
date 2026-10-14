@@ -455,7 +455,7 @@ def experiment_tool(memory, env: LeanEnv, *, agent: str, topic: str = "") -> Too
             return ToolOutcome("Empty code.", is_error=True)
         res = env.elaborate(code, allow_sorry=True)
         out = res.report(include_info=True)
-        memory.record_attempt(
+        aid = memory.record_attempt(
             kind="experiment",
             outcome="ok" if res.ok else "error",
             name=(a.get("about") or "").strip(),
@@ -466,7 +466,7 @@ def experiment_tool(memory, env: LeanEnv, *, agent: str, topic: str = "") -> Too
         )
         return ToolOutcome(
             f"elaborated in {res.elapsed:.2f}s -- {'no errors' if res.ok else 'ERRORS'} "
-            f"(recorded in memory)\n{out}"
+            f"(recorded in memory as experiment {aid}; cite it by that id)\n{out}"
         )
 
     return Tool(

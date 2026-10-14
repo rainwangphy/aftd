@@ -611,6 +611,18 @@ class Memory:
             )
         return "\n".join(out)
 
+    def attempt(self, aid: int) -> dict[str, Any] | None:
+        row = self.conn.execute("SELECT * FROM attempts WHERE id=?", (aid,)).fetchone()
+        if row is None:
+            return None
+        d = dict(row)
+        d["lemmas_wanted"] = json.loads(d["lemmas_wanted"] or "[]")
+        d["meta"] = json.loads(d["meta"] or "{}")
+        return d
+
+    def last_attempt_id(self) -> int:
+        return int(self.conn.execute("SELECT COALESCE(MAX(id), 0) FROM attempts").fetchone()[0])
+
     def search_attempts(self, query: str = "", *, topic: str | None = None,
                         kinds: Sequence[str] = (), limit: int = 15) -> list[dict[str, Any]]:
         """Attempts of every outcome -- proofs that worked included -- and experiments."""

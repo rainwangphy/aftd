@@ -9,6 +9,7 @@ split is what keeps a long autonomous run from wandering.
 
 from __future__ import annotations
 
+import json
 import signal
 import threading
 import time
@@ -24,6 +25,7 @@ from .agents.roundtrip import RoundTrip
 from .agents.scout import Scout, last_scout_run
 from .config import Config
 from .kb import KnowledgeBase, Node, OpenProblems, Store
+from .kb.paper_results import PaperResults
 from .kb.curriculum import DOMAIN_BY_NAME, DOMAIN_NAMES, all_topics
 from .kb.curriculum import install as install_curriculum
 from .llm import estimate_cost, make_llm
@@ -56,6 +58,7 @@ class Orchestrator:
         self.retrieval = Retrieval(self.env, self.store)
         self.corpus = Corpus(cfg.papers_dir)
         self.problems = OpenProblems(self.store)
+        self.paper_results = PaperResults(self.store)
         self.llm = make_llm(cfg, log=self.log, on_usage=self._on_usage)
         # The round trip runs on the same client but is deliberately not an
         # agent: it holds no tools and no conversation, so nothing it reads can
@@ -188,6 +191,59 @@ class Orchestrator:
                 ):
                     return r["name"]
         return min(rows, key=score)["name"]
+
+    # A paper result counts as research material for this long after it was read.
+    RESULT_FRESH_DAYS = 30
+    # How far back the Proposer's earlier batches count against a topic.
+    RECENT_BATCH_DAYS = 7
+
+    def pick_research_topic(self) -> str:
+        """For new questions: the topic with the most research material.
+
+        Questions varied from textbook nodes are textbook questions; the ones
+        worth asking come from what recent papers prove and leave open. The
+        weight is the open problems a prover could attack (tractability 2 or
+        more) plus the paper results read in the last month; topics given a
+        batch in the past week (or earlier in this run) are divided down, so
+        one rich topic does not take every day. No material anywhere: the
+        coverage choice.
+        """
+        allowed = {r["name"] for r in self.store.coverage(self.domains)}
+        weight: dict[str, int] = {}
+        for p in self.problems.all(status="open"):
+            if p.topic in allowed and p.tractability >= 2:
+                weight[p.topic] = weight.get(p.topic, 0) + 1
+        fresh = time.time() - self.RESULT_FRESH_DAYS * 86400
+        for r in self.paper_results.all():
+            if r.topic in allowed and r.found_at >= fresh:
+                weight[r.topic] = weight.get(r.topic, 0) + 1
+        if not weight:
+            return self.pick_topic()
+        used = self.recent_proposer_topics() + self.state.last_topics
+
+        def score(t: str) -> tuple:
+            return (weight[t] / (1 + used.count(t)) ** 2, t)
+
+        return max(weight, key=score)
+
+    def recent_proposer_topics(self) -> list[str]:
+        since = time.time() - self.RECENT_BATCH_DAYS * 86400
+        rows = self.store.conn.execute(
+            "SELECT payload FROM events WHERE agent='proposer' AND kind='batch' AND ts>=?",
+            (since,)).fetchall()
+        return [json.loads(p or "{}").get("topic", "") for (p,) in rows]
+
+    def paper_results_for(self, topic: str) -> str:
+        """The topic's paper results, most recently read first."""
+        items = sorted((r for r in self.paper_results.all() if r.topic == topic),
+                       key=lambda r: -r.found_at)
+        lines = []
+        for r in items[: self.cfg.paper_results_in_prompt]:
+            src = ", ".join(x for x in (r.source, r.location) if x)
+            status = self.paper_results.effective_status(r)
+            lean = f" [in Lean: {r.node}, {status}]" if r.node and status != "open" else ""
+            lines.append(f"- {r.ref} ({src}){lean}\n  {r.title}: {r.statement[:400]}")
+        return "\n".join(lines)
 
     def topic_blurb(self, topic: str) -> dict[str, Any]:
         """Everything the proposer needs to know about where it is working."""
@@ -459,8 +515,8 @@ class Orchestrator:
             # rather than on every iteration.
             self.store.log("scout", "scout_run", None, error=str(e))
 
-    def run_proposer(self, day: str = "") -> int:
-        topic = self.pick_topic()
+    def run_proposer(self, day: str = "", research: bool = False) -> int:
+        topic = self.pick_research_topic() if research else self.pick_topic()
         blurb = self.topic_blurb(topic)
         existing = self.retrieval.kb_index(topic=topic, status="proved", limit=120)
         frontier = "\n".join(
@@ -480,6 +536,7 @@ class Orchestrator:
             batch=self.cfg.propose_batch,
             guidance=self.state.guidance,
             open_problems=self.open_problems_for(topic),
+            paper_results=self.paper_results_for(topic),
             **blurb,
         )
         self.store.log(

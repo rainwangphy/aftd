@@ -75,6 +75,13 @@ class FakeReferee:
 class FakeMemory:
     def __init__(self):
         self.recorded: list[dict] = []
+        self.runs: dict[int, dict] = {}
+
+    def attempt(self, aid):
+        return self.runs.get(aid)
+
+    def last_attempt_id(self):
+        return max(self.runs, default=0)
 
     def near(self, *a, **k):
         return []
@@ -127,7 +134,8 @@ def q(name, baseline="arXiv:2601.00001 Thm 1", axis="new_assumption", **over):
 def pitch(name, baseline="arXiv:2601.00001 Thm 1", axis="new_assumption", **over):
     it = {"name": name, "informal": f"{name} holds.", "axis": axis, "baseline": baseline,
           "delta": f"what changed for {name}", "rationale": f"why {name}",
-          "source": "arXiv:2601.00001"}
+          "source": "arXiv:2601.00001", "pattern": "parameter_gap",
+          "no_computation": "a statement about measures"}
     it.update(over)
     return it
 
@@ -369,6 +377,43 @@ def main() -> int:
     p, kb, added = make(FakeReferee(table), cfg)
     p._submit({"statements": [q("q_good"), q("q_weak", baseline="arXiv:z")]})
     check("scoring off in the config: likewise", len(added) == 2 and not p.referee.calls)
+
+    print("\n[6] compute before conjecturing")
+    good = Review(name="x", scores=scores(4, 4, 4, 4), comment="ok")
+    table6 = {n: good for n in ("q_pat", "q_blind", "q_fake", "q_old", "q_data")}
+    p, kb, added = make(FakeReferee(table6))
+
+    def run(aid, agent="proposer", outcome="ok"):
+        kb.memory.runs[aid] = {"id": aid, "kind": "experiment", "agent": agent, "outcome": outcome,
+                               "approach": "max avd for n <= 6",
+                               "meta": {"code": "#eval maxAvd 6", "output": "13/3"}}
+    run(5)
+    p._experiment_floor = p._last_attempt_id()
+    run(6)
+    out = p._pitch({"questions": [
+        pitch("q_pat", pattern=""),
+        pitch("q_blind", no_computation=""),
+        pitch("q_fake", no_computation="", evidence_ids=[99]),
+        pitch("q_old", no_computation="", evidence_ids=[5]),
+        pitch("q_data", no_computation="", evidence_ids=[6], pattern="small_cases"),
+    ]})
+    shown = [c["name"] for c in p.referee.calls[0]] if p.referee.calls else []
+    check("a pitch must name its pattern", "q_pat: name the `pattern`" in out.content, out.content)
+    check("no computation and no reason why: refused before the referee",
+          "q_blind: no computation behind it" in out.content and "q_blind" not in shown)
+    check("an experiment that never ran is not evidence", "q_fake: `evidence_ids` 99" in out.content)
+    check("nor one run before this call", "q_old: `evidence_ids` 5" in out.content)
+    check("only the pitch with its computation reaches the referee", shown == ["q_data"], str(shown))
+    cand = p.referee.calls[0][0] if p.referee.calls else {}
+    check("the referee gets the code and the output, not just the claim",
+          cand.get("experiments") == [{"question": "max avd for n <= 6",
+                                        "code": "#eval maxAvd 6", "output": "13/3"}]
+          and cand.get("pattern") == "small_cases", str(cand))
+    llm = ScriptedLLM([{"reviews": [{"name": "q_data", **scores(3, 3, 3, 3), "axis_ok": True,
+                                     "comment": "c"}]}])
+    Referee(Config(), Config().proposer, llm).score(topic="t", candidates=[cand], context="")
+    check("and its prompt shows them", "#eval maxAvd 6" in llm.prompts[0]
+          and "13/3" in llm.prompts[0] and "Found by: small_cases" in llm.prompts[0])
 
     print(f"\n{'ALL PASSED' if FAILS == 0 else f'{FAILS} FAILURE(S)'}")
     return 1 if FAILS else 0

@@ -6,7 +6,7 @@ from typing import Any
 
 from ..kb import KnowledgeBase, OpenProblems
 from ..kb.open_problems import LINK_ROLES
-from ..kb.questions import AXES, check_axis, check_pitch, needs_axis
+from ..kb.questions import AXES, PATTERNS, check_axis, check_pitch, needs_axis, question_skill
 from ..lean import DEFINITION_KINDS, name_overreach
 from ..lean.source import negation_prop, statement_fingerprint
 from ..search import Corpus, Retrieval
@@ -184,14 +184,26 @@ PITCH_SCHEMA = {
         },
         "source": {**_STR, "description": "what anchors the concepts (corpus path, arXiv id)"},
         "plan": {**_STR, "description": "how one might prove it (or refute it), briefly"},
-        "evidence": {**_STR, "description": "small cases you computed with `experiment`, if any"},
+        "pattern": {"type": "string", "enum": list(PATTERNS),
+                    "description": "how the question was found -- "
+                    + "; ".join(f"{k}: {v}" for k, v in PATTERNS.items())},
+        "evidence": {**_STR, "description": "what the computations showed, in a sentence"},
+        "evidence_ids": {
+            "type": "array", "items": {"type": "integer"},
+            "description": "the ids of the `experiment` runs of this call that the "
+            "question rests on; the referee sees their code and output",
+        },
+        "no_computation": {
+            **_STR,
+            "description": "only when the question has no small cases to compute: why",
+        },
         "avoids": {
             **_STR,
             "description": "required when it is close to a statement memory records as "
             "failed: name it and say what is different now",
         },
     },
-    "required": ["name", "informal", "axis", "baseline", "delta", "rationale"],
+    "required": ["name", "informal", "pattern", "axis", "baseline", "delta", "rationale"],
 }
 
 
@@ -626,6 +638,51 @@ class Proposer(Agent):
             f"something people might believe -- submit it as a theorem too."
         )
 
+    _experiment_floor = 0  # attempts up to this id were there before the call
+
+    def _last_attempt_id(self) -> int:
+        memory = getattr(self.kb, "memory", None)
+        return memory.last_attempt_id() if memory is not None else 0
+
+    def _experiments_cited(self, it: dict) -> tuple[list[dict], str]:
+        """The experiment runs a pitch cites, or why the citation does not stand."""
+        ids = it.get("evidence_ids") or []
+        try:
+            ids = [int(x) for x in ids]
+        except (TypeError, ValueError):
+            return [], "`evidence_ids` are the integer ids `experiment` returned"
+        memory = getattr(self.kb, "memory", None)
+        if memory is None:
+            return [], ""
+        runs, bad = [], []
+        for aid in ids:
+            row = memory.attempt(aid)
+            if (row is None or row["kind"] != "experiment" or row["agent"] != self.name
+                    or aid <= self._experiment_floor):
+                bad.append(str(aid))
+            elif row["outcome"] != "ok":
+                bad.append(f"{aid} (it did not elaborate)")
+            else:
+                runs.append(row)
+        if bad:
+            return [], (f"`evidence_ids` {', '.join(bad)} are not experiments you ran "
+                        f"successfully in this call")
+        return runs, ""
+
+    def _evidence_refusal(self, it: dict) -> str:
+        """Compute before conjecturing: a pitch rests on experiments, or says why it cannot."""
+        if (it.get("pattern") or "").strip() not in PATTERNS:
+            return ("name the `pattern` the question follows: "
+                    + ", ".join(f"`{k}`" for k in PATTERNS))
+        runs, why = self._experiments_cited(it)
+        if why:
+            return why
+        if not runs and not (it.get("no_computation") or "").strip():
+            return ("no computation behind it: run `experiment` on the small cases and "
+                    "cite the runs in `evidence_ids`, or say in `no_computation` why the "
+                    "question has none")
+        return ""
+
     def _memory_refusal(self, it: dict) -> str:
         """Close to something that already failed here? Then say how it differs.
 
@@ -693,8 +750,11 @@ class Proposer(Agent):
     def _candidate(self, it: dict, m: dict) -> dict[str, Any]:
         """What the Referee sees of one pitch -- not the Proposer's self-assessment."""
         c = {k: it.get(k, "") for k in ("name", "informal", "rationale", "source", "plan",
-                                        "evidence")}
+                                        "evidence", "pattern", "no_computation")}
         c.update({k: m.get(k, "") for k in ("axis", "baseline", "delta", "axis_check")})
+        runs, _ = self._experiments_cited(it)
+        c["experiments"] = [{"question": r["approach"], "code": r["meta"].get("code", ""),
+                             "output": r["meta"].get("output", "")} for r in runs[:3]]
         store = getattr(self.kb, "store", None)
         base = store.by_name(c["baseline"]) if store is not None and c["baseline"] else None
         if base is not None:
@@ -732,6 +792,8 @@ class Proposer(Agent):
                 approach=review.comment,
                 meta={"topic": self._topic, "statement": statement,
                       "informal": it.get("informal", ""),
+                      "pattern": it.get("pattern", ""),
+                      "evidence_ids": it.get("evidence_ids") or [],
                       **{k: m[k] for k in ("axis", "baseline", "delta") if m.get(k)},
                       **review.to_meta()},
             )
@@ -763,7 +825,7 @@ class Proposer(Agent):
             why = ""
             if store is not None:
                 why, _ = check_pitch(self.kb, item=it, meta=m)
-            why = why or self._memory_refusal(it)
+            why = why or self._evidence_refusal(it) or self._memory_refusal(it)
             if why:
                 rejected.append((name, why))
                 continue
@@ -1160,8 +1222,10 @@ class Proposer(Agent):
         guidance: str = "",
         sources: tuple[str, ...] = (),
         open_problems: str = "",
+        paper_results: str = "",
     ) -> AgentRun:
         self._topic = topic
+        self._experiment_floor = self._last_attempt_id()
         self._rounds = {}
         self._got_original = False
         self._kept, self._reviewed, self._score_rounds = {}, {}, 0
@@ -1249,6 +1313,19 @@ batch, wired with `depends_on`.
             if open_problems
             else ""
         )
+        results_block = (
+            f"""
+### Recent theorems from papers in this topic
+Proved in papers read recently (`[in Lean: name]`: formalized here already).
+Their neighbourhood -- the parameters they leave out, the hypotheses they may
+not need, the bounds they do not show tight -- is where new questions are.
+{paper_results}
+"""
+            if paper_results
+            else ""
+        )
+        skill = question_skill(self.cfg.root)
+        skill_block = f"\n## How to find a question worth asking\n\n{skill}\n" if skill else ""
         prompt = f"""\
 Propose {batch} new declarations for the topic **{topic}** ({topic_title}),
 in the domain **{domain}** ({domain_title}).
@@ -1258,7 +1335,7 @@ The domain:
 
 Scope of this topic:
 {topic_desc}
-{source_block}{hint_block}{problems_block}
+{source_block}{hint_block}{problems_block}{results_block}
 {guidance_block}### What this topic already contains
 {existing or "(nothing yet -- this area needs its foundations first)"}
 
@@ -1270,8 +1347,10 @@ Scope of this topic:
 
 Survey the knowledge base, memory and Mathlib, read the sources for how the
 field states what you are about to formalize, {'This topic has met its coverage target: the batch must include at least one `original` question, and the call does not end without one. ' if self._need_original else ''}For every `original` theorem pick
-its `baseline` from what this topic already holds (above) or from the sources,
-move it along one `axis`, and say the `delta`.{self._scoring_note()} Try it on small cases with
+its `baseline` from the research material above -- the open problems and the
+recent theorems from papers -- wherever you can; a textbook baseline rarely
+leads to a question worth asking. Move it along one `axis`, say the `delta`,
+and name the `pattern` you followed (see the guide below).{self._scoring_note()} Try it on small cases with
 `experiment` before you state it in general (and `record_counterexample` when
 it fails), type-check every statement with `check_statement`, then call
 `submit_statements`. Aim for a batch that is
@@ -1282,7 +1361,7 @@ beneath it in the same batch with `depends_on` wired up.
 Expect the round-trip check to send some of them back. Leave yourself the turns
 to fix and resubmit -- that exchange is where the formalization actually gets
 right, and anything still unsubmitted when the budget runs out is discarded.
-"""
+{skill_block}"""
         run = self.run(prompt, max_turns=self.cfg.proposer_max_turns)
         if self._accepted and not (run.result or {}).get("accepted"):
             # Ended on its budget after a partial save: the count must say so.
@@ -1305,8 +1384,10 @@ right, and anything still unsubmitted when the budget runs out is discarded.
 **Original questions are chosen before they are formalized.** Pitch {c}
 candidates in words with `pitch_questions` -- each precise enough to be scored
 and formalized, as different from each other as you can make them (different
-baselines, different axes) -- within your first {early} turns or so: survey
-enough to pitch well, not more. A referee scores them blind -- significance,
+baselines, different patterns) -- within your first {early} turns or so: survey
+enough to pitch well, not more. Compute first: a pitch cites the `experiment`
+runs it rests on in `evidence_ids`, or says in `no_computation` why it has no
+small cases, and is refused otherwise. A referee scores them blind -- significance,
 novelty, depth, tractability, against what this topic already holds -- and
 approves the best {k} scoring at least {self.cfg.question_min_score:.1f} of 5. It
 cannot see your `interest`; it reads your `rationale`, so make the case there:

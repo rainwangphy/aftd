@@ -12,7 +12,9 @@ game theory & economics、physics。加一个新 domain 就是在 `aftd/kb/curri
 * **Proposer** 在指定 domain/topic 下工作：既**转录文献里的已知结果**，也**自己提出
   新命题**（推广、逆命题、跨 topic 的桥），必要时还可以提出**新概念**——但概念在命名前
   必须先搜过 Mathlib 和知识库，已有的就用人家的。每条都要通过 Lean 类型检查和**双向
-  往返验证**。
+  往返验证**。自己出题照 skill `.claude/skills/pose-research-questions` 走：从论文的
+  开放问题和新结果出发，标明出题模式（pattern），**先算小情形再猜**——pitch 必须引用
+  本次调用里跑过的 `experiment`，或说明为什么没有小情形可算，Referee 看到的是代码和输出。
 * **Prover** 一次只证**一个**节点；证不出来时以结构化的方式上报（`request_decomposition`），
   而不是硬扛或偷偷证一个更弱的东西。
 

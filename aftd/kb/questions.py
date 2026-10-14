@@ -22,6 +22,7 @@ through, flagged for triage. Only what Lean shows is refused.
 from __future__ import annotations
 
 import re
+from pathlib import Path
 from typing import Any
 
 AXES = {
@@ -36,6 +37,40 @@ AXES = {
     "bridge": "the baseline's tools or conclusion carried into another topic",
     "boundary": "a counterexample or limit showing how far the baseline extends",
 }
+
+# Where a question came from, or how it was found: the patterns of the
+# `pose-research-questions` skill. Recorded on every pitch, so what each
+# pattern yields can be counted.
+PATTERNS = {
+    "open_question": "a question a paper poses, or the part of it that can be settled",
+    "parameter_gap": "a theorem proved only for some parameters: what about the rest",
+    "small_cases": "a quantity computed exactly for small parameters, against the published bound",
+    "test_conjecture": "a published conjecture or formula tested on small cases",
+    "hypothesis_necessity": "is each hypothesis of a recent theorem needed",
+    "equality_cases": "when a bound is attained; the extremal objects",
+    "transfer": "a recent result in a neighbouring setting where its proof breaks",
+    "bridge": "two recent results from different papers or topics, connected",
+    "quantitative": "an existential or asymptotic result made explicit",
+}
+
+QUESTION_SKILL = Path(".claude") / "skills" / "pose-research-questions" / "SKILL.md"
+
+
+def question_skill(root: Path) -> str:
+    """The skill's body (without its front matter and title), or '' when it is missing."""
+    try:
+        text = (root / QUESTION_SKILL).read_text()
+    except OSError:
+        return ""
+    if text.startswith("---"):
+        end = text.find("\n---", 3)
+        if end != -1:
+            text = text[end + 4:]
+    text = text.strip()
+    if text.startswith("# "):
+        text = text.split("\n", 1)[1] if "\n" in text else ""
+    return text.strip()
+
 
 _IDENT = re.compile(r"[^\W\d][\w.'₀-₉]*\Z")
 

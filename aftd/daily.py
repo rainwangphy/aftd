@@ -400,7 +400,8 @@ class Daily:
                 self.report.stopped = why
                 return
             try:
-                self.report.posed_from_kb += self.orch.run_proposer(day=self.day)
+                self.report.posed_from_kb += self.orch.run_proposer(
+                    day=self.day, research=self.cfg.daily_pose_from_frontier)
             except Exception as e:
                 self.log(f"  proposer failed: {type(e).__name__}: {e}")
 

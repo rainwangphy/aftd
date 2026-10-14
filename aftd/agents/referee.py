@@ -84,6 +84,13 @@ What to look for:
   conclusion); an incomparable statement is a `new_setting` or `boundary`.
   Set `axis_ok` false and give the right one in `axis_better` when it is
   mislabeled.
+* A candidate may come with computations the proposer ran in Lean, code and
+  output shown. Read them: do they support the question as stated (the data
+  matches the conjecture, a published bound looks loose, a counterexample is
+  real)? A question the data supports, or one that tests a published claim, is
+  worth more than the same question asked blind. Computations that do not bear
+  on the question count for nothing, and checking a few small instances does
+  not make a textbook fact new.
 * `comment` is what the proposer reads: one or two sentences, concrete -- what
   would make this question better, or why it is weak.
 
@@ -244,8 +251,16 @@ class Referee:
                 lines.append(f"Cited: {c['source'].strip()}")
             if c.get("plan"):
                 lines.append(f"How the proposer would attack it: {c['plan'].strip()}")
+            if c.get("pattern"):
+                lines.append(f"Found by: {c['pattern']}")
             if c.get("evidence"):
-                lines.append(f"Small cases computed: {c['evidence'].strip()}")
+                lines.append(f"What the proposer says the computations showed: {c['evidence'].strip()}")
+            for j, e in enumerate(c.get("experiments") or [], 1):
+                lines.append(f"Computation {j} ({e.get('question', '').strip()}):\n```lean\n"
+                             f"{e.get('code', '').strip()[:1500]}\n```\nLean's output:\n```\n"
+                             f"{e.get('output', '').strip()[:1500]}\n```")
+            if c.get("no_computation"):
+                lines.append(f"No small cases computed, because: {c['no_computation'].strip()}")
             blocks.append("\n".join(lines))
         prompt = (
             f"Topic: **{topic}**\n\n{context.strip()}\n\n"

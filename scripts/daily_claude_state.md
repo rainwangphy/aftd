@@ -84,8 +84,13 @@ its proof. For each one you take on:
 - A result that turns out to need a large library, or that cannot be stated
   faithfully, is skipped: say which and why in your summary.
 
-With time left, pose new statements from what the knowledge base already
-holds, with `provenance: "original"` and a `rationale`. Each one is a known
+With time left, pose new questions of your own. First read
+`.claude/skills/pose-research-questions/SKILL.md` (the skill
+`pose-research-questions`) and follow it: start from today's papers, the
+open-problem list and the paper results rather than from textbook nodes, name
+the pattern you follow, and compute small cases (Python is fine for you)
+before you conjecture -- say in the `rationale` what the computation showed.
+Pose them with `provenance: "original"` and a `rationale`. Each one is a known
 result moved along one named axis, and says so in three fields (`aftd add`
 refuses an original theorem without them, unless it belongs to a list entry):
 `baseline` (the node, Mathlib lemma or cited theorem it starts from), `axis`
