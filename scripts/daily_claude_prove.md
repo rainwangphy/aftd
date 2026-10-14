@@ -33,6 +33,23 @@ them as statements of their own with `depends_on`. Every new item needs
 `"original"` for a refutation of a conjecture, `"erratum"` only when a
 published theorem itself is false.
 
+When you judge a statement in the knowledge base wrong as stated, leave the
+verdict in memory, not only in your summary, so it is not posed again under
+another name:
+
+    $AFTD_PYTHON -m aftd retire <name> --verdict V --reason "<the evidence>" --agent operator:claude
+
+with `V` one of `vacuous` (its hypotheses cannot hold together, or a
+degenerate case makes it say nothing: give the case), `ill_formed`,
+`unfaithful` (it does not say what its source says), `duplicate` (name what
+it duplicates), `false` (a counterexample you computed but did not prove in
+Lean) or `out_of_reach` (beyond any prover for now, and what is missing --
+not merely unproved today, which needs nothing). `vacuous`, `ill_formed` and
+`duplicate` are final: the statement is never tried again under any name, so
+use them only on evidence you checked. A statement whose refutation Lean
+proved needs no retiring: adding the refutation records it as disproved. An
+open problem's statement retired as `out_of_reach` is parked, not rejected.
+
 Submit proofs with
 
     $AFTD_PYTHON -m aftd add spec.json --daily

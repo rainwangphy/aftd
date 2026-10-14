@@ -17,6 +17,7 @@ from aftd.search.literature import Corpus, _detag, _parse_header, _slugify
 from aftd.agents.proposer import Proposer
 from aftd.agents.roundtrip import RoundTrip
 from aftd.kb import Store
+from aftd.kb.memory import Memory
 
 FAILS = 0
 
@@ -254,6 +255,7 @@ def main() -> int:
 
         def __init__(self):
             self.added: list[dict] = []
+            self.memory = Memory(cfg, store)
 
         def add_declaration(self, **kw):
             self.added.append(kw)
@@ -310,6 +312,17 @@ def main() -> int:
     check(
         "submit does not end the agent loop while everything is rejected", not out.done
     )
+    refused = kb.memory.search_attempts("foo_thm", kinds=("roundtrip",))
+    check("every refused round is in memory", len(refused) == cfg.roundtrip_max_rounds,
+          str(len(refused)))
+    check("the last round is marked", refused[0]["meta"].get("last_round") is True
+          and refused[-1]["meta"].get("last_round") is False)
+    check("it is found by topic", len(kb.memory.search_attempts(
+        topic="computability", kinds=("roundtrip",))) == cfg.roundtrip_max_rounds)
+    check("the record shows what the Lean says",
+          "True holds" in Memory.attempt_line(refused[0])
+          and "not a claim about foos" in Memory.attempt_line(refused[0]),
+          Memory.attempt_line(refused[0]))
 
     # One more submission: the budget is spent, so it is dropped without a call.
     spent = prop._submit({"statements": [dict(item)]})

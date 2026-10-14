@@ -1384,6 +1384,38 @@ def cmd_rename(args, cfg: Config) -> int:
     return 0
 
 
+RETIRE_VERDICTS = {
+    "false": "false_claimed", "vacuous": "vacuous", "ill_formed": "ill_formed",
+    "duplicate": "duplicate_of", "unfaithful": "rejected", "out_of_reach": "out_of_reach",
+}
+
+
+def cmd_retire(args, cfg: Config) -> int:
+    """Retire a statement and remember why, against the statement, not the name.
+
+    An open problem's statement retired as out of reach is parked instead (it
+    is open, not wrong). A statement refuted in Lean needs no retiring: adding
+    the refutation records it as disproved.
+    """
+    store = Store(cfg.db_path)
+    kb = KnowledgeBase.open(cfg, store, log=_p)
+    node = store.by_name(args.name)
+    if node is None:
+        _p(f"no node named {args.name}")
+        return 1
+    if node.status in ("proved", "rejected"):
+        _p(f"REFUSED: {node.name} is {node.status}")
+        return 1
+    if not args.reason.strip():
+        _p("REFUSED: give the evidence in --reason")
+        return 1
+    verdict = RETIRE_VERDICTS[args.verdict]
+    retired = kb.reject(node, args.reason.strip(), agent=args.agent, verdict=verdict)
+    _p(f"{node.name}: {'retired' if retired else 'parked (an open problem)'}"
+       f" [{args.verdict}]")
+    return 0
+
+
 def _read_arg(value: str | None) -> str:
     """Take the text literally, or from a file when prefixed with `@`.
 
@@ -1642,6 +1674,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--override-memory", default="", metavar="REASON",
                    help="add statements memory refuses, recording why")
     p.set_defaults(fn=cmd_import)
+
+    p = sub.add_parser(
+        "retire",
+        help="retire a statement with a verdict memory keeps",
+        description=cmd_retire.__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    p.add_argument("name")
+    p.add_argument("--verdict", required=True, choices=list(RETIRE_VERDICTS))
+    p.add_argument("--reason", required=True, help="the evidence: what shows it")
+    p.add_argument("--agent", default="cli")
+    p.set_defaults(fn=cmd_retire)
 
     p = sub.add_parser(
         "memory",

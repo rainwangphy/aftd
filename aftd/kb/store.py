@@ -103,7 +103,7 @@ CREATE TABLE IF NOT EXISTS attempts (
     agent         TEXT NOT NULL DEFAULT '',
     model         TEXT NOT NULL DEFAULT '',
     effort        TEXT NOT NULL DEFAULT '',
-    kind          TEXT NOT NULL,             -- prove | decompose | triage | retire | propose | formalize | experiment
+    kind          TEXT NOT NULL,             -- prove | decompose | triage | retire | propose | formalize | experiment | question | roundtrip
     channel       TEXT NOT NULL DEFAULT '',  -- failed_path | stuck_point | counterexample | toy_example | decision
     outcome       TEXT NOT NULL,             -- proved | failed | decomposed | problem | rejected | blocked | budget | infra_error | ...
     failure_class TEXT NOT NULL DEFAULT '',

@@ -435,6 +435,7 @@ class Proposer(Agent):
             return result, ""
         self._rounds[name] = used + 1
         left = budget - self._rounds[name]
+        self._record_round_trip(it, kind, result, last=left <= 0)
         tail = (
             f"\n  You have {left} more round(s) for this declaration."
             if left > 0
@@ -442,6 +443,30 @@ class Proposer(Agent):
             "be accepted again in this call."
         )
         return result, result.report() + tail
+
+    def _record_round_trip(self, it: dict, kind: str, result: RoundTripResult,
+                           last: bool) -> None:
+        """A formalization the round trip refused goes into memory, every round.
+
+        Not a verdict on the mathematics -- the next round may fix it -- but
+        the first-hand record of what the Lean said against what was meant.
+        """
+        memory = getattr(self.kb, "memory", None)
+        if memory is None:
+            return
+        statement = it.get("statement", "")
+        try:
+            memory.record_attempt(
+                kind="roundtrip", outcome="vacuous" if result.vacuous else "mismatch",
+                name=it.get("name", ""),
+                fingerprint=statement_fingerprint(kind, statement) if statement else "",
+                agent=self.name, approach=it.get("informal", ""),
+                error_excerpt=result.report(),
+                meta={"topic": self._topic, "statement": statement, "last_round": last,
+                      **result.to_meta()},
+            )
+        except Exception as e:
+            self.log(f"proposer: could not record round trip of {it.get('name')}: {e}")
 
     # Searching Mathlib and searching the knowledge base answer different
     # questions -- "does the library already have this?" and "did we already
@@ -1149,8 +1174,10 @@ class Proposer(Agent):
                        if memory else [])
         reviewed = ([q for q in memory.search_attempts(topic=topic, kinds=("question",), limit=8)]
                     if memory and self._scoring() else [])
+        mismatched = (memory.search_attempts(topic=topic, kinds=("roundtrip",), limit=5)
+                      if memory else [])
         memory_block = ""
-        if failed or experiments or reviewed:
+        if failed or experiments or reviewed or mismatched:
             memory_block = "\n### From memory: what this topic already tried\n"
             if failed:
                 memory_block += (
@@ -1167,6 +1194,11 @@ class Proposer(Agent):
                     "\nQuestions the referee scored here before, with its critique -- "
                     "learn what it rewards, and do not resubmit the weak ones:\n"
                     + "\n".join(memory.attempt_line(q) for q in reviewed) + "\n")
+            if mismatched:
+                memory_block += (
+                    "\nFormalizations the round trip refused here -- what the Lean "
+                    "said against what was meant:\n"
+                    + "\n".join(memory.attempt_line(r) for r in mismatched) + "\n")
             memory_block += "`memory_search` has the rest.\n"
         guidance_block = (
             f"Manager guidance for this round:\n{guidance}\n" if guidance else ""

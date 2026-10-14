@@ -395,6 +395,28 @@ def main() -> int:
     check("and its negation is queued to be proved", neg is not None and neg.status == "stated"
           and neg.meta.get("refutes") == "sched_false")
 
+    print("\n[retire] `aftd retire` leaves a verdict, not just a status")
+    import argparse
+    from aftd import cli
+    opened = cli.KnowledgeBase.open
+    cli.KnowledgeBase.open = classmethod(lambda c, cfg_, store_, log=None: kb)
+    cli.Store = lambda path: store
+    try:
+        stmt = "theorem ret_vac (n : ℕ) (h : n < 0) (k : ℕ) : n = k"
+        node = add("ret_vac", stmt, origin="operator:claude").node
+        rc = cli.cmd_retire(argparse.Namespace(name="ret_vac", verdict="vacuous",
+                                               reason="vacuous: no natural is negative",
+                                               agent="operator:claude"), cfg)
+        row = kb.memory.get(statement_fingerprint("theorem", stmt))
+        check("retired with its verdict", rc == 0 and store.get(node.id).status == "rejected"
+              and row and row["verdict"] == "vacuous", str(row))
+        rc = cli.cmd_retire(argparse.Namespace(name="ret_vac", verdict="vacuous",
+                                               reason="again", agent="cli"), cfg)
+        check("a retired node is not retired twice", rc == 1)
+    finally:
+        cli.KnowledgeBase.open = opened
+        cli.Store = Store
+
     print(f"\n{'ALL PASSED' if FAILS == 0 else f'{FAILS} FAILURE(S)'}")
     return 1 if FAILS else 0
 

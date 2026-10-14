@@ -656,6 +656,13 @@ class Memory:
             lines.append(f"    score {m.get('score', '?')} {m.get('scores', {})}; "
                          f"{m.get('axis', '?')} of `{m.get('baseline', '?')}`: "
                          f"{_one_line(m.get('informal') or m.get('statement', ''), 240)}")
+        elif a["kind"] == "roundtrip":
+            m = a["meta"]
+            lines.append(f"    English {m.get('verdict', '?')}, Lean {m.get('lean_verdict', '?')}; "
+                         f"the Lean reads: {_one_line(m.get('reading', ''), 240)}")
+            issues = (m.get("issues") or []) + (m.get("lean_issues") or [])
+            if issues:
+                lines.append(f"    ! {_one_line('; '.join(map(str, issues)), 240)}")
         elif a["error_excerpt"]:
             lines.append(f"    stopped at: {_one_line(a['error_excerpt'], 240)}")
         return "\n".join(lines)
