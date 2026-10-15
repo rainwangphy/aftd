@@ -127,8 +127,22 @@ def main() -> int:
                   f"{'teaches' if on else 'does not mention'} it",
                   ("## Computing" in sp and "`geng`" in sp and "PySAT" in sp) == on)
     sp = Prover.system_prompt(types.SimpleNamespace(cfg=cfg))
-    check("the Prover is told to search for a counterexample before a long proof",
-          "search for a\n  counterexample with `compute`" in sp)
+    check("the agents are told to compute only when the answer changes what they do",
+          "Compute only when the answer would change what you do next" in sp)
+    check("and the Prover not to doubt a published theorem",
+          "A `literature` statement formalizes a published theorem: prove it." in sp)
+    from aftd.agents.prover import _provenance_line
+    lit = types.SimpleNamespace(meta={"provenance": "literature", "source": "arXiv:1 Prop 2"})
+    check("the Prover's task says where the statement comes from",
+          "a published theorem (arXiv:1 Prop 2)" in _provenance_line(lit)
+          and "nobody has checked" in _provenance_line(types.SimpleNamespace(
+              meta={"provenance": "original"})))
+    capped = compute_tool(memory, cfg, agent="prover", max_runs=2)
+    outs = [capped.fn({"question": "q", "code": "print(1)"}) for _ in range(3)]
+    check("an agent call has a limited number of runs",
+          not outs[0].is_error and not outs[1].is_error and outs[2].is_error
+          and "2 runs are the limit" in outs[2].content, outs[2].content)
+    check("and the tool says so up front", "at most 2 runs in this call" in capped.description)
 
     print("\n[6] the operator's `aftd compute`, and questions in `aftd add`")
     import argparse

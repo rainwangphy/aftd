@@ -604,7 +604,8 @@ class Proposer(Agent):
             experiment_tool(memory, self.kb.env, agent=self.name,
                             topic=getattr(self, "_topic", "")),
             *filter(None, [compute_tool(memory, self.cfg, agent=self.name,
-                                        topic=getattr(self, "_topic", ""))]),
+                                        topic=getattr(self, "_topic", ""),
+                                        max_runs=self.cfg.compute_max_runs_proposer)]),
         ]
 
     def _counterexample(self, a: dict) -> ToolOutcome:
