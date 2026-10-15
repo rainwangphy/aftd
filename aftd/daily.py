@@ -390,6 +390,12 @@ class Daily:
         More of them on a day that read no paper -- arXiv announces nothing on
         Saturdays and Sundays -- since then they are all the day has that is new.
         """
+        if os.environ.get("AFTD_QUESTIONS_BY") == "claude":
+            # The day is driven by Claude Code, which poses the questions
+            # itself (scripts/daily_claude_pose.md); the agents' model is kept
+            # for the work that is long rather than hard.
+            self.log("  new questions are Claude Code's today; the agents' Proposer does not pose")
+            return
         batches = self.cfg.daily_kb_proposals
         if not self.papers_read_today():
             batches = max(batches, self.cfg.daily_kb_proposals_no_papers)

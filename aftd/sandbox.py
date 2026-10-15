@@ -4,8 +4,8 @@ Every finding worth having here started from a computation -- an exhaustive
 search over small graphs, a counterexample hunt, an exact value for small n --
 and Lean's `#eval` is too slow for most of them. So agents may run Python with
 the numerical, symbolic and combinatorial libraries of a separate environment
-(`Config.compute_python`: SymPy, NumPy/SciPy, NetworkX, PySAT, Z3, PuLP, PARI
-through cypari2, nauty's `geng`). What it computes is evidence, never a
+(`Config.compute_python`: SymPy, NumPy/SciPy, NetworkX, PySAT, Z3, OR-Tools,
+PARI through cypari2, nauty's `geng`). What it computes is evidence, never a
 result: a claim it supports is still stated and proved in Lean.
 
 The code is a model's, so it runs under bubblewrap: its own mount, network,

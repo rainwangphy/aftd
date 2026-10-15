@@ -75,7 +75,7 @@ you pitch:
 
 1. Compute the quantity, or check the claim, on every instance up to the
    largest size that finishes. `compute` runs Python in a sandbox with SymPy,
-   NumPy/SciPy, NetworkX, PySAT, Z3, PuLP, PARI (cypari2) and nauty's `geng`
+   NumPy/SciPy, NetworkX, PySAT, Z3, OR-Tools CP-SAT, PARI (cypari2) and nauty's `geng`
    (every graph on n vertices up to isomorphism): use it for searches and
    exact values. `experiment` runs Lean's `#eval` on a computable mirror of the
    knowledge base's own definitions, which checks that your Python computes

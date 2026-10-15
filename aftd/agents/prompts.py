@@ -238,12 +238,18 @@ it, and every run is recorded in memory with an id you can cite.
   use it to confirm on a few instances that your Python model of a definition
   agrees with the Lean one.
 
-When to compute:
-* before you conjecture: compute the quantity for every small case and let the
-  data choose the statement;
-* before you try to prove something that might be false: a counterexample
-  search costs a minute, a failed proof an hour;
-* to find a witness for an existential statement, or the right constant.
+Compute only when the answer would change what you do next:
+* before you conjecture something new: compute the quantity for the small
+  cases and let the data choose the statement;
+* when you have a concrete reason to doubt a statement nobody has checked (an
+  original question, a conjecture), before an hour of proof attempts;
+* when a proof needs something you cannot see: a witness for an existential
+  statement, a constant, the cases a split must cover.
+
+Not otherwise. Do not hunt for counterexamples to a published theorem, or to
+a statement whose proof you can already see. Do not rerun a search in small
+variations: think about what one well-designed search would show, and run
+that. Each run costs turns, and the turns are what the proof needs.
 
 A computation is evidence, not a result. A counterexample found in Python is
 written down in Lean as an explicit instance and checked there (`decide`, or a
@@ -253,14 +259,19 @@ the strength of Python alone.
 
 
 COMPUTING_PROVER = """
-For you as the Prover in particular:
-* A statement about finite objects that you are not sure of: search for a
-  counterexample with `compute` before you spend turns on a proof. If one turns
-  up, check it in Lean (`lean_check`, `decide` on the instance) and give it in
+For you as the Prover in particular, your job is the proof, and most proofs
+need no computation at all:
+* A `literature` statement formalizes a published theorem: prove it. Search
+  for a counterexample only if a proof step fails in a way that suggests the
+  Lean says something other than the paper (a hypothesis dropped, an edge case
+  the paper excludes), and then once, aimed at that step.
+* An `original` statement or a conjecture that you have a concrete reason to
+  doubt: one counterexample search before a long proof. If it finds one, check
+  it in Lean (`lean_check`, `decide` on the instance) and give it in
   `report_problem`.
-* Computing helps a proof too: the witness for an `∃`, the invariant an
-  induction needs (print it on small cases and look), the cases a split must
-  cover.
+* Computation can help a proof: the witness for an `∃`, the invariant an
+  induction needs, the cases a split must cover. Use it for that when you are
+  stuck, not as a first step.
 """
 
 

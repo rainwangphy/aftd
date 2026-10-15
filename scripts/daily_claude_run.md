@@ -16,17 +16,21 @@ steps, do the mathematics that is yours, and fix the code when a step breaks.
    `scripts/daily_claude_state.md` and do what it says. Your deadline for this
    is three hours after you start it: compute it with `date +%s` when you
    start and use it wherever that file says `$AFTD_DEADLINE`.
-3. Agents' step `prove` (the agents' Proposer poses a batch from the
-   knowledge base, then their Prover works the queue, except what you kept).
-4. **Yours: prove what you kept and what the agents failed on.** Read
+3. **Yours: pose the day's research questions.** Read
+   `scripts/daily_claude_pose.md` and do what it says, with a deadline two
+   hours after you start it (three on a day when no paper was read), as in 2.
+   The agents' Proposer no longer poses questions; this is yours.
+4. Agents' step `prove` (their Prover works the queue, except what you kept,
+   and gets the lemmas you put beneath your questions).
+5. **Yours: prove what you kept and what the agents failed on.** Read
    `scripts/daily_claude_prove.md` and do what it says, with a deadline three
    hours after you start it, as in 2.
-5. Agents' step `publish` (News, commit, push, site), then step `explain`,
+6. Agents' step `publish` (News, commit, push, site), then step `explain`,
    then step `weekly` (on a Sunday the week's report, on a month's last day
    the month's; other days it does nothing).
 
-Those two files were written for a pass started by a shell script; here you
-are that pass. Their rules on the mathematics hold in full (only Lean
+The stating and proving files were written for a pass started by a shell
+script; here you are that pass, and the posing file follows them. Their rules on the mathematics hold in full (only Lean
 decides, faithful statements, provenance, no researchers' names, no `sorry`,
 `axiom` or `native_decide`, do not commit or publish the day's results
 yourself: step 5 does). Their rule "do not edit the AFTD code" is replaced by
@@ -79,6 +83,6 @@ note it and run the day on the code as it is.
 ## At the end
 
 Finish with a short plain-text summary: for each step whether it ran cleanly;
-what you stated and proved (as in the two files); every fix you made, with
+what you stated, posed and proved (as those files ask); every fix you made, with
 its commit hash and the error it fixed; anything you could not fix and that
 the user should look at.

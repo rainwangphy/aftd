@@ -54,6 +54,20 @@ or mark it missing -- the missing ones are what `request_decomposition` asks for
 """
 
 
+
+def _provenance_line(node) -> str:
+    """Where the statement comes from: a published theorem is proved, not doubted."""
+    prov = (node.meta.get("provenance") or "").strip()
+    source = (node.meta.get("source") or "").strip()
+    if prov == "literature":
+        return (f"Provenance: a published theorem ({source or 'source not given'}). It is "
+                f"true as the paper states it; prove it.")
+    if prov == "original":
+        return "Provenance: an original statement, new here; nobody has checked it."
+    if prov:
+        return f"Provenance: {prov}."
+    return ""
+
 class Prover(Agent):
     name = "prover"
 
@@ -86,7 +100,8 @@ class Prover(Agent):
                 topic=self.node.topic if self.node else "",
             ),
             *filter(None, [compute_tool(self.kb.memory, self.cfg, agent=self.name,
-                                        topic=self.node.topic if self.node else "")]),
+                                        topic=self.node.topic if self.node else "",
+                                        max_runs=self.cfg.compute_max_runs_prover)]),
             self.debrief_tool(),
             Tool(
                 "submit_proof",
@@ -329,6 +344,7 @@ Prove this statement in Lean 4.
 Topic: {node.topic}
 Name: `{node.name}`
 Informal statement: {node.informal or "(none given)"}
+{_provenance_line(node)}
 
 ```lean
 {node.statement.strip()} := by

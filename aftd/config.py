@@ -224,6 +224,10 @@ class Config:
     compute_timeout: float = 120.0  # wall-clock seconds per run
     compute_mem_mb: int = 8192
     compute_threads: int = 4
+    # Runs per agent call: computing is for when the answer changes what the
+    # agent does next, and every run costs turns the proof needs.
+    compute_max_runs_prover: int = 4
+    compute_max_runs_proposer: int = 12
 
     # --- the daily run (`aftd daily`, see daily.py) ---
     daily_formalize: int = 4  # list entries the Proposer formalizes per day

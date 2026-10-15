@@ -16,6 +16,9 @@ mkdir -p logs
 export PATH="$HOME/.elan/bin:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 export AFTD_PYTHON="${AFTD_PYTHON:-python3}"
 export AFTD_DAY="$(date +%Y-%m-%d)"
+# Claude Code poses the day's research questions itself (daily_claude_pose.md),
+# so the agents' Proposer does not (aftd/daily.py, pose_from_kb).
+export AFTD_QUESTIONS_BY=claude
 CLAUDE="${AFTD_CLAUDE:-$(command -v claude)}"
 LOG="logs/daily-cc-$AFTD_DAY.log"
 if [[ ! -x "$CLAUDE" ]]; then

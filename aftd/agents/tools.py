@@ -502,22 +502,32 @@ def computing(cfg) -> bool:
 COMPUTE_LIBRARIES = (
     "SymPy (symbolic algebra, exact rationals, polynomials, sums, solve), NumPy/SciPy, "
     "mpmath, NetworkX (graphs), PySAT (`from pysat.solvers import Cadical153`), Z3 "
-    "(`import z3`), PuLP (integer programs, with CBC), PARI/GP (`import cypari2; "
+    "(`import z3`), OR-Tools CP-SAT (`from ortools.sat.python import cp_model`) and "
+    "`scipy.optimize.milp` (integer programs), PARI/GP (`import cypari2; "
     "pari = cypari2.Pari()`: number theory), and nauty's `geng` (all graphs on n "
     "vertices up to isomorphism, e.g. `subprocess.run(['geng', '-c', '6'], "
     "capture_output=True)`, read with `networkx.from_graph6_bytes`)"
 )
 
 
-def compute_tool(memory, cfg, *, agent: str, topic: str = "") -> Tool | None:
-    """Python in a sandbox, for searches Lean's `#eval` is too slow for; recorded like `experiment`."""
+def compute_tool(memory, cfg, *, agent: str, topic: str = "", max_runs: int = 0) -> Tool | None:
+    """Python in a sandbox, for searches Lean's `#eval` is too slow for; recorded like `experiment`.
+
+    `max_runs` (0: no limit) caps the runs of one agent call.
+    """
     if unavailable(cfg.compute_python):
         return None
+    runs = [0]
 
     def run(a: dict) -> ToolOutcome:
         code = a.get("code", "")
         if not code.strip():
             return ToolOutcome("Empty code.", is_error=True)
+        if max_runs and runs[0] >= max_runs:
+            return ToolOutcome(
+                f"No more computing in this call: {max_runs} runs are the limit. Work with "
+                f"what they showed.", is_error=True)
+        runs[0] += 1
         res = run_python(code, python=cfg.compute_python, timeout=cfg.compute_timeout,
                          mem_mb=cfg.compute_mem_mb, threads=cfg.compute_threads)
         out = res.report()
@@ -540,7 +550,9 @@ def compute_tool(memory, cfg, *, agent: str, topic: str = "") -> Tool | None:
         "compute",
         "Run a Python script in a sandbox and keep the result in memory, like `experiment`: "
         "exhaustive search over small instances, a counterexample hunt, exact values for "
-        "small parameters, symbolic simplification. Available: " + COMPUTE_LIBRARIES + ". "
+        "small parameters, symbolic simplification. Only when the answer would change what "
+        "you do next" + (f"; at most {max_runs} runs in this call" if max_runs else "")
+        + ". Available: " + COMPUTE_LIBRARIES + ". "
         f"No network, no files outside the working directory, {cfg.compute_timeout:.0f}s "
         f"and {cfg.compute_mem_mb // 1024} GB at most; print what you want to see. "
         "What it finds is evidence, not a result: a counterexample or a value it finds "

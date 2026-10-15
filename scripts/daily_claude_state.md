@@ -84,22 +84,18 @@ its proof. For each one you take on:
 - A result that turns out to need a large library, or that cannot be stated
   faithfully, is skipped: say which and why in your summary.
 
-With time left, pose new questions of your own. First read
-`.claude/skills/pose-research-questions/SKILL.md` (the skill
-`pose-research-questions`) and follow it: start from today's papers, the
-open-problem list and the paper results rather than from textbook nodes, name
-the pattern you follow, and compute small cases (the interpreter named by
-`compute_python` in `aftd.config.json` has SymPy, NetworkX, PySAT, Z3, PuLP,
-PARI and nauty's `geng`)
-before you conjecture -- say in the `rationale` what the computation showed.
-Pose them with `provenance: "original"` and a `rationale`. Each one is a known
-result moved along one named axis, and says so in three fields (`aftd add`
-refuses an original theorem without them, unless it belongs to a list entry):
-`baseline` (the node, Mathlib lemma or cited theorem it starts from), `axis`
-(`new_assumption`, `new_setting`, `stronger_result`, `converse`,
-`quantitative`, `tightness`, `bridge` or `boundary`) and `delta` (exactly what
-changed). When the baseline is in Lean, Lean checks that the new statement
-does not simply follow from it. Formalizing a theorem a paper
+Questions of your own come in the next step (`scripts/daily_claude_pose.md`),
+which has its own deadline: keep this pass for the list. When a list entry
+needs a computation (small cases, a counterexample search), run it with
+`$AFTD_PYTHON -m aftd compute script.py --question "..."` -- the agents'
+sandbox, with SymPy, NetworkX, nauty's `geng`, PySAT, Z3, OR-Tools and PARI --
+so it is recorded in memory. Any `original` theorem you do state here (a
+generalization the entry suggests, say) is a known result moved along one
+named axis, and says so in `baseline`, `axis` and `delta` (`aftd add` refuses
+an original theorem without them, unless it belongs to a list entry), and
+names its `pattern` (see `.claude/skills/pose-research-questions/SKILL.md`).
+When the baseline is in Lean, Lean checks that the new statement does not
+simply follow from it. Formalizing a theorem a paper
 already proves is also worth doing when its proof is short and self-contained
 (it gives later results something to build on): state it with
 `provenance: "literature"` and a `source` naming the theorem.
