@@ -15,7 +15,7 @@ game theory & economics、physics。加一个新 domain 就是在 `aftd/kb/curri
   往返验证**。自己出题照 skill `.claude/skills/pose-research-questions` 走：从论文的
   开放问题和新结果出发，标明出题模式（pattern），**先算小情形再猜**——pitch 必须引用
   本次调用里跑过的 `compute`/`experiment`，或说明为什么没有小情形可算，Referee 看到的是代码和输出。
-  `compute` 在 bubblewrap 沙箱里跑 Python（SymPy、NetworkX、PySAT、Z3、PuLP、PARI、nauty `geng`；
+  `compute` 在 bubblewrap 沙箱里跑 Python（SymPy、SciPy、NetworkX、PySAT、Z3、OR-Tools CP-SAT、PARI、nauty `geng`；
   断网、看不到用户文件、限时限内存），环境由 `compute_python` 指定；算出来的只是证据，结论仍要过 Lean。
 * **Prover** 一次只证**一个**节点；证不出来时以结构化的方式上报（`request_decomposition`），
   而不是硬扛或偷偷证一个更弱的东西。

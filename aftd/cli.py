@@ -19,7 +19,7 @@ from .config import Config
 from .kb import KnowledgeBase, OpenProblems, Store, provenance
 from .kb.open_problems import LINK_ROLES, STORED_STATUSES
 from .kb.paper_results import PaperResults
-from .kb.questions import check_axis
+from .kb.questions import PATTERNS, check_axis, needs_axis
 from .kb.curriculum import DOMAIN_BY_NAME, DOMAIN_NAMES, all_topics
 from .kb.curriculum import install as install_curriculum
 from .lean import DEFINITION_KINDS, LeanEnv, module_of
@@ -550,7 +550,11 @@ def cmd_add(args, cfg: Config) -> int:
     assigned to claude), approach (what the proof does, or why it failed --
     kept in memory either way), and -- required for an `original` theorem not
     tied to an open problem -- axis, baseline, delta (what known result it varies,
-    along which axis, and what changed; see aftd/kb/questions.py). An item whose
+    along which axis, and what changed; see aftd/kb/questions.py) and pattern
+    (how the question was found: one of PATTERNS there, see the skill
+    .claude/skills/pose-research-questions), with optionally evidence (what
+    the computations showed) and evidence_ids (the ids `aftd compute`
+    printed). An item whose
     name is already in the knowledge
     base is only given its proof and/or its prover. A theorem without a proof
     goes in unproved, marked as such.
@@ -657,8 +661,14 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
                     _p(f"FAILED {name}: no paper result {it['paper_result']}")
                     failures += 1
                     continue
-                meta = {k: it[k].strip() for k in ("provenance", "source", "rationale", "plan")
+                meta = {k: it[k].strip() for k in ("provenance", "source", "rationale", "plan",
+                                                   "pattern", "evidence")
                         if isinstance(it.get(k), str) and it[k].strip()}
+                why = _question_refusal(it, meta, store)
+                if why:
+                    _p(f"FAILED {name}: {why}")
+                    failures += 1
+                    continue
                 if result is not None:
                     meta["paper_result"] = result.ref
                     meta.setdefault("plan", f"Follow the paper's proof ({result.source} "
@@ -1384,6 +1394,66 @@ def cmd_rename(args, cfg: Config) -> int:
     return 0
 
 
+def _question_refusal(it: dict, meta: dict, store: Store) -> str:
+    """An original question names its pattern, and what it cites as evidence was computed.
+
+    Writes the cited experiment ids into `meta`. Only for the theorems that
+    must name a baseline and an axis (an original one not tied to a list entry).
+    """
+    ids = it.get("evidence_ids") or []
+    if not isinstance(ids, list) or not all(isinstance(x, int) for x in ids):
+        return "`evidence_ids` is a list of the experiment ids `aftd compute` printed"
+    for aid in ids:
+        row = store.conn.execute("SELECT kind, outcome FROM attempts WHERE id=?", (aid,)).fetchone()
+        if row is None or row[0] != "experiment":
+            return f"`evidence_ids`: {aid} is not a recorded experiment"
+    if ids:
+        meta["evidence_ids"] = ids
+    pattern = meta.get("pattern", "")
+    if pattern and pattern not in PATTERNS:
+        return f"`pattern` {pattern!r} is not one of {', '.join(PATTERNS)}"
+    probe = dict(meta)
+    if it.get("open_problem"):
+        probe["open_problem_id"] = it["open_problem"]
+    if needs_axis(it.get("kind", "theorem"), probe) and not pattern:
+        return ("an original question names the `pattern` it follows "
+                f"({', '.join(PATTERNS)}; see .claude/skills/pose-research-questions)")
+    return ""
+
+
+def cmd_compute(args, cfg: Config) -> int:
+    """Run a Python script in the agents' sandbox and record it in memory as an experiment.
+
+    The same sandbox and libraries as the agents' `compute` tool (SymPy, NumPy/SciPy,
+    NetworkX, nauty's geng, PySAT, Z3, OR-Tools, PARI), so what the operator
+    computed is kept first-hand like theirs, and an `aftd add` spec can cite the
+    printed id in `evidence_ids`.
+    """
+    from .kb.memory import Memory
+    from .sandbox import run_python, unavailable
+
+    why = unavailable(cfg.compute_python)
+    if why:
+        _p(f"cannot compute: {why}")
+        return 1
+    code = Path(args.script).read_text()
+    res = run_python(code, python=cfg.compute_python, mem_mb=args.mem_mb or cfg.compute_mem_mb,
+                     timeout=args.timeout or cfg.compute_timeout, threads=args.threads or cfg.compute_threads)
+    out = res.report(limit=20000)
+    print(out)
+    if res.error:
+        return 1
+    mem = Memory(cfg, Store(cfg.db_path))
+    aid = mem.record_attempt(
+        kind="experiment", outcome="ok" if res.ok else "error", name=args.about or "",
+        agent=args.agent, channel=args.channel, approach=args.question, elapsed=res.elapsed,
+        meta={"language": "python", "code": code[:8000], "output": out[:8000],
+              "topic": args.topic or ""},
+    )
+    _p(f"recorded as experiment {aid}")
+    return 0 if res.ok else 1
+
+
 RETIRE_VERDICTS = {
     "false": "false_claimed", "vacuous": "vacuous", "ill_formed": "ill_formed",
     "duplicate": "duplicate_of", "unfaithful": "rejected", "out_of_reach": "out_of_reach",
@@ -1674,6 +1744,24 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--override-memory", default="", metavar="REASON",
                    help="add statements memory refuses, recording why")
     p.set_defaults(fn=cmd_import)
+
+    p = sub.add_parser(
+        "compute",
+        help="run a Python script in the sandbox and record it as an experiment",
+        description=cmd_compute.__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    p.add_argument("script")
+    p.add_argument("--question", required=True, help="what the computation is meant to find out")
+    p.add_argument("--about", default="", help="the statement or node it concerns")
+    p.add_argument("--topic", default="")
+    p.add_argument("--channel", default="computation",
+                   choices=["computation", "counterexample", "toy_example"])
+    p.add_argument("--agent", default="operator:claude")
+    p.add_argument("--timeout", type=float, default=0, help="seconds (default: compute_timeout)")
+    p.add_argument("--mem-mb", type=int, default=0)
+    p.add_argument("--threads", type=int, default=0)
+    p.set_defaults(fn=cmd_compute)
 
     p = sub.add_parser(
         "retire",

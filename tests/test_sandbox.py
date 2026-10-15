@@ -130,6 +130,41 @@ def main() -> int:
     check("the Prover is told to search for a counterexample before a long proof",
           "search for a\n  counterexample with `compute`" in sp)
 
+    print("\n[6] the operator's `aftd compute`, and questions in `aftd add`")
+    import argparse
+    from aftd import cli
+    from aftd.kb import Store as _Store
+    script = Path(tempfile.mkdtemp()) / "search.py"
+    script.write_text("import networkx as nx\nprint(nx.number_of_nodes(nx.petersen_graph()))\n")
+    cfg.db_path = Path(tempfile.mkdtemp()) / "kb.sqlite3"
+    rc = cli.cmd_compute(argparse.Namespace(script=str(script), question="order of Petersen",
+                                            about="", topic="graphs", channel="computation",
+                                            agent="operator:claude", timeout=60, mem_mb=0,
+                                            threads=0), cfg)
+    st = _Store(cfg.db_path)
+    row = st.conn.execute("SELECT id, agent, kind, meta FROM attempts").fetchone()
+    check("`aftd compute` runs in the sandbox and records the run, by the operator",
+          rc == 0 and row and row[1] == "operator:claude" and row[2] == "experiment"
+          and '"language": "python"' in row[3], str(row))
+    orig = {"kind": "theorem", "provenance": "original", "axis": "new_setting", "baseline": "b",
+            "delta": "d"}
+    check("an original question without a pattern is refused",
+          "names the `pattern`" in cli._question_refusal(dict(orig), {"provenance": "original"}, st))
+    check("an unknown pattern is refused",
+          "is not one of" in cli._question_refusal(dict(orig), {"provenance": "original",
+                                                                "pattern": "vibes"}, st))
+    check("evidence that was never computed is refused",
+          "not a recorded experiment" in cli._question_refusal(
+              {**orig, "evidence_ids": [999]}, {"provenance": "original", "pattern": "small_cases"}, st))
+    meta = {"provenance": "original", "pattern": "small_cases"}
+    check("a question with its pattern and a real experiment goes through",
+          cli._question_refusal({**orig, "evidence_ids": [row[0]]}, meta, st) == ""
+          and meta["evidence_ids"] == [row[0]])
+    check("a lemma needs no pattern",
+          cli._question_refusal({"kind": "theorem"}, {"provenance": "lemma"}, st) == "")
+    check("nor a piece of a list entry",
+          cli._question_refusal({**orig, "open_problem": "OP-1"}, {"provenance": "original"}, st) == "")
+
     print(f"\n{'ALL PASSED' if FAILS == 0 else f'{FAILS} FAILURE(S)'}")
     return 1 if FAILS else 0
 

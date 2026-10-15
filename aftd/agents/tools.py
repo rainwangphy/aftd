@@ -502,7 +502,8 @@ def computing(cfg) -> bool:
 COMPUTE_LIBRARIES = (
     "SymPy (symbolic algebra, exact rationals, polynomials, sums, solve), NumPy/SciPy, "
     "mpmath, NetworkX (graphs), PySAT (`from pysat.solvers import Cadical153`), Z3 "
-    "(`import z3`), PuLP (integer programs, with CBC), PARI/GP (`import cypari2; "
+    "(`import z3`), OR-Tools CP-SAT (`from ortools.sat.python import cp_model`) and "
+    "`scipy.optimize.milp` (integer programs), PARI/GP (`import cypari2; "
     "pari = cypari2.Pari()`: number theory), and nauty's `geng` (all graphs on n "
     "vertices up to isomorphism, e.g. `subprocess.run(['geng', '-c', '6'], "
     "capture_output=True)`, read with `networkx.from_graph6_bytes`)"
