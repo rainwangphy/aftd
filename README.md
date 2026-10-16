@@ -173,6 +173,9 @@ python3 -m aftd audit --name halting_undecidable -v --lean
 # 把证明讲成人话（见"解释器"一节）
 python3 -m aftd interpret --name self_halting_problem_undecidable
 python3 -m aftd interpret --domain tcs --write --lang 简体中文
+# 只跑 Lean、不调模型：补齐每条定理每个 tactic 前后的目标（网站的证明步进器用）
+python3 -m aftd trace --dry-run             # 看要补哪些
+python3 -m aftd trace --workers 3           # 可中断、可续跑；--retry-failed 重试失败的
 
 # 导出
 python3 -m aftd export --out export/kb.md
@@ -388,6 +391,12 @@ python3 -m aftd interpret --all --write --out export/proofs.md      # 全部重�
 
 写回之后，`aftd export` 和 `scripts/board.py` 会在每条定理下面多出一个
 "The proof, explained" 折叠块。
+
+解释时 Lean 报告的逐 tactic 轨迹（每个 tactic 之前和之后的目标）也会存下来，放在数据库
+的 `traces` 表里（不进 `nodes.meta`），快照时每条定理写成 `web/data/traces/<名字>.json`。
+网站的定理页据此做成证明步进器：点一行 tactic，旁边显示 Lean 当时的假设和目标，
+←/→ 逐步前进后退，和 Lean 的 infoview 一样，不需要任何模型。没解释过的定理用
+`aftd trace` 补（只跑 Lean）。
 
 **它不是验证器。** 证明是 Lean 验证的，解释只是阅读辅助，每处展示都会写明这一点。
 正因为它是整个系统里唯一不被机器检查的输出，所以做了三件事让它尽量不出错、出错

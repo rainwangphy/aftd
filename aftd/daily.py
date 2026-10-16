@@ -49,7 +49,7 @@ from pathlib import Path
 from typing import Callable
 
 from . import gitsync
-from .agents.interpreter import Interpreter, interpretable
+from .agents.interpreter import Interpreter, interpretable, save_trace
 from .agents.scout import Scout
 from .config import TRUSTED_AXIOMS, Config
 from .kb import Node
@@ -578,6 +578,7 @@ class Daily:
                 continue
             cur = self.store.get(n.id) or n
             self.store.update(n.id, meta={**cur.meta, "interpretation": it.to_meta()})
+            save_trace(self.store, cur, interp)
             self.store.log("interpret", "interpretation", n.id, name=n.name, ok=it.ok,
                            grounding=it.grounding)
             self.report.explained.append(n.name)
@@ -708,6 +709,8 @@ class Daily:
                     continue
                 cur = store.get(n.id) or n
                 store.update(n.id, meta={**cur.meta, "interpretation": it.to_meta()})
+                # Lean's goals at each tactic, for the site's proof stepper.
+                save_trace(store, cur, interp)
                 store.log("interpret", "interpretation", n.id, name=n.name, ok=it.ok,
                           grounding=it.grounding)
                 with lock:

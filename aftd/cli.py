@@ -12,7 +12,7 @@ import sys
 import time
 from pathlib import Path
 
-from .agents.interpreter import Interpretation, Interpreter, interpretable
+from .agents.interpreter import Interpretation, Interpreter, interpretable, save_trace
 from .agents.roundtrip import RoundTrip
 from .agents.scout import Scout, entry_from_arxiv
 from .config import Config
@@ -1326,6 +1326,8 @@ def cmd_interpret(args, cfg: Config) -> int:
             meta = dict(n.meta)
             meta["interpretation"] = it.to_meta()
             store.update(n.id, meta=meta)
+            # Lean's goal states at each tactic, for the site's proof stepper.
+            save_trace(store, n, interp)
         if fresh:
             store.log(
                 "interpret", "interpretation", n.id, name=n.name, ok=it.ok,
@@ -1342,6 +1344,40 @@ def cmd_interpret(args, cfg: Config) -> int:
         _p("(not stored: pass --write to keep these explanations)")
     _p(f"\n{len(nodes)} explained, {flagged} flagged")
     return 1 if flagged else 0
+
+
+def cmd_trace(args, cfg: Config) -> int:
+    """Take Lean's per-tactic goal states for proved theorems that have none
+    (see aftd/tracing.py). No model is called."""
+    from . import tracing
+
+    store = Store(cfg.db_path)
+    try:
+        todo, skipped = tracing.select(
+            store,
+            args.names,
+            redo=args.all,
+            retry_failed=args.retry_failed,
+            domains=_domains(args.domain, cfg) if args.domain else None,
+            limit=args.limit,
+        )
+    except ValueError as e:
+        _p(str(e))
+        return 1
+    finally:
+        store.close()
+    _p(f"{len(todo)} theorem(s) to trace; {skipped} already have a trace of "
+       f"their current source")
+    if not todo or args.dry_run:
+        for n in todo[:50]:
+            _p(f"  {n.name}")
+        return 0
+    res = tracing.run(cfg, todo, env_mode=args.env, workers=args.workers or cfg.explain_workers,
+                      log=_p)
+    res.skipped = skipped
+    _p("")
+    _p(res.summary())
+    return 0
 
 
 def cmd_weekly(args, cfg: Config) -> int:
@@ -1777,6 +1813,32 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("-v", "--verbose", action="store_true")
     p.set_defaults(fn=cmd_interpret)
+
+    p = sub.add_parser(
+        "trace",
+        help="record Lean's goals before and after every tactic of proved "
+        "theorems, for the site's proof stepper (Lean only, no model)",
+    )
+    p.add_argument("names", nargs="*", help="theorems to trace (default: every "
+                   "proved theorem without a current trace)")
+    p.add_argument("--missing", action="store_true",
+                   help="only theorems without a trace of their current source "
+                   "(the default; a resumed run skips what is done)")
+    p.add_argument("--all", action="store_true", help="trace again even where a "
+                   "current trace is stored")
+    p.add_argument("--retry-failed", action="store_true",
+                   help="also retry proofs that did not re-elaborate last time")
+    p.add_argument("--domain", help="only these domains (comma-separated, or 'all')")
+    p.add_argument("--limit", type=int, help="at most this many theorems")
+    p.add_argument("--workers", type=int, default=0,
+                   help="REPLs at once (default: explain_workers in the config); "
+                   "each holds a full environment in memory")
+    p.add_argument("--env", choices=["auto", "compiled", "closure"], default="auto",
+                   help="compiled: `lake build AFTD` and import it; closure: replay "
+                   "only what the theorems depend on; auto: compiled if it was built "
+                   "here before (default)")
+    p.add_argument("--dry-run", action="store_true", help="list what would be traced")
+    p.set_defaults(fn=cmd_trace)
 
     p = sub.add_parser("rename", help="correct a node's name, re-verifying it in Lean")
     p.add_argument("old")
