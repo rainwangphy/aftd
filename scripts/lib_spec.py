@@ -720,6 +720,16 @@ ADAPT: dict[str, list[tuple[str, str]]] = {
         ("(A.toMixedProfile xx yy) 1 s') 1\n                = EconCSLib.StrategicGame.pureToMixed s' := by\n      simp [EconCSLib.StrategicGame.deviateMixed, Function.update]",
          "(A.toMixedProfile xx yy) 1 s') 1\n                = EconCSLib.StrategicGame.pureToMixed s' := by\n      simp only [EconCSLib.StrategicGame.deviateMixed]\n      first\n        | exact Function.update_self ..\n        | exact Function.update_of_ne (by decide) _ _"),
     ],
+    # QuantumInfo. The aesop rule set `Commutes` is declared by a metaprogram
+    # (`declare_aesop_rule_sets`), which is not imported; the rules added to it
+    # after this lemma go, and with them only what the `commutes` tactic finds.
+    "HermitianMat.inv_zpow": [
+        ("\n\nadd_aesop_rules safe norm (rule_sets := [Commutes])\n"
+         "  [mat_zero, mat_one, mat_smul, mat_add, mat_sub, mat_neg, mat_pow, mat_zpow, mat_inv]", "")],
+    # A binder with no type, `{α}`, is a `Sort` our Lean does not narrow to `Type`
+    # before it looks for `Star α` (the search runs out); PhysLib's Lean does. The
+    # type it has there is written out: what is declared is the same.
+    "instRCLikeIsMaximalSelfAdjoint": [("{α} [RCLike α]", "{α : Type*} [RCLike α]")],
     # TCSlib again: the roots left out on 10-08, each checked with `lean` against
     # the modules of its dependencies.
     # simp now turns `Set.toFinset {x | p x}` into a `Finset.filter`, which breaks the route
@@ -923,6 +933,12 @@ RENAMES = {
     "bdd_mul'": "bdd_mul",
     # Lean core's: the sortedness of `mergeSort`, as `Pairwise`.
     "sorted_mergeSort": "pairwise_mergeSort",
+    # Lean v4.34 (PhysLib's) names `if_pos` and the like after what they rewrite;
+    # ours has only the old names, same statements.
+    "ite_eq_left": "if_pos",
+    "ite_eq_right": "if_neg",
+    "dite_eq_left": "dif_pos",
+    "dite_eq_right": "dif_neg",
 }
 # Changes of signature that are the same text change everywhere.
 TEXT_FIXES = [
@@ -1374,8 +1390,10 @@ def fit_context(context: list[str], have: set[str], tcs_only: set[str],
 # library does not parse. With an exact graph (EconCSLib, CSLib) each item
 # carries, in front of it, the commands that were in force where it stands
 # and whose tokens it uses. TCSlib's few notations are unfolded instead.
+# `scoped[NS] infixl ...` is scoped to NS wherever it is written (QuantumInfo's
+# `⊗ₖ` for HermitianMat.kronecker, written outside its namespace).
 _SYNTAX_CMD = re.compile(
-    r"(?:@\[[^\]]*\]\s*)?(?:(scoped|local)\s+)?"
+    r"(?:@\[[^\]]*\]\s*)?(?:(scoped|local)(?:\[([\w.']+)\])?\s+)?"
     r"(notation\d?|infix[lr]?|prefix|postfix|macro|macro_rules|syntax|declare_syntax_cat|elab|elab_rules)\b")
 _COMMON = set("()[]{},.:;|!?&⟨⟩¬⊕+-*/=<>≤≥^%$#@~") | {":=", "=>", "->", "→", "↦", "fun", "by", "do"}
 
@@ -1418,7 +1436,7 @@ def syntax_groups(root: Path, paths: list[str]) -> dict[str, list[SyntaxGroup]]:
             if not c:
                 last_end = -1
                 continue
-            ns = ".".join(n for k, n in scopes if k == "namespace" and n)
+            ns = c.group(2) or ".".join(n for k, n in scopes if k == "namespace" and n)
             toks = {t.strip() for t in re.findall(r'"([^"\n]+)"', code)}
             toks = {t for t in toks if t and t not in _COMMON}
             if groups and last_end == len(groups) and groups[-1].namespace == ns:
@@ -1496,12 +1514,12 @@ def _localize(text: str) -> str:
     """`scoped notation …` or `macro …` as `local notation …`, `local macro …`.
     A syntax category has no local form, and stays as it is."""
     m = _SYNTAX_CMD.match(text)
-    if not m or m.group(2) == "declare_syntax_cat":
+    if not m or m.group(3) == "declare_syntax_cat":
         return text
-    head = text[: m.start(2)]
+    head = text[: m.start(3)]
     if m.group(1):
-        head = head[: head.rfind(m.group(1))]
-    return f"{head}local {text[m.start(2):]}"
+        head = head[: m.start(1)]
+    return f"{head}local {text[m.start(3):]}"
 
 
 _IDENT = re.compile(r"(?<![\w.'])@?((?:(?![λΠΣ])[^\W\d])[\w'!?₀-₉ₐ-ₜ]*(?:\.(?:(?![λΠΣ])[^\W\d])[\w'!?₀-₉ₐ-ₜ]*)*)")
@@ -1752,11 +1770,18 @@ def main() -> int:
         # A declaration named `A.B.f` gets that back for itself, but not for
         # the `variable` lines in front of it, and `List.f` written inside
         # `namespace A` gets `List`, not `A`: those open what they stood in.
+        # A declaration named `Matrix.f` gets `Matrix`'s names back, but not its
+        # scoped notation (`ᴴ`, `⊗ₖ`): a namespace Mathlib has too, which is
+        # always there to open, is opened.
         ns = ".".join(d.namespace)
-        if ns and (any(c.startswith("variable") for c in context) or not name.startswith(ns + ".")):
+        if ns:
             parts = ns.split(".")
-            have = namespaces(g.closure([name]) - {name})
-            opened = [x for x in (".".join(parts[:k]) for k in range(1, len(parts) + 1)) if x in have]
+            prefixes = [".".join(parts[:k]) for k in range(1, len(parts) + 1)]
+            if any(c.startswith("variable") for c in context) or not name.startswith(ns + "."):
+                have = namespaces(g.closure([name]) - {name})
+                opened = [x for x in prefixes if x in have or (x in tcs_ns and x not in tcs_only)]
+            else:
+                opened = [x for x in prefixes if x in tcs_ns and x not in tcs_only]
             if opened:
                 context = [f"open {' '.join(opened)}"] + context
         # What the file leaves to the project, the project's value: Lean's
