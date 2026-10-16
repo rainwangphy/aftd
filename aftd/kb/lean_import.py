@@ -445,6 +445,12 @@ def missing_context(src: Source, context: list[str]) -> list[str]:
     def found(c: str) -> bool:
         if any(_flat(c) in f for f in files):
             return True
+        # A `variable` line may write out the type Lean gives a bare binder
+        # there (`{𝕜} [RCLike 𝕜]` is `{𝕜 : Type*}`): a newer Lean finds it, ours
+        # does not before it looks for the instances.
+        bare = re.sub(r"\{([^\s:{}]+) : Type\*\}", r"{\1}", _flat(c))
+        if c.lstrip().startswith("variable") and bare != _flat(c) and any(bare in f for f in files):
+            return True
         o = re.fullmatch(r"set_option\s+(\w+)\s+(true|false)", _flat(c))
         if o and o.group(1) in src.options:
             # The project's own setting, which its every file was compiled with.

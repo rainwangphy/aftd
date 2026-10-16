@@ -197,6 +197,7 @@ class Graph:
         # from `coinTapeMeasure`), so the graph does not have them either.
         self.instances: dict[str, set[str]] = {}
         defs_src: dict[str, str] = {}
+        heads: dict[str, str] = {}  # instance -> its class
         by_line: dict[tuple[str, int], str] = {
             (mm, x["startLine"] + 1): n for n, (mm, _, x) in self.decl.items()}
         for m in mods:
@@ -220,11 +221,27 @@ class Graph:
                              if (m, ln) in by_line), "")
                         sig = head[inst.end():].split(":=")[0].split(" where")[0]
                         if name:
-                            self.instances[name] = set(_IDENT.findall(sig.split(":", 1)[-1]))
+                            toks = _IDENT.findall(sig.split(":", 1)[-1])
+                            self.instances[name] = set(toks)
+                            if toks:
+                                heads[name] = toks[0]
                     if b.qualified and d and re.search(r"@\[[^\]]*\bsimp\b", head[: d.start(1)]):
                         sig = head[d.end(2):].split(":=")[0]
                         self.simp[b.qualified] = set(_IDENT.findall(sig))
         self._unfold_closure(defs_src)
+        # Instances on types that are not the library's (TCSlib's `MeasurableSpace
+        # (Matrix (Fin k) (Fin d) ℝ)`): no name of the library in their type, so
+        # nothing above ties them to what uses them, and a graph read off `.ilean`
+        # files does not have the use either. Each goes with what names the types it
+        # is about (`Matrix`, `Fin`), or its class if it names none.
+        self.orphans: dict[str, set[str]] = {}
+        if not exact:
+            tails = _tails(list(self.decl))
+            for n, toks in self.instances.items():
+                # (`instance (priority := low)` is not read here: its type is not found.)
+                if n in heads and heads[n] != "priority" and not toks & tails:
+                    need = {t for t in toks - {heads[n]} if t[:1].isupper()}
+                    self.orphans[n] = need or {heads[n]}
 
     def _unfold_closure(self, defs_src: dict[str, str]) -> None:
         """For each definition, the TCSlib constants (types included) it is
@@ -703,6 +720,212 @@ ADAPT: dict[str, list[tuple[str, str]]] = {
         ("(A.toMixedProfile xx yy) 1 s') 1\n                = EconCSLib.StrategicGame.pureToMixed s' := by\n      simp [EconCSLib.StrategicGame.deviateMixed, Function.update]",
          "(A.toMixedProfile xx yy) 1 s') 1\n                = EconCSLib.StrategicGame.pureToMixed s' := by\n      simp only [EconCSLib.StrategicGame.deviateMixed]\n      first\n        | exact Function.update_self ..\n        | exact Function.update_of_ne (by decide) _ _"),
     ],
+    # QuantumInfo. The aesop rule set `Commutes` is declared by a metaprogram
+    # (`declare_aesop_rule_sets`), which is not imported; the rules added to it
+    # after this lemma go, and with them only what the `commutes` tactic finds.
+    "HermitianMat.inv_zpow": [
+        ("\n\nadd_aesop_rules safe norm (rule_sets := [Commutes])\n"
+         "  [mat_zero, mat_one, mat_smul, mat_add, mat_sub, mat_neg, mat_pow, mat_zpow, mat_inv]", "")],
+    # A binder with no type, `{α}`, is a `Sort` our Lean does not narrow to `Type`
+    # before it looks for `Star α` (the search runs out); PhysLib's Lean does. The
+    # type it has there is written out: what is declared is the same. (The
+    # same for the simp lemma after it.)
+    "instRCLikeIsMaximalSelfAdjoint": [("{α} [RCLike α]", "{α : Type*} [RCLike α]")],
+    "IsMaximalSelfAdjoint.RCLike_selfadjMap": [("{α} [RCLike α]", "{α : Type*} [RCLike α]")],
+    # Our Mathlib has `Matrix.traceLeft`, `Matrix.traceRight` noncomputable, and
+    # refuses to compile what is made of them.
+    "HermitianMat.traceLeft": [("def HermitianMat.traceLeft", "noncomputable def HermitianMat.traceLeft")],
+    "HermitianMat.traceRight": [("def HermitianMat.traceRight", "noncomputable def HermitianMat.traceRight")],
+    # TCSlib again: the roots left out on 10-08, each checked with `lean` against
+    # the modules of its dependencies.
+    # simp now turns `Set.toFinset {x | p x}` into a `Finset.filter`, which breaks the route
+    # through toFinset and subtypes: the count of nonzero symbols goes through `univ.erase
+    # 0`; the map into the ball and the count by distance compare the filters point by
+    # point, by the same bijection (`sub a c`); a `dsimp` and a `simp` with nothing left to
+    # do are made `try`.
+    'ErrorCorrectingCodes.Codeword.hamming_ball_size': [
+        ('      rw [toFinset_card]\n      simp\n',
+         '      have h0 : α_nonzero = Finset.univ.erase 0 := by ext x; simp [α_nonzero]\n      rw [h0, Finset.card_erase_of_mem (Finset.mem_univ _), Finset.card_univ]\n'),
+        ('      rw[toFinset]\n      simp [hammingDist]\n      have : (filter (fun i => i ∈ a.fst) Finset.univ).card = d := by\n',
+         '      rw [Set.mem_toFinset, Set.mem_setOf_eq]\n      have hcard : (Finset.univ.filter (fun i => i ∈ a.fst)).card = d := by\n'),
+        ("      rw[← this]\n      rw[← Fintype.card_subtype]\n      apply Fintype.card_of_subtype\n      simp\n      intros x\n      constructor\n      · intro hx\n        push_neg\n        refine dite_ne_right_iff.mpr ?_\n        use hx\n        have : ↑(a.snd ⟨x, hx⟩) ∈  α_nonzero := by\n          exact coe_mem (Sigma.snd a { val := x, property := hx })\n        simp[α_nonzero] at this\n        exact this\n      · intros hx\n        simp[f'] at hx\n        rcases hx with ⟨h₁, h₂⟩\n        exact h₁\n",
+         "      rw [← hcard]\n      unfold hammingDist\n      congr 1\n      ext x\n      simp only [Finset.mem_filter, Finset.mem_univ, true_and]\n      by_cases hx : x ∈ a.fst\n      · have hmem := (a.snd ⟨x, hx⟩).2\n        simp only [α_nonzero, Set.mem_toFinset, Set.mem_setOf_eq] at hmem\n        simp [f', zero, hx, hmem]\n      · simp [f', zero, hx]\n"),
+        ("          dsimp[f_b, f']\n",
+         "          try dsimp[f_b, f']\n"),
+        ('          simp\n        constructor\n',
+         '          ext i\n          simp only [Finset.mem_filter, Finset.mem_univ, true_and, Set.mem_toFinset, Set.mem_setOf_eq]\n          exact Iff.rfl\n        constructor\n'),
+        ("      simp[a₁, a₂, f, f', S, d_comb]\n      funext x\n",
+         '      funext x\n'),
+        ('\n      by_cases h_x : b x = 0\n',
+         '      by_cases h_x : b x = 0\n'),
+        ("      · simp\n        intro h'\n        rw[h_x]\n      · simp\n        intro h'\n        by_contra h_x\n        have h_xb : x ∈ toFinset {i | ¬b i = 0} := by\n          apply Set.mem_toFinset.2\n          simp\n          contrapose h_x\n          simp at h_x\n          simp\n          rw[h_x]\n        (expose_names; exact h_x_1 h')\n",
+         "      · have hx : x ∉ a₁ := by simp [a₁, h_x]\n        simp [f', hx, h_x]\n      · have hx : x ∈ a₁ := by simp [a₁, h_x]\n        simp [f', hx, a₂]\n"),
+        ('    let f : Codeword n α → Codeword n α := fun x ↦ sub x c\n    apply Finset.card_bij (fun a _ ↦ f a)\n    simp [toFinset]\n    · intros a ha\n      dsimp [hamming_distance, sub] at *\n      rw[hammingDist_eq_hammingNorm] at ha\n      exact ha\n    · intros a b ha hb hfab\n      simp [toFinset] at *\n',
+         '    apply Finset.card_bij (fun a _ ↦ sub a c)\n    · intro a ha\n      rw [Set.mem_toFinset, Set.mem_setOf_eq] at ha ⊢\n      unfold hamming_distance at ha ⊢\n      rw [← ha, hammingDist_eq_hammingNorm, hammingDist_eq_hammingNorm]\n      congr 1; ext i; simp [sub, zero]; try ring\n    · intro a _ b _ hab\n'),
+        ('      apply funext_iff.1 at hfab\n      specialize hfab i\n      simp[f] at hfab\n      exact hfab\n    · intros b hb\n      use add b c\n      simp [toFinset, hamming_distance] at *\n      constructor\n      · rw[hammingDist_eq_hammingNorm]\n        have : add b c - c = b := by ext i; simp\n        rw[this]\n        exact hb\n      · ext i\n        simp[f]\n\n\n\n',
+         '      have := congrFun hab i\n      simpa [sub] using this\n    · intro b hb\n      refine ⟨add b c, ?_, ?_⟩\n      · rw [Set.mem_toFinset, Set.mem_setOf_eq] at hb ⊢\n        unfold hamming_distance at hb ⊢\n        rw [← hb, hammingDist_eq_hammingNorm, hammingDist_eq_hammingNorm]\n        congr 1; ext i; simp [add, zero]\n      · ext i; simp [sub, add]\n')],
+    # simp now leaves `x ≤ n` where it left `x < n + 1`, so the conversion is `try`.
+    'ErrorCorrectingCodes.Codeword.hamming_ball_size_asymptotic_upper_bound': [
+        ('      apply Nat.lt_succ.1 at hx\n      rw[div_pow, mul_pow]\n',
+         '      try apply Nat.lt_succ.1 at hx\n      rw[div_pow, mul_pow]\n')],
+    # `convert` leaves `(pauliOp E x).ofLp = pauliMatrix E *ᵥ x.ofLp`, equal by definition,
+    # which it used to close; and simp now leaves the inner product as `inner ℂ z x` where
+    # it gave the sum, which `PiLp.inner_apply` unfolds.
+    'error_subspaces_orthogonal': [
+        ('      convert h_adj ( pauliMatrix E ) x ( pauliOp F y ) using 1;\n',
+         '      convert h_adj ( pauliMatrix E ) x ( pauliOp F y ) using 1 <;> rfl\n'),
+        ('          simpa [ mul_comm ] using congr_arg Star.star hz\n',
+         '          simpa [ PiLp.inner_apply, mul_comm ] using congr_arg Star.star hz\n')],
+    # `Matrix.invertibleOfLeftInverse` is gone; the general one, for Dedekind-finite
+    # monoids, covers matrices.
+    'error_sphere_dimension': [
+        ('            exact Matrix.invertibleOfLeftInverse _ _ h_inv\n',
+         '            exact _root_.invertibleOfLeftInverse _ _ h_inv\n')],
+    # `convert` leaves `S_M S (E_c M) = S ⊓ V_sub (E_c M)` and `S_perp_M S M = sym_orth S ⊓
+    # V_sub M`, equal by definition.
+    'g_expansion': [
+        ('      rw [ h_g, h_dim_map, tsub_tsub ];\n',
+         '        rfl\n      rw [ h_g, h_dim_map, tsub_tsub ];\n'),
+        ("          refine' h_dim_S_M ▸ Submodule.finrank_mono _;\n",
+         "            rfl\n          refine' h_dim_S_M ▸ Submodule.finrank_mono _;\n")],
+    # The closing simps no longer reach the last `exact`: that `S_M S M ⊓ S_M S (E_c M) = ⊥`
+    # (a vector supported on both M and its complement is zero) is proved directly.
+    'dim_S_M_add_dim_S_M_c_le_dim_S': [
+        ("      simp +decide [ S_M ];\n      simp +decide [ Submodule.eq_bot_iff, V_sub ];\n      simp_all +decide [ E_c, funext_iff ];\n      exact fun a b ha ha' ha'' => ⟨ fun i => if hi : i ∈ M then ha'' i hi |>.1 else ha' i hi |>.1, fun i => if hi : i ∈ M then ha'' i hi |>.2 else ha' i hi |>.2 ⟩\n",
+         '      have hbot : S_M S M ⊓ S_M S (E_c M) = ⊥ := by\n        rw [eq_bot_iff]\n        intro v hv\n        rw [Submodule.mem_bot]\n        have h1 : ∀ i ∉ M, v.1 i = 0 ∧ v.2 i = 0 := hv.1.2\n        have h2 : ∀ i ∉ E_c M, v.1 i = 0 ∧ v.2 i = 0 := hv.2.2\n        have h3 : ∀ i, v.1 i = 0 ∧ v.2 i = 0 := fun i => by\n          by_cases hi : i ∈ M\n          · exact h2 i (by simp [E_c, hi])\n          · exact h1 i hi\n        exact Prod.ext (funext fun i => (h3 i).1) (funext fun i => (h3 i).2)\n      simp [hbot]\n')],
+    # A `simp_all` with nothing to do fails, so it is `try`; and `h_zero` stays an equation
+    # on the subtype, taken to the underlying pair with `congrArg Subtype.val`.
+    'g_le_two_card_C': [
+        ("          by_cases hi' : i ∈ C <;> simp_all +decide [ Subtype.ext_iff ];\n          exact ⟨ by simpa [ hi' ] using congr_fun h_zero.1 i, by simpa [ hi' ] using congr_fun h_zero.2 i ⟩\n",
+         "          by_cases hi' : i ∈ C <;> try simp_all +decide [ Subtype.ext_iff ];\n          have hz := congrArg Subtype.val h_zero\n          simp only [ZeroMemClass.coe_zero, Prod.mk_eq_zero] at hz\n          exact ⟨ by simpa [ hi' ] using congr_fun hz.1 i, by simpa [ hi' ] using congr_fun hz.2 i ⟩\n")],
+    # `convert` now also leaves `g S (univ \ A) = g S (E_c A)`, where `E_c A` is `Aᶜ`.
+    'two_disjoint_correctable_sets_bound_logical_dimension': [
+        ('        rw [ Nat.mul_sub_left_distrib ];\n',
+         '        · simp [E_c, Finset.compl_eq_univ_sdiff]\n        rw [ Nat.mul_sub_left_distrib ];\n')],
+    # The parity-vs-product induction no longer goes through: `simp_all` leaves the insert
+    # case and a stray `Fin n` goal. It is spelled out with `prod_insert`, `filter_insert`
+    # and `card_insert_of_notMem`, cases on the parity.
+    'BoolBLR.fourier_coeff_le_of_far_from_linear': [
+        ('      funext x; simp [lift_pm1, char_S];\n',
+         '      funext x; simp only [lift_pm1, char_S];\n'),
+        ('      induction S using Finset.induction <;> try simp_all +decide ;\n      · by_cases h : x ‹_› <;> simp_all +decide [ Finset.filter_insert ];\n        · cases Nat.mod_two_eq_zero_or_one ( Finset.card ( Finset.filter ( fun i => x i = true ) ‹_› ) ) <;> simp_all +decide [ Nat.add_mod ];\n          · simp only [BooleanAnalysis.chiS, Finset.prod_insert ‹_ ∉ _›, ‹x _ = true›,\n                       BooleanAnalysis.boolToSign_true] ; ring\n          ·\n            simp only [BooleanAnalysis.chiS, Finset.prod_insert (‹_›), ‹x _ = true›,\n                       BooleanAnalysis.boolToSign_true] at *\n            linarith\n        · simp only [BooleanAnalysis.chiS, Finset.prod_insert ‹_ ∉ _›, ‹x _ = false›,\n                     BooleanAnalysis.boolToSign_false] ; ring\n',
+         '      induction S using Finset.induction with\n      | empty => simp [BooleanAnalysis.chiS, BooleanAnalysis.boolToSign]\n      | insert a s ha ih =>\n        simp only [BooleanAnalysis.chiS] at ih ⊢\n        rw [Finset.prod_insert ha, ← ih, Finset.filter_insert]\n        by_cases hx : x a = true\n        · rw [if_pos hx, Finset.card_insert_of_notMem (fun h => ha (Finset.mem_filter.mp h).1)]\n          rcases Nat.mod_two_eq_zero_or_one (s.filter (fun i => x i = true)).card with h | h <;>\n            simp [h, Nat.add_mod, hx, BooleanAnalysis.boolToSign]\n        · simp [hx, BooleanAnalysis.boolToSign]\n')],
+    # `convert` leaves instance equalities (`Real.instLE = Real.instPreorder.toLE`) that it
+    # used to close.
+    'BoolBLR.BLR_soundness_via_fourier': [
+        ('    convert Finset.sum_le_sum fun S _ => (BLR_soundness_via_fourier_aux_h_bound f ε hfar) S using 1 ; rw [ ← Finset.sum_mul _ _ _ ] ; simp_all only [one_mul, (BLR_soundness_via_fourier_aux_hparseval f)];',
+         '    convert Finset.sum_le_sum fun S _ => (BLR_soundness_via_fourier_aux_h_bound f ε hfar) S using 1 <;> first | rfl | (rw [ ← Finset.sum_mul _ _ _ ] ; simp_all only [one_mul, (BLR_soundness_via_fourier_aux_hparseval f)])')],
+    # `convert` leaves `uf.mergeAll [] a = ..` and `uf.mergeAll (e :: l) = (uf.merge
+    # ..).mergeAll l`, equal by definition, which it used to close.
+    'Kruskal.mergeAll_iff_reach': [
+        ('  · convert huf a b using 1; simp +decide [Reach]\n',
+         '  · convert huf a b using 1 <;> try rfl\n    simp +decide [Reach]\n'),
+        ('    · simp +decide [List.append_assoc]\n',
+         '    · rfl\n    · simp +decide [List.append_assoc]\n')],
+    # The same: `mergeAll [e]` is `merge e.u e.v` by definition, so `exact` does what
+    # `convert` did.
+    'Kruskal.uf_exchange': [
+        ('      convert mergeAll_iff_reach uf base [e] huf using 1\n',
+         '      exact mergeAll_iff_reach uf base [e] huf\n')],
+    # As mergeAll_iff_reach, for each `convert`; and `simp_all` now first rewrites `he` to
+    # `¬Reach base e.u e.v` through `huf`, so the weight bound it was given is passed to
+    # `linarith` directly.
+    'Kruskal.processEdges_optimal': [
+        ('                (e :: S.erase e) from by grind) using 1 :\n',
+         '                (e :: S.erase e) from by grind) using 1 <;> try rfl :\n'),
+        ('          convert hp2.trans ‹_› using 1\n',
+         '          convert hp2.trans ‹_› using 1 <;> try rfl\n'),
+        ('              convert mergeAll_iff_reach uf base [e] huf a b using 1)\n',
+         '              exact mergeAll_iff_reach uf base [e] huf a b)\n'),
+        ('        linarith [totalWeight_erase S e heS]\n',
+         '        linarith [totalWeight_erase S e heS, processEdges_take_weight (e := e) (rest := edges) (uf := uf)\n          (fun h => he ((huf _ _).1 h))]\n'),
+        ('          · refine hf.trans ?_; convert hSspan using 1\n',
+         '          · refine hf.trans ?_; convert hSspan using 1 <;> try rfl\n'),
+        ("          (by convert mergeAll_iff_reach uf base [e] huf using 1) S' hS'sub hS'span\n",
+         "          (mergeAll_iff_reach uf base [e] huf) S' hS'sub hS'span\n"),
+        ('        linarith [totalWeight_erase S f hfS, hsorted.1 f hfedges]',
+         '        linarith [totalWeight_erase S f hfS, hsorted.1 f hfedges, processEdges_take_weight (e := e) (rest := edges) (uf := uf)\n          (fun h => he ((huf _ _).1 h))]')],
+    # `convert` leaves `edges = [] ++ edges`, equal by definition.
+    'Kruskal.mergeAll_init_iff': [
+        ('  intro a b; constructor <;> intro h <;> simp_all +decide [Reach]\n',
+         '  · rfl\n  intro a b; constructor <;> intro h <;> simp_all +decide [Reach]\n')],
+    # `gaussianReal_map_const_mul` writes the variance with `NNReal.mk`, the statement with
+    # `⟨_, _⟩`: equal by definition, which simp no longer closes.
+    'map_const_mul_gaussian': [
+        ('  simp',
+         '  simp only [mul_zero]\n  rfl')],
+    # `⟨a, h⟩ * σ` in the statement elaborates as a subtype where `ℝ≥0` is expected, so
+    # `push_cast` cannot see through it; the goal in ℝ is stated with `show` (equal by
+    # definition).
+    'sum_scaled_iid_gaussian_map': [
+        ('    push_cast\n    simp\n',
+         '    show (0 : ℝ) = 0 * (σ₀ : ℝ)\n    ring\n'),
+        ('    push_cast\n',
+         "    show x j₀ ^ 2 * (σ₀ : ℝ) + (∑ j ∈ s', x j ^ 2) * σ₀ = (∑ j ∈ insert j₀ s', x j ^ 2) * σ₀\n")],
+    # As sum_scaled_iid_gaussian_map: `rw [gaussianReal_ext_iff]` finds no match on the
+    # anonymous-constructor variance; `congr 1`, then the variance in ℝ stated with `show`.
+    'jl_concentration_single_via_chi_squared': [
+        ('    rw [gaussianReal_ext_iff]\n    refine ⟨rfl, ?_⟩\n',
+         '    congr 1\n'),
+        ('    push_cast\n    rw [← hxnorm_sq]\n',
+         '    show (∑ j, x j ^ 2) * (1 / (k : ℝ)) = ‖x‖ ^ 2 / k\n    rw [← hxnorm_sq]\n'),
+        ('    rw [gaussianReal_ext_iff]\n    refine ⟨by ring, ?_⟩\n',
+         '    congr 1\n'),
+        ('    push_cast\n',
+         '    show (1 / ‖x‖) ^ 2 * (‖x‖ ^ 2 / k) = 1 / (k : ℝ)\n')],
+    # `simp only [Finset.mem_filter, ..] at hj` no longer opens the membership (it goes
+    # through `SetLike` now); `Finset.mem_filter.mp` does.
+    'CommunicationComplexity.Internal.uniformApprox_approx': [
+        ('    obtain ⟨hlo, hhi⟩ := (invCdf_eq_iff p _ hlt i).mp hj\n',
+         '    obtain ⟨hlo, hhi⟩ := (invCdf_eq_iff p _ hlt i).mp (Finset.mem_filter.mp hj).2\n')],
+    # A probability measure no longer gives `Nonempty Ω` by instance, the lemma does; and
+    # `simpa` no longer turns `volume.real` on `CoinTape n` into `(uniformOn univ
+    # _).toReal`: `measureReal_def`, then `exact`.
+    'CommunicationComplexity.Internal.single_coin_approx': [
+        ('  set k := Fintype.card Ω with hk_def\n',
+         '  haveI : Nonempty Ω := MeasureTheory.nonempty_of_isProbabilityMeasure (volume : Measure Ω)\n  set k := Fintype.card Ω with hk_def\n'),
+        ('    simpa [N, Set.mem_preimage] using\n      uniformOn_univ_measureReal_eq_card_filter\n',
+         '    rw [measureReal_def]\n    exact uniformOn_univ_measureReal_eq_card_filter\n')],
+    # Two instance paths to `volume` (`FiniteProbabilitySpace`, and the product's
+    # `MeasureSpace`) are equal by definition but no longer meet syntactically: `erw` and
+    # `exact` where `rw`, `simpa` and `linarith` matched them.
+    'CommunicationComplexity.Internal.product_coin_approx': [
+        ('    rw [hunion, FiniteProbabilitySpace.measureReal_iUnion_fintype _ hdisj]\n',
+         '    rw [hunion]; erw [FiniteProbabilitySpace.measureReal_iUnion_fintype _ hdisj]\n'),
+        ('    simpa using FiniteProbabilitySpace.measureReal_prod\n',
+         '    exact FiniteProbabilitySpace.measureReal_prod\n'),
+        ("    rw [hS, FiniteProbabilitySpace.measureReal_iUnion_fintype _ hdisj']\n",
+         "    rw [hS]; erw [FiniteProbabilitySpace.measureReal_iUnion_fintype _ hdisj']\n"),
+        ('    simpa using FiniteProbabilitySpace.measureReal_prod ({a} : Set Ω_X) (S_a a)\n',
+         '    exact FiniteProbabilitySpace.measureReal_prod ({a} : Set Ω_X) (S_a a)\n'),
+        ('            symm\n            simpa [pX] using\n              (FiniteProbabilitySpace.measureReal_preimage_finset\n                (Ξ := CoinTape nX) (Ω := Ω_X) φ_X Finset.univ)\n',
+         '            have h := FiniteProbabilitySpace.measureReal_preimage_finset\n                (Ξ := CoinTape nX) (Ω := Ω_X) φ_X Finset.univ\n            rw [Finset.coe_univ] at h\n            exact h.symm\n'),
+        ('        rw [FiniteProbabilitySpace.measureReal_preimage_finset\n',
+         '        erw [FiniteProbabilitySpace.measureReal_preimage_finset\n'),
+        ('        linarith)\n',
+         '        exact this)\n')],
+    # simp now writes `if ¬P then 1 else 0`, which `split` no longer finds: the card bound,
+    # the bound in [0, 1] and the sum are proved with `card_filter`, `ite_nonneg` and
+    # `split_ifs`.
+    'CommunicationComplexity.PublicCoin.FiniteMessage.Protocol.exists_good_randomness': [
+        ('      split <;> simp [Fintype.card_fin]\n',
+         '      exact_mod_cast (Finset.card_filter_le _ _).trans (by simp)\n'),
+        ('          (fun ωs => by simp [Set.mem_Icc]; split <;> norm_num)\n',
+         '          (fun ωs => Set.mem_Icc.mpr ⟨ite_nonneg zero_le_one le_rfl, ite_le_one le_rfl zero_le_one⟩)\n'),
+        ('          ext ω; simp [g, Set.indicator_apply]\n',
+         '          ext ω; simp [g, Set.indicator_apply]; split_ifs <;> simp_all\n'),
+        ('      simp [Finset.card_filter]\n',
+         '      rw [Finset.card_filter, Nat.cast_sum]\n      refine Finset.sum_congr rfl fun i _ => ?_\n      split_ifs <;> simp\n')],
+    # `volume` on `Unit` (`dirac ()`) is no longer a probability measure by instance search;
+    # it is given before `FiniteProbabilitySpace.of`. What is defined does not change.
+    'CommunicationComplexity.Unit.finiteProbabilitySpace': [
+        ('  FiniteProbabilitySpace.of Unit',
+         '  haveI : IsProbabilityMeasure (volume : Measure Unit) := Measure.dirac.isProbabilityMeasure\n  FiniteProbabilitySpace.of Unit')],
+    # As product_coin_approx: `erw` where `rw` matched.
+    'CommunicationComplexity.PublicCoin.FiniteMessage.Protocol.newmanProtocol_ApproxComputes': [
+        ('  rw [FiniteProbabilitySpace.measureReal_prod]\n',
+         '  erw [FiniteProbabilitySpace.measureReal_prod]\n')],
+
 }
 
 
@@ -714,6 +937,14 @@ RENAMES = {
     "filter_union_filter_neg_eq": "filter_union_filter_not_eq",
     # The primed one (an a.e. bound) is the unprimed one now.
     "bdd_mul'": "bdd_mul",
+    # Lean core's: the sortedness of `mergeSort`, as `Pairwise`.
+    "sorted_mergeSort": "pairwise_mergeSort",
+    # Lean v4.34 (PhysLib's) names `if_pos` and the like after what they rewrite;
+    # ours has only the old names, same statements.
+    "ite_eq_left": "if_pos",
+    "ite_eq_right": "if_neg",
+    "dite_eq_left": "dif_pos",
+    "dite_eq_right": "dif_neg",
 }
 # Changes of signature that are the same text change everywhere.
 TEXT_FIXES = [
@@ -809,7 +1040,10 @@ def untangle_names(items: list[dict], kb_names: set[str]) -> None:
                 for f in fields:
                     it[f] = qual.sub(means[0], it[f])
                 it["context_notes"].append(f"`{x}` is written `{means[0]}`: a root `{x}` exists too")
-            elif not means and len(x) <= 3 and x not in bound and bare.search(it["statement"]):
+            elif (not means and len(x) <= 3 and x not in bound
+                  and re.search(rf"(?<![\w.'@]){re.escape(x)}(?![\w'!?.])", it["statement"])):
+                # Only a standalone `x`: in `UF.init` (`Kruskal.UF.init`), `UF` is
+                # a namespace, not an implicit.
                 fresh = next(y for y in (x + "'" * k for k in range(1, 9))
                              if y not in roots and not any(f"{p}.{y}" in names for p in scope)
                              and not re.search(rf"(?<![\w.']){re.escape(y)}(?![\w'])", text))
@@ -834,7 +1068,8 @@ def rename_mathlib(it: dict) -> None:
             if n:
                 it[field_], hit = text, True
         for x, y in SWAPS:
-            pat = rf"(?<![\w'])({re.escape(x)}|{re.escape(y)})(?![\w'])"
+            # Only the root names: `Nat.add_le_add_left` is core's, which kept its meaning.
+            pat = rf"(?<![\w'.])({re.escape(x)}|{re.escape(y)})(?![\w'])"
             text, n = re.subn(pat, lambda m: y if m.group(1) == x else x, it[field_])
             if n:
                 it[field_], hit = text, True
@@ -1161,8 +1396,10 @@ def fit_context(context: list[str], have: set[str], tcs_only: set[str],
 # library does not parse. With an exact graph (EconCSLib, CSLib) each item
 # carries, in front of it, the commands that were in force where it stands
 # and whose tokens it uses. TCSlib's few notations are unfolded instead.
+# `scoped[NS] infixl ...` is scoped to NS wherever it is written (QuantumInfo's
+# `⊗ₖ` for HermitianMat.kronecker, written outside its namespace).
 _SYNTAX_CMD = re.compile(
-    r"(?:@\[[^\]]*\]\s*)?(?:(scoped|local)\s+)?"
+    r"(?:@\[[^\]]*\]\s*)?(?:(scoped|local)(?:\[([\w.']+)\])?\s+)?"
     r"(notation\d?|infix[lr]?|prefix|postfix|macro|macro_rules|syntax|declare_syntax_cat|elab|elab_rules)\b")
 _COMMON = set("()[]{},.:;|!?&⟨⟩¬⊕+-*/=<>≤≥^%$#@~") | {":=", "=>", "->", "→", "↦", "fun", "by", "do"}
 
@@ -1205,7 +1442,7 @@ def syntax_groups(root: Path, paths: list[str]) -> dict[str, list[SyntaxGroup]]:
             if not c:
                 last_end = -1
                 continue
-            ns = ".".join(n for k, n in scopes if k == "namespace" and n)
+            ns = c.group(2) or ".".join(n for k, n in scopes if k == "namespace" and n)
             toks = {t.strip() for t in re.findall(r'"([^"\n]+)"', code)}
             toks = {t for t in toks if t and t not in _COMMON}
             if groups and last_end == len(groups) and groups[-1].namespace == ns:
@@ -1283,12 +1520,12 @@ def _localize(text: str) -> str:
     """`scoped notation …` or `macro …` as `local notation …`, `local macro …`.
     A syntax category has no local form, and stays as it is."""
     m = _SYNTAX_CMD.match(text)
-    if not m or m.group(2) == "declare_syntax_cat":
+    if not m or m.group(3) == "declare_syntax_cat":
         return text
-    head = text[: m.start(2)]
+    head = text[: m.start(3)]
     if m.group(1):
-        head = head[: head.rfind(m.group(1))]
-    return f"{head}local {text[m.start(2):]}"
+        head = head[: m.start(1)]
+    return f"{head}local {text[m.start(3):]}"
 
 
 _IDENT = re.compile(r"(?<![\w.'])@?((?:(?![λΠΣ])[^\W\d])[\w'!?₀-₉ₐ-ₜ]*(?:\.(?:(?![λΠΣ])[^\W\d])[\w'!?₀-₉ₐ-ₜ]*)*)")
@@ -1352,6 +1589,10 @@ def instances(it: dict, used: list[str], g: Graph) -> list[str]:
     used = list(used) + [d for u in used for d in g.unfolds.get(u, ())]
     by_token, order, _ = g.index("instances")
     found = {x for t in _tails(used) for x in by_token.get(t, ())}
+    if g.orphans:
+        code = set(_IDENT.findall(_strip_comments(
+            it["statement"] + "\n" + (it.get("proof") or it.get("body") or ""))))
+        found |= {n for n, need in g.orphans.items() if need <= code}
     return [inst for inst in sorted(found, key=order.__getitem__)
             if inst != it["name"] and inst in g.decl and g.possible(it["name"], inst)]
 
@@ -1535,16 +1776,28 @@ def main() -> int:
         # A declaration named `A.B.f` gets that back for itself, but not for
         # the `variable` lines in front of it, and `List.f` written inside
         # `namespace A` gets `List`, not `A`: those open what they stood in.
+        # A declaration named `Matrix.f` gets `Matrix`'s names back, but not its
+        # scoped notation (`ᴴ`, `⊗ₖ`): a namespace Mathlib has too, which is
+        # always there to open, is opened.
         ns = ".".join(d.namespace)
-        if ns and (any(c.startswith("variable") for c in context) or not name.startswith(ns + ".")):
+        if ns:
             parts = ns.split(".")
-            have = namespaces(g.closure([name]) - {name})
-            opened = [x for x in (".".join(parts[:k]) for k in range(1, len(parts) + 1)) if x in have]
+            prefixes = [".".join(parts[:k]) for k in range(1, len(parts) + 1)]
+            if any(c.startswith("variable") for c in context) or not name.startswith(ns + "."):
+                have = namespaces(g.closure([name]) - {name})
+                opened = [x for x in prefixes if x in have or (x in tcs_ns and x not in tcs_only)]
+            else:
+                opened = [x for x in prefixes if x in tcs_ns and x not in tcs_only]
             if opened:
                 context = [f"open {' '.join(opened)}"] + context
         # What the file leaves to the project, the project's value: Lean's
         # default, which our lakefile turns off (an unknown identifier in a
         # signature is an implicit variable in TCSlib, an error here).
+        # `variable {𝕜} [RCLike 𝕜]`: PhysLib's Lean (v4.34) makes the bare binder a
+        # `Type`; ours looks for the instances first and runs out (`StarAddMonoid 𝕜`).
+        # The type is written out; `aftd import` accepts that as the original line.
+        context = [re.sub(r"^(variable\b.*?)\{([^\s:{}]+)\}(\s*\[RCLike \2\])", r"\1{\2 : Type*}\3", c)
+                   for c in context]
         set_here = {m.group(1) for c in context if (m := re.match(r"set_option\s+(\w+)", c))}
         context = [f"set_option {o} {v}" for o, v in options.items() if o not in set_here] + context
         carried = (carried_syntax(name, d, path, g, notations, _strip_comments(d.text))
