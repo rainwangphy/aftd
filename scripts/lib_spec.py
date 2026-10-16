@@ -1793,6 +1793,11 @@ def main() -> int:
         # What the file leaves to the project, the project's value: Lean's
         # default, which our lakefile turns off (an unknown identifier in a
         # signature is an implicit variable in TCSlib, an error here).
+        # `variable {𝕜} [RCLike 𝕜]`: PhysLib's Lean (v4.34) makes the bare binder a
+        # `Type`; ours looks for the instances first and runs out (`StarAddMonoid 𝕜`).
+        # The type is written out; `aftd import` accepts that as the original line.
+        context = [re.sub(r"^(variable\b.*?)\{([^\s:{}]+)\}(\s*\[RCLike \2\])", r"\1{\2 : Type*}\3", c)
+                   for c in context]
         set_here = {m.group(1) for c in context if (m := re.match(r"set_option\s+(\w+)", c))}
         context = [f"set_option {o} {v}" for o, v in options.items() if o not in set_here] + context
         carried = (carried_syntax(name, d, path, g, notations, _strip_comments(d.text))
