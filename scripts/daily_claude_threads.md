@@ -32,7 +32,9 @@ A question you posed today and kept for yourself is a natural candidate.
 
 ## A session
 
-Work each of today's threads in turn, giving each about half of the time.
+Work each of today's threads in turn, at most half of the time each. The
+deadline is a limit, not a target: when a thread's next step is done, or you
+have no idea that is new against its journal, log it and stop.
 Progress on a thread is one of:
 
 - **a proof**: of the goal, or of a statement beneath it that a proof of the

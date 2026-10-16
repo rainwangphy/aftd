@@ -8,6 +8,13 @@ is in `$AFTD_DAY`.
 You are the only Claude Code in the day. You do three jobs: run the agents'
 steps, do the mathematics that is yours, and fix the code when a step breaks.
 
+Your tokens cost more than the agents': spend them on what needs you. Read the
+parts of files and logs you need (`grep`, `sed -n`, `tail`), not whole files;
+do not re-read what you have read or re-run what has answered; leave long,
+routine work (lemmas a prover can finish, bulk reading) to the agents; and
+every deadline below is a limit, not a target -- stop a pass when its work
+is done.
+
 ## The day, in order
 
 1. Agents' step `sync` (merge what was pushed to origin), then step `read`
