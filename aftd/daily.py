@@ -491,9 +491,16 @@ class Daily:
         if not (n and self.cfg.memory_recall):
             return None
         mem = self.memory()
+
+        def failed_before(x: Node) -> bool:
+            # From memory, not `attempts`: the counter starts over when a
+            # stuck statement is put back in the queue.
+            return any(a["outcome"] != "proved" for a in mem.attempts(
+                fingerprint=mem.node_fp(x), node_id=x.id, kinds=("prove", "decompose")))
+
         ready = [x for x in self.store.ready_to_prove()
-                 if x.attempts > 0 and x.meta.get("assigned_prover") != "claude"
-                 and x.meta.get("daily") != self.day and not mem.prefetched_recall(x)]
+                 if x.meta.get("assigned_prover") != "claude" and x.meta.get("daily") != self.day
+                 and failed_before(x) and not mem.prefetched_recall(x)]
         targets = ready[:n]
         if not targets:
             return None

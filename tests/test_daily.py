@@ -230,7 +230,10 @@ def main() -> int:
 
     real_recall, recall_mod.MemoryRecall = recall_mod.MemoryRecall, StubRecall
     try:
-        store.update(stubborn.id, status="stated")
+        store.update(stubborn.id, status="stated", attempts=0)  # put back, counter reset
+        from aftd.kb.memory import Memory as _M
+        _M(cfg, store).record_attempt(kind="prove", outcome="failed", node=store.get(stubborn.id),
+                                      agent="prover", approach="induction")
         t = d.prefetch_recall()
         t.join()
     finally:
