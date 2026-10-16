@@ -11,7 +11,7 @@ from ..lean import DEFINITION_KINDS, name_overreach
 from ..lean.source import negation_prop, statement_fingerprint
 from ..search import Corpus, Retrieval
 from .base import Agent, AgentRun, Tool, ToolOutcome
-from .prompts import COMPUTING, PROPOSER_SYSTEM
+from .prompts import PROPOSER_SYSTEM
 from .referee import Referee, Review, rank
 from .roundtrip import RoundTrip, RoundTripResult
 from .tools import (
@@ -19,6 +19,7 @@ from .tools import (
     compose_decl,
     compute_tool,
     computing,
+    computing_text,
     experiment_tool,
     lean_check_tool,
     literature_tools,
@@ -263,7 +264,7 @@ class Proposer(Agent):
         self._rounds: dict[str, int] = {}
 
     def system_prompt(self) -> str:
-        return PROPOSER_SYSTEM + ("\n" + COMPUTING if computing(self.cfg) else "")
+        return PROPOSER_SYSTEM + ("\n" + computing_text(self.cfg) if computing(self.cfg) else "")
 
     def tools(self) -> list[Tool]:
         extra = []

@@ -219,11 +219,18 @@ class Config:
     paper_results_in_prompt: int = 8
 
     # --- computing (aftd/sandbox.py): Python with SymPy, NetworkX, SAT/SMT, PARI,
-    # nauty, run under bubblewrap. Empty: agents have only Lean's `#eval`.
+    # nauty, and optionally SageMath, run under bubblewrap. Empty: agents have
+    # only Lean's `#eval`.
     compute_python: str = ""  # the interpreter of the separate compute environment
     compute_timeout: float = 120.0  # wall-clock seconds per run
     compute_mem_mb: int = 8192
     compute_threads: int = 4
+    # SageMath, in an environment of its own (it pins its own versions of
+    # everything): the interpreter of that environment. Empty: no Sage. A run
+    # asks for it (`engine: "sage"`, `aftd compute --sage`) and gets this
+    # wall clock instead, since `from sage.all import *` alone takes seconds.
+    compute_sage_python: str = ""
+    compute_sage_timeout: float = 180.0
     # Runs per agent call: computing is for when the answer changes what the
     # agent does next, and every run costs turns the proof needs.
     compute_max_runs_prover: int = 4

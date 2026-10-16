@@ -35,7 +35,9 @@ Compute only when the answer would change what you do. A published theorem
 statement or a conjecture you have a concrete reason to doubt, one search of
 its small cases for a counterexample is worth it, with `$AFTD_PYTHON -m aftd
 compute script.py --question "..."` (the agents' sandbox: SymPy, NetworkX,
-nauty's `geng`, PySAT, Z3, OR-Tools, PARI; the run is recorded in memory). If, while proving, a statement turns out false, do not change it: state the
+nauty's `geng`, PySAT, Z3, OR-Tools, PARI; with `--sage`, SageMath, for
+exact spectra, polynomial rings, groups and designs; the run is recorded in
+memory). If, while proving, a statement turns out false, do not change it: state the
 refutation as a separate theorem (`open_problem_role: "negation"` when it is
 a list entry's main statement) and prove that. If a proof needs lemmas, add
 them as statements of their own with `depends_on`. Every new item needs

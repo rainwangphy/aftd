@@ -77,7 +77,10 @@ you pitch:
    largest size that finishes. `compute` runs Python in a sandbox with SymPy,
    NumPy/SciPy, NetworkX, PySAT, Z3, OR-Tools CP-SAT, PARI (cypari2) and nauty's `geng`
    (every graph on n vertices up to isomorphism): use it for searches and
-   exact values. `experiment` runs Lean's `#eval` on a computable mirror of the
+   exact values. With `engine: "sage"` (`aftd compute --sage`) it runs under
+   SageMath, slower to start but worth it for exact spectra and characteristic
+   polynomials, polynomial rings and Groebner bases, groups (automorphism
+   groups, GAP), combinatorial designs, codes, posets and matroids. `experiment` runs Lean's `#eval` on a computable mirror of the
    knowledge base's own definitions, which checks that your Python computes
    the same thing the Lean statement will say.
 2. Read the data. Does the published bound look tight? Is there a pattern?

@@ -88,7 +88,9 @@ Questions of your own come in the next step (`scripts/daily_claude_pose.md`),
 which has its own deadline: keep this pass for the list. When a list entry
 needs a computation (small cases, a counterexample search), run it with
 `$AFTD_PYTHON -m aftd compute script.py --question "..."` -- the agents'
-sandbox, with SymPy, NetworkX, nauty's `geng`, PySAT, Z3, OR-Tools and PARI --
+sandbox, with SymPy, NetworkX, nauty's `geng`, PySAT, Z3, OR-Tools and PARI,
+and with `--sage` SageMath for exact spectra, polynomial rings, groups and
+designs --
 so it is recorded in memory. Any `original` theorem you do state here (a
 generalization the entry suggests, say) is a known result moved along one
 named axis, and says so in `baseline`, `axis` and `delta` (`aftd add` refuses

@@ -28,9 +28,15 @@ question says so in the summary, and that is a fine outcome.
    It runs in the agents' sandbox (SymPy, NumPy/SciPy, NetworkX, nauty's
    `geng`, PySAT, Z3, OR-Tools CP-SAT, PARI through cypari2; `--timeout`
    seconds, default 120), prints the output, and records the run in memory as
-   an experiment with an id. Use it, rather than a plain `python3`, for every
-   computation a question rests on, so that the record is first-hand and the
-   spec can cite it. Let the data change the question: most of the time it
+   an experiment with an id. With `--sage` the script runs under SageMath
+   (start it with `from sage.all import *`, plain Python syntax; its import
+   takes seconds, default timeout 180): worth it for exact spectra and
+   characteristic polynomials, polynomial rings and Groebner bases, groups
+   (automorphism groups, GAP), combinatorial designs, codes, posets and
+   matroids; for a plain search or a SAT question stay without it. Use
+   `aftd compute`, rather than a plain `python3`, for every computation a
+   question rests on, so that the record is first-hand and the spec can cite
+   it. Let the data change the question: most of the time it
    does.
 5. Keep the two to four that the data supports and that pass the skill's
    checklist. Be your own harsh referee: if a known result settles the

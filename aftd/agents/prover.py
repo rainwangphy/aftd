@@ -5,11 +5,12 @@ from __future__ import annotations
 from ..kb import KnowledgeBase, Node
 from ..search import Retrieval
 from .base import Agent, AgentRun, Tool, ToolOutcome
-from .prompts import COMPUTING, COMPUTING_PROVER, PROVER_SYSTEM
+from .prompts import COMPUTING_PROVER, PROVER_SYSTEM
 from .tools import (
     check_statement_tool,
     compute_tool,
     computing,
+    computing_text,
     experiment_tool,
     lean_check_tool,
     memory_ask_tools,
@@ -86,7 +87,8 @@ class Prover(Agent):
         self.debrief: dict = {}
 
     def system_prompt(self) -> str:
-        return PROVER_SYSTEM + ("\n" + COMPUTING + COMPUTING_PROVER if computing(self.cfg) else "")
+        return PROVER_SYSTEM + ("\n" + computing_text(self.cfg) + COMPUTING_PROVER
+                                if computing(self.cfg) else "")
 
     def tools(self) -> list[Tool]:
         return [
