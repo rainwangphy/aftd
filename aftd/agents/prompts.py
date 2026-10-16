@@ -252,8 +252,9 @@ variations: think about what one well-designed search would show, and run
 that. Each run costs turns, and the turns are what the proof needs.
 
 A computation is evidence, not a result. A counterexample found in Python is
-written down in Lean as an explicit instance and checked there (`decide`, or a
-proof); a value becomes a Lean statement and is proved. Nothing is claimed on
+written down in Lean as an explicit instance and checked there (`decide`,
+`num_ineq` for an inequality between explicit real numbers, or a proof); a
+value becomes a Lean statement and is proved. Nothing is claimed on
 the strength of Python alone.
 """
 
@@ -466,6 +467,22 @@ a specific instance and `decide` or a short computation. A verified refutation
 enters the knowledge base as a theorem and the statement is recorded as
 disproved. Without one, the negation is queued to be proved and the statement
 is only *claimed* false.
+
+## Inequalities between explicit real numbers
+
+A refutation by an instance often ends in a strict inequality between explicit
+real numbers with square roots, real powers, `Real.exp`, `Real.log` or `π`,
+such as `(100/3433 : ℝ) ^ ((1:ℝ)/2) + ... < ...`. Do not compute rational
+bounds by hand. Unfold the definitions until only numbers are left (`simp only
+[f, Fin.sum_univ_two, Matrix.cons_val_zero, Matrix.cons_val_one]`), then call
+`num_ineq`. It proves `a < b`, `a ≤ b` and `a ≠ b` (and `False` from such a
+hypothesis) when both sides are built from numerals with `+ - * /`, `√x`,
+`x ^ (c : ℝ)` for a rational `c`, `Real.exp`, `Real.log` and `π`, by proving
+rational bounds on each of these terms at 10 to 80 digits and calling
+`linarith`. When it fails, its message gives an interval for `b - a`: below
+zero, the instance does not refute; containing zero, the gap is tighter than
+80 digits (try `num_ineq 200`). `num_bounds` alone adds the bounds `lo ≤ t`
+and `t ≤ hi` as hypotheses, for you to finish with `linarith` or `nlinarith`.
 """
 
 

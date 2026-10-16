@@ -45,6 +45,18 @@ them as statements of their own with `depends_on`. Every new item needs
 `"original"` for a refutation of a conjecture, `"erratum"` only when a
 published theorem itself is false.
 
+A refutation by an instance often ends in a strict inequality between explicit
+real numbers (`√x`, `x ^ (c : ℝ)` with rational `c`, `Real.exp`, `Real.log`,
+`π`). Do not compute rational bounds by hand: unfold the definitions until
+only numbers are left (`simp only [f, Fin.sum_univ_two, ...]`) and finish with
+`num_ineq`, which proves rational bounds on every such term at 10 to 80 digits
+and calls `linarith`; it also proves `a ≠ b`. If it fails, its message gives
+an interval for `b - a`: below zero, the instance does not refute; containing
+zero, the gap is tighter than 80 digits (`num_ineq 200`). `num_bounds` adds
+the bounds as hypotheses without closing the goal. The tactics live in
+`AFTD.Tactic.NumBounds`; a scratch file imports it, a knowledge-base module
+that uses them imports it automatically.
+
 When you judge a statement in the knowledge base wrong as stated, leave the
 verdict in memory, not only in your summary, so it is not posed again under
 another name:

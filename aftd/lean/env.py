@@ -147,6 +147,21 @@ open Lean in
 """
 _NOAX_RE = re.compile(r"'(\S+)' does not depend on any axioms")
 
+# Tactic modules of our own (lean/AFTD/Tactic/). The REPL imports them at
+# startup, so an agent can use their tactics anywhere; a node's module imports
+# one only when its source uses one of the tactic's names, so that the modules
+# already on disk -- and the compiled knowledge base the REPL imports -- stay
+# exactly as they were. They are deliberately not in `AFTD.Prelude`: changing
+# the prelude rebuilds every module of the knowledge base.
+TACTIC_MODULES: dict[str, re.Pattern] = {
+    "AFTD.Tactic.NumBounds": re.compile(r"\bnum_(?:bounds|ineq)\b"),
+}
+
+
+def tactic_imports(source: str) -> list[str]:
+    """The tactic modules a node's source needs, by the tactic names it uses."""
+    return [m for m, used in TACTIC_MODULES.items() if used.search(source)]
+
 
 class LeanEnv:
     """Owns the Lean project, the REPL pool, and the committed-declaration log."""
@@ -173,11 +188,13 @@ class LeanEnv:
         # and its absence means the flat layout.
         self._domain_of = domain_of or (lambda name: "")
         self._build_lock = threading.Lock()
+        self._tactics_lock = threading.Lock()
+        self._tactics_built = False
         self.pool = ReplPool(
             self.root,
             size=cfg.workers,
             log=self.log,
-            prelude_imports=cfg.prelude_imports,
+            prelude_imports=[*cfg.prelude_imports, *self.tactic_modules()],
             startup_timeout=cfg.repl_startup_timeout,
             max_heartbeats=cfg.max_heartbeats,
             max_rec_depth=cfg.max_rec_depth,
@@ -201,6 +218,36 @@ class LeanEnv:
         if not (self.root / ".lake/repl/.lake/build/bin/repl").exists():
             raise LeanError("The Lean REPL is not built. Run scripts/setup_lean.sh.")
         self.kb_dir.mkdir(parents=True, exist_ok=True)
+        self.build_tactics()
+
+    def tactic_modules(self) -> list[str]:
+        """The tactic modules this Lean project has (see `TACTIC_MODULES`)."""
+        return [m for m in TACTIC_MODULES if self.module_source(m).exists()]
+
+    def module_source(self, module: str) -> Path:
+        return self.root / (module.replace(".", "/") + ".lean")
+
+    def build_tactics(self) -> None:
+        """Build the tactic modules whose `.olean` is missing or older than the
+        source: the REPL imports them at startup and cannot build them. Once
+        per process; `lake build` of a node builds them anyway through its
+        imports."""
+        if self._tactics_built:
+            return
+        with self._tactics_lock:
+            if self._tactics_built:
+                return
+            stale = [
+                m for m in self.tactic_modules()
+                if not self.olean_path(m).exists()
+                or self.olean_path(m).stat().st_mtime < self.module_source(m).stat().st_mtime
+            ]
+            if stale:
+                self.log(f"lean: building {', '.join(stale)}")
+                ok, out = self.lake_build(stale, timeout=self.cfg.lake_build_timeout)
+                if not ok:
+                    raise LeanError(f"`lake build {' '.join(stale)}` failed:\n{out[-3000:]}")
+            self._tactics_built = True
 
     @property
     def mathlib_src(self) -> Path:
@@ -527,6 +574,7 @@ class LeanEnv:
         """The Lean module a node is written as."""
         mods = [
             "AFTD.Prelude",
+            *tactic_imports(node.source()),
             *[self.node_module(d) for d in dep_names],
             *node.imports,
         ]
@@ -601,7 +649,9 @@ class LeanEnv:
             by_domain.setdefault(self._domain_of(n) or "", []).append(
                 self.node_module(n)
             )
-        lines = ["import AFTD.Prelude"]
+        # The tactic modules too, so that `lake build` builds them and a REPL
+        # that imports the whole root (`import AFTD`) has their tactics.
+        lines = ["import AFTD.Prelude", *(f"import {m}" for m in self.tactic_modules())]
         for domain in sorted(by_domain, key=lambda d: (d == "", d)):
             lines += ["", f"-- {domain or 'unclassified'}"]
             lines += [f"import {m}" for m in sorted(set(by_domain[domain]))]

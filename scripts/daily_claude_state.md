@@ -55,7 +55,11 @@ often finish, and they give later work something to build on.
   starting with the cases the Referee's note under it names. If they refute
   it:
   - a counterexample in the range the paper is about is a result: state the
-    refutation (`negation`), with the counterexample;
+    refutation (`negation`), with the counterexample. When the instance ends
+    in an inequality between explicit real numbers (`√x`, `x ^ (c : ℝ)`,
+    `Real.exp`, `Real.log`, `π`), the proof is `simp only [...]` to unfold
+    the definitions and then `num_ineq`, which proves it to 80 digits with
+    no hand-made bounds -- routine work for the agents' Prover;
   - a failure only in a degenerate case (n below the range of the paper's
     theorems, an empty or one-vertex instance) answers nothing: restate the
     question on the range where it means something, say so in its informal
