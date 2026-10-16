@@ -236,6 +236,10 @@ class Config:
     # Those batches go to the topic with the most research material (open
     # problems, recent paper results), not the thinnest curriculum topic.
     daily_pose_from_frontier: bool = True
+    # Research threads (kb/threads.py): hard questions kept up across days.
+    thread_max_active: int = 3  # threads open at once
+    thread_per_day: int = 2  # threads a day's run works on
+    thread_stall_sessions: int = 3  # sessions without a proof before a thread pauses
     daily_hours: float = 3.0  # wall-clock cap for the whole run, 0 = none
     daily_cost_usd: float = 5.0  # spending cap for the whole run, 0 = none
     # Reading and formalizing stop starting new work past this share of the

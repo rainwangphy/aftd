@@ -547,7 +547,8 @@ def cmd_add(args, cfg: Config) -> int:
     a result a paper proves, which the item states; its proof sketch is the
     plan unless the item gives one), prover (agents |
     claude: who should prove it -- the agents' Prover skips statements
-    assigned to claude), approach (what the proof does, or why it failed --
+    assigned to claude), thread ("RT-n": the research thread it is added
+    for, see `aftd thread`), approach (what the proof does, or why it failed --
     kept in memory either way), and -- required for an `original` theorem not
     tied to an open problem -- axis, baseline, delta (what known result it varies,
     along which axis, and what changed; see aftd/kb/questions.py) and pattern
@@ -696,6 +697,13 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
                     meta["daily"] = day
                 if it.get("prover") in ("agents", "claude"):
                     meta["assigned_prover"] = it["prover"]
+                if it.get("thread"):
+                    why = _thread_refusal(it["thread"], store)
+                    if why:
+                        _p(f"FAILED {name}: {why}")
+                        failures += 1
+                        continue
+                    meta["thread"] = it["thread"].strip().upper()
                 if problem is not None:
                     meta.update(open_problem_id=problem.id, open_problem_role=role)
                     if role in ("statement", "negation"):
@@ -749,6 +757,13 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
                     meta["daily"] = day
                 if it.get("prover") in ("agents", "claude"):
                     meta["assigned_prover"] = it["prover"]
+                if it.get("thread"):
+                    why = _thread_refusal(it["thread"], store)
+                    if why:
+                        _p(f"FAILED {name}: {why}")
+                        failures += 1
+                        continue
+                    meta["thread"] = it["thread"].strip().upper()
                 if meta != node.meta:
                     store.update(node.id, meta=meta)
                     node = store.get(node.id)
@@ -791,6 +806,18 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
         slot.release()
     _p(f"{len(items) - failures} of {len(items)} done")
     return 1 if failures else 0
+
+
+def _thread_refusal(ref: str, store: Store) -> str:
+    """Why an item cannot be added to research thread `ref`, or ''."""
+    from .kb.threads import Threads
+
+    t = Threads(store).get(ref)
+    if t is None:
+        return f"no research thread {ref}"
+    if t.status == "closed":
+        return f"{t.ref} is closed ({t.status_note})"
+    return ""
 
 
 def cmd_import(args, cfg: Config) -> int:
@@ -1448,10 +1475,112 @@ def cmd_compute(args, cfg: Config) -> int:
         kind="experiment", outcome="ok" if res.ok else "error", name=args.about or "",
         agent=args.agent, channel=args.channel, approach=args.question, elapsed=res.elapsed,
         meta={"language": "python", "code": code[:8000], "output": out[:8000],
-              "topic": args.topic or ""},
+              "topic": args.topic or "",
+              **({"thread": args.thread.upper()} if getattr(args, "thread", "") else {})},
     )
     _p(f"recorded as experiment {aid}")
     return 0 if res.ok else 1
+
+
+def cmd_thread(args, cfg: Config) -> int:
+    """Research threads: hard questions worked on across days (aftd/kb/threads.py).
+
+    today      the threads whose turn it is today, each with its goal, journal,
+               ladder, recorded attempts and experiments; free slots get the
+               candidates a thread could be opened on
+    list       the threads (--all: closed ones too)
+    show RT-n  one thread in full
+    candidates unproved questions a thread could be opened on
+    open NAME  open a thread on a knowledge-base theorem (--why)
+    log RT-n   one session's work: --tried, --found, --next. Progress is read
+               from the knowledge base: a thread with no statement proved in
+               `thread_stall_sessions` sessions in a row pauses itself
+    pause | resume | close RT-n   with --why
+    """
+    import datetime as dt
+
+    from .kb.memory import Memory
+    from .kb.threads import Threads, brief
+
+    store = Store(cfg.db_path)
+    th = Threads(store, stall_sessions=cfg.thread_stall_sessions)
+    day = os.environ.get("AFTD_DAY") or dt.date.today().isoformat()
+    act, ident = args.action, args.ident
+    try:
+        if act in ("list", "today", "candidates"):
+            for t, why in th.refresh(day=day):
+                _p(f"{t.ref} closed: {why}")
+        if act == "list":
+            ts = th.all() if args.all else th.all(status=("active", "paused"))
+            for t in ts:
+                n = len([e for e in th.log(t.id) if e["kind"] == "session"])
+                _p(f"{t.ref} [{t.status}] `{t.goal}` -- {n} session(s)"
+                   + (f"; {t.status_note}" if t.status_note else "") + f"\n    {t.title}")
+            if not ts:
+                _p("no threads")
+            return 0
+        if act == "candidates":
+            for n, why in th.candidates(limit=args.limit):
+                _p(f"- `{n.name}` [{n.status}, {n.attempts} attempt(s)] {why}\n"
+                   f"    {' '.join(n.informal.split())[:240]}")
+            return 0
+        if act == "today":
+            mem = Memory(cfg, store)
+            todays = th.today(cfg.thread_per_day, day=day)
+            active = th.all(status="active")
+            _p(f"# Research threads, {day}\n")
+            _p(f"{len(active)} active of at most {cfg.thread_max_active}; today's turn: "
+               + (", ".join(t.ref for t in todays) or "none") + "\n")
+            for t in todays:
+                _p("\n".join(brief(th, t, mem)))
+            if len(active) < cfg.thread_max_active:
+                _p(f"## Free slots: {cfg.thread_max_active - len(active)}. Candidates "
+                   "(`aftd thread open NAME --why ...`)\n")
+                for n, why in th.candidates(limit=args.limit):
+                    _p(f"- `{n.name}` [{n.status}, {n.attempts} attempt(s)] {why}\n"
+                       f"    {' '.join(n.informal.split())[:240]}")
+            paused = th.all(status="paused")
+            if paused:
+                _p("\n## Paused (`aftd thread resume RT-n --why ...` when something changed)\n")
+                for t in paused:
+                    _p(f"- {t.ref} `{t.goal}`: {t.status_note}")
+            return 0
+        if act == "open":
+            if len(th.all(status="active")) >= cfg.thread_max_active:
+                _p(f"{cfg.thread_max_active} threads are active already: close or pause one first")
+                return 1
+            t = th.open(ident, why=args.why, title=args.title, agent=args.agent, day=day)
+            _p(f"opened {t.ref} on `{t.goal}`")
+            return 0
+        t = th.get(ident)
+        if t is None:
+            _p(f"no thread {ident!r}")
+            return 1
+        if act == "show":
+            _p("\n".join(brief(th, t, Memory(cfg, store), journal=1000)))
+            return 0
+        if act == "log":
+            t, gained, what = th.record_session(t.id, tried=args.tried, found=args.found,
+                                                next=args.next, agent=args.agent, day=day)
+            _p(f"{t.ref}: session recorded; proved since the last session: "
+               + (", ".join(gained) or "nothing"))
+            if what:
+                _p(f"{t.ref} {what}")
+            return 0
+        if act == "pause":
+            th.pause(t.id, args.why, agent=args.agent, day=day)
+        elif act == "resume":
+            if len(th.all(status="active")) >= cfg.thread_max_active:
+                _p(f"{cfg.thread_max_active} threads are active already: close or pause one first")
+                return 1
+            th.resume(t.id, args.why, agent=args.agent, day=day)
+        elif act == "close":
+            th.close(t.id, args.why, agent=args.agent, day=day)
+        _p(f"{t.ref}: {th.get(t.id).status}")
+        return 0
+    except ValueError as e:
+        _p(str(e))
+        return 1
 
 
 RETIRE_VERDICTS = {
@@ -1761,7 +1890,28 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--timeout", type=float, default=0, help="seconds (default: compute_timeout)")
     p.add_argument("--mem-mb", type=int, default=0)
     p.add_argument("--threads", type=int, default=0)
+    p.add_argument("--thread", default="", metavar="RT-n",
+                   help="the research thread the computation is for")
     p.set_defaults(fn=cmd_compute)
+
+    p = sub.add_parser(
+        "thread",
+        help="research threads: hard questions worked on across days",
+        description=cmd_thread.__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    p.add_argument("action", choices=["today", "list", "show", "candidates", "open", "log",
+                                      "pause", "resume", "close"])
+    p.add_argument("ident", nargs="?", default="", help="RT-n, or a node name (open)")
+    p.add_argument("--why", default="", help="open, pause, resume, close: the reason")
+    p.add_argument("--title", default="", help="open: a one-line title")
+    p.add_argument("--tried", default="", help="log: what this session tried")
+    p.add_argument("--found", default="", help="log: what it found out")
+    p.add_argument("--next", default="", help="log: what the next session should do")
+    p.add_argument("--agent", default="operator:claude")
+    p.add_argument("--all", action="store_true", help="list: closed threads too")
+    p.add_argument("--limit", type=int, default=8)
+    p.set_defaults(fn=cmd_thread)
 
     p = sub.add_parser(
         "retire",

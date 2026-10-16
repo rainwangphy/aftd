@@ -45,7 +45,9 @@ question says so in the summary, and that is a fine outcome.
 7. Decide who proves what, as in the first pass: lemmas a prover can finish go
    to the agents, and the main statement stays with you if it needs an idea.
    A refutation that the computation found goes in as its own theorem (role
-   `negation` for a list entry), with the instance checked in Lean.
+   `negation` for a list entry), with the instance checked in Lean. A
+   question you keep that needs more than a day is a candidate for a research
+   thread, which the next step (`scripts/daily_claude_threads.md`) may open.
 
 Insert with `$AFTD_PYTHON -m aftd add spec.json --daily`, as in the first pass;
 the same rules hold there (memory, round trip, triviality probe, the axis

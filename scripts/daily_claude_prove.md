@@ -19,7 +19,12 @@ out, the last candidate Lean saw and the raw tool calls:
 
     $AFTD_PYTHON -m aftd memory show <node name> --trail
 
-Do not repeat a route already ruled out unless you know what is different. For each, judge whether it is worth your effort: is it true as
+Do not repeat a route already ruled out unless you know what is different.
+A card marked `thread RT-n` belongs to a research thread: read its journal
+too (`$AFTD_PYTHON -m aftd thread show RT-n`), and give any statement you add
+for it `"thread": "RT-n"`.
+
+For each statement, judge whether it is worth your effort: is it true as
 stated, is a proof within reach, does it move a problem (a list entry's main
 statement or a meaningful partial result counts for more than a side lemma)?
 Most valuable and most tractable first. Prove those; leave the rest unproved

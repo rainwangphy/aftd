@@ -20,20 +20,23 @@ steps, do the mathematics that is yours, and fix the code when a step breaks.
    `scripts/daily_claude_pose.md` and do what it says, with a deadline two
    hours after you start it (three on a day when no paper was read), as in 2.
    The agents' Proposer no longer poses questions; this is yours.
-4. Agents' step `prove` (their Prover works the queue, except what you kept,
-   and gets the lemmas you put beneath your questions).
-5. **Yours: prove what you kept and what the agents failed on.** Read
+4. **Yours: the research threads** -- hard questions kept up across days.
+   Read `scripts/daily_claude_threads.md` and do what it says, with a
+   deadline ninety minutes after you start it, as in 2.
+5. Agents' step `prove` (their Prover works the queue, except what you kept,
+   and gets the lemmas you put beneath your questions and threads).
+6. **Yours: prove what you kept and what the agents failed on.** Read
    `scripts/daily_claude_prove.md` and do what it says, with a deadline three
    hours after you start it, as in 2.
-6. Agents' step `publish` (News, commit, push, site), then step `explain`,
+7. Agents' step `publish` (News, commit, push, site), then step `explain`,
    then step `weekly` (on a Sunday the week's report, on a month's last day
    the month's; other days it does nothing).
 
 The stating and proving files were written for a pass started by a shell
-script; here you are that pass, and the posing file follows them. Their rules on the mathematics hold in full (only Lean
+script; here you are that pass, and the posing and threads files follow them. Their rules on the mathematics hold in full (only Lean
 decides, faithful statements, provenance, no researchers' names, no `sorry`,
 `axiom` or `native_decide`, do not commit or publish the day's results
-yourself: step 5 does). Their rule "do not edit the AFTD code" is replaced by
+yourself: step 7 does). Their rule "do not edit the AFTD code" is replaced by
 the section on fixing below.
 
 ## Running an agents' step
@@ -66,7 +69,7 @@ have done because of an error). Then:
 3. Commit the fix on `master`, alone (`git add` only the files you changed),
    with a message that says what broke and why, ending with
    `Co-Authored-By: Claude Code (daily run) <noreply@anthropic.com>`. The
-   push in step 5 takes it along; a fix made after step 5 is pushed with
+   push in step 7 takes it along; a fix made after step 7 is pushed with
    `$AFTD_PYTHON -m aftd.gitsync --push`.
 4. Run the step again. At most two fixes per step: if it still breaks, write
    down why and go on with the day as far as it can go.
@@ -83,6 +86,7 @@ note it and run the day on the code as it is.
 ## At the end
 
 Finish with a short plain-text summary: for each step whether it ran cleanly;
-what you stated, posed and proved (as those files ask); every fix you made, with
+what you stated, posed and proved, and each thread's session (as those
+files ask); every fix you made, with
 its commit hash and the error it fixed; anything you could not fix and that
 the user should look at.

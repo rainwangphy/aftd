@@ -542,8 +542,19 @@ python3 -m aftd interpret --week 2026-10-01 --out export/weekly.md --lang 简体
 `logs/daily.log`；`--uninstall` 卸载）。Linux 服务器上用 cron：`bash scripts/install_daily_cron.sh`
 （不带参数是 11:30，服务器本地时区；cron 不补跑错过的一次；`--uninstall` 卸载）。服务器上整天由**一个**
 Claude Code 会话驱动（`scripts/daily_cc.sh`，指令在 `scripts/daily_claude_run.md`）：它用
-`daily.sh --step` 跑 agent 的各步，第 2、4 步自己做，哪步出错就修代码、跑测试、单独 commit 到 master
+`daily.sh --step` 跑 agent 的各步，形式化、出题、研究线和第二遍证明自己做，哪步出错就修代码、跑测试、单独 commit 到 master
 再重跑这一步。所以要装在一个只用于每日运行的 master checkout 里；日志 `logs/daily-cc-<日期>.log`。单元测试：`tests/test_daily.py`。
+
+**研究线（research threads，`aftd/kb/threads.py`）。** 每天都有新论文，一个需要好几天的难题被
+写成 Lean、留给 Claude Code 之后，第二天就被新论文挤掉，再也没人碰。研究线就是对这样一个问题
+的持续投入：一个目标（知识库里未证的定理）加一本日志。服务器上的 Claude Code 在出题之后、模型
+证明之前有一步自己的研究线时间（`scripts/daily_claude_threads.md`，90 分钟）：
+`aftd thread today` 给出今天轮到的线（最久没做的先，每天 `thread_per_day` 条），每条附目标、
+日志、阶梯（目标下面已证和未证的命题，加上为这条线新加的、带 `"thread": "RT-n"` 的命题）、
+记忆里的证明尝试和实验；从上一次日志的 `next` 接着做，做完必须 `aftd thread log RT-n --tried
+--found --next`。有没有进展不看日志怎么写，看知识库：连续 `thread_stall_sessions`（3）次没有
+任何一条命题被证出，这条线自动暂停，把位置让给别的问题（`resume` 要给理由）；目标被证明或被
+反驳，自动关闭。同时最多 `thread_max_active`（3）条。单元测试：`tests/test_threads.py`。
 
 ## 每日读论文：open problem 清单
 

@@ -653,6 +653,7 @@ class Daily:
     def write_gaps(self) -> Path:
         """What the machine left undone today, for whoever takes over."""
         lines = [f"# Daily gaps, {self.day}", "", self.report.summary(), ""]
+        lines += self.threads_section()
         names = {n.name for n in self.todays()}
         stuck_entries = [
             p for p in self.problems.all(status=["open", "formalized"])
@@ -711,6 +712,7 @@ class Daily:
         def card(n: Node) -> list[str]:
             out = [f"### `{n.name}` [{n.status}, {n.attempts} attempt(s)"
                    + (", parked" if n.meta.get("parked") else "")
+                   + (f", thread {n.meta['thread']}" if n.meta.get("thread") else "")
                    + (f", assigned to {n.meta['assigned_prover']}" if n.meta.get("assigned_prover") else "")
                    + "]", n.informal, "", "```lean", n.statement, "```"]
             if n.last_error:
@@ -752,6 +754,24 @@ class Daily:
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text("\n".join(lines) + "\n")
         return out
+
+    def threads_section(self) -> list[str]:
+        """The research threads, in a few lines: `aftd thread today` has the rest."""
+        from .kb.threads import Threads
+
+        th = Threads(self.store, stall_sessions=self.cfg.thread_stall_sessions)
+        ts = th.all(status=("active", "paused"))
+        lines = ["## Research threads (`aftd thread today` gives each one's brief)", ""]
+        if not ts:
+            return lines + ["None open.", ""]
+        for t in ts:
+            last = th.last_session(t)
+            lines.append(f"- {t.ref} [{t.status}] `{t.goal}`: {t.title}")
+            if t.status == "paused":
+                lines.append(f"    paused: {t.status_note}")
+            elif last is not None and last["kind"] == "session" and last["next"]:
+                lines.append(f"    next ({last['day']}): {' '.join(last['next'].split())[:300]}")
+        return lines + [""]
 
     def memory(self):
         """The store's memory -- also in the publish phase, which runs no agents."""
