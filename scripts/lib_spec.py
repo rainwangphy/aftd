@@ -728,8 +728,10 @@ ADAPT: dict[str, list[tuple[str, str]]] = {
          "  [mat_zero, mat_one, mat_smul, mat_add, mat_sub, mat_neg, mat_pow, mat_zpow, mat_inv]", "")],
     # A binder with no type, `{α}`, is a `Sort` our Lean does not narrow to `Type`
     # before it looks for `Star α` (the search runs out); PhysLib's Lean does. The
-    # type it has there is written out: what is declared is the same.
+    # type it has there is written out: what is declared is the same. (The
+    # same for the simp lemma after it.)
     "instRCLikeIsMaximalSelfAdjoint": [("{α} [RCLike α]", "{α : Type*} [RCLike α]")],
+    "IsMaximalSelfAdjoint.RCLike_selfadjMap": [("{α} [RCLike α]", "{α : Type*} [RCLike α]")],
     # TCSlib again: the roots left out on 10-08, each checked with `lean` against
     # the modules of its dependencies.
     # simp now turns `Set.toFinset {x | p x}` into a `Finset.filter`, which breaks the route
