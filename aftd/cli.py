@@ -1425,20 +1425,22 @@ def cmd_compute(args, cfg: Config) -> int:
     """Run a Python script in the agents' sandbox and record it in memory as an experiment.
 
     The same sandbox and libraries as the agents' `compute` tool (SymPy, NumPy/SciPy,
-    NetworkX, nauty's geng, PySAT, Z3, OR-Tools, PARI), so what the operator
+    NetworkX, nauty's geng, PySAT, Z3, OR-Tools, PARI; with --sage, SageMath:
+    exact spectra, polynomial rings, groups, designs), so what the operator
     computed is kept first-hand like theirs, and an `aftd add` spec can cite the
     printed id in `evidence_ids`.
     """
     from .kb.memory import Memory
-    from .sandbox import run_python, unavailable
+    from .sandbox import Engine, engine, run_python
 
-    why = unavailable(cfg.compute_python)
-    if why:
-        _p(f"cannot compute: {why}")
+    eng = engine(cfg, "sage" if getattr(args, "sage", False) else "python", args.timeout)
+    if not isinstance(eng, Engine):
+        _p(f"cannot compute: {eng}")
         return 1
     code = Path(args.script).read_text()
-    res = run_python(code, python=cfg.compute_python, mem_mb=args.mem_mb or cfg.compute_mem_mb,
-                     timeout=args.timeout or cfg.compute_timeout, threads=args.threads or cfg.compute_threads)
+    res = run_python(code, python=eng.python, mem_mb=args.mem_mb or cfg.compute_mem_mb,
+                     timeout=eng.timeout, threads=args.threads or cfg.compute_threads,
+                     sage=eng.sage)
     out = res.report(limit=20000)
     print(out)
     if res.error:
@@ -1447,7 +1449,7 @@ def cmd_compute(args, cfg: Config) -> int:
     aid = mem.record_attempt(
         kind="experiment", outcome="ok" if res.ok else "error", name=args.about or "",
         agent=args.agent, channel=args.channel, approach=args.question, elapsed=res.elapsed,
-        meta={"language": "python", "code": code[:8000], "output": out[:8000],
+        meta={"language": eng.name, "code": code[:8000], "output": out[:8000],
               "topic": args.topic or ""},
     )
     _p(f"recorded as experiment {aid}")
@@ -1758,7 +1760,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--channel", default="computation",
                    choices=["computation", "counterexample", "toy_example"])
     p.add_argument("--agent", default="operator:claude")
-    p.add_argument("--timeout", type=float, default=0, help="seconds (default: compute_timeout)")
+    p.add_argument("--sage", action="store_true",
+                   help="run it under SageMath (`compute_sage_python`); start with `from sage.all import *`")
+    p.add_argument("--timeout", type=float, default=0,
+                   help="seconds (default: compute_timeout, or compute_sage_timeout with --sage)")
     p.add_argument("--mem-mb", type=int, default=0)
     p.add_argument("--threads", type=int, default=0)
     p.set_defaults(fn=cmd_compute)

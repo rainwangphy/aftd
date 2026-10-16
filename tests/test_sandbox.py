@@ -2,7 +2,8 @@
 the user's files or the keys, or outlive its limits.
 
 Run with `python3 tests/test_sandbox.py` (needs bubblewrap; no Lean, no API).
-The interpreter is `$AFTD_COMPUTE_PYTHON`, or this one.
+The interpreter is `$AFTD_COMPUTE_PYTHON`, or the aftd-compute environment, or this
+one; Sage is `$AFTD_SAGE_PYTHON` or the aftd-sage environment (skipped if missing).
 """
 
 from __future__ import annotations
@@ -24,7 +25,11 @@ from aftd.sandbox import run_python, unavailable
 
 FAILS = 0
 ROOT = Path(__file__).resolve().parent.parent
-PY = os.environ.get("AFTD_COMPUTE_PYTHON") or sys.executable
+ENVS = Path("/mnt/raid/data/rainwangphy/miniconda3/envs")
+PY = (os.environ.get("AFTD_COMPUTE_PYTHON")
+      or next((str(p) for p in [ENVS / "aftd-compute" / "bin" / "python"] if p.is_file()),
+              sys.executable))
+SAGE = os.environ.get("AFTD_SAGE_PYTHON") or str(ENVS / "aftd-sage" / "bin" / "python")
 
 
 def check(label: str, cond: bool, detail: str = "") -> None:
@@ -39,7 +44,7 @@ def run(code: str, **kw):
     return run_python(code, python=PY, **kw)
 
 
-def main() -> int:
+def main(sage: bool = True) -> int:
     why = unavailable(PY)
     if why:
         print(f"SKIP: {why}")
@@ -179,8 +184,127 @@ def main() -> int:
     check("nor a piece of a list entry",
           cli._question_refusal({**orig, "open_problem": "OP-1"}, {"provenance": "original"}, st) == "")
 
+    if sage:  # under pytest these two are tests of their own
+        engine_checks()
+        sage_checks()
+
     print(f"\n{'ALL PASSED' if FAILS == 0 else f'{FAILS} FAILURE(S)'}")
     return 1 if FAILS else 0
+
+
+def engine_checks() -> None:
+    """Which interpreter a run gets, without running Sage."""
+    from aftd.agents.proposer import Proposer
+    from aftd.sandbox import Engine, _command, engine, sage_configured
+
+    print("\n[7] the Sage engine is chosen, not assumed")
+    cfg = Config()
+    cfg.compute_python, cfg.compute_timeout, cfg.compute_sage_timeout = PY, 60, 200
+    e = engine(cfg)
+    check("by default a run is plain Python in the compute environment",
+          isinstance(e, Engine) and e.name == "python" and e.python == PY and e.timeout == 60
+          and not e.sage, str(e))
+    check("Sage not configured: a Sage run is refused, and says why",
+          not sage_configured(cfg) and "compute_sage_python" in engine(cfg, "sage"))
+    check("an unknown engine is refused", "unknown engine" in engine(cfg, "maple"))
+    cfg.compute_sage_python = "/nonexistent/sage/bin/python"
+    check("a Sage interpreter that is not there: refused",
+          not sage_configured(cfg) and "does not exist" in engine(cfg, "sage"))
+    cfg.compute_sage_python = PY  # any interpreter that exists; nothing is run
+    e = engine(cfg, "Sage")
+    check("configured: Sage runs use its interpreter and the longer timeout",
+          isinstance(e, Engine) and e.sage and e.python == PY and e.timeout == 200, str(e))
+    check("and an explicit timeout wins", engine(cfg, "sage", 15).timeout == 15)
+    cfg.compute_sage_timeout = 30
+    check("Sage never gets less time than a plain run", engine(cfg, "sage").timeout == 60)
+    cmd = _command(Path(PY), Path("/tmp/w"), 2, sage=True)
+    plain = _command(Path(PY), Path("/tmp/w"), 2)
+    check("a Sage run gets its writable places in the sandbox's /tmp, a plain one does not",
+          "DOT_SAGE" in cmd and cmd[cmd.index("DOT_SAGE") + 1].startswith("/tmp/")
+          and "DOT_SAGE" not in plain)
+
+    store = Store(Path(tempfile.mkdtemp()) / "kb.sqlite3")
+    memory = Memory(cfg, store)
+    tool = compute_tool(memory, cfg, agent="proposer")
+    check("the tool offers the engine when Sage is configured",
+          tool.schema["properties"]["engine"]["enum"] == ["python", "sage"]
+          and "SageMath" in tool.description, str(tool.schema))
+    sp = Proposer.system_prompt(types.SimpleNamespace(cfg=cfg))
+    check("and the agents are told what Sage is for", 'engine: "sage"' in sp and "GAP" in sp)
+    cfg.compute_sage_python = ""
+    tool = compute_tool(memory, cfg, agent="proposer")
+    check("but not when it is not", "engine" not in tool.schema["properties"]
+          and "SageMath" not in tool.description)
+    sp = Proposer.system_prompt(types.SimpleNamespace(cfg=cfg))
+    check("nor are the agents told about it", 'engine: "sage"' not in sp)
+    out = tool.fn({"question": "q", "code": "print(1)", "engine": "sage"})
+    check("asked for anyway, the run is refused, not run as plain Python",
+          out.is_error and "compute_sage_python" in out.content, out.content)
+    import argparse
+    from aftd import cli
+    script = Path(tempfile.mkdtemp()) / "s.py"
+    script.write_text("print(1)\n")
+    rc = cli.cmd_compute(argparse.Namespace(script=str(script), question="q", about="", topic="",
+                                            channel="computation", agent="operator:claude",
+                                            timeout=0, mem_mb=0, threads=0, sage=True), cfg)
+    check("and so is `aftd compute --sage`", rc == 1)
+
+
+
+
+def sage_checks() -> None:
+    """Sage itself, in the sandbox; skipped where its environment is missing."""
+    print("\n[8] Sage runs in the sandbox")
+    why = unavailable(SAGE)
+    if why:
+        print(f"  SKIP  {why}")
+        return
+    code = ("from sage.all import *\n"
+            "import os\n"
+            "G = graphs.PetersenGraph()\n"
+            "print('petersen', sorted((str(f), e) for f, e in G.adjacency_matrix().charpoly().factor()))\n"
+            "print('aut', G.automorphism_group().order())\n"
+            "print('eig', sorted(matrix(QQ, [[2, 1], [1, 2]]).eigenvalues()))\n"
+            "R = PolynomialRing(QQ, 'x'); x = R.gen()\n"
+            "print('factor', sorted(str(f) for f, _ in (x**4 - 1).factor()))\n"
+            "print('geng', len(list(graphs.nauty_geng('5 -c'))))\n"
+            "print('home', os.path.exists(" + repr(str(Path.home())) + "))\n")
+    r = run_python(code, python=SAGE, timeout=300, sage=True)
+    check("`from sage.all import *` works, and Sage computes",
+          r.ok and "[('x + 2', 4), ('x - 1', 5), ('x - 3', 1)]" in r.stdout
+          and "aut 120" in r.stdout and "eig [1, 3]" in r.stdout
+          and "['x + 1', 'x - 1', 'x^2 + 1']" in r.stdout and "geng 21" in r.stdout, r.report())
+    check("still shut in: the user's home is not there", "home False" in r.stdout, r.report())
+
+
+def test_engine_selection():
+    """pytest: the engine choice (no Sage needed)."""
+    global FAILS
+    FAILS = 0
+    engine_checks()
+    assert FAILS == 0
+
+
+def test_sage_in_sandbox():
+    """pytest: a Sage run, skipped where Sage or bubblewrap is missing."""
+    import pytest
+    global FAILS
+    why = unavailable(SAGE)
+    if why:
+        pytest.skip(why)
+    FAILS = 0
+    sage_checks()
+    assert FAILS == 0
+
+
+def test_sandbox():
+    """pytest: the whole script above (skipped where bubblewrap is missing)."""
+    import pytest
+    if unavailable(PY):
+        pytest.skip(unavailable(PY))
+    global FAILS
+    FAILS = 0
+    assert main(sage=False) == 0
 
 
 if __name__ == "__main__":

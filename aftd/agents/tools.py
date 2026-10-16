@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from ..kb.store import join_body
 from ..lean import LeanEnv, banned_constructs, declared_names
-from ..sandbox import run_python, unavailable
+from ..sandbox import Engine, engine, run_python, sage_configured, unavailable
 from ..search import Corpus, Retrieval, fetch_arxiv
 from .base import Tool, ToolOutcome
+from .prompts import COMPUTING, COMPUTING_SAGE
 
 _STR = {"type": "string"}
 
@@ -499,6 +500,11 @@ def computing(cfg) -> bool:
     return not unavailable(cfg.compute_python)
 
 
+def computing_text(cfg) -> str:
+    """The system prompt's section on computing: Sage's part only when it is configured."""
+    return COMPUTING + (COMPUTING_SAGE if sage_configured(cfg) else "")
+
+
 COMPUTE_LIBRARIES = (
     "SymPy (symbolic algebra, exact rationals, polynomials, sums, solve), NumPy/SciPy, "
     "mpmath, NetworkX (graphs), PySAT (`from pysat.solvers import Cadical153`), Z3 "
@@ -509,6 +515,19 @@ COMPUTE_LIBRARIES = (
     "capture_output=True)`, read with `networkx.from_graph6_bytes`)"
 )
 
+SAGE_LIBRARY = (
+    "With `engine: \"sage\"` the script runs under SageMath instead (`from sage.all "
+    "import *` first; plain Python syntax, so `2**3`, not `2^3`, and no `R.<x> = ...`: "
+    "write `R = PolynomialRing(QQ, 'x'); x = R.gen()`). Worth its slower start for "
+    "exact spectra and characteristic polynomials (`graphs.PetersenGraph()"
+    ".adjacency_matrix().charpoly()`, `matrix(QQ, ...).eigenvalues()`, which are "
+    "algebraic numbers, not floats), polynomial rings and ideals (Groebner bases, "
+    "factoring over number fields and finite fields), groups (permutation groups, "
+    "automorphism groups of graphs, through GAP), combinatorial designs, codes, posets "
+    "and matroids, and Sage's graph theory (`graphs.nauty_geng('5 -c')`, chromatic and "
+    "Tutte polynomials, `graphs.strongly_regular_graph`)"
+)
+
 
 def compute_tool(memory, cfg, *, agent: str, topic: str = "", max_runs: int = 0) -> Tool | None:
     """Python in a sandbox, for searches Lean's `#eval` is too slow for; recorded like `experiment`.
@@ -517,18 +536,22 @@ def compute_tool(memory, cfg, *, agent: str, topic: str = "", max_runs: int = 0)
     """
     if unavailable(cfg.compute_python):
         return None
+    sage = sage_configured(cfg)
     runs = [0]
 
     def run(a: dict) -> ToolOutcome:
         code = a.get("code", "")
         if not code.strip():
             return ToolOutcome("Empty code.", is_error=True)
+        eng = engine(cfg, a.get("engine") or "python")
+        if not isinstance(eng, Engine):
+            return ToolOutcome(f"Cannot run it: {eng}.", is_error=True)
         if max_runs and runs[0] >= max_runs:
             return ToolOutcome(
                 f"No more computing in this call: {max_runs} runs are the limit. Work with "
                 f"what they showed.", is_error=True)
         runs[0] += 1
-        res = run_python(code, python=cfg.compute_python, timeout=cfg.compute_timeout,
+        res = run_python(code, python=eng.python, timeout=eng.timeout, sage=eng.sage,
                          mem_mb=cfg.compute_mem_mb, threads=cfg.compute_threads)
         out = res.report()
         if res.error:
@@ -541,11 +564,28 @@ def compute_tool(memory, cfg, *, agent: str, topic: str = "", max_runs: int = 0)
             channel=a.get("channel") or "computation",
             approach=(a.get("question") or "").strip(),
             elapsed=res.elapsed,
-            meta={"language": "python", "code": code[:8000], "output": out[:8000],
+            meta={"language": eng.name, "code": code[:8000], "output": out[:8000],
                   "topic": topic},
         )
         return ToolOutcome(f"(recorded in memory as experiment {aid}; cite it by that id)\n{out}")
 
+    properties = {
+        "question": {**_STR, "description": "what this computation is meant to find out"},
+        "code": {**_STR, "description": "a Python 3 script; print the results"},
+        "channel": {
+            "type": "string",
+            "enum": ["toy_example", "counterexample", "computation"],
+        },
+        "about": {**_STR, "description": "the statement or node it concerns, if any"},
+    }
+    if sage:
+        properties["engine"] = {
+            "type": "string", "enum": ["python", "sage"],
+            "description": "\"python\" (the default) or \"sage\": SageMath, for exact "
+                           "spectra, polynomial rings, groups and designs",
+        }
+    wall = f"{cfg.compute_timeout:.0f}s" + (
+        f" ({engine(cfg, 'sage').timeout:.0f}s under Sage)" if sage else "")
     return Tool(
         "compute",
         "Run a Python script in a sandbox and keep the result in memory, like `experiment`: "
@@ -553,22 +593,15 @@ def compute_tool(memory, cfg, *, agent: str, topic: str = "", max_runs: int = 0)
         "small parameters, symbolic simplification. Only when the answer would change what "
         "you do next" + (f"; at most {max_runs} runs in this call" if max_runs else "")
         + ". Available: " + COMPUTE_LIBRARIES + ". "
-        f"No network, no files outside the working directory, {cfg.compute_timeout:.0f}s "
+        + (SAGE_LIBRARY + ". " if sage else "")
+        + f"No network, no files outside the working directory, {wall} "
         f"and {cfg.compute_mem_mb // 1024} GB at most; print what you want to see. "
         "What it finds is evidence, not a result: a counterexample or a value it finds "
         "still has to be written down in Lean (an explicit instance, checked by `decide` "
         "or a proof) before anything is claimed.",
         {
             "type": "object",
-            "properties": {
-                "question": {**_STR, "description": "what this computation is meant to find out"},
-                "code": {**_STR, "description": "a Python 3 script; print the results"},
-                "channel": {
-                    "type": "string",
-                    "enum": ["toy_example", "counterexample", "computation"],
-                },
-                "about": {**_STR, "description": "the statement or node it concerns, if any"},
-            },
+            "properties": properties,
             "required": ["question", "code"],
         },
         run,
