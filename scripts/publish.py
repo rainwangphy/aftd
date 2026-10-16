@@ -11,7 +11,8 @@ never edited by hand. One command puts three things there:
     platform/**      -> the repository root: site, issue forms, workflow,
                         README, programme
     lean/            -> lean/: lakefile, toolchain, manifest, AFTD.lean,
-                        AFTD/Prelude.lean, AFTD/Kb/**
+                        AFTD/Prelude.lean, AFTD/Tactic/NumBounds.lean,
+                        AFTD/Kb/**
     the database     -> web/data/kb.json, a fresh snapshot (scripts/snapshot.py)
 
 A file under a mirrored path that no longer exists here is deleted there: a
@@ -64,6 +65,8 @@ LEAN_FILES = (
     ".gitignore",
     "AFTD.lean",
     "AFTD/Prelude.lean",
+    # Our tactics; `AFTD.lean` and the modules that use them import them.
+    "AFTD/Tactic/NumBounds.lean",
 )
 LEAN_DIRS = ("AFTD/Kb",)
 
