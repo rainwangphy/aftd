@@ -732,6 +732,10 @@ ADAPT: dict[str, list[tuple[str, str]]] = {
     # same for the simp lemma after it.)
     "instRCLikeIsMaximalSelfAdjoint": [("{α} [RCLike α]", "{α : Type*} [RCLike α]")],
     "IsMaximalSelfAdjoint.RCLike_selfadjMap": [("{α} [RCLike α]", "{α : Type*} [RCLike α]")],
+    # Our Mathlib has `Matrix.traceLeft`, `Matrix.traceRight` noncomputable, and
+    # refuses to compile what is made of them.
+    "HermitianMat.traceLeft": [("def HermitianMat.traceLeft", "noncomputable def HermitianMat.traceLeft")],
+    "HermitianMat.traceRight": [("def HermitianMat.traceRight", "noncomputable def HermitianMat.traceRight")],
     # TCSlib again: the roots left out on 10-08, each checked with `lean` against
     # the modules of its dependencies.
     # simp now turns `Set.toFinset {x | p x}` into a `Finset.filter`, which breaks the route

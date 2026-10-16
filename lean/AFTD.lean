@@ -7175,6 +7175,19 @@ import AFTD.Kb.Tcs.HermitianMatSupport
 import AFTD.Kb.Tcs.HermitianMatSupportOne
 import AFTD.Kb.Tcs.HermitianMatSupportOrthogonalEqRange
 import AFTD.Kb.Tcs.HermitianMatSupportZero
+import AFTD.Kb.Tcs.HermitianMatTrace
+import AFTD.Kb.Tcs.HermitianMatTraceAdd
+import AFTD.Kb.Tcs.HermitianMatTraceEqReTrace
+import AFTD.Kb.Tcs.HermitianMatTraceEqTrace
+import AFTD.Kb.Tcs.HermitianMatTraceEqTraceRc
+import AFTD.Kb.Tcs.HermitianMatTraceEqTraceTrivial
+import AFTD.Kb.Tcs.HermitianMatTraceKronecker
+import AFTD.Kb.Tcs.HermitianMatTraceNeg
+import AFTD.Kb.Tcs.HermitianMatTraceOne
+import AFTD.Kb.Tcs.HermitianMatTraceReindex
+import AFTD.Kb.Tcs.HermitianMatTraceSmul
+import AFTD.Kb.Tcs.HermitianMatTraceSub
+import AFTD.Kb.Tcs.HermitianMatTraceZero
 import AFTD.Kb.Tcs.HermitianMatValEqCoe
 import AFTD.Kb.Tcs.HermitianMatZeroApply
 import AFTD.Kb.Tcs.HermitianMatZeroInv
@@ -7196,6 +7209,7 @@ import AFTD.Kb.Tcs.IsIsotropic
 import AFTD.Kb.Tcs.IsMatchingSupDisjointEncard
 import AFTD.Kb.Tcs.IsMatchingVertsEncardLeTwoMul
 import AFTD.Kb.Tcs.IsMaximalSelfAdjoint
+import AFTD.Kb.Tcs.IsMaximalSelfAdjointRCLikeSelfadjMap
 import AFTD.Kb.Tcs.IsMaximalSelfAdjointTrivialSelfadjMap
 import AFTD.Kb.Tcs.IsNondegenerate
 import AFTD.Kb.Tcs.IsParityRepr
@@ -7372,6 +7386,7 @@ import AFTD.Kb.Tcs.Matrix3TensorRankZmod2LeOfInt
 import AFTD.Kb.Tcs.Matrix3Triad
 import AFTD.Kb.Tcs.MatrixCfcDiagonal
 import AFTD.Kb.Tcs.MatrixDetEqPermanentOfCharTwo
+import AFTD.Kb.Tcs.MatrixIsHermitianIsSelfAdjointTrace
 import AFTD.Kb.Tcs.MatrixIsHermitianSpectrumRcLike
 import AFTD.Kb.Tcs.MatrixIsHermitianTraceLeft
 import AFTD.Kb.Tcs.MatrixIsHermitianTraceRight
