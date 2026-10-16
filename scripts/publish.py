@@ -55,6 +55,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 DEFAULT_TARGET = ROOT.parent / "aftd-platform"
 SNAPSHOT = "web/data/kb.json"
+# One file per proved theorem: Lean's goals at each tactic (snapshot.write_traces).
+TRACES = "web/data/traces"
 
 # The Lean project, as the public repository needs it to `lake build`.
 LEAN_FILES = (
@@ -220,7 +222,9 @@ def message(old: dict | None, new: dict, changes: Changes) -> str:
     removed = sorted(before - after)
     data = {SNAPSHOT, "lean/AFTD.lean"}
     modules = [p for p in changes.all() if p.startswith("lean/AFTD/Kb/")]
-    other = [p for p in changes.all() if p not in data and p not in modules]
+    traces = [p for p in changes.all() if p.startswith(TRACES + "/")]
+    other = [p for p in changes.all()
+             if p not in data and p not in modules and p not in traces]
 
     s = lambda n: "" if n == 1 else "s"  # noqa: E731
     if added:
@@ -259,6 +263,8 @@ def message(old: dict | None, new: dict, changes: Changes) -> str:
     )
     if changed_modules > 0:
         body += ["", f"{changed_modules} existing Lean module{s(changed_modules)} changed."]
+    if traces:
+        body += ["", f"{len(traces)} proof trace{s(len(traces))} added, updated or removed."]
     if other:
         body += ["", "Site and repository files:"]
         body += [f"- {p}" for p in other[:20]]
@@ -446,6 +452,7 @@ def publish(
     site_checks: bool = True,
     git_lock: str = "",
     log=print,
+    traces: dict | None = None,
 ) -> str | None:
     """Catch up, carry hand commits back, sync, check and commit (and push).
     Returns the commit message, or None when the public repository already
@@ -454,7 +461,10 @@ def publish(
     `source_repo` is the repository a hand commit made in the public one is
     committed back into: by default `src_root` when that is a repository's
     root. Publishing from an export of HEAD, pass the repository itself, or
-    the next publish from the working tree would undo the hand commit."""
+    the next publish from the working tree would undo the hand commit.
+
+    `traces` (name -> trace, from `snapshot(..., traces=)`) replaces the
+    proof traces there; None leaves them as they are."""
     if not (target / ".git").exists():
         raise PublishError(f"{target} is not a git repository")
     if git(target, "status", "--porcelain").strip() and not force:
@@ -478,7 +488,8 @@ def publish(
             if not gitsync.push(source_repo, log):
                 log(f"warning: the carried-over commits are committed in {source_repo} "
                     "but not pushed")
-        msg = _sync_and_commit(target, snap, src_root, commit, site_checks, stamp, log)
+        msg = _sync_and_commit(target, snap, src_root, commit, site_checks, stamp, log,
+                               traces)
         if not (commit and push) or not upstream:
             if commit and not push and msg is not None:
                 log(f"to release it:  git -C {target} push")
@@ -499,7 +510,8 @@ def publish(
 
 
 def _sync_and_commit(target: Path, snap: dict, src_root: Path, commit: bool,
-                     site_checks: bool, stamp: str, log) -> str | None:
+                     site_checks: bool, stamp: str, log,
+                     traces: dict | None = None) -> str | None:
     # "Before" is what was last committed there, not whatever is lying in the
     # working tree: the message describes the commit, and with --force the
     # working tree may hold edits nobody made through here.
@@ -515,9 +527,11 @@ def _sync_and_commit(target: Path, snap: dict, src_root: Path, commit: bool,
     if old is not None and {**old, "generated": ""} == {**snap, "generated": ""}:
         snap = {**snap, "generated": old["generated"]}
     sync(src_root, target)
-    from snapshot import write  # the one writer, so the format never forks
+    from snapshot import write, write_traces  # the one writer, so the format never forks
 
     write(snap, target / SNAPSHOT)
+    if traces is not None:
+        write_traces(traces, target / TRACES)
 
     problems = check_lean(target, snap)
     if site_checks and not problems:
@@ -575,11 +589,13 @@ def main() -> int:
     except RuntimeError:
         pass
     cfg = Config.load(args.config)
-    snap = snapshot(cfg, Path(args.funding))
+    traces: dict[str, dict] = {}
+    snap = snapshot(cfg, Path(args.funding), traces=traces)
     try:
         publish(
             target,
             snap,
+            traces=traces,
             commit=not args.no_commit,
             push=args.push and not args.no_commit,
             force=args.force,

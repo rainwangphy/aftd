@@ -296,5 +296,10 @@ def main() -> int:
     return 1 if FAILS else 0
 
 
+def test_main():
+    """So pytest runs the script too (it has no test functions of its own)."""
+    assert main() == 0
+
+
 if __name__ == "__main__":
     sys.exit(main())

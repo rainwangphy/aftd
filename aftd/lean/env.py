@@ -58,6 +58,8 @@ class CheckResult:
     sorries: list[dict] = field(default_factory=list)
     # Per-tactic goal states, only when `elaborate(..., all_tactics=True)`.
     tactics: list[dict] = field(default_factory=list)
+    # The info trees, only when `elaborate(..., infotree=...)`.
+    infotree: list = field(default_factory=list)
     timed_out: bool = False
     elapsed: float = 0.0
     info: str = ""
@@ -295,6 +297,7 @@ class LeanEnv:
             untrusted=untrusted,
             sorries=resp.sorries,
             tactics=resp.tactics,
+            infotree=resp.infotree,
             elapsed=elapsed,
             info=info,
         )
@@ -309,6 +312,7 @@ class LeanEnv:
         timeout: int | None = None,
         extra_imports: Sequence[str] = (),
         all_tactics: bool = False,
+        infotree: str | None = None,
     ) -> CheckResult:
         """Elaborate a snippet against the current knowledge-base environment."""
         self.ensure_ready()
@@ -332,6 +336,7 @@ class LeanEnv:
                 cmd,
                 timeout=timeout or self.cfg.check_timeout,
                 all_tactics=all_tactics,
+                infotree=infotree,
             )
         except ReplTimeout:
             session.restart()

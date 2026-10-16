@@ -25,15 +25,17 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import time
 from pathlib import Path
+from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from aftd.agents.interpreter import Interpretation  # noqa: E402
+from aftd.agents.interpreter import Interpretation, source_hash  # noqa: E402
 from aftd.config import Config, TRUSTED_AXIOMS  # noqa: E402
 from aftd.kb import OpenProblems  # noqa: E402
 from aftd.kb.curriculum import DOMAINS  # noqa: E402
@@ -73,6 +75,8 @@ def explanation(n) -> dict | None:
                 "lemmas": list(s.lemmas),
                 "automation": bool(s.automation),
                 "code": "\n".join(src[max(0, s.start_line - 1) : s.end_line]),
+                # Where those lines are in `source`, so the page can point at them.
+                "lines": [s.start_line, s.end_line],
             }
             for s in it.steps
         ],
@@ -82,13 +86,61 @@ def explanation(n) -> dict | None:
     }
 
 
+_SAFE_NAME = re.compile(r"^[A-Za-z0-9_]+$")
+
+
+def trace_file(name: str) -> str:
+    """The file a declaration's trace is written to under `data/traces/`:
+    its name as the site spells it in a URL (`slug` in platform/web/build.py,
+    which looks for it there)."""
+    return (name if _SAFE_NAME.match(name) else quote(name, safe="")) + ".json"
+
+
+def trace_of(store, n) -> dict | None:
+    """The tactic trace of a proved theorem, for the page's proof stepper --
+    or nothing, if none was taken from its current source. Each trace is a
+    file of its own (`write_traces`): together they are larger than the rest
+    of the snapshot, and a page loads only its own."""
+    t = store.get_trace(n.id, source_hash(n.source()))
+    if not t or not t.get("steps"):
+        return None
+    return {"name": n.name, **t}
+
+
+def write_traces(traces: dict[str, dict], out_dir: Path) -> tuple[int, int]:
+    """One file per traced declaration in `out_dir`, and no file for anything
+    else: a trace whose declaration is gone, or now has none, is removed.
+    Unchanged files are not rewritten. Returns (written, removed)."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    want = {}
+    for name, t in traces.items():
+        want[trace_file(name)] = json.dumps(t, ensure_ascii=False, separators=(",", ":")) + "\n"
+    written = removed = 0
+    for f in out_dir.glob("*.json"):
+        if f.name not in want:
+            f.unlink()
+            removed += 1
+    for fname, text in want.items():
+        p = out_dir / fname
+        try:
+            if p.read_text(encoding="utf-8") == text:
+                continue
+        except OSError:
+            pass
+        p.write_text(text, encoding="utf-8")
+        written += 1
+    return written, removed
+
+
 def lean_path(name: str, domain: str) -> str:
     """Repository path of a declaration's module, if it has been written out."""
     rel = "lean/" + module_of(name, domain).replace(".", "/") + ".lean"
     return rel if (ROOT / rel).is_file() else ""
 
 
-def snapshot(cfg: Config, funding_path: Path) -> dict:
+def snapshot(cfg: Config, funding_path: Path, traces: dict | None = None) -> dict:
+    """The snapshot. Pass a dict as `traces` to have it filled with every
+    declaration's tactic trace, by name, for `write_traces`."""
     d = collect(cfg, funding_path)
     store = d["store"]
     topics = d["topics"]
@@ -102,6 +154,9 @@ def snapshot(cfg: Config, funding_path: Path) -> dict:
         axioms = [a.strip() for a in (n.axioms or "").split(",") if a.strip()]
         rt = meta.get("roundtrip") or {}
         dom = domain_of(n.topic)
+        tr = trace_of(store, n)
+        if tr is not None and traces is not None:
+            traces[n.name] = tr
         decls.append(
             {
                 "name": n.name,
@@ -128,6 +183,12 @@ def snapshot(cfg: Config, funding_path: Path) -> dict:
                 "reading": (rt.get("reading") or "").strip(),
                 "roundtrip": rt.get("verdict") or "",
                 "explanation": explanation(n),
+                # Lean's goals before and after each tactic, in a file of its
+                # own (data/traces/); here only whether there is one.
+                "trace": (
+                    {"steps": len(tr["steps"]), "truncated": bool(tr.get("truncated"))}
+                    if tr else None
+                ),
                 "funder": d["credit"].get(n.id, {}).get("primary") or "",
                 "problem": problem_of(n),
             }
@@ -255,10 +316,18 @@ def main() -> int:
     ap.add_argument("--out", default=str(ROOT / "platform" / "web" / "data" / "kb.json"))
     ap.add_argument("--config", default=None)
     ap.add_argument("--funding", default=str(ROOT / "funding.json"))
+    ap.add_argument("--traces", default=None,
+                    help="directory for the per-declaration proof traces "
+                    "(default: traces/ beside --out)")
     args = ap.parse_args()
-    snap = snapshot(Config.load(args.config), Path(args.funding))
+    traces: dict[str, dict] = {}
+    snap = snapshot(Config.load(args.config), Path(args.funding), traces=traces)
     out = Path(args.out)
     write(snap, out)
+    tdir = Path(args.traces) if args.traces else out.parent / "traces"
+    written, removed = write_traces(traces, tdir)
+    print(f"wrote {tdir}  ({len(traces)} proof traces: {written} new or changed, "
+          f"{removed} removed)")
     t = snap["totals"]
     linked = sum(
         1 for x in snap["declarations"] + snap["open"] if x["problem"] is not None

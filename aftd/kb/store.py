@@ -141,6 +141,21 @@ CREATE TABLE IF NOT EXISTS statement_memory (
     updated_at         REAL NOT NULL
 );
 
+-- Lean's per-tactic goal states for a proved theorem (agents/interpreter.py,
+-- `trace_record`), for the site's proof stepper. Kept out of `nodes.meta`:
+-- a trace is tens of kilobytes, and meta is parsed every time a node is read.
+-- `source_hash` ties it to the source it was taken from; `error` records a
+-- proof that did not re-elaborate, so a backfill does not retry it forever.
+CREATE TABLE IF NOT EXISTS traces (
+    node_id     TEXT PRIMARY KEY,
+    source_hash TEXT NOT NULL,
+    steps       INTEGER NOT NULL DEFAULT 0,
+    data        TEXT NOT NULL DEFAULT '',
+    error       TEXT NOT NULL DEFAULT '',
+    elapsed     REAL NOT NULL DEFAULT 0,
+    created_at  REAL NOT NULL
+);
+
 -- Answers the Recaller gave (agents/recall.py), reused while memory is
 -- unchanged: `stamp` is what memory looked like when the answer was written.
 CREATE TABLE IF NOT EXISTS recall_cache (
@@ -446,6 +461,7 @@ class Store:
             if c.execute("SELECT 1 FROM edges WHERE src=?", (node_id,)).fetchone():
                 raise ValueError(f"{node_id} has dependents")
             c.execute("DELETE FROM edges WHERE dst=?", (node_id,))
+            c.execute("DELETE FROM traces WHERE node_id=?", (node_id,))
             c.execute("DELETE FROM nodes WHERE id=?", (node_id,))
 
     def bump_attempts(self, node_id: str) -> int:
@@ -753,6 +769,59 @@ class Store:
             )
         out.sort(key=lambda d: (-d["deficit"], d["name"]))
         return out
+
+    # ---------------------------------------------------------------- traces
+    def set_trace(
+        self,
+        node_id: str,
+        source_hash: str,
+        data: dict | None,
+        *,
+        error: str = "",
+        elapsed: float = 0.0,
+    ) -> None:
+        """Store a node's tactic trace (or why there is none). Does not touch
+        the node itself, so its `updated_at` -- the date the site shows as
+        "Verified" -- stays when it was proved."""
+        with self.tx() as c:
+            c.execute(
+                "INSERT OR REPLACE INTO traces"
+                " (node_id, source_hash, steps, data, error, elapsed, created_at)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (
+                    node_id,
+                    source_hash,
+                    len((data or {}).get("steps") or []),
+                    json.dumps(data, ensure_ascii=False, separators=(",", ":")) if data else "",
+                    error,
+                    round(elapsed, 3),
+                    time.time(),
+                ),
+            )
+
+    def trace_row(self, node_id: str) -> sqlite3.Row | None:
+        return self.conn.execute(
+            "SELECT * FROM traces WHERE node_id=?", (node_id,)
+        ).fetchone()
+
+    def get_trace(self, node_id: str, source_hash: str | None = None) -> dict | None:
+        """The stored trace, if there is one -- and, given `source_hash`, only
+        if it was taken from that very source."""
+        r = self.trace_row(node_id)
+        if r is None or not r["data"]:
+            return None
+        if source_hash is not None and r["source_hash"] != source_hash:
+            return None
+        return json.loads(r["data"])
+
+    def trace_hashes(self) -> dict[str, tuple[str, bool]]:
+        """node id -> (source hash, has data) for every stored trace row."""
+        return {
+            r["node_id"]: (r["source_hash"], bool(r["ok"]))
+            for r in self.conn.execute(
+                "SELECT node_id, source_hash, data != '' AS ok FROM traces"
+            )
+        }
 
     def stats(self) -> dict[str, Any]:
         counts = {
