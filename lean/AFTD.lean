@@ -1,4 +1,5 @@
 import AFTD.Prelude
+import AFTD.Tactic.NumBounds
 
 -- game_theory_economics
 import AFTD.Kb.GameTheoryEconomics.AGGame
