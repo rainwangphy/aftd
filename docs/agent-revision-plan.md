@@ -520,6 +520,15 @@ Jaccard 前 8 条、`near()` 只扫最近 500 条、`memory_search` 是 `LIKE` �
 渲染出来的记忆文本超过阈值时，用召回替换 `history_text` / `topic_failures_text`，Manager triage 的
 `near()` 改成 Jaccard 粗筛 + 一次 `llm_query` 判断。
 
+**第 4 步（2026-10-16 做了一部分）。** 到 10-16 为止，daily 的工具记录里 agent 只调过 10 次 `memory_ask`
+（`memory_search` 146 次），靠 agent 自己问用不起来。所以改成替它问：daily 的 prove 步一开始，就在后台
+（`memory_recall_prefetch_workers`=3 个并发）就当天要**重试**的命题（以前失败过、不归 Claude Code）问
+Recaller，按队列顺序取前 `memory_recall_prefetch`=6 条。今天的新命题排在前面先证，答案（每条 1–4 分钟）
+有时间回来。答案记成 `events` 里的 `recall/prefetch`，`prover_context` 在 `history_text` 后面加一节；
+之后这条命题一有新尝试，答案就算过期。`history_text` 本身没换：它按指纹取本命题的全部尝试，不丢东西；
+召回补的是它看不到的那部分，即相关命题上的尝试。`topic_failures_text` 和 Manager 的 `near()` 没改：
+daily 里出题已经交给 Claude Code，Proposer 和 triage 基本不跑了。
+
 ### 第 7 节问题的暂定默认（可改）
 
 * 问题 3（平凡命题）：`original` 拒；`literature` 直接以已证入库；`lemma` 和挂在 open problem 上的不探测；反命题被自动化证掉则直接入库并判 `disproved`。

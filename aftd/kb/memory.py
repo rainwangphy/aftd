@@ -522,6 +522,31 @@ class Memory:
             out.append("Lemmas earlier attempts wanted: " + ", ".join(dict.fromkeys(wanted)))
         return "\n".join(out) + "\n"
 
+    PREFETCH_QUESTION = (
+        "Before another attempt at proving `{name}`: what does memory hold that bears on "
+        "it? Earlier attempts at this statement and at closely related ones (the same open "
+        "problem, its parent or sibling lemmas, statements about the same objects), which "
+        "approaches failed and where they got stuck, which lemmas, tactics or constructions "
+        "worked on related statements, and any computation or counterexample about it. "
+        "Statement: {statement}")
+
+    def prefetched_recall(self, node: Node) -> str:
+        """The Recaller's answer about `node`, asked for before this attempt
+        (daily.py, `prefetch_recall`), if nothing was tried on it since."""
+        row = self.conn.execute(
+            "SELECT payload FROM events WHERE agent='recall' AND kind='prefetch' AND node_id=?"
+            " ORDER BY id DESC LIMIT 1", (node.id,)).fetchone()
+        if row is None:
+            return ""
+        d = json.loads(row["payload"])
+        last = self.conn.execute("SELECT COALESCE(MAX(id), 0) FROM attempts WHERE node_id=?",
+                                 (node.id,)).fetchone()[0]
+        if int(d.get("after_attempt", -1)) < last or not d.get("found"):
+            return ""
+        return ("### What memory holds about this and related statements (the Recaller's "
+                "answer; #n are attempt ids, `memory_search` finds them)\n"
+                + d.get("answer", "").strip() + "\n")
+
     def decomposition_history(self, node: Node) -> str:
         """Earlier splits of this node and what became of the pieces."""
         rows = self.attempts(node_id=node.id, kinds=("decompose",))

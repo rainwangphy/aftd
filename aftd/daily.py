@@ -448,6 +448,14 @@ class Daily:
         retired by the usual rules and leaves the queue, so this ends.
         """
         tried: dict[str, int] = {}
+        prefetch = self.prefetch_recall()
+        try:
+            self._prove_queue(tried)
+        finally:
+            if prefetch is not None:
+                prefetch.join(timeout=0)
+
+    def _prove_queue(self, tried: dict[str, int]) -> None:
         while True:
             why = self.over_budget()
             if why:
@@ -471,6 +479,57 @@ class Daily:
                 self.orch._release(node)
             if (self.store.get(node.id) or node).status == "proved":
                 self.proven.add(node.id)
+
+    def prefetch_recall(self) -> threading.Thread | None:
+        """Ask the Recaller, in the background, about the statements the Prover
+        will retry today: those it failed on before, in the order the queue
+        will reach them. Today's own statements are proved first, which gives
+        the answers (1-4 minutes each) time to arrive; the answer goes into the
+        statement's prover context (`Memory.prefetched_recall`). A recall that
+        fails costs the answer, never the run."""
+        n = self.cfg.memory_recall_prefetch
+        if not (n and self.cfg.memory_recall):
+            return None
+        mem = self.memory()
+        ready = [x for x in self.store.ready_to_prove()
+                 if x.attempts > 0 and x.meta.get("assigned_prover") != "claude"
+                 and x.meta.get("daily") != self.day and not mem.prefetched_recall(x)]
+        targets = ready[:n]
+        if not targets:
+            return None
+        self.log(f"daily: asking memory about {len(targets)} statement(s) the Prover will retry")
+        cfg, llm, log = self.cfg, self.orch.llm, self.log
+
+        def ask(node: Node) -> None:
+            from .agents.recall import MemoryRecall
+            from .kb import Store
+            from .kb.memory import Memory
+
+            store = Store(cfg.db_path)  # its own connection: this runs beside the Prover
+            try:
+                after = store.conn.execute(
+                    "SELECT COALESCE(MAX(id), 0) FROM attempts WHERE node_id=?",
+                    (node.id,)).fetchone()[0]
+                q = Memory.PREFETCH_QUESTION.format(name=node.name,
+                                                    statement=" ".join(node.statement.split())[:1500])
+                rec = MemoryRecall(cfg, store, llm, log=log).ask(q, node=node)
+                if rec is not None:
+                    store.log("recall", "prefetch", node.id, name=node.name, found=rec.found,
+                              answer=rec.answer, cites=rec.cites, after_attempt=after)
+            except Exception as e:
+                log(f"daily: recall about {node.name} failed: {e}")
+            finally:
+                store.close()
+
+        def run() -> None:
+            from concurrent.futures import ThreadPoolExecutor
+
+            with ThreadPoolExecutor(max_workers=max(1, cfg.memory_recall_prefetch_workers)) as pool:
+                list(pool.map(ask, targets))
+
+        t = threading.Thread(target=run, name="recall-prefetch", daemon=True)
+        t.start()
+        return t
 
     def made_today(self) -> list[Node]:
         """What Lean accepted today on the daily run's account: what its Prover

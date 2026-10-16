@@ -84,7 +84,7 @@ def main() -> int:
         store=store, problems=ops, corpus=types.SimpleNamespace(papers=lambda: []),
         state=types.SimpleNamespace(stop=False, cost=0.0),
         _proposer=StubProposer, run_prover=run_prover,
-        _claim=lambda n: True, _release=lambda n: None,
+        _claim=lambda n: True, _release=lambda n: None, llm=None,
     )
     d = Daily(cfg, log=lambda m: None, day=day)
     d.orch, d.store, d.problems, d.t0, d.seq0 = orch, store, ops, time.time(), 0
@@ -215,6 +215,31 @@ def main() -> int:
     d.prove()
     check("a statement that keeps failing is tried a bounded number of times",
           0 < attempts.count("never_proved") <= cfg.prover_max_attempts, str(attempts))
+    # Before the retries, memory is asked about each, in the background.
+    import aftd.agents.recall as recall_mod
+
+    asked: list[str] = []
+
+    class StubRecall:
+        def __init__(self, *a, **kw):
+            pass
+
+        def ask(self, question, node=None, **kw):
+            asked.append(node.name)
+            return types.SimpleNamespace(found=True, answer="#1 failed by induction", cites=[1])
+
+    real_recall, recall_mod.MemoryRecall = recall_mod.MemoryRecall, StubRecall
+    try:
+        store.update(stubborn.id, status="stated")
+        t = d.prefetch_recall()
+        t.join()
+    finally:
+        recall_mod.MemoryRecall = real_recall
+    check("memory is asked about the statements the Prover will retry",
+          asked == ["never_proved"], str(asked))
+    check("and the answer is in that statement's prover context",
+          "failed by induction" in d.memory().prefetched_recall(store.get(stubborn.id)))
+    check("asked once: an answer still fresh is not asked for again", d.prefetch_recall() is None)
     store.add_node(name="kept_by_claude", kind="theorem", topic="fair_division",
                    statement="theorem kept_by_claude : True", status="stated",
                    meta={"daily": day, "assigned_prover": "claude"})

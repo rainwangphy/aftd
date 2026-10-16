@@ -308,6 +308,16 @@ class Config:
     # The deterministic texts above are what every prompt still shows.
     memory_recall: bool = True
     memory_ask_per_run: int = 3  # memory_ask questions per agent run, 0 = no cap
+    # The agents seldom ask on their own (10 `memory_ask` calls against 146
+    # `memory_search` in the daily's tool log up to 10-16), so the daily's
+    # prove step asks for them:
+    # before the Prover retries a statement it failed on, the Recaller is asked
+    # what memory holds about it and about related statements, in the
+    # background while today's statements are being proved, and the answer
+    # goes into that statement's prover context. Statements per prove step,
+    # and how many questions run at once; 0 = off.
+    memory_recall_prefetch: int = 6
+    memory_recall_prefetch_workers: int = 3
     memory_recall_max_turns: int = 20  # Recaller tool-calling turns per question
     memory_recall_subcalls: int = 24  # llm_query calls per question
     memory_recall_sub_chars: int = 200_000  # one sub-call's prompt

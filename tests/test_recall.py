@@ -202,6 +202,25 @@ def main() -> int:
     check("past the cap it points to memory_search",
           second.is_error and "memory_search" in second.content, second.content)
 
+    print("[9] a prefetched answer reaches the prover context until the next attempt")
+    node = store.add_node(name="sunflower_three", kind="theorem", topic="combinatorics",
+                          statement="theorem sunflower_three : True", status="stated")
+    check("nothing asked: nothing shown", mem.prefetched_recall(node) == "")
+    after = store.conn.execute("SELECT COALESCE(MAX(id), 0) FROM attempts WHERE node_id=?",
+                               (node.id,)).fetchone()[0]
+    store.log("recall", "prefetch", node.id, name=node.name, found=True,
+              answer="#1 tried induction on k and stalled", cites=[1], after_attempt=after)
+    shown = mem.prefetched_recall(node)
+    check("the answer is shown", "induction on k" in shown, shown)
+    mem.record_attempt(kind="prove", outcome="failed", node=node, agent="prover",
+                       approach="something else")
+    check("an attempt since the answer makes it stale", mem.prefetched_recall(node) == "")
+    after = store.conn.execute("SELECT COALESCE(MAX(id), 0) FROM attempts WHERE node_id=?",
+                               (node.id,)).fetchone()[0]
+    store.log("recall", "prefetch", node.id, name=node.name, found=False, answer="",
+              cites=[], after_attempt=after)
+    check("an answer that found nothing is not shown", mem.prefetched_recall(node) == "")
+
     print(f"\n{'ALL PASS' if FAILS == 0 else f'{FAILS} FAILED'}")
     return 1 if FAILS else 0
 
