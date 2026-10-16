@@ -455,6 +455,12 @@ def read_file(text: str, attrs_out: list[GlobalAttr] | None = None) -> list[Decl
                 attrs_out.append(GlobalAttr(line, " ".join(a.group(1).split()), a.group(2).split(),
                                             [s.name for s in scopes if s.kind == "namespace" and s.name]))
             continue
+        if _META.search(code):
+            # `open Lean Meta in @[positivity …] meta def evalX …`: a metaprogram,
+            # neither a declaration we import nor context. Taken for an `open`,
+            # it was chained in front of every later declaration of the file,
+            # and each module declared it again.
+            continue
         if not d and not anon and _CTX.match(code) and not re.search(r"\bin\s*\Z", code):
             # A file-wide `maxHeartbeats 0` (no limit) is not carried over: the
             # budget refuses it, and a proof that needs more says so by failing.
@@ -1398,6 +1404,7 @@ def fit_context(context: list[str], have: set[str], tcs_only: set[str],
 # and whose tokens it uses. TCSlib's few notations are unfolded instead.
 # `scoped[NS] infixl ...` is scoped to NS wherever it is written (QuantumInfo's
 # `⊗ₖ` for HermitianMat.kronecker, written outside its namespace).
+_META = re.compile(r"^(?:@\[[^\]]*\]\s*)*(?:(?:private|protected|public|noncomputable)\s+)*meta\s", re.M)
 _SYNTAX_CMD = re.compile(
     r"(?:@\[[^\]]*\]\s*)?(?:(scoped|local)(?:\[([\w.']+)\])?\s+)?"
     r"(notation\d?|infix[lr]?|prefix|postfix|macro|macro_rules|syntax|declare_syntax_cat|elab|elab_rules)\b")
