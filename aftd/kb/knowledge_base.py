@@ -1319,6 +1319,9 @@ class KnowledgeBase:
         history = self.memory.history_text(node)
         if history:
             parts.append(history)
+        recalled = self.memory.prefetched_recall(node)
+        if recalled:
+            parts.append(recalled)
         if node.last_error and node.last_error[:200] not in history:
             parts.append("### What went wrong on the previous attempt")
             parts.append(node.last_error[:3000])

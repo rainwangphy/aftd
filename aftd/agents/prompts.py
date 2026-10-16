@@ -258,6 +258,26 @@ the strength of Python alone.
 """
 
 
+COMPUTING_SAGE = """
+`compute` with `engine: "sage"` runs the script under SageMath instead. Start
+it with `from sage.all import *`; it is plain Python, so `2**3`, not `2^3`, and
+`R = PolynomialRing(QQ, 'x'); x = R.gen()`, not `R.<x> = QQ[]`. The import
+takes several seconds, so use Sage only for what the plain environment does
+badly:
+  - spectra: exact characteristic polynomials and eigenvalues
+    (`graphs.PetersenGraph().adjacency_matrix().charpoly()`,
+    `matrix(QQ, ...).eigenvalues()` gives algebraic numbers, not floats);
+  - polynomial rings and ideals: Groebner bases, factoring over finite fields
+    and number fields, resultants;
+  - groups, through GAP: permutation groups, a graph's automorphism group,
+    orbits, character tables;
+  - combinatorial designs, codes, posets and matroids, and Sage's graph theory
+    (`graphs.nauty_geng('7 -c')`, chromatic and Tutte polynomials, strongly
+    regular graphs).
+For a plain search, a SAT question or a sum, stay with Python.
+"""
+
+
 COMPUTING_PROVER = """
 For you as the Prover in particular, your job is the proof, and most proofs
 need no computation at all:

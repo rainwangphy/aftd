@@ -12,7 +12,7 @@ import sys
 import time
 from pathlib import Path
 
-from .agents.interpreter import Interpretation, Interpreter, interpretable
+from .agents.interpreter import Interpretation, Interpreter, interpretable, save_trace
 from .agents.roundtrip import RoundTrip
 from .agents.scout import Scout, entry_from_arxiv
 from .config import Config
@@ -547,7 +547,8 @@ def cmd_add(args, cfg: Config) -> int:
     a result a paper proves, which the item states; its proof sketch is the
     plan unless the item gives one), prover (agents |
     claude: who should prove it -- the agents' Prover skips statements
-    assigned to claude), approach (what the proof does, or why it failed --
+    assigned to claude), thread ("RT-n": the research thread it is added
+    for, see `aftd thread`), approach (what the proof does, or why it failed --
     kept in memory either way), and -- required for an `original` theorem not
     tied to an open problem -- axis, baseline, delta (what known result it varies,
     along which axis, and what changed; see aftd/kb/questions.py) and pattern
@@ -696,6 +697,13 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
                     meta["daily"] = day
                 if it.get("prover") in ("agents", "claude"):
                     meta["assigned_prover"] = it["prover"]
+                if it.get("thread"):
+                    why = _thread_refusal(it["thread"], store)
+                    if why:
+                        _p(f"FAILED {name}: {why}")
+                        failures += 1
+                        continue
+                    meta["thread"] = it["thread"].strip().upper()
                 if problem is not None:
                     meta.update(open_problem_id=problem.id, open_problem_role=role)
                     if role in ("statement", "negation"):
@@ -749,6 +757,13 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
                     meta["daily"] = day
                 if it.get("prover") in ("agents", "claude"):
                     meta["assigned_prover"] = it["prover"]
+                if it.get("thread"):
+                    why = _thread_refusal(it["thread"], store)
+                    if why:
+                        _p(f"FAILED {name}: {why}")
+                        failures += 1
+                        continue
+                    meta["thread"] = it["thread"].strip().upper()
                 if meta != node.meta:
                     store.update(node.id, meta=meta)
                     node = store.get(node.id)
@@ -791,6 +806,18 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
         slot.release()
     _p(f"{len(items) - failures} of {len(items)} done")
     return 1 if failures else 0
+
+
+def _thread_refusal(ref: str, store: Store) -> str:
+    """Why an item cannot be added to research thread `ref`, or ''."""
+    from .kb.threads import Threads
+
+    t = Threads(store).get(ref)
+    if t is None:
+        return f"no research thread {ref}"
+    if t.status == "closed":
+        return f"{t.ref} is closed ({t.status_note})"
+    return ""
 
 
 def cmd_import(args, cfg: Config) -> int:
@@ -1299,6 +1326,8 @@ def cmd_interpret(args, cfg: Config) -> int:
             meta = dict(n.meta)
             meta["interpretation"] = it.to_meta()
             store.update(n.id, meta=meta)
+            # Lean's goal states at each tactic, for the site's proof stepper.
+            save_trace(store, n, interp)
         if fresh:
             store.log(
                 "interpret", "interpretation", n.id, name=n.name, ok=it.ok,
@@ -1315,6 +1344,40 @@ def cmd_interpret(args, cfg: Config) -> int:
         _p("(not stored: pass --write to keep these explanations)")
     _p(f"\n{len(nodes)} explained, {flagged} flagged")
     return 1 if flagged else 0
+
+
+def cmd_trace(args, cfg: Config) -> int:
+    """Take Lean's per-tactic goal states for proved theorems that have none
+    (see aftd/tracing.py). No model is called."""
+    from . import tracing
+
+    store = Store(cfg.db_path)
+    try:
+        todo, skipped = tracing.select(
+            store,
+            args.names,
+            redo=args.all,
+            retry_failed=args.retry_failed,
+            domains=_domains(args.domain, cfg) if args.domain else None,
+            limit=args.limit,
+        )
+    except ValueError as e:
+        _p(str(e))
+        return 1
+    finally:
+        store.close()
+    _p(f"{len(todo)} theorem(s) to trace; {skipped} already have a trace of "
+       f"their current source")
+    if not todo or args.dry_run:
+        for n in todo[:50]:
+            _p(f"  {n.name}")
+        return 0
+    res = tracing.run(cfg, todo, env_mode=args.env, workers=args.workers or cfg.explain_workers,
+                      log=_p)
+    res.skipped = skipped
+    _p("")
+    _p(res.summary())
+    return 0
 
 
 def cmd_weekly(args, cfg: Config) -> int:
@@ -1425,20 +1488,22 @@ def cmd_compute(args, cfg: Config) -> int:
     """Run a Python script in the agents' sandbox and record it in memory as an experiment.
 
     The same sandbox and libraries as the agents' `compute` tool (SymPy, NumPy/SciPy,
-    NetworkX, nauty's geng, PySAT, Z3, OR-Tools, PARI), so what the operator
+    NetworkX, nauty's geng, PySAT, Z3, OR-Tools, PARI; with --sage, SageMath:
+    exact spectra, polynomial rings, groups, designs), so what the operator
     computed is kept first-hand like theirs, and an `aftd add` spec can cite the
     printed id in `evidence_ids`.
     """
     from .kb.memory import Memory
-    from .sandbox import run_python, unavailable
+    from .sandbox import Engine, engine, run_python
 
-    why = unavailable(cfg.compute_python)
-    if why:
-        _p(f"cannot compute: {why}")
+    eng = engine(cfg, "sage" if getattr(args, "sage", False) else "python", args.timeout)
+    if not isinstance(eng, Engine):
+        _p(f"cannot compute: {eng}")
         return 1
     code = Path(args.script).read_text()
-    res = run_python(code, python=cfg.compute_python, mem_mb=args.mem_mb or cfg.compute_mem_mb,
-                     timeout=args.timeout or cfg.compute_timeout, threads=args.threads or cfg.compute_threads)
+    res = run_python(code, python=eng.python, mem_mb=args.mem_mb or cfg.compute_mem_mb,
+                     timeout=eng.timeout, threads=args.threads or cfg.compute_threads,
+                     sage=eng.sage)
     out = res.report(limit=20000)
     print(out)
     if res.error:
@@ -1447,11 +1512,113 @@ def cmd_compute(args, cfg: Config) -> int:
     aid = mem.record_attempt(
         kind="experiment", outcome="ok" if res.ok else "error", name=args.about or "",
         agent=args.agent, channel=args.channel, approach=args.question, elapsed=res.elapsed,
-        meta={"language": "python", "code": code[:8000], "output": out[:8000],
-              "topic": args.topic or ""},
+        meta={"language": eng.name, "code": code[:8000], "output": out[:8000],
+              "topic": args.topic or "",
+              **({"thread": args.thread.upper()} if getattr(args, "thread", "") else {})},
     )
     _p(f"recorded as experiment {aid}")
     return 0 if res.ok else 1
+
+
+def cmd_thread(args, cfg: Config) -> int:
+    """Research threads: hard questions worked on across days (aftd/kb/threads.py).
+
+    today      the threads whose turn it is today, each with its goal, journal,
+               ladder, recorded attempts and experiments; free slots get the
+               candidates a thread could be opened on
+    list       the threads (--all: closed ones too)
+    show RT-n  one thread in full
+    candidates unproved questions a thread could be opened on
+    open NAME  open a thread on a knowledge-base theorem (--why)
+    log RT-n   one session's work: --tried, --found, --next. Progress is read
+               from the knowledge base: a thread with no statement proved in
+               `thread_stall_sessions` sessions in a row pauses itself
+    pause | resume | close RT-n   with --why
+    """
+    import datetime as dt
+
+    from .kb.memory import Memory
+    from .kb.threads import Threads, brief
+
+    store = Store(cfg.db_path)
+    th = Threads(store, stall_sessions=cfg.thread_stall_sessions)
+    day = os.environ.get("AFTD_DAY") or dt.date.today().isoformat()
+    act, ident = args.action, args.ident
+    try:
+        if act in ("list", "today", "candidates"):
+            for t, why in th.refresh(day=day):
+                _p(f"{t.ref} closed: {why}")
+        if act == "list":
+            ts = th.all() if args.all else th.all(status=("active", "paused"))
+            for t in ts:
+                n = len([e for e in th.log(t.id) if e["kind"] == "session"])
+                _p(f"{t.ref} [{t.status}] `{t.goal}` -- {n} session(s)"
+                   + (f"; {t.status_note}" if t.status_note else "") + f"\n    {t.title}")
+            if not ts:
+                _p("no threads")
+            return 0
+        if act == "candidates":
+            for n, why in th.candidates(limit=args.limit):
+                _p(f"- `{n.name}` [{n.status}, {n.attempts} attempt(s)] {why}\n"
+                   f"    {' '.join(n.informal.split())[:240]}")
+            return 0
+        if act == "today":
+            mem = Memory(cfg, store)
+            todays = th.today(cfg.thread_per_day, day=day)
+            active = th.all(status="active")
+            _p(f"# Research threads, {day}\n")
+            _p(f"{len(active)} active of at most {cfg.thread_max_active}; today's turn: "
+               + (", ".join(t.ref for t in todays) or "none") + "\n")
+            for t in todays:
+                _p("\n".join(brief(th, t, mem)))
+            if len(active) < cfg.thread_max_active:
+                _p(f"## Free slots: {cfg.thread_max_active - len(active)}. Candidates "
+                   "(`aftd thread open NAME --why ...`)\n")
+                for n, why in th.candidates(limit=args.limit):
+                    _p(f"- `{n.name}` [{n.status}, {n.attempts} attempt(s)] {why}\n"
+                       f"    {' '.join(n.informal.split())[:240]}")
+            paused = th.all(status="paused")
+            if paused:
+                _p("\n## Paused (`aftd thread resume RT-n --why ...` when something changed)\n")
+                for t in paused:
+                    _p(f"- {t.ref} `{t.goal}`: {t.status_note}")
+            return 0
+        if act == "open":
+            if len(th.all(status="active")) >= cfg.thread_max_active:
+                _p(f"{cfg.thread_max_active} threads are active already: close or pause one first")
+                return 1
+            t = th.open(ident, why=args.why, title=args.title, agent=args.agent, day=day)
+            _p(f"opened {t.ref} on `{t.goal}`")
+            return 0
+        t = th.get(ident)
+        if t is None:
+            _p(f"no thread {ident!r}")
+            return 1
+        if act == "show":
+            _p("\n".join(brief(th, t, Memory(cfg, store), journal=1000)))
+            return 0
+        if act == "log":
+            t, gained, what = th.record_session(t.id, tried=args.tried, found=args.found,
+                                                next=args.next, agent=args.agent, day=day)
+            _p(f"{t.ref}: session recorded; proved since the last session: "
+               + (", ".join(gained) or "nothing"))
+            if what:
+                _p(f"{t.ref} {what}")
+            return 0
+        if act == "pause":
+            th.pause(t.id, args.why, agent=args.agent, day=day)
+        elif act == "resume":
+            if len(th.all(status="active")) >= cfg.thread_max_active:
+                _p(f"{cfg.thread_max_active} threads are active already: close or pause one first")
+                return 1
+            th.resume(t.id, args.why, agent=args.agent, day=day)
+        elif act == "close":
+            th.close(t.id, args.why, agent=args.agent, day=day)
+        _p(f"{t.ref}: {th.get(t.id).status}")
+        return 0
+    except ValueError as e:
+        _p(str(e))
+        return 1
 
 
 RETIRE_VERDICTS = {
@@ -1647,6 +1814,32 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-v", "--verbose", action="store_true")
     p.set_defaults(fn=cmd_interpret)
 
+    p = sub.add_parser(
+        "trace",
+        help="record Lean's goals before and after every tactic of proved "
+        "theorems, for the site's proof stepper (Lean only, no model)",
+    )
+    p.add_argument("names", nargs="*", help="theorems to trace (default: every "
+                   "proved theorem without a current trace)")
+    p.add_argument("--missing", action="store_true",
+                   help="only theorems without a trace of their current source "
+                   "(the default; a resumed run skips what is done)")
+    p.add_argument("--all", action="store_true", help="trace again even where a "
+                   "current trace is stored")
+    p.add_argument("--retry-failed", action="store_true",
+                   help="also retry proofs that did not re-elaborate last time")
+    p.add_argument("--domain", help="only these domains (comma-separated, or 'all')")
+    p.add_argument("--limit", type=int, help="at most this many theorems")
+    p.add_argument("--workers", type=int, default=0,
+                   help="REPLs at once (default: explain_workers in the config); "
+                   "each holds a full environment in memory")
+    p.add_argument("--env", choices=["auto", "compiled", "closure"], default="auto",
+                   help="compiled: `lake build AFTD` and import it; closure: replay "
+                   "only what the theorems depend on; auto: compiled if it was built "
+                   "here before (default)")
+    p.add_argument("--dry-run", action="store_true", help="list what would be traced")
+    p.set_defaults(fn=cmd_trace)
+
     p = sub.add_parser("rename", help="correct a node's name, re-verifying it in Lean")
     p.add_argument("old")
     p.add_argument("new")
@@ -1758,10 +1951,34 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--channel", default="computation",
                    choices=["computation", "counterexample", "toy_example"])
     p.add_argument("--agent", default="operator:claude")
-    p.add_argument("--timeout", type=float, default=0, help="seconds (default: compute_timeout)")
+    p.add_argument("--sage", action="store_true",
+                   help="run it under SageMath (`compute_sage_python`); start with `from sage.all import *`")
+    p.add_argument("--timeout", type=float, default=0,
+                   help="seconds (default: compute_timeout, or compute_sage_timeout with --sage)")
     p.add_argument("--mem-mb", type=int, default=0)
     p.add_argument("--threads", type=int, default=0)
+    p.add_argument("--thread", default="", metavar="RT-n",
+                   help="the research thread the computation is for")
     p.set_defaults(fn=cmd_compute)
+
+    p = sub.add_parser(
+        "thread",
+        help="research threads: hard questions worked on across days",
+        description=cmd_thread.__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    p.add_argument("action", choices=["today", "list", "show", "candidates", "open", "log",
+                                      "pause", "resume", "close"])
+    p.add_argument("ident", nargs="?", default="", help="RT-n, or a node name (open)")
+    p.add_argument("--why", default="", help="open, pause, resume, close: the reason")
+    p.add_argument("--title", default="", help="open: a one-line title")
+    p.add_argument("--tried", default="", help="log: what this session tried")
+    p.add_argument("--found", default="", help="log: what it found out")
+    p.add_argument("--next", default="", help="log: what the next session should do")
+    p.add_argument("--agent", default="operator:claude")
+    p.add_argument("--all", action="store_true", help="list: closed threads too")
+    p.add_argument("--limit", type=int, default=8)
+    p.set_defaults(fn=cmd_thread)
 
     p = sub.add_parser(
         "retire",

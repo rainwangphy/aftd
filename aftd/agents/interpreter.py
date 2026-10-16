@@ -47,6 +47,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+import time
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -192,13 +193,24 @@ def _clean_name(name: str) -> str:
 # ------------------------------------------------------------------ records
 @dataclass
 class TacticStep:
-    """One tactic as Lean elaborated it, with the state it ran against."""
+    """One tactic as Lean elaborated it, with the state it ran against.
+
+    `goals` is the state before it as one string (the REPL's `allTactics`),
+    which is what the model is shown. `goals_before` / `goals_after` are the
+    same state split into its goals, and the state the tactic left behind,
+    from Lean's info tree -- what an infoview shows, and what the site's
+    proof stepper shows. `goals_after` is None when the info tree had no node
+    for this tactic (an empty list means: no goals left)."""
 
     line: int
     end_line: int
     tactic: str
     goals: str
     used: list[str] = field(default_factory=list)
+    col: int = 0
+    end_col: int = 0
+    goals_before: list[str] | None = None
+    goals_after: list[str] | None = None
 
 
 @dataclass
@@ -386,6 +398,223 @@ def coverage_lines(source: str, node: Node, trace: list[TacticStep] | None) -> s
     }
 
 
+# ------------------------------------------------------------ the trace kept
+# What the site's proof stepper reads: every tactic with the goals before and
+# after it, as Lean reported them. Goal states repeat (one tactic's "after" is
+# the next one's "before"), so each distinct goal is stored once, in `goals`,
+# and a state is a list of indices into it.
+TRACE_VERSION = 1
+TRACE_MAX_STEPS = 400  # tactics kept; the rest are counted, not stored
+TRACE_MAX_GOAL_CHARS = 3000  # one goal: its hypotheses and its target
+TRACE_MAX_GOALS = 12  # goals kept per state; more are counted
+TRACE_MAX_CHARS = 250_000  # all distinct goals of one trace together
+TRACE_MAX_TACTIC_CHARS = 240
+TRACE_MAX_USED = 24
+
+
+# The suffix a traced copy's declarations get (`Interpreter.trace`).
+_FRESH = "_aftdTrace"
+_ID_PART = r"(?:«[^»\n]+»|[^\s:({\[⦃.«⟨@,]+)"
+_DECL_NAME = re.compile(
+    r"(?<![\w.'])(?:theorem|lemma|def|abbrev|instance|structure|class|inductive|opaque)"
+    rf"\s+({_ID_PART}(?:\.{_ID_PART})*)"
+)
+
+
+def own_namespaces(source: str) -> bool:
+    """Whether `source` declares a dotted name or opens a namespace block --
+    which a namespace wrapped around it would shift."""
+    return bool(re.search(r"(?m)^\s*namespace\s", source)) or any(
+        "." in m.group(1).replace("_root_.", "") for m in _DECL_NAME.finditer(source)
+    )
+
+
+def fresh_copy(source: str) -> tuple[str, dict[int, list[tuple[int, int]]]]:
+    """`source` with every declared name made fresh (`foo` -> `foo_aftdTrace`),
+    and, by line, where text moved: (column after which, by how much). Names
+    keep their namespaces, so the copy resolves every name as the original
+    does; uses of the originals are left alone, and still find them."""
+    out, shifts, last = [], {}, 0
+    for m in _DECL_NAME.finditer(source):
+        name, end = m.group(1), m.end(1)
+        if name.endswith("»"):
+            end -= 1  # «a name» gets the suffix inside its guillemets
+        out.append(source[last:end] + _FRESH)
+        last = end
+        line = source.count("\n", 0, end) + 1
+        col = end - (source.rfind("\n", 0, end) + 1)
+        shifts.setdefault(line, []).append((col + len(_FRESH), len(_FRESH)))
+    out.append(source[last:])
+    # A later shift on a line is measured in the copy, after the earlier ones.
+    for line, xs in shifts.items():
+        acc = 0
+        for i, (at, k) in enumerate(xs):
+            xs[i] = (at + acc, k)
+            acc += k
+    return "".join(out), shifts
+
+
+def split_goals(goals: str) -> list[str]:
+    """The REPL's one-string goal state as a list of goals: Lean separates
+    them with a blank line, and prints "no goals" for none."""
+    text = goals.strip()
+    if not text or text == "no goals":
+        return []
+    return [g.strip("\n") for g in re.split(r"\n\s*\n", text) if g.strip()]
+
+
+def infotree_states(trees: Any) -> dict[tuple[int, int, int, int], tuple[list[str], list[str]]]:
+    """(line, col, end line, end col) -> (goals before, goals after) for every
+    tactic node of the REPL's info trees (`infotree: "original"`).
+
+    Several nodes can span the same text -- a tactic sequence of one tactic,
+    and that tactic -- and they leave the same state behind; the outermost,
+    met first, is kept."""
+    out: dict[tuple[int, int, int, int], tuple[list[str], list[str]]] = {}
+    stack = list(trees) if isinstance(trees, list) else [trees]
+    stack.reverse()
+    while stack:
+        t = stack.pop()
+        if not isinstance(t, dict):
+            continue
+        node = t.get("node")
+        if isinstance(node, dict) and "goalsAfter" in node:
+            rng = (node.get("stx") or {}).get("range") or {}
+            a, b = rng.get("start") or {}, rng.get("finish") or {}
+            if a and b and not rng.get("synthetic"):
+                key = (
+                    int(a.get("line", 0)), int(a.get("column", 0)),
+                    int(b.get("line", 0)), int(b.get("column", 0)),
+                )
+                out.setdefault(
+                    key,
+                    ([str(g) for g in node.get("goalsBefore") or []],
+                     [str(g) for g in node.get("goalsAfter") or []]),
+                )
+        stack.extend(reversed(t.get("children") or []))
+    return out
+
+
+def _side_constant(name: str) -> bool:
+    """What Lean makes on the side (`foo._simp_1`, `foo.proof_2`,
+    `foo.match_1`): nothing a reader would look up."""
+    return bool(re.search(r"\.(?:_\w+|proof_\d+|match_\d+)$", name))
+
+
+def trace_record(steps: list[TacticStep], source: str) -> dict[str, Any]:
+    """A trace as it is stored and published, within the size caps.
+
+    Lines are 1-based in `source` (`Node.source()`, which the site prints),
+    columns Lean's (0-based, in code points). Each step has `line`, `col`,
+    `end_line`, `end_col`, `tactic`, `before` and `after` -- lists of indices
+    into `goals`; `after` is None where Lean's info tree did not say -- and
+    `used`, the constants it used. Whatever is cut is counted: `steps_total`,
+    and `more_before` / `more_after` on a state with too many goals;
+    `truncated` says whether anything was cut at all.
+    """
+    n_lines = source.rstrip("\n").count("\n") + 1
+    # Two pools: distinct lines (a hypothesis, the target, a `case` tag), and
+    # distinct goals as lists of line indices. Consecutive states differ in a
+    # line or two, so this halves a long trace against storing whole goals.
+    lines: list[str] = []
+    line_ix: dict[str, int] = {}
+    goals: list[list[int]] = []
+    goal_ix: dict[str, int] = {}
+    chars = 0
+    truncated = False
+
+    def goal(g: str) -> int:
+        nonlocal chars, truncated
+        if len(g) > TRACE_MAX_GOAL_CHARS:
+            g = g[:TRACE_MAX_GOAL_CHARS] + "\n… (goal truncated)"
+            truncated = True
+        if g not in goal_ix:
+            ids = []
+            for ln in g.split("\n"):
+                if ln not in line_ix:
+                    line_ix[ln] = len(lines)
+                    lines.append(ln)
+                    chars += len(ln)
+                ids.append(line_ix[ln])
+            goal_ix[g] = len(goals)
+            goals.append(ids)
+        return goal_ix[g]
+
+    def intern(state: list[str] | None) -> tuple[list[int] | None, int]:
+        nonlocal truncated
+        if state is None:
+            return None, 0
+        more = max(0, len(state) - TRACE_MAX_GOALS)
+        truncated = truncated or more > 0
+        return [goal(g) for g in state[:TRACE_MAX_GOALS]], more
+
+    ordered = sorted(
+        (t for t in steps if 1 <= t.line <= n_lines),
+        key=lambda t: (t.line, t.col, -t.end_line, -t.end_col),
+    )
+    out = []
+    for t in ordered:
+        if len(out) >= TRACE_MAX_STEPS or chars > TRACE_MAX_CHARS:
+            truncated = True
+            break
+        tactic = t.tactic.strip()
+        if len(tactic) > TRACE_MAX_TACTIC_CHARS:
+            tactic = tactic[:TRACE_MAX_TACTIC_CHARS] + " …"
+        before, more_b = intern(
+            t.goals_before if t.goals_before is not None else split_goals(t.goals)
+        )
+        after, more_a = intern(t.goals_after)
+        step: dict[str, Any] = {
+            "line": t.line,
+            "col": t.col,
+            "end_line": max(t.line, min(t.end_line, n_lines)),
+            "end_col": t.end_col,
+            "tactic": tactic,
+            "before": before,
+            "after": after,
+            "used": [u for u in dict.fromkeys(t.used) if not _side_constant(u)][
+                :TRACE_MAX_USED
+            ],
+        }
+        if more_b:
+            step["more_before"] = more_b
+        if more_a:
+            step["more_after"] = more_a
+        out.append(step)
+    return {
+        "v": TRACE_VERSION,
+        "source_hash": source_hash(source),
+        "lines": lines,
+        "goals": goals,
+        "steps": out,
+        "steps_total": len(ordered),
+        "truncated": truncated,
+    }
+
+
+def save_trace(store: Store, node: Node, interp: "Interpreter") -> bool:
+    """Keep what `interp` last traced for `node`: the steps, or why there are
+    none, so a backfill does not ask Lean again. False when nothing was
+    traced at all (no Lean environment)."""
+    source = node.source()
+    steps = getattr(interp, "last_trace", None)
+    error = getattr(interp, "last_trace_error", "")
+    elapsed = getattr(interp, "last_trace_elapsed", 0.0)
+    if steps:
+        store.set_trace(node.id, source_hash(source), trace_record(steps, source),
+                        elapsed=elapsed)
+        return True
+    if error:
+        store.set_trace(node.id, source_hash(source), None, error=error, elapsed=elapsed)
+        return True
+    return False
+
+
+def stored_trace(store: Store, node: Node) -> dict | None:
+    """The trace stored for `node`, if it was taken from its current source."""
+    return store.get_trace(node.id, source_hash(node.source()))
+
+
 def check_grounding(
     it: Interpretation,
     source: str,
@@ -474,6 +703,11 @@ class Interpreter(Agent):
     ):
         super().__init__(cfg, interpreter_spec(cfg), llm, store, log=log)
         self.env = env
+        # What the last `trace` saw, kept for the site's proof stepper
+        # (`save_trace`): the steps, or why there are none.
+        self.last_trace: list[TacticStep] | None = None
+        self.last_trace_error = ""
+        self.last_trace_elapsed = 0.0
         self.language = language or cfg.interpreter_language
         # Per-node state the terminal tool checks against; set by `explain`.
         self._it: Interpretation | None = None
@@ -512,39 +746,93 @@ class Interpreter(Agent):
         """Re-elaborate the proof and collect every tactic's goal state.
 
         The node is already in the environment under its own name, so the copy
-        is elaborated inside a namespace, where it is a fresh declaration
-        (`AFTDInterpret.foo`) and still resolves every other name exactly as
-        the original does. The namespace line shifts every position by one.
+        has to be a fresh declaration that still resolves every other name
+        exactly as the original does. Two ways, tried in turn:
+
+        * inside a namespace (`AFTDInterpret.foo`); the namespace line shifts
+          every position by one. But a dotted name (`theorem Nat.foo`) opens
+          its own namespace for its body, and inside the wrapper that is
+          `AFTDInterpret.Nat`, not `Nat` -- `count` no longer finds
+          `Nat.count`. The same goes for a `namespace` block in the source.
+        * renamed in place (`foo_aftdTrace`, `Nat.foo_aftdTrace`), which keeps
+          every namespace; positions after a renamed name on its line move
+          back by the suffix's length.
+
+        Sources with dotted names or namespaces of their own try the rename
+        first.
         """
+        self.last_trace = None
+        self.last_trace_error = ""
         if self.env is None:
             return None
-        wrapped = f"namespace {self._NS}\n{source.strip()}\nend {self._NS}"
+        text = source.strip()
+        wrapped = (f"namespace {self._NS}\n{text}\nend {self._NS}", 1, {})
+        copy_text, shifts = fresh_copy(text)
+        renamed = (copy_text, 0, shifts)
+        tries = [wrapped, renamed] if not own_namespaces(text) else [renamed, wrapped]
+        if not renamed[2]:  # nothing to rename: the wrapper is the only way
+            tries = [wrapped]
+        t0 = time.time()
+        r = None
+        errors = []
         try:
-            r = self.env.elaborate(wrapped, all_tactics=True)
+            for cmd, offset, shifts in tries:
+                r = self.env.elaborate(cmd, all_tactics=True, infotree="original")
+                if r.ok:
+                    break
+                errors.append(
+                    "timed out" if r.timed_out
+                    else "; ".join(d.text[:200] for d in r.errors[:3]) or "did not elaborate"
+                )
+                if r.timed_out:  # the other way would time out as well
+                    break
         except Exception as e:
-            self.log(f"interpret: trace failed: {type(e).__name__}: {e}")
+            self.last_trace_error = f"{type(e).__name__}: {e}"[:500]
+            self.log(f"interpret: trace failed: {self.last_trace_error}")
             return None
-        if not r.ok:
+        finally:
+            self.last_trace_elapsed = time.time() - t0
+        if r is None or not r.ok:
+            self.last_trace_error = (errors[0] if errors else "did not elaborate")[:500]
             self.log(
                 "interpret: the proof did not re-elaborate for tracing: "
-                + "; ".join(d.text[:200] for d in r.errors[:3])
+                + self.last_trace_error
             )
             return None
+
+        def back(line: int, col: int) -> int:
+            """A column of the elaborated copy, as a column of `source`."""
+            return col - sum(k for at, k in shifts.get(line, ()) if col >= at)
+
+        states = infotree_states(r.infotree)
         steps = []
         for t in r.tactics:
             pos, end = t.get("pos") or {}, t.get("endPos") or {}
+            key = (
+                int(pos.get("line", 0)), int(pos.get("column", 0)),
+                int(end.get("line", pos.get("line", 0))), int(end.get("column", 0)),
+            )
+            before, after = states.get(key, (None, None))
+            goals = str(t.get("goals", ""))
             steps.append(
                 TacticStep(
-                    line=int(pos.get("line", 0)) - 1,
-                    end_line=int(end.get("line", pos.get("line", 0))) - 1,
+                    line=key[0] - offset,
+                    end_line=key[2] - offset,
                     tactic=str(t.get("tactic", "")),
-                    goals=str(t.get("goals", "")),
+                    goals=goals,
                     used=[
-                        str(c).removeprefix(f"{self._NS}.")
+                        str(c).removeprefix(f"{self._NS}.").replace(_FRESH, "")
                         for c in (t.get("usedConstants") or [])
                     ],
+                    col=back(key[0], key[1]),
+                    end_col=back(key[2], key[3]),
+                    goals_before=before if before is not None else split_goals(goals),
+                    goals_after=after,
                 )
             )
+        self.last_trace = steps or None
+        if not steps:
+            self.last_trace_error = "no tactics: a term-mode proof"
         return steps or None
 
     def lemma_candidates(

@@ -219,11 +219,18 @@ class Config:
     paper_results_in_prompt: int = 8
 
     # --- computing (aftd/sandbox.py): Python with SymPy, NetworkX, SAT/SMT, PARI,
-    # nauty, run under bubblewrap. Empty: agents have only Lean's `#eval`.
+    # nauty, and optionally SageMath, run under bubblewrap. Empty: agents have
+    # only Lean's `#eval`.
     compute_python: str = ""  # the interpreter of the separate compute environment
     compute_timeout: float = 120.0  # wall-clock seconds per run
     compute_mem_mb: int = 8192
     compute_threads: int = 4
+    # SageMath, in an environment of its own (it pins its own versions of
+    # everything): the interpreter of that environment. Empty: no Sage. A run
+    # asks for it (`engine: "sage"`, `aftd compute --sage`) and gets this
+    # wall clock instead, since `from sage.all import *` alone takes seconds.
+    compute_sage_python: str = ""
+    compute_sage_timeout: float = 180.0
     # Runs per agent call: computing is for when the answer changes what the
     # agent does next, and every run costs turns the proof needs.
     compute_max_runs_prover: int = 4
@@ -236,6 +243,10 @@ class Config:
     # Those batches go to the topic with the most research material (open
     # problems, recent paper results), not the thinnest curriculum topic.
     daily_pose_from_frontier: bool = True
+    # Research threads (kb/threads.py): hard questions kept up across days.
+    thread_max_active: int = 3  # threads open at once
+    thread_per_day: int = 2  # threads a day's run works on
+    thread_stall_sessions: int = 3  # sessions without a proof before a thread pauses
     daily_hours: float = 3.0  # wall-clock cap for the whole run, 0 = none
     daily_cost_usd: float = 5.0  # spending cap for the whole run, 0 = none
     # Reading and formalizing stop starting new work past this share of the
@@ -304,6 +315,16 @@ class Config:
     # The deterministic texts above are what every prompt still shows.
     memory_recall: bool = True
     memory_ask_per_run: int = 3  # memory_ask questions per agent run, 0 = no cap
+    # The agents seldom ask on their own (10 `memory_ask` calls against 146
+    # `memory_search` in the daily's tool log up to 10-16), so the daily's
+    # prove step asks for them:
+    # before the Prover retries a statement it failed on, the Recaller is asked
+    # what memory holds about it and about related statements, in the
+    # background while today's statements are being proved, and the answer
+    # goes into that statement's prover context. Statements per prove step,
+    # and how many questions run at once; 0 = off.
+    memory_recall_prefetch: int = 6
+    memory_recall_prefetch_workers: int = 3
     memory_recall_max_turns: int = 20  # Recaller tool-calling turns per question
     memory_recall_subcalls: int = 24  # llm_query calls per question
     memory_recall_sub_chars: int = 200_000  # one sub-call's prompt

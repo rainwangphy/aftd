@@ -49,7 +49,7 @@ from pathlib import Path
 from typing import Callable
 
 from . import gitsync
-from .agents.interpreter import Interpreter, interpretable
+from .agents.interpreter import Interpreter, interpretable, save_trace
 from .agents.scout import Scout
 from .config import TRUSTED_AXIOMS, Config
 from .kb import Node
@@ -448,6 +448,14 @@ class Daily:
         retired by the usual rules and leaves the queue, so this ends.
         """
         tried: dict[str, int] = {}
+        prefetch = self.prefetch_recall()
+        try:
+            self._prove_queue(tried)
+        finally:
+            if prefetch is not None:
+                prefetch.join(timeout=0)
+
+    def _prove_queue(self, tried: dict[str, int]) -> None:
         while True:
             why = self.over_budget()
             if why:
@@ -471,6 +479,64 @@ class Daily:
                 self.orch._release(node)
             if (self.store.get(node.id) or node).status == "proved":
                 self.proven.add(node.id)
+
+    def prefetch_recall(self) -> threading.Thread | None:
+        """Ask the Recaller, in the background, about the statements the Prover
+        will retry today: those it failed on before, in the order the queue
+        will reach them. Today's own statements are proved first, which gives
+        the answers (1-4 minutes each) time to arrive; the answer goes into the
+        statement's prover context (`Memory.prefetched_recall`). A recall that
+        fails costs the answer, never the run."""
+        n = self.cfg.memory_recall_prefetch
+        if not (n and self.cfg.memory_recall):
+            return None
+        mem = self.memory()
+
+        def failed_before(x: Node) -> bool:
+            # From memory, not `attempts`: the counter starts over when a
+            # stuck statement is put back in the queue.
+            return any(a["outcome"] != "proved" for a in mem.attempts(
+                fingerprint=mem.node_fp(x), node_id=x.id, kinds=("prove", "decompose")))
+
+        ready = [x for x in self.store.ready_to_prove()
+                 if x.meta.get("assigned_prover") != "claude" and x.meta.get("daily") != self.day
+                 and failed_before(x) and not mem.prefetched_recall(x)]
+        targets = ready[:n]
+        if not targets:
+            return None
+        self.log(f"daily: asking memory about {len(targets)} statement(s) the Prover will retry")
+        cfg, llm, log = self.cfg, self.orch.llm, self.log
+
+        def ask(node: Node) -> None:
+            from .agents.recall import MemoryRecall
+            from .kb import Store
+            from .kb.memory import Memory
+
+            store = Store(cfg.db_path)  # its own connection: this runs beside the Prover
+            try:
+                after = store.conn.execute(
+                    "SELECT COALESCE(MAX(id), 0) FROM attempts WHERE node_id=?",
+                    (node.id,)).fetchone()[0]
+                q = Memory.PREFETCH_QUESTION.format(name=node.name,
+                                                    statement=" ".join(node.statement.split())[:1500])
+                rec = MemoryRecall(cfg, store, llm, log=log).ask(q, node=node)
+                if rec is not None:
+                    store.log("recall", "prefetch", node.id, name=node.name, found=rec.found,
+                              answer=rec.answer, cites=rec.cites, after_attempt=after)
+            except Exception as e:
+                log(f"daily: recall about {node.name} failed: {e}")
+            finally:
+                store.close()
+
+        def run() -> None:
+            from concurrent.futures import ThreadPoolExecutor
+
+            with ThreadPoolExecutor(max_workers=max(1, cfg.memory_recall_prefetch_workers)) as pool:
+                list(pool.map(ask, targets))
+
+        t = threading.Thread(target=run, name="recall-prefetch", daemon=True)
+        t.start()
+        return t
 
     def made_today(self) -> list[Node]:
         """What Lean accepted today on the daily run's account: what its Prover
@@ -512,6 +578,7 @@ class Daily:
                 continue
             cur = self.store.get(n.id) or n
             self.store.update(n.id, meta={**cur.meta, "interpretation": it.to_meta()})
+            save_trace(self.store, cur, interp)
             self.store.log("interpret", "interpretation", n.id, name=n.name, ok=it.ok,
                            grounding=it.grounding)
             self.report.explained.append(n.name)
@@ -642,6 +709,8 @@ class Daily:
                     continue
                 cur = store.get(n.id) or n
                 store.update(n.id, meta={**cur.meta, "interpretation": it.to_meta()})
+                # Lean's goals at each tactic, for the site's proof stepper.
+                save_trace(store, cur, interp)
                 store.log("interpret", "interpretation", n.id, name=n.name, ok=it.ok,
                           grounding=it.grounding)
                 with lock:
@@ -653,6 +722,7 @@ class Daily:
     def write_gaps(self) -> Path:
         """What the machine left undone today, for whoever takes over."""
         lines = [f"# Daily gaps, {self.day}", "", self.report.summary(), ""]
+        lines += self.threads_section()
         names = {n.name for n in self.todays()}
         stuck_entries = [
             p for p in self.problems.all(status=["open", "formalized"])
@@ -711,6 +781,7 @@ class Daily:
         def card(n: Node) -> list[str]:
             out = [f"### `{n.name}` [{n.status}, {n.attempts} attempt(s)"
                    + (", parked" if n.meta.get("parked") else "")
+                   + (f", thread {n.meta['thread']}" if n.meta.get("thread") else "")
                    + (f", assigned to {n.meta['assigned_prover']}" if n.meta.get("assigned_prover") else "")
                    + "]", n.informal, "", "```lean", n.statement, "```"]
             if n.last_error:
@@ -752,6 +823,24 @@ class Daily:
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text("\n".join(lines) + "\n")
         return out
+
+    def threads_section(self) -> list[str]:
+        """The research threads, in a few lines: `aftd thread today` has the rest."""
+        from .kb.threads import Threads
+
+        th = Threads(self.store, stall_sessions=self.cfg.thread_stall_sessions)
+        ts = th.all(status=("active", "paused"))
+        lines = ["## Research threads (`aftd thread today` gives each one's brief)", ""]
+        if not ts:
+            return lines + ["None open.", ""]
+        for t in ts:
+            last = th.last_session(t)
+            lines.append(f"- {t.ref} [{t.status}] `{t.goal}`: {t.title}")
+            if t.status == "paused":
+                lines.append(f"    paused: {t.status_note}")
+            elif last is not None and last["kind"] == "session" and last["next"]:
+                lines.append(f"    next ({last['day']}): {' '.join(last['next'].split())[:300]}")
+        return lines + [""]
 
     def memory(self):
         """The store's memory -- also in the publish phase, which runs no agents."""

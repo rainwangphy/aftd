@@ -5,8 +5,10 @@ search over small graphs, a counterexample hunt, an exact value for small n --
 and Lean's `#eval` is too slow for most of them. So agents may run Python with
 the numerical, symbolic and combinatorial libraries of a separate environment
 (`Config.compute_python`: SymPy, NumPy/SciPy, NetworkX, PySAT, Z3, OR-Tools,
-PARI through cypari2, nauty's `geng`). What it computes is evidence, never a
-result: a claim it supports is still stated and proved in Lean.
+PARI through cypari2, nauty's `geng`), and, when `Config.compute_sage_python`
+names one, SageMath from an environment of its own (engine "sage"). What it
+computes is evidence, never a result: a claim it supports is still stated and
+proved in Lean.
 
 The code is a model's, so it runs under bubblewrap: its own mount, network,
 process and IPC namespaces; the system libraries and the compute environment
@@ -87,6 +89,47 @@ def unavailable(python: str | os.PathLike | None) -> str:
     return ""
 
 
+@dataclass
+class Engine:
+    """Which interpreter a run uses, and its wall clock."""
+    name: str  # one of ENGINES
+    python: str
+    timeout: float
+
+    @property
+    def sage(self) -> bool:
+        return self.name == "sage"
+
+
+ENGINES = ("python", "sage")
+
+
+def sage_configured(cfg) -> bool:
+    """Whether runs may ask for Sage: its environment is configured and there."""
+    return isinstance(engine(cfg, "sage"), Engine)
+
+
+def engine(cfg, name: str = "python", timeout: float = 0) -> Engine | str:
+    """The interpreter for `name` under `cfg`, or why there is none.
+
+    A Sage run uses the Sage environment's own interpreter and the longer of
+    `compute_sage_timeout` and `compute_timeout` (its import alone takes
+    seconds); `timeout`, when given, overrides either.
+    """
+    name = (name or "python").strip().lower()
+    if name == "python":
+        why = unavailable(cfg.compute_python)
+        return why or Engine("python", cfg.compute_python, timeout or cfg.compute_timeout)
+    if name == "sage":
+        py = cfg.compute_sage_python
+        if not py:
+            return "no Sage environment is configured (`compute_sage_python`)"
+        why = unavailable(py)
+        return why or Engine("sage", py, timeout or max(cfg.compute_sage_timeout,
+                                                        cfg.compute_timeout))
+    return f"unknown engine {name!r}: one of {', '.join(ENGINES)}"
+
+
 def _scope_env() -> dict[str, str]:
     """The environment `systemd-run --user` needs; cron does not set it."""
     env = dict(os.environ)
@@ -114,7 +157,25 @@ def _scope(mem_mb: int, threads: int) -> list[str]:
             "-p", "TasksMax=1024", "-p", f"CPUQuota={threads * 100}%", "--"]
 
 
-def _command(python: Path, work: Path, threads: int) -> list[str]:
+def _sage_env(prefix: Path) -> list[str]:
+    """What Sage needs to start in the sandbox: writable places of its own, in /tmp.
+
+    Without DOT_SAGE it would write its caches and GAP workspace (60 MB) under
+    HOME. Measured in the sandbox (Sage 10.9, conda-forge): the import takes
+    1-4 s, a run 3-7 s, 360 MB resident; it starts under a 512 MB cgroup cap,
+    and under RLIMIT_DATA (no systemd scope) from 1 GB.
+    """
+    env = {
+        "SAGE_LOCAL": str(prefix),
+        "DOT_SAGE": "/tmp/.sage",
+        "MPLCONFIGDIR": "/tmp/.sage/matplotlib",
+        "XDG_CACHE_HOME": "/tmp/.cache",
+        "IPYTHONDIR": "/tmp/.sage/ipython",
+    }
+    return [a for k, v in env.items() for a in ("--setenv", k, v)]
+
+
+def _command(python: Path, work: Path, threads: int, sage: bool = False) -> list[str]:
     prefix = python.resolve().parent.parent  # the environment's root
     cmd = ["bwrap", "--unshare-all", "--die-with-parent", "--new-session",
            "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp"]
@@ -133,12 +194,19 @@ def _command(python: Path, work: Path, threads: int) -> list[str]:
     for var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
                 "NUMEXPR_NUM_THREADS"):
         cmd += ["--setenv", var, str(threads)]
+    if sage:
+        cmd += _sage_env(prefix)
     return cmd + [str(python), "-I", "/work/main.py"]
 
 
 def run_python(code: str, *, python: str | os.PathLike, timeout: float = 120,
-               mem_mb: int = 8192, threads: int = 4, file_mb: int = 64) -> RunResult:
-    """Run `code` as a script in the sandbox and return what it printed."""
+               mem_mb: int = 8192, threads: int = 4, file_mb: int = 64,
+               sage: bool = False) -> RunResult:
+    """Run `code` as a script in the sandbox and return what it printed.
+
+    `sage`: `python` is a Sage environment's interpreter, and the run gets the
+    writable places and variables Sage starts with (`from sage.all import *`).
+    """
     why = unavailable(python)
     if why:
         return RunResult(False, "", "", -1, 0.0, error=why)
@@ -160,7 +228,7 @@ def run_python(code: str, *, python: str | os.PathLike, timeout: float = 120,
     t0 = time.monotonic()
     try:
         (work / "main.py").write_text(code)
-        cmd = _command(python, work, threads)
+        cmd = _command(python, work, threads, sage=sage)
         if scoped:
             cmd = _scope(mem_mb, threads) + cmd
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,

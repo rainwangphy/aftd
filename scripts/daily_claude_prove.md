@@ -19,7 +19,12 @@ out, the last candidate Lean saw and the raw tool calls:
 
     $AFTD_PYTHON -m aftd memory show <node name> --trail
 
-Do not repeat a route already ruled out unless you know what is different. For each, judge whether it is worth your effort: is it true as
+Do not repeat a route already ruled out unless you know what is different.
+A card marked `thread RT-n` belongs to a research thread: read its journal
+too (`$AFTD_PYTHON -m aftd thread show RT-n`), and give any statement you add
+for it `"thread": "RT-n"`.
+
+For each statement, judge whether it is worth your effort: is it true as
 stated, is a proof within reach, does it move a problem (a list entry's main
 statement or a meaningful partial result counts for more than a side lemma)?
 Most valuable and most tractable first. Prove those; leave the rest unproved
@@ -30,7 +35,9 @@ Compute only when the answer would change what you do. A published theorem
 statement or a conjecture you have a concrete reason to doubt, one search of
 its small cases for a counterexample is worth it, with `$AFTD_PYTHON -m aftd
 compute script.py --question "..."` (the agents' sandbox: SymPy, NetworkX,
-nauty's `geng`, PySAT, Z3, OR-Tools, PARI; the run is recorded in memory). If, while proving, a statement turns out false, do not change it: state the
+nauty's `geng`, PySAT, Z3, OR-Tools, PARI; with `--sage`, SageMath, for
+exact spectra, polynomial rings, groups and designs; the run is recorded in
+memory). If, while proving, a statement turns out false, do not change it: state the
 refutation as a separate theorem (`open_problem_role: "negation"` when it is
 a list entry's main statement) and prove that. If a proof needs lemmas, add
 them as statements of their own with `depends_on`. Every new item needs

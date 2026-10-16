@@ -61,6 +61,10 @@ class ReplResponse:
     error: str | None = None
     # Every tactic with the goals it faced, when asked for with `allTactics`.
     tactics: list[dict[str, Any]] = field(default_factory=list)
+    # The elaborator's info trees, when asked for with `infotree` ("original":
+    # tactic nodes written in the source, each with its goals before *and*
+    # after -- what an infoview shows).
+    infotree: list[Any] = field(default_factory=list)
 
     @property
     def has_error(self) -> bool:
@@ -258,6 +262,7 @@ class ReplSession:
             sorries=obj.get("sorries", []) or [],
             env=obj.get("env"),
             tactics=obj.get("tactics", []) or [],
+            infotree=obj.get("infotree", []) or [],
         )
 
     # ------------------------------------------------------------ interface
@@ -268,11 +273,14 @@ class ReplSession:
         env: int | None = None,
         timeout: int = 180,
         all_tactics: bool = False,
+        infotree: str | None = None,
     ) -> ReplResponse:
         """Elaborate `source`; returns the response with a fresh env id.
 
         `all_tactics` also returns every tactic with the goal state it ran
-        against -- what Lean itself saw at each step of the proof.
+        against -- what Lean itself saw at each step of the proof. `infotree`
+        ("original", "tactics", ...) also returns the info trees, whose tactic
+        nodes carry the goals after each tactic as well.
         """
         if not self.alive:
             self.start()
@@ -280,6 +288,8 @@ class ReplSession:
         payload: dict[str, Any] = {"cmd": source, "env": target}
         if all_tactics:
             payload["allTactics"] = True
+        if infotree:
+            payload["infotree"] = infotree
         return self._send(payload, timeout=timeout)
 
     def commit(self, node_id: str, source: str, *, timeout: int = 600) -> ReplResponse:

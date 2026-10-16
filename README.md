@@ -16,7 +16,9 @@ game theory & economics、physics。加一个新 domain 就是在 `aftd/kb/curri
   开放问题和新结果出发，标明出题模式（pattern），**先算小情形再猜**——pitch 必须引用
   本次调用里跑过的 `compute`/`experiment`，或说明为什么没有小情形可算，Referee 看到的是代码和输出。
   `compute` 在 bubblewrap 沙箱里跑 Python（SymPy、SciPy、NetworkX、PySAT、Z3、OR-Tools CP-SAT、PARI、nauty `geng`；
-  断网、看不到用户文件、限时限内存），环境由 `compute_python` 指定；算出来的只是证据，结论仍要过 Lean。
+  断网、看不到用户文件、限时限内存），环境由 `compute_python` 指定；配了 `compute_sage_python`
+  时还可以用 SageMath（`engine: "sage"` / `aftd compute --sage`，单独的 conda 环境，适合精确谱与特征多项式、
+  多项式环与 Gröbner 基、群（GAP）、组合设计）；算出来的只是证据，结论仍要过 Lean。
 * **Prover** 一次只证**一个**节点；证不出来时以结构化的方式上报（`request_decomposition`），
   而不是硬扛或偷偷证一个更弱的东西。
 
@@ -171,6 +173,9 @@ python3 -m aftd audit --name halting_undecidable -v --lean
 # 把证明讲成人话（见"解释器"一节）
 python3 -m aftd interpret --name self_halting_problem_undecidable
 python3 -m aftd interpret --domain tcs --write --lang 简体中文
+# 只跑 Lean、不调模型：补齐每条定理每个 tactic 前后的目标（网站的证明步进器用）
+python3 -m aftd trace --dry-run             # 看要补哪些
+python3 -m aftd trace --workers 3           # 可中断、可续跑；--retry-failed 重试失败的
 
 # 导出
 python3 -m aftd export --out export/kb.md
@@ -387,6 +392,12 @@ python3 -m aftd interpret --all --write --out export/proofs.md      # 全部重�
 写回之后，`aftd export` 和 `scripts/board.py` 会在每条定理下面多出一个
 "The proof, explained" 折叠块。
 
+解释时 Lean 报告的逐 tactic 轨迹（每个 tactic 之前和之后的目标）也会存下来，放在数据库
+的 `traces` 表里（不进 `nodes.meta`），快照时每条定理写成 `web/data/traces/<名字>.json`。
+网站的定理页据此做成证明步进器：点一行 tactic，旁边显示 Lean 当时的假设和目标，
+←/→ 逐步前进后退，和 Lean 的 infoview 一样，不需要任何模型。没解释过的定理用
+`aftd trace` 补（只跑 Lean）。
+
 **它不是验证器。** 证明是 Lean 验证的，解释只是阅读辅助，每处展示都会写明这一点。
 正因为它是整个系统里唯一不被机器检查的输出，所以做了三件事让它尽量不出错、出错
 也能被发现：
@@ -542,8 +553,19 @@ python3 -m aftd interpret --week 2026-10-01 --out export/weekly.md --lang 简体
 `logs/daily.log`；`--uninstall` 卸载）。Linux 服务器上用 cron：`bash scripts/install_daily_cron.sh`
 （不带参数是 11:30，服务器本地时区；cron 不补跑错过的一次；`--uninstall` 卸载）。服务器上整天由**一个**
 Claude Code 会话驱动（`scripts/daily_cc.sh`，指令在 `scripts/daily_claude_run.md`）：它用
-`daily.sh --step` 跑 agent 的各步，第 2、4 步自己做，哪步出错就修代码、跑测试、单独 commit 到 master
+`daily.sh --step` 跑 agent 的各步，形式化、出题、研究线和第二遍证明自己做，哪步出错就修代码、跑测试、单独 commit 到 master
 再重跑这一步。所以要装在一个只用于每日运行的 master checkout 里；日志 `logs/daily-cc-<日期>.log`。单元测试：`tests/test_daily.py`。
+
+**研究线（research threads，`aftd/kb/threads.py`）。** 每天都有新论文，一个需要好几天的难题被
+写成 Lean、留给 Claude Code 之后，第二天就被新论文挤掉，再也没人碰。研究线就是对这样一个问题
+的持续投入：一个目标（知识库里未证的定理）加一本日志。服务器上的 Claude Code 在出题之后、模型
+证明之前有一步自己的研究线时间（`scripts/daily_claude_threads.md`，90 分钟）：
+`aftd thread today` 给出今天轮到的线（最久没做的先，每天 `thread_per_day` 条），每条附目标、
+日志、阶梯（目标下面已证和未证的命题，加上为这条线新加的、带 `"thread": "RT-n"` 的命题）、
+记忆里的证明尝试和实验；从上一次日志的 `next` 接着做，做完必须 `aftd thread log RT-n --tried
+--found --next`。有没有进展不看日志怎么写，看知识库：连续 `thread_stall_sessions`（3）次没有
+任何一条命题被证出，这条线自动暂停，把位置让给别的问题（`resume` 要给理由）；目标被证明或被
+反驳，自动关闭。同时最多 `thread_max_active`（3）条。单元测试：`tests/test_threads.py`。
 
 ## 每日读论文：open problem 清单
 
