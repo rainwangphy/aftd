@@ -348,7 +348,9 @@ class Daemon:
                 nap(cfg.daemon_idle_minutes * 60)
 
         try:
-            d.agents([loop] if deepseek else [d.rebalance, loop], lean=True)
+            # The main lane formalizes at the start of each day too: with
+            # retries always waiting, the queue may never run dry.
+            d.agents([loop] if deepseek else [d.rebalance, d.formalize, loop], lean=True)
         except Exception as e:  # noqa: BLE001 -- cron's ensure restarts it
             log(f"daemon: the loop failed: {type(e).__name__}: {e}")
             if getattr(d, "orch", None) is not None:
