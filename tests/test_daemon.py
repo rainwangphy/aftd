@@ -1,0 +1,103 @@
+"""The daemon's pieces that need no Lean: the day it works for, its cores, its
+spending record, and the daily steps it takes over while it runs.
+
+Run with `python3 tests/test_daemon.py` (no Lean, no API key, no network).
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import fcntl
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from aftd.config import Config  # noqa: E402
+from aftd.daemon import ENV, Daemon, daemon_owns, pick_cores, publish_time, window_day  # noqa: E402
+
+FAILS = 0
+
+
+def check(label: str, cond: bool, detail: str = "") -> None:
+    global FAILS
+    print(("  PASS  " if cond else "  FAIL  ") + label + (f"   {detail}" if detail and not cond else ""))
+    FAILS += not cond
+
+
+def main() -> int:
+    os.environ.pop(ENV, None)
+    tmp = Path(tempfile.mkdtemp(prefix="aftd-daemon-"))
+    cfg = Config()
+    cfg.db_path = tmp / "state" / "kb.sqlite3"
+    cfg.db_path.parent.mkdir(parents=True)
+    cfg.log_dir = tmp / "logs"
+
+    t = dt.datetime(2026, 10, 17, 19, 59).timestamp()
+    check("before 20:00 the work is today's", window_day(t, "20:00") == "2026-10-17")
+    check("from 20:00 it is tomorrow's", window_day(t + 60, "20:00") == "2026-10-18")
+    check("the publish time", publish_time("2026-10-17", "20:00") == t + 60)
+
+    cores = pick_cores(4, sample_s=0.2)
+    check("four distinct online cores", len(set(cores)) == min(4, os.cpu_count() or 4)
+          and all(0 <= c < (os.cpu_count() or 1) for c in cores), str(cores))
+
+    dm = Daemon(cfg, log=lambda m: None)
+    check("nothing spent at first", dm.spent("2026-10-17") == 0.0)
+    dm.save_spent("2026-10-17", 3.25)
+    dm.save_spent("2026-10-18", 1.0)
+    check("spending is kept per day", dm.spent("2026-10-17") == 3.25 and dm.spent("2026-10-18") == 1.0)
+
+    check("not running", not dm.running())
+    check("so the daily steps run as before", not daemon_owns("prove", cfg))
+    fd = os.open(dm.lock_path, os.O_RDWR | os.O_CREAT)
+    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    check("a held lock is a running daemon", dm.running())
+    check("which owns prove, publish, explain and weekly",
+          all(daemon_owns(p, cfg) for p in ("prove", "publish", "explain", "weekly")))
+    check("but not read or report", not daemon_owns("read", cfg) and not daemon_owns("report", cfg))
+    os.environ[ENV] = "1"
+    check("and not inside the daemon itself", not daemon_owns("publish", cfg))
+    os.environ.pop(ENV)
+
+    from aftd.daily import Daily
+
+    logged = []
+    d = Daily(cfg, log=logged.append, day="2026-10-17")
+    d.agents = lambda steps, lean: (_ for _ in ()).throw(AssertionError("ran"))
+    d.run("prove")
+    check("the daily's prove step leaves it to the daemon", any("daemon is running" in m for m in logged), str(logged))
+    fcntl.flock(fd, fcntl.LOCK_UN)
+    os.close(fd)
+
+    dm.off_path.write_text("x")
+    check("ensure leaves a stopped daemon off", "stopped" in dm.ensure())
+    check("and stop says so", "stays off" in dm.stop())
+
+    from aftd.llm import deepseek as ds
+
+    utc = lambda *a: dt.datetime(*a, tzinfo=dt.timezone.utc).timestamp()  # noqa: E731
+    check("DeepSeek: a weekday 02:00 UTC is peak", not ds.off_peak(utc(2026, 10, 19, 2, 0)))
+    check("05:00 UTC is off-peak", ds.off_peak(utc(2026, 10, 19, 5, 0)))
+    check("08:00 UTC is peak", not ds.off_peak(utc(2026, 10, 19, 8, 0)))
+    check("12:00 UTC (20:00 in Beijing) is off-peak", ds.off_peak(utc(2026, 10, 19, 12, 0)))
+    check("Saturday is off-peak all day", ds.off_peak(utc(2026, 10, 17, 2, 0)))
+    check("the next peak after Saturday is Monday 01:00 UTC",
+          ds.next_peak(utc(2026, 10, 17, 14, 0)) == utc(2026, 10, 19, 1, 0))
+    full = ds.estimate_cost("deepseek-flash", 1_000_000, 1_000_000) / (
+        ds.OFF_PEAK_FACTOR if ds.off_peak() else 1.0)
+    check("flash at peak: $0.30 in, $1.20 out per million", abs(full - 1.50) < 1e-9, str(full))
+    lane = Daemon(cfg, lane="deepseek")
+    check("the DeepSeek lane has its own lock and spending",
+          lane.lock_path.name == "daemon-deepseek.lock" and lane.spent_path != dm.spent_path
+          and lane.off_path == dm.off_path)
+    check("both lanes when deepseek_lane", [x.lane for x in dm.lanes()] == ["main", "deepseek"])
+
+    print("\nALL PASSED" if not FAILS else f"\n{FAILS} FAILURE(S)")
+    return 1 if FAILS else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

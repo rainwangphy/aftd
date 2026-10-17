@@ -16,6 +16,7 @@ rebuilt from scratch with `lake build`, which is the reproducibility story.
 
 from __future__ import annotations
 
+import fcntl
 import json
 import re
 import subprocess
@@ -663,7 +664,12 @@ class LeanEnv:
         self, targets: Sequence[str] = (), timeout: int | None = None
     ) -> tuple[bool, str]:
         """Full offline re-verification via `lake build` (slow; used by `verify`)."""
-        with self._build_lock:
+        # And across processes: the daemon's Prover and Claude Code's
+        # `aftd add` build in the same tree.
+        lock = self.root / ".lake" / "aftd-build.lock"
+        lock.parent.mkdir(parents=True, exist_ok=True)
+        with self._build_lock, open(lock, "a") as fh:
+            fcntl.flock(fh, fcntl.LOCK_EX)
             try:
                 p = subprocess.run(
                     ["lake", "build", *targets],

@@ -31,13 +31,19 @@ is done.
    Read `scripts/daily_claude_threads.md` and do what it says, with a
    deadline ninety minutes after you start it, as in 2.
 5. Agents' step `prove` (their Prover works the queue, except what you kept,
-   and gets the lemmas you put beneath your questions and threads).
+   and gets the lemmas you put beneath your questions and threads). When
+   `$AFTD_PYTHON -m aftd daemon status` says running, the daemon has been
+   proving all day and goes on; the step says so and does nothing. Then run
+   `$AFTD_PYTHON -m aftd daily --phase report`, so the gaps file has the
+   agents' latest failures for step 6.
 6. **Yours: prove what you kept and what the agents failed on.** Read
    `scripts/daily_claude_prove.md` and do what it says, with a deadline three
    hours after you start it, as in 2.
 7. Agents' step `publish` (News, commit, push, site), then step `explain`,
    then step `weekly` (on a Sunday the week's report, on a month's last day
-   the month's; other days it does nothing).
+   the month's; other days it does nothing). With the daemon running these
+   are its own, at 20:00: the steps say so and do nothing, and your day ends
+   with step 6. What you prove after 20:00 goes into the next day's publish.
 
 The stating and proving files were written for a pass started by a shell
 script; here you are that pass, and the posing and threads files follow them. Their rules on the mathematics hold in full (only Lean

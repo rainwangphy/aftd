@@ -507,6 +507,35 @@ def cmd_scout(args, cfg: Config) -> int:
     return 0
 
 
+def cmd_daemon(args, cfg: Config) -> int:
+    """The agents proving all day (aftd/daemon.py)."""
+    import time as _t
+
+    from .daemon import Daemon, pick_cores, window_day
+
+    dm = Daemon(cfg, log=_p, lane=args.lane)
+    if args.action == "run":
+        return dm.run()
+    if args.action == "cores":
+        info = dm.info()
+        cores = info.get("cores") if dm.running() and info.get("cores") else pick_cores(cfg.daemon_cores)
+        print(",".join(str(c) for c in cores))
+        return 0
+    if args.action == "status":
+        for ln in dm.lanes():
+            info, run = ln.info(), ln.running()
+            day = info.get("day") or window_day(_t.time(), cfg.daemon_publish)
+            cap = cfg.deepseek_cost_usd if ln.lane == "deepseek" else cfg.daemon_cost_usd
+            _p(f"{ln.lane}: " + ("running" if run else "not running")
+               + (" (stopped: daemon.off)" if ln.off_path.exists() else ""))
+            if run:
+                _p(f"  pid {info.get('pid')}, day {day}, cores {info.get('cores')}")
+            _p(f"  spent today ${ln.spent(day):.2f} of ${cap:g}; publish at {cfg.daemon_publish}")
+        return 0
+    _p(getattr(dm, args.action)())
+    return 0
+
+
 def cmd_daily(args, cfg: Config) -> int:
     """One day: read, formalize, triage, prove, explain, publish."""
     from .daily import Daily
@@ -1887,6 +1916,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--arxiv", nargs="+", help="read these papers, skip the feeds")
     p.add_argument("--dry-run", action="store_true", help="list unread papers only")
     p.set_defaults(fn=cmd_scout)
+
+    p = sub.add_parser(
+        "daemon",
+        help="the agents proving all day, publishing at daemon_publish",
+        description="run: the loop (foreground). ensure: start it in the background "
+        "unless running or stopped (cron). status, stop (after the statement in hand; "
+        "stays off), start, cores (the cores to pin Lean and Claude Code to).",
+    )
+    p.add_argument("action", choices=["run", "ensure", "status", "stop", "start", "cores"])
+    p.add_argument("--lane", choices=["main", "deepseek"], default="main",
+                   help="run: which lane (main: the configured agents; deepseek: off-peak only)")
+    p.set_defaults(fn=cmd_daemon)
 
     p = sub.add_parser(
         "daily",

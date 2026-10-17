@@ -241,6 +241,15 @@ class Config:
     daily_formalize_min_tractability: int = 3  # skip entries rated harder than this
     claude_keep_days: int = 7  # Claude Code's unproved statements go to the agents after this
     claude_keep_min: int = 3  # the least Claude Code may keep a day (aftd add)
+    # The daemon (aftd/daemon.py): the agents proving all day.
+    daemon_cost_usd: float = 20.0  # spending cap per day (up to the publish)
+    daemon_cores: int = 16  # the least busy cores it runs on, Lean included
+    daemon_publish: str = "20:00"  # local time of the day's publish
+    daemon_idle_minutes: float = 10.0  # sleep when there is nothing to prove
+    deepseek_lane: bool = True  # a second lane on DeepSeek, off-peak only
+    deepseek_model: str = "deepseek-flash"
+    deepseek_cost_usd: float = 10.0  # its cap per day, at the prices it pays
+    deepseek_peak_margin_minutes: float = 20.0  # take nothing new this close to peak
     daily_kb_proposals: int = 1  # Proposer batches drawn from the knowledge base
     daily_kb_proposals_no_papers: int = 3  # the same on a day no paper was read (arXiv announces nothing on weekends)
     # Those batches go to the topic with the most research material (open
@@ -259,7 +268,7 @@ class Config:
     # the `mkdir` convention: a Lean REPL takes a slot (`<prefix>.1` ..
     # `<prefix>.<kb_slots>`), a commit takes the git lock. Empty: no locking.
     kb_slot_prefix: str = ""
-    kb_slots: int = 2
+    kb_slots: int = 3  # the daemon's two lanes, and Claude Code's `aftd add`
     daily_slot_wait_hours: float = 3.0
     git_lock_dir: str = ""
 

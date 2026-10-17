@@ -1,0 +1,372 @@
+"""The agents, running all the time.
+
+A day used to be one run: the agents proved for a few hours in the daily's
+step 5 and were idle the rest of the day. The daemon proves without stopping:
+it takes the next ready statement as soon as the last one is done, formalizes
+earlier days' list entries when the queue runs dry, and sleeps only when there
+is nothing at all. At `daemon_publish` (20:00) it finishes the statement in
+hand, publishes the day (News, commit, push, site), its explanations and, on a
+Sunday, the weekly report, and starts again as a fresh process: the code the
+day's Claude Code pulled or fixed, a fresh Lean, the least busy cores.
+
+Claude Code still runs from cron at 11:30 (scripts/daily_cc.sh): it reads,
+states, poses and works the research threads, then proves what it kept. With
+the daemon running, the daily's steps `prove`, `publish`, `explain` and
+`weekly` are the daemon's, and refuse to run from anywhere else.
+
+The day is the stretch up to the next publish: work done after 20:00 belongs
+to tomorrow. Spending is capped per day (`daemon_cost_usd`) and kept in
+state/daemon-spent.json, so a restart does not reset it. It runs nice 19 on
+`daemon_cores` of the machine's least busy cores, and so do the Lean processes
+it starts.
+
+The DeepSeek lane (`--lane deepseek`, on when `deepseek_lane`) proves beside
+it with deepseek-flash, on the same cores, only in DeepSeek's off-peak hours
+(half price), under its own cap (`deepseek_cost_usd`). It formalizes, triages
+and publishes nothing: the main lane does, after waiting for it to finish the
+statement in hand. Claims are atomic in the database, so the two never work
+the same statement.
+
+    aftd daemon run       the loop itself (in the foreground; --lane deepseek)
+    aftd daemon ensure    start it in the background if it is not running
+                          (cron, every 5 minutes)
+    aftd daemon status    running or not, the day, cores, spending
+    aftd daemon stop      stop after the statement in hand; ensure leaves it off
+    aftd daemon start     clear the stop and start it
+    aftd daemon cores     the cores to use (the daemon's, or the least busy now)
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import fcntl
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import Callable
+
+from .config import Config
+
+ENV = "AFTD_DAEMON"  # set in the daemon and the steps it runs
+
+
+# ------------------------------------------------------------------ helpers
+def pick_cores(n: int, sample_s: float = 2.0) -> list[int]:
+    """The `n` least busy online cores, measured over `sample_s` seconds."""
+
+    def read() -> dict[int, tuple[int, int]]:
+        out = {}
+        for line in Path("/proc/stat").read_text().splitlines():
+            if line.startswith("cpu") and line[3:4].isdigit():
+                f = line.split()
+                v = [int(x) for x in f[1:]]
+                idle = v[3] + (v[4] if len(v) > 4 else 0)
+                out[int(f[0][3:])] = (idle, sum(v))
+        return out
+
+    try:
+        a = read()
+        time.sleep(sample_s)
+        b = read()
+    except OSError:
+        return list(range(min(n, os.cpu_count() or n)))
+    busy = {}
+    for c in b:
+        if c in a:
+            di, dt_ = b[c][0] - a[c][0], b[c][1] - a[c][1]
+            busy[c] = 1.0 - (di / dt_ if dt_ else 1.0)
+    return sorted(sorted(busy, key=lambda c: (busy[c], c))[:n])
+
+
+def parse_hhmm(s: str) -> tuple[int, int]:
+    h, m = s.split(":")
+    return int(h), int(m)
+
+
+def publish_time(day: str, hhmm: str) -> float:
+    h, m = parse_hhmm(hhmm)
+    d = dt.date.fromisoformat(day)
+    return dt.datetime(d.year, d.month, d.day, h, m).timestamp()
+
+
+def window_day(now: float, hhmm: str) -> str:
+    """The day the work done at `now` belongs to: the date of the next publish."""
+    today = dt.date.fromtimestamp(now)
+    if now >= publish_time(today.isoformat(), hhmm):
+        today += dt.timedelta(days=1)
+    return today.isoformat()
+
+
+class Daemon:
+    def __init__(self, cfg: Config, log: Callable[[str], None] | None = None,
+                 lane: str = "main"):
+        self.cfg = cfg
+        self.lane = lane
+        state = cfg.db_path.parent
+        sfx = "" if lane == "main" else f"-{lane}"
+        self.lock_path = state / f"daemon{sfx}.lock"
+        self.off_path = state / "daemon.off"  # stops every lane
+        self.spent_path = state / f"daemon{sfx}-spent.json"
+        self.info_path = state / f"daemon{sfx}.json"
+        self.log = log or (lambda m: print(m, flush=True))
+        self._lock_fd: int | None = None
+
+    # ------------------------------------------------------------- control
+    def running(self) -> bool:
+        """Whether a daemon holds the lock (cheap: no lock taken)."""
+        try:
+            fd = os.open(self.lock_path, os.O_RDWR | os.O_CREAT, 0o644)
+        except OSError:
+            return False
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            return True
+        else:
+            fcntl.flock(fd, fcntl.LOCK_UN)
+            return False
+        finally:
+            os.close(fd)
+
+    def info(self) -> dict:
+        try:
+            return json.loads(self.info_path.read_text())
+        except (OSError, ValueError):
+            return {}
+
+    def spent(self, day: str) -> float:
+        try:
+            return float(json.loads(self.spent_path.read_text()).get(day, 0.0))
+        except (OSError, ValueError):
+            return 0.0
+
+    def save_spent(self, day: str, cost: float) -> None:
+        try:
+            d = json.loads(self.spent_path.read_text())
+        except (OSError, ValueError):
+            d = {}
+        d[day] = round(cost, 4)
+        keep = sorted(d)[-30:]
+        tmp = self.spent_path.with_suffix(".tmp")
+        tmp.write_text(json.dumps({k: d[k] for k in keep}, indent=1))
+        tmp.replace(self.spent_path)
+
+    def lanes(self) -> list["Daemon"]:
+        out = [Daemon(self.cfg, self.log, "main")]
+        if self.cfg.deepseek_lane:
+            out.append(Daemon(self.cfg, self.log, "deepseek"))
+        return out
+
+    def ensure(self) -> str:
+        return "; ".join(f"{d.lane}: {d.ensure_one()}" for d in self.lanes())
+
+    def ensure_one(self) -> str:
+        if self.off_path.exists():
+            return "stopped by `aftd daemon stop`; `aftd daemon start` clears it"
+        if self.running():
+            return "running"
+        logs = self.cfg.log_dir
+        logs.mkdir(parents=True, exist_ok=True)
+        out = open(logs / "daemon.out", "a")
+        p = subprocess.Popen([sys.executable, "-m", "aftd", "daemon", "run", "--lane", self.lane],
+                             cwd=self.cfg.root,
+                             stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
+                             start_new_session=True)
+        return f"started (pid {p.pid})"
+
+    def stop(self) -> str:
+        self.off_path.write_text(time.strftime("%Y-%m-%d %H:%M:%S\n"))
+        out = []
+        for d in self.lanes():
+            pid = d.info().get("pid")
+            if pid and d.running():
+                try:
+                    os.kill(int(pid), signal.SIGTERM)
+                    out.append(f"{d.lane}: stopping pid {pid} after the statement in hand")
+                    continue
+                except ProcessLookupError:
+                    pass
+            out.append(f"{d.lane}: not running")
+        return "; ".join(out) + "; it stays off until `aftd daemon start`"
+
+    def start(self) -> str:
+        self.off_path.unlink(missing_ok=True)
+        return self.ensure()
+
+    # ---------------------------------------------------------------- run
+    def run(self) -> int:
+        fd = os.open(self.lock_path, os.O_RDWR | os.O_CREAT, 0o644)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            self.log("daemon: another daemon is running")
+            return 1
+        self._lock_fd = fd
+        cfg = self.cfg
+        now = time.time()
+        # For a trial run: an earlier publish time, and no publish at it.
+        cfg.daemon_publish = os.environ.get("AFTD_DAEMON_PUBLISH") or cfg.daemon_publish
+        day = window_day(now, cfg.daemon_publish)
+        due = publish_time(day, cfg.daemon_publish)
+        sfx = "" if self.lane == "main" else f"-{self.lane}"
+        logfile = cfg.log_dir / f"daemon{sfx}-{day}.log"
+        logfile.parent.mkdir(parents=True, exist_ok=True)
+        fh = open(logfile, "a", buffering=1)
+
+        def log(m: str) -> None:
+            line = f"{time.strftime('%H:%M:%S')} {m}"
+            fh.write(line + "\n")
+
+        self.log = log
+        main = Daemon(cfg, lane="main")
+        cores = (main.info().get("cores") if self.lane != "main" and main.running() else None) \
+            or pick_cores(cfg.daemon_cores)
+        try:
+            os.sched_setaffinity(0, cores)
+        except OSError as e:
+            log(f"daemon: could not pin to cores {cores}: {e}")
+        try:
+            os.setpriority(os.PRIO_PROCESS, 0, 19)
+        except OSError:
+            pass
+        home = Path.home()
+        os.environ["PATH"] = f"{home}/.elan/bin:{home}/.local/bin:" + os.environ.get("PATH", "")
+        os.environ["LEAN_NUM_THREADS"] = str(len(cores))
+        os.environ["AFTD_DAY"] = day
+        os.environ["AFTD_QUESTIONS_BY"] = "claude"
+        os.environ[ENV] = "1"
+        self.info_path.write_text(json.dumps({
+            "pid": os.getpid(), "day": day, "cores": cores, "started": now,
+            "publish_at": due, "lane": self.lane}, indent=1))
+        deepseek = self.lane == "deepseek"
+        cap = cfg.deepseek_cost_usd if deepseek else cfg.daemon_cost_usd
+        if deepseek:
+            from .llm import deepseek as ds
+
+            cfg.provider = "deepseek"
+            for role in ("manager", "proposer", "prover", "verifier", "interpreter", "scout", "referee"):
+                spec = getattr(cfg, role, None)
+                if spec is not None:
+                    spec.model = cfg.deepseek_model
+        log(f"daemon: pid {os.getpid()}, day {day}, publish at "
+            f"{time.strftime('%Y-%m-%d %H:%M', time.localtime(due))}, cores {cores}, "
+            f"lane {self.lane}, cap ${cap:g} (spent ${self.spent(day):.2f})")
+
+        from .daily import Daily
+
+        cfg.daily_cost_usd = cap
+        cfg.daily_hours = max(0.01, (due - now) / 3600)
+        d = Daily(cfg, log=log, day=day)
+        stopped = {"why": ""}
+
+        def stop_wanted() -> bool:
+            return bool(d.orch and d.orch.state.stop) or self.off_path.exists()
+
+        def nap(seconds: float) -> None:
+            end = min(time.time() + seconds, due)
+            while time.time() < end and not stop_wanted():
+                time.sleep(min(30.0, max(0.0, end - time.time())))
+
+        def loop() -> None:
+            d.orch.state.cost = self.spent(day)
+            budget = d.over_budget
+
+            def over_budget(share: float = 1.0) -> str:
+                self.save_spent(day, d.orch.state.cost)
+                if self.off_path.exists():
+                    d.orch.state.stop = True
+                why = budget(share)
+                if not why and deepseek and (
+                        not ds.off_peak()
+                        or ds.next_peak() - time.time() < cfg.deepseek_peak_margin_minutes * 60):
+                    why = "DeepSeek peak hours"
+                return why
+
+            d.over_budget = over_budget
+            tried: dict[str, int] = {}
+            last_formalize = 0.0
+            while True:
+                if stop_wanted():
+                    stopped["why"] = "stop requested"
+                    return
+                if time.time() >= due:
+                    return
+                why = d.over_budget()
+                if why.startswith("cost cap"):
+                    log(f"daemon: {why} reached; idle until the publish")
+                    nap(due - time.time())
+                    continue
+                if why == "DeepSeek peak hours":
+                    t = time.time()
+                    while t < due and not ds.off_peak(t):
+                        t += 60
+                    log("daemon: DeepSeek peak hours; idle until "
+                        + time.strftime("%Y-%m-%d %H:%M", time.localtime(min(t, due))))
+                    nap(t - time.time())
+                    continue
+                n0 = len(d.proven)
+                if not deepseek:
+                    d.triage()
+                d.prove(tried)
+                if len(d.proven) > n0:
+                    log(f"daemon: {len(d.proven)} proved so far today")
+                if d.over_budget():
+                    continue
+                if not deepseek and time.time() - last_formalize >= 3600:
+                    last_formalize = time.time()
+                    before = dict(d.report.formalized)
+                    d.formalize()
+                    if d.report.formalized != before:
+                        continue
+                nap(cfg.daemon_idle_minutes * 60)
+
+        try:
+            d.agents([loop] if deepseek else [d.rebalance, loop], lean=True)
+        except Exception as e:  # noqa: BLE001 -- cron's ensure restarts it
+            log(f"daemon: the loop failed: {type(e).__name__}: {e}")
+            if getattr(d, "orch", None) is not None:
+                self.save_spent(day, d.orch.state.cost)
+            return 1
+        if d.orch is not None:
+            self.save_spent(day, d.orch.state.cost)
+        if stopped["why"] or self.off_path.exists():
+            log(f"daemon: stopped ({stopped['why'] or 'stop requested'})")
+            return 0
+        if deepseek:
+            # The main lane publishes once this lane's proofs are on the day.
+            self.info_path.write_text(json.dumps({**self.info(), "done": day}, indent=1))
+        elif time.time() >= due and not os.environ.get("AFTD_DAEMON_NO_PUBLISH"):
+            other = Daemon(cfg, lane="deepseek")
+            wait = time.time() + 45 * 60
+            while (other.running() and other.info().get("day") == day
+                   and other.info().get("done") != day and time.time() < wait):
+                time.sleep(20)
+            self.publish(day)
+        log("daemon: starting afresh")
+        fh.flush()
+        os.execv(sys.executable, [sys.executable, "-m", "aftd", "daemon", "run", "--lane", self.lane])
+        return 0  # not reached
+
+    def publish(self, day: str) -> None:
+        """The day's steps after the proving, as the daily runs them."""
+        env = dict(os.environ, AFTD_DAY=day, **{ENV: "1"})
+        with open(self.cfg.log_dir / "daily.log", "a") as out:
+            for step in ("publish", "explain", "weekly"):
+                out.write(f"=== {time.strftime('%Y-%m-%d %H:%M:%S')} step {step} (daemon)\n")
+                out.flush()
+                rc = subprocess.call(["zsh", "scripts/daily.sh", "--step", step], cwd=self.cfg.root,
+                                     env=env, stdout=out, stderr=subprocess.STDOUT)
+                out.write(f"driver: step {step} exited {rc}\n")
+                out.flush()
+                self.log(f"daemon: step {step} exited {rc}")
+
+
+def daemon_owns(phase: str, cfg: Config) -> bool:
+    """Whether a step must leave `phase` to a running daemon."""
+    if os.environ.get(ENV) or phase not in ("prove", "publish", "explain", "weekly", "machine", "all"):
+        return False
+    return Daemon(cfg).running()

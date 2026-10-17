@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import signal
 import threading
+import os
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
@@ -86,7 +87,20 @@ class Orchestrator:
         notice: the node simply stops being worked on. At startup no worker can
         legitimately hold a claim, so every one of them is stale.
         """
-        stale = self.store.nodes(status=["proving"])
+        # A claim is stale when its process is gone: the daemon's two lanes
+        # (aftd/daemon.py) prove side by side, and one starting must not take
+        # back what the other is working on.
+        def alive(pid) -> bool:
+            try:
+                os.kill(int(pid), 0)
+            except (ProcessLookupError, ValueError, TypeError):
+                return False
+            except PermissionError:
+                return True
+            return int(pid) != os.getpid()
+
+        stale = [n for n in self.store.nodes(status=["proving"])
+                 if not alive(n.meta.get("claimed_by"))]
         for n in stale:
             self.store.update(n.id, status="stated")
             self.store.log("orchestrator", "reclaimed", n.id, name=n.name)
@@ -285,7 +299,17 @@ class Orchestrator:
             if node.id in self._claimed:
                 return False
             self._claimed.add(node.id)
-        self.store.update(node.id, status="proving")
+        # Atomic across processes: another lane may have taken it meanwhile.
+        with self.store.tx() as c:
+            took = c.execute(
+                "UPDATE nodes SET status='proving', meta=json_set(meta, '$.claimed_by', ?), "
+                "updated_at=? WHERE id=? AND status IN ('stated','stuck')",
+                (os.getpid(), time.time(), node.id),
+            ).rowcount
+        if not took:
+            with self._lock:
+                self._claimed.discard(node.id)
+            return False
         return True
 
     def _release(self, node: Node) -> None:

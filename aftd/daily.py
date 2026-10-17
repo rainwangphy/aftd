@@ -157,6 +157,12 @@ class Daily:
         `machine`  the agents alone: read, formalize, pose, triage, prove, explain
         `all`      machine, then publish (the day without Claude Code)
         """
+        from .daemon import daemon_owns
+
+        if daemon_owns(phase, self.cfg):
+            self.log(f"daily: the daemon is running and does `{phase}` itself "
+                     f"(it proves all day and publishes at {self.cfg.daemon_publish}); nothing done")
+            return self.report
         steps = {
             "machine": (True, ["read", "formalize", "pose_from_kb", "triage", "prove", "explain"]),
             "all": (True, ["read", "formalize", "pose_from_kb", "triage", "prove", "explain"]),
@@ -449,7 +455,7 @@ class Daily:
         self.store.log("manager", "triage", None, ok=run.ok, result=run.result,
                        reviewed=[n.name for n in fresh])
 
-    def prove(self) -> None:
+    def prove(self, tried: dict[str, int] | None = None) -> None:
         """The Prover picks from everything ready, not just today's statements.
 
         Today's go first, then the scheduler's own order (`ready_to_prove`:
@@ -457,7 +463,9 @@ class Daily:
         most interesting). A statement whose budget is spent is parked or
         retired by the usual rules and leaves the queue, so this ends.
         """
-        tried: dict[str, int] = {}
+        # The daemon passes its own, so a statement is tried at most
+        # prover_max_attempts times a day however often it comes round.
+        tried = {} if tried is None else tried
         prefetch = self.prefetch_recall()
         try:
             self._prove_queue(tried)
@@ -482,7 +490,7 @@ class Daily:
             node = ready[0]
             tried[node.id] = tried.get(node.id, 0) + 1
             if not self.orch._claim(node):
-                return
+                continue  # the daemon's other lane took it first
             try:
                 self.orch.run_prover(node)
             finally:

@@ -24,6 +24,7 @@ needs no signature round-trip the way Gemini 3 does.
 from __future__ import annotations
 
 import json
+import time
 import types
 from typing import Any, Callable, Sequence
 
@@ -41,14 +42,38 @@ from .rest import (
 
 API_ROOT = "https://api.deepseek.com"
 
-# USD per million tokens (cache-miss input, output). BEST-EFFORT ESTIMATES for
-# the run-cost readout only -- they are not load-bearing, and no published price
-# sheet was consulted when this was written. Correct them before quoting a cost.
+# USD per million tokens (cache-miss input, output) at peak rates, from
+# https://api-docs.deepseek.com/quick_start/pricing (read 2026-10-17). Off-peak
+# rates are half; a cache hit is billed at 1/50 of a miss (flash: $0.006 vs
+# $0.30; pro: $0.044 vs $1.32, about the same ratio).
 PRICES = {
-    "deepseek-flash": (0.28, 0.42),
-    "deepseek-v4-pro": (0.28, 1.10),
+    "deepseek-flash": (0.30, 1.20),
+    "deepseek-v4-pro": (1.32, 3.96),
 }
-CACHE_HIT_DISCOUNT = 0.1  # DeepSeek bills a cache hit at a fraction of the miss
+CACHE_HIT_DISCOUNT = 0.02
+OFF_PEAK_FACTOR = 0.5
+
+
+def off_peak(now: float | None = None) -> bool:
+    """DeepSeek's off-peak hours: outside 01:00-04:00 and 06:00-10:00 UTC on
+    weekdays. Chinese public holidays are off-peak too; they are not known
+    here, so a holiday counts as peak -- the safe side for a lane that may run
+    only off-peak."""
+    t = time.gmtime(time.time() if now is None else now)
+    if t.tm_wday >= 5:
+        return True
+    return not (1 <= t.tm_hour < 4 or 6 <= t.tm_hour < 10)
+
+
+def next_peak(now: float | None = None) -> float:
+    """When the next peak stretch starts (now, if it is peak already)."""
+    t = time.time() if now is None else now
+    step = 60.0
+    for _ in range(int(7 * 86400 / step)):
+        if not off_peak(t):
+            return t
+        t += step
+    return t
 
 
 def price(model: str) -> tuple[float, float]:
@@ -64,9 +89,10 @@ def estimate_cost(
 ) -> float:
     inp, out = price(model)
     # DeepSeek populates its context cache server-side; there is no write charge.
-    return (
+    usd = (
         input_tokens * inp + cache_read * inp * CACHE_HIT_DISCOUNT + output_tokens * out
     ) / 1_000_000
+    return usd * (OFF_PEAK_FACTOR if off_peak() else 1.0)
 
 
 # The curriculum's five efforts onto the three OpenAI-compatible values.

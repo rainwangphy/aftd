@@ -19,6 +19,13 @@ export AFTD_DAY="$(date +%Y-%m-%d)"
 # Claude Code poses the day's research questions itself (daily_claude_pose.md),
 # so the agents' Proposer does not (aftd/daily.py, pose_from_kb).
 export AFTD_QUESTIONS_BY=claude
+# The cores the daemon proves on (the least busy ones when it is not running):
+# Claude Code's own Lean runs share them, so AFTD stays within daemon_cores.
+CORES="$("$AFTD_PYTHON" -m aftd daemon cores 2>/dev/null)"
+N="$(print -r -- "$CORES" | tr ',' '\n' | grep -c .)"
+(( N > 0 )) && export LEAN_NUM_THREADS="$N"
+PIN=()
+[[ -n "$CORES" ]] && command -v taskset >/dev/null && PIN=(taskset -c "$CORES" nice -n 19)
 CLAUDE="${AFTD_CLAUDE:-$(command -v claude)}"
 LOG="logs/daily-cc-$AFTD_DAY.log"
 if [[ ! -x "$CLAUDE" ]]; then
@@ -27,7 +34,7 @@ if [[ ! -x "$CLAUDE" ]]; then
 fi
 {
   print "=== $(date '+%Y-%m-%d %H:%M:%S') Claude Code drives the day ($CLAUDE)"
-  timeout --kill-after=5m "${AFTD_CC_HOURS:-16}h" \
+  "${PIN[@]}" timeout --kill-after=5m "${AFTD_CC_HOURS:-16}h" \
     "$CLAUDE" -p "$(cat scripts/daily_claude_run.md)" \
     --model "${AFTD_CLAUDE_MODEL:-opus}" \
     --allowedTools "Bash" "Read" "Edit" "Write" "Glob" "Grep"
