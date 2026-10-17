@@ -1,10 +1,10 @@
 # Open problems
 
-Generated 2026-10-16 18:22 from the knowledge base (`aftd problems export`). 332 entries; the scout has screened 1367 papers and read 135 in full.
+Generated 2026-10-17 20:09 from the knowledge base (`aftd problems export`). 332 entries; the scout has screened 1367 papers and read 135 in full.
 
 *stated*: the source poses it (the quote is checked against the text). *proposed*: raised by the scout from what the source proves. Only a Lean proof settles an entry here.
 
-## Open (205)
+## Open (202)
 
 ### OP-100 · Maximal secant variety order testable by linear flattenings in even dimensions
 
@@ -333,17 +333,6 @@ Sprouts starts with $n$ spots in the plane. A move draws a simple curve joining 
 
 *In Lean:* The planar topology is the obstacle. Use the standard combinatorial encoding of Sprouts positions as planar embedded graphs (rotation systems or the region/boundary string representation used by solvers). Prove the moves equivalent to the topological game, or simply take the combinatorial model as the definition. The conjecture is `∀ n, FirstPlayerWins (start n) ↔ n % 6 ∈ {3,4,5}`. Small-n cases (n ≤ 6) are realistic `decide` targets once the encoding is fixed.
 
-### OP-205 · Equivalence covering number of cycle powers for power-of-two bandwidth and even order not divisible by the bandwidth
-
-- **topic** combinatorics · **origin** proposed · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2610.15635, after Theorem 1.3 — *Covering powers of cycles with equivalence subgraphs*
-
-Let $k \ge 1$ be an integer such that $k+1 = 2^m$ for some positive integer $m$. Let $n \ge \max\{2k+2, k^2(k+2)\}$ be an even integer such that $k+1$ does not divide $n$. For the cycle graph $C_n$ on $n$ vertices, let $C_n^k$ denote its $k$th power, where two distinct vertices are adjacent if and only if their shortest-path distance along $C_n$ is at most $k$. An equivalence subgraph of $C_n^k$ is a disjoint union of cliques, and $\operatorname{eq}(C_n^k)$ denotes the minimum number of equivalence subgraphs needed to cover all edges of $C_n^k$. Determine the exact value of $\operatorname{eq}(C_n^k)$ in this case; specifically, does $\operatorname{eq}(C_n^k) = 1 + \lceil\log_2(k+1)\rceil$ or does $\operatorname{eq}(C_n^k) = 2 + \lceil\log_2(k+1)\rceil$? In particular, for $k = 3$ (where $k+1 = 4$) and even $n \ge 45$ not divisible by $4$, is $\operatorname{eq}(C_n^3)$ equal to $3$ or $4$?
-
-*Why:* Theorem 1.3 determines the exact value of eq(C_n^k) for all n >= max{2k+2, k^2(k+2)} whenever k+1 is not a power of 2, or (k+1) divides n, or when k+1 is a power of 2 and n is odd. Theorem 1.4 further restricts eq(C_n^k) to {1 + ceil(log_2(k+1)), 2 + ceil(log_2(k+1))} for large n. This leaves open the exact value when k+1 is a power of 2, n is even, and k+1 does not divide n.
-
-*In Lean:* Defined via `SimpleGraph (ZMod n)` where adjacent vertices have cyclic distance at most `k`. An equivalence subgraph is an equivalence relation on `ZMod n` that is a subgraph of `C_n^k`. The equivalence covering number `eq` is the minimal cardinality of a family of equivalence subgraphs covering all edges. For small parameters such as k = 3 and n = 10, deciding whether eq(C_{10}^3) ≤ 3 can be computed via `decide` on an exhaustive search or Boolean satisfiability encoding.
-
 ### OP-253 · Glove Number of Complete Graphs
 
 - **topic** combinatorics · **origin** stated · **tractability** 3/5 · **interest** 4/5
@@ -378,17 +367,6 @@ For an integer $j \ge 2$, let $D_j$ be the $(j+2)$-element poset consisting of a
 *Why:* Theorem 2 proves $R_k(D_j) \le jk$ for all $j \ge 2$, and matching lower bounds $R_k(D_j) \ge jk$ hold for $j \in \{2, 3, 4\}$ via level-set colorings because $B_{j-1}$ contains no copy of $D_j$. However, for $j = 5$, $B_4$ contains $D_5$ because $\binom{4}{2} = 6 \ge 5$, so level-set colorings only show $R_k(D_5) \ge 4k$, leaving a gap between $4k$ and $5k$.
 
 *In Lean:* Define the diamond poset $D_5$ as a 7-element poset with a unique minimum, a unique maximum, and 5 pairwise incomparable middle elements. Define $B_d$ as the Boolean lattice on $d$ elements (`Finset (Fin d)` under inclusion). An induced copy of $D_5$ is an order embedding `D_5 ↪o Finset (Fin d)`. The problem asks for the exact formula for $R_k(D_5)$ as a function of $k$; for any fixed $k$, verifying whether $R_k(D_5) = 4k$ or whether a lower-dimensional coloring exists is a finite combinatorial problem.
-
-### OP-275 · Principal isotope avoidance between arbitrary Latin squares
-
-- **topic** combinatorics · **origin** stated · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2610.20008, Conjecture 4 — *Avoiding a partial Latin square with an isotope of a given Latin square*
-
-Let $n > 1$ be an integer. Let $L$ and $L'$ be Latin squares of order $n$, viewed as functions from $\{1, \dots, n\}^2 \to \{1, \dots, n\}$ whose rows and columns are permutations of $\{1, \dots, n\}$. Does there always exist a principal isotope $L''$ of $L'$ that avoids $L$? That is, do there exist permutations $\pi, \rho \in \mathcal{S}_n$ such that for all $i, j \in \{1, \dots, n\}$, $L'(\pi(i), \rho(j)) \neq L(i, j)$?
-
-> If $L$ and $L^{\prime}$ are any Latin squares of the same order $n>1$ , then there is a principal isotope of $L^{\prime}$ that avoids $L$ .
-
-*In Lean:* In Mathlib, define a Latin square of order n as a map `L : Fin n → Fin n → Fin n` such that each row `L i` and each column `(fun i => L i j)` is a bijection (`Function.Bijective`). A principal isotope is given by row and column permutations `π, ρ : Equiv.Perm (Fin n)`, defined by `L' (π i) (ρ j)`. Avoidance is `∀ i j, L' (π i) (ρ j) ≠ L i j`. Small cases n ≤ 7 have been verified by computer search; the first open case n = 8 is finite and in principle decidable by exhaustive search over principal isotopism class representatives.
 
 ### OP-200 · Erdos Matching Conjecture for Uniform Hypergraphs with Small Matching Number
 
@@ -1258,19 +1236,6 @@ Under the partial order on trees of order $n$ generated by generalized tree shif
 > Equivalently, this problem asks whether the sustainable trees form a connected subposet containing $P_{n}$ , and whether the non-sustainable trees form a connected subposet containing $K_{1,n-1}$ , when one restricts the tree-shift order to each class.
 
 *In Lean:* Can be formalized using Mathlib's `SimpleGraph` and `IsTree`. A generalized tree shift can be defined as an inductive transition relation between trees on a `Fintype` vertex set. The adjacency matrix is provided by `SimpleGraph.adjMatrix ℝ`, and its spectral radius is the operator norm or supremum of eigenvalues of the symmetric matrix. Small cases ($n ≤ 8$) have very few trees and are fully decidable by exhaustive computation (`decide` on finite graph structures and rational/algebraic approximations of the spectral radius).
-
-### OP-250 · Exact order of (1, z, g)-mixed cages
-
-- **topic** graphs · **origin** stated · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2610.14110, Conjecture 2 — *New mixed cages, bounds and computational results*
-
-Let $z \geq 1$ and $g \geq 3$ be integers. Is the minimum order $n(1,z,g)$ of a mixed graph that is 1-regular in edges and $z$-regular in arcs with girth $g$ equal to $N(z,g)$, where $N(z,g) = z(g-1) + 2$ when $z$ is even, and $N(z,g) = (z+1)(g-1)$ when $z$ is odd?
-
-> We already mentioned that all our computational results suggest that this bound is sharp. Considering all of this, we propose the following:  ### Conjecture 2 .    $n(1,z,g)=N(z,g)=\begin{cases}z(g-1)+2&\textup{$z$ even,}\\ (z+1)(g-1)&\textup{$z$ odd.}\\ \end{cases}$
-
-*Why:* The authors prove the upper bound n(1,z,g) <= N(z,g) for all z >= 1 and g >= 3 by constructing the circulant mixed graphs M(z,g), and conjecture sharpness based on exhaustive computational searches matching N(z,g) for all tested parameters.
-
-*In Lean:* Define mixed graphs as a structure with a vertex type and two relations: an irreflexive symmetric edge relation, and an irreflexive asymmetric arc relation, disjoint from each other. Define regularities: edge degree r = 1, out-degree z, in-degree z. Define girth as the minimum length of a cycle (with directed arcs or undirected edges). Define n(1,z,g) as the infimum (or minimum) of the cardinality of the vertex set among all (1,z,g)-mixed graphs. State that n(1,z,g) = N(z,g) where N(z,g) is z*(g-1)+2 for even z and (z+1)*(g-1) for odd z. For any fixed small z and g, n(1,z,g) is decidable by exhaustive search on graphs of order up to N(z,g).
 
 ### OP-114 · Hamilton cycle threshold for digraph connectivity in terms of two-cycle independence number
 
@@ -2431,7 +2396,7 @@ Let $K \subseteq [0, 1]^n$ be a non-empty compact convex down-closed set, and le
 
 *In Lean:* Formalizing this in Lean 4 requires defining compact convex down-closed subsets of Euclidean space [0, 1]^n (using Mathlib's `Convex`, `IsCompact`, and order relations), C^1 functions with antitone gradients (DR-submodularity), and L-smoothness (Lipschitz gradients). The achievable ratio is defined with respect to polynomial query complexity in value/gradient and linear maximization oracles. Finite-dimensional approximations and symmetry gaps of explicit instances (such as Aggarwal's three-block partition construction) can be checked computationally or symbolically.
 
-## Formalized (a Lean statement exists, not yet settled) (48)
+## Formalized (a Lean statement exists, not yet settled) (51)
 
 ### OP-1 · Existence of a 22-multiplication algorithm for 3x3 matrix multiplication over ℤ
 
@@ -2514,6 +2479,32 @@ Let $a_1, a_2$ be distinct positive integers. Define a sequence $(a_n)_{n \ge 1}
 *In Lean:* In Lean 4, the sequence is defined recursively as `greedySeq (a₁ a₂ : ℕ+) : ℕ → ℕ+` using `Nat.find`. The sequence is injective by definition. The conjecture is stated as `∀ (a₁ a₂ : ℕ+), a₁ ≠ a₂ → Function.Surjective (greedySeq a₁ a₂)`. For any fixed initial pair $(a_1, a_2)$ and positive integers $M, N$, whether $\{1, \dots, M\} \subseteq \{a_1, \dots, a_N\}$ is decidable by computation (`decide`).
 
 *Nodes:* `greedy_distinct_diff_seq_surjective` (statement), `greedy_distinct_diff_seq_one_two_surjective` (partial)
+
+### OP-205 · Equivalence covering number of cycle powers for power-of-two bandwidth and even order not divisible by the bandwidth
+
+- **topic** combinatorics · **origin** proposed · **tractability** 3/5 · **interest** 4/5
+- **source** arXiv:2610.15635, after Theorem 1.3 — *Covering powers of cycles with equivalence subgraphs*
+
+Let $k \ge 1$ be an integer such that $k+1 = 2^m$ for some positive integer $m$. Let $n \ge \max\{2k+2, k^2(k+2)\}$ be an even integer such that $k+1$ does not divide $n$. For the cycle graph $C_n$ on $n$ vertices, let $C_n^k$ denote its $k$th power, where two distinct vertices are adjacent if and only if their shortest-path distance along $C_n$ is at most $k$. An equivalence subgraph of $C_n^k$ is a disjoint union of cliques, and $\operatorname{eq}(C_n^k)$ denotes the minimum number of equivalence subgraphs needed to cover all edges of $C_n^k$. Determine the exact value of $\operatorname{eq}(C_n^k)$ in this case; specifically, does $\operatorname{eq}(C_n^k) = 1 + \lceil\log_2(k+1)\rceil$ or does $\operatorname{eq}(C_n^k) = 2 + \lceil\log_2(k+1)\rceil$? In particular, for $k = 3$ (where $k+1 = 4$) and even $n \ge 45$ not divisible by $4$, is $\operatorname{eq}(C_n^3)$ equal to $3$ or $4$?
+
+*Why:* Theorem 1.3 determines the exact value of eq(C_n^k) for all n >= max{2k+2, k^2(k+2)} whenever k+1 is not a power of 2, or (k+1) divides n, or when k+1 is a power of 2 and n is odd. Theorem 1.4 further restricts eq(C_n^k) to {1 + ceil(log_2(k+1)), 2 + ceil(log_2(k+1))} for large n. This leaves open the exact value when k+1 is a power of 2, n is even, and k+1 does not divide n.
+
+*In Lean:* Defined via `SimpleGraph (ZMod n)` where adjacent vertices have cyclic distance at most `k`. An equivalence subgraph is an equivalence relation on `ZMod n` that is a subgraph of `C_n^k`. The equivalence covering number `eq` is the minimal cardinality of a family of equivalence subgraphs covering all edges. For small parameters such as k = 3 and n = 10, deciding whether eq(C_{10}^3) ≤ 3 can be computed via `decide` on an exhaustive search or Boolean satisfiability encoding.
+
+*Nodes:* `simple_graph_equivalence_covering_number_cycle_power_two_pow_even_not_dvd` (statement), `simple_graph_equivalence_covering_number_cycle_power_forty_six_three` (partial), `simple_graph_not_has_equivalence_cover_cycle_power_three_of_not_dvd` (partial), `simple_graph_equivalence_covering_number_cycle_power_three_of_mod_four_eq_two` (partial)
+
+### OP-275 · Principal isotope avoidance between arbitrary Latin squares
+
+- **topic** combinatorics · **origin** stated · **tractability** 3/5 · **interest** 4/5
+- **source** arXiv:2610.20008, Conjecture 4 — *Avoiding a partial Latin square with an isotope of a given Latin square*
+
+Let $n > 1$ be an integer. Let $L$ and $L'$ be Latin squares of order $n$, viewed as functions from $\{1, \dots, n\}^2 \to \{1, \dots, n\}$ whose rows and columns are permutations of $\{1, \dots, n\}$. Does there always exist a principal isotope $L''$ of $L'$ that avoids $L$? That is, do there exist permutations $\pi, \rho \in \mathcal{S}_n$ such that for all $i, j \in \{1, \dots, n\}$, $L'(\pi(i), \rho(j)) \neq L(i, j)$?
+
+> If $L$ and $L^{\prime}$ are any Latin squares of the same order $n>1$ , then there is a principal isotope of $L^{\prime}$ that avoids $L$ .
+
+*In Lean:* In Mathlib, define a Latin square of order n as a map `L : Fin n → Fin n → Fin n` such that each row `L i` and each column `(fun i => L i j)` is a bijection (`Function.Bijective`). A principal isotope is given by row and column permutations `π, ρ : Equiv.Perm (Fin n)`, defined by `L' (π i) (ρ j)`. Avoidance is `∀ i j, L' (π i) (ρ j) ≠ L i j`. Small cases n ≤ 7 have been verified by computer search; the first open case n = 8 is finite and in principle decidable by exhaustive search over principal isotopism class representatives.
+
+*Nodes:* `latin_square_exists_principal_isotope_avoiding` (statement), `latin_square_exists_principal_isotope_avoiding_self` (partial)
 
 ### OP-103 · Universal Additive Gap Between List Chromatic Number and Chromatic Number of Two Matroids
 
@@ -2797,6 +2788,21 @@ Let $T$ be any finite tree. The stacking number $\operatorname{stack}(T)$ is the
 *In Lean:* Represent a finite tree as a `SimpleGraph V` on `[Fintype V]` that is connected and acyclic. Define a configuration as `c : V → ℕ`, with pebbling moves defined as an inductive reachability relation. Define `stack T` as the least integer `t ≥ 2` such that every configuration of size `t` is stackable. Define `estim T` via graph distance `dist r v`, degrees, and leaf counting. The statement is `∀ (T : SimpleGraph V) [Fintype V] [DecidableRel T.Adj], T.Connected → T.IsTree → stack T = estim T`. Small cases for trees up to 10 vertices are decidable by finite state space exploration (`decide`).
 
 *Nodes:* `simple_graph_is_tree_stacking_number_eq_tree_estimate` (statement), `simple_graph_is_tree_tree_estimate_le_stacking_number` (partial), `path_graph_two_stacking_number_eq_tree_estimate` (partial), `path_graph_three_stacking_number_eq_tree_estimate` (partial), `star_graph_four_stacking_number_eq_tree_estimate` (partial)
+
+### OP-250 · Exact order of (1, z, g)-mixed cages
+
+- **topic** graphs · **origin** stated · **tractability** 3/5 · **interest** 4/5
+- **source** arXiv:2610.14110, Conjecture 2 — *New mixed cages, bounds and computational results*
+
+Let $z \geq 1$ and $g \geq 3$ be integers. Is the minimum order $n(1,z,g)$ of a mixed graph that is 1-regular in edges and $z$-regular in arcs with girth $g$ equal to $N(z,g)$, where $N(z,g) = z(g-1) + 2$ when $z$ is even, and $N(z,g) = (z+1)(g-1)$ when $z$ is odd?
+
+> We already mentioned that all our computational results suggest that this bound is sharp. Considering all of this, we propose the following:  ### Conjecture 2 .    $n(1,z,g)=N(z,g)=\begin{cases}z(g-1)+2&\textup{$z$ even,}\\ (z+1)(g-1)&\textup{$z$ odd.}\\ \end{cases}$
+
+*Why:* The authors prove the upper bound n(1,z,g) <= N(z,g) for all z >= 1 and g >= 3 by constructing the circulant mixed graphs M(z,g), and conjecture sharpness based on exhaustive computational searches matching N(z,g) for all tested parameters.
+
+*In Lean:* Define mixed graphs as a structure with a vertex type and two relations: an irreflexive symmetric edge relation, and an irreflexive asymmetric arc relation, disjoint from each other. Define regularities: edge degree r = 1, out-degree z, in-degree z. Define girth as the minimum length of a cycle (with directed arcs or undirected edges). Define n(1,z,g) as the infimum (or minimum) of the cardinality of the vertex set among all (1,z,g)-mixed graphs. State that n(1,z,g) = N(z,g) where N(z,g) is z*(g-1)+2 for even z and (z+1)*(g-1) for odd z. For any fixed small z and g, n(1,z,g) is decidable by exhaustive search on graphs of order up to N(z,g).
+
+*Nodes:* `mixed_cage_order_one_eq` (statement), `mixed_cage_order_one_girth_three` (partial)
 
 ### OP-306 · Sharpness of the wild number lower bound for minimum proper colorings of complete graphs
 
