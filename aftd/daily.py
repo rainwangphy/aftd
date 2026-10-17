@@ -163,7 +163,7 @@ class Daily:
             "read": (False, ["read"]),
             # `formalize` here too: Claude Code states the day's papers, and
             # the entries of earlier days would otherwise never be formalized.
-            "prove": (True, ["formalize", "pose_from_kb", "triage", "prove", "explain"]),
+            "prove": (True, ["rebalance", "formalize", "pose_from_kb", "triage", "prove", "explain"]),
         }
         if phase in steps:
             lean, names = steps[phase]
@@ -348,6 +348,13 @@ class Daily:
             if p.source == f"arXiv:{aid}":
                 return p.path
         return ""
+
+    def rebalance(self) -> None:
+        """What Claude Code kept and has not proved in `claude_keep_days` goes
+        to the agents' queue (aftd/kb/queues.py)."""
+        from .kb import queues
+
+        queues.rebalance(self.store, self.cfg, self.day, log=self.log)
 
     def formalize(self) -> None:
         targets = self.problems.formalize_targets(
@@ -726,6 +733,12 @@ class Daily:
         """What the machine left undone today, for whoever takes over."""
         lines = [f"# Daily gaps, {self.day}", "", self.report.summary(), ""]
         lines += self.threads_section()
+        from .kb import queues
+
+        qlines, alerts = queues.section(self.store, self.problems, self.cfg, self.day)
+        lines += qlines
+        for a in alerts:
+            self.log(f"daily: ALERT {a}")
         names = {n.name for n in self.todays()}
         stuck_entries = [
             p for p in self.problems.all(status=["open", "formalized"])

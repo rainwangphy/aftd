@@ -309,8 +309,8 @@ def main() -> int:
     d2 = Daily(cfg, log=lambda m: None, day=day)
     d2.agents = lambda steps, lean: ran.extend(s.__name__ for s in steps) and False
     d2.run("prove")
-    check("the prove step formalizes earlier entries, then poses from the knowledge base",
-          ran == ["formalize", "pose_from_kb", "triage", "prove", "explain"], str(ran))
+    check("the prove step rebalances, formalizes earlier entries, then poses from the knowledge base",
+          ran == ["rebalance", "formalize", "pose_from_kb", "triage", "prove", "explain"], str(ran))
 
     # ------------------------------------------------- the driver's day
     import argparse

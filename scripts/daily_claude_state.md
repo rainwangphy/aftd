@@ -46,7 +46,11 @@ often finish, and they give later work something to build on.
   - `"claude"` -- needs a real idea, a long argument, a delicate induction,
     or a library lemma that is hard to find. The agents' Prover skips these.
   Prove `claude` ones now if you have time; if not, leave them -- you get
-  them back in your second pass. A proof found is the best outcome of a day;
+  them back in your second pass. You keep at most a quota a day (the gaps
+  file's Queues section gives it: about what you have been proving from
+  your queue); beyond it `aftd add` gives the statement to the agents, so
+  keep the ones that most need you. What you kept and have not proved in
+  7 days goes to the agents too, unless a research thread holds it. A proof found is the best outcome of a day;
   a faithful unproved statement is also a real result -- it goes in marked
   unproved.
 - **An entry the scout raised itself** (`proposed`: the paper does not pose

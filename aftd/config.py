@@ -239,6 +239,8 @@ class Config:
     # --- the daily run (`aftd daily`, see daily.py) ---
     daily_formalize: int = 4  # list entries the Proposer formalizes per day
     daily_formalize_min_tractability: int = 3  # skip entries rated harder than this
+    claude_keep_days: int = 7  # Claude Code's unproved statements go to the agents after this
+    claude_keep_min: int = 3  # the least Claude Code may keep a day (aftd add)
     daily_kb_proposals: int = 1  # Proposer batches drawn from the knowledge base
     daily_kb_proposals_no_papers: int = 3  # the same on a day no paper was read (arXiv announces nothing on weekends)
     # Those batches go to the topic with the most research material (open

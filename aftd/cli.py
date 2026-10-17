@@ -695,8 +695,7 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
                     continue
                 if args.daily:
                     meta["daily"] = day
-                if it.get("prover") in ("agents", "claude"):
-                    meta["assigned_prover"] = it["prover"]
+                _assign_prover(meta, it, name, store, cfg, day)
                 if it.get("thread"):
                     why = _thread_refusal(it["thread"], store)
                     if why:
@@ -755,8 +754,7 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
                 if args.daily and not meta.get("daily") and it.get("proof"):
                     # Proved on the day's account: the day's report and commit include it.
                     meta["daily"] = day
-                if it.get("prover") in ("agents", "claude"):
-                    meta["assigned_prover"] = it["prover"]
+                _assign_prover(meta, it, name, store, cfg, day)
                 if it.get("thread"):
                     why = _thread_refusal(it["thread"], store)
                     if why:
@@ -806,6 +804,27 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
         slot.release()
     _p(f"{len(items) - failures} of {len(items)} done")
     return 1 if failures else 0
+
+
+def _assign_prover(meta: dict, it: dict, name: str, store: Store, cfg: Config, day: str) -> None:
+    """`"prover"` of an item. Claude Code keeps at most its daily quota
+    (aftd/kb/queues.py, keep_quota); beyond it the statement goes to the
+    agents. A research thread's statements and proved items do not count."""
+    who = it.get("prover")
+    if who not in ("agents", "claude"):
+        return
+    if (who == "claude" and meta.get("assigned_prover") != "claude"
+            and not it.get("thread") and not it.get("proof")):
+        from .kb.queues import keep_quota
+
+        quota, kept, _ = keep_quota(store, cfg, day)
+        if kept >= quota:
+            _p(f"  {name}: Claude Code's keep quota for today is used ({kept} of {quota}), "
+               f"so it goes to the agents; give it \"thread\": \"RT-n\" if a research thread needs it")
+            who = "agents"
+        else:
+            meta["kept_on"] = day
+    meta["assigned_prover"] = who
 
 
 def _thread_refusal(ref: str, store: Store) -> str:
