@@ -17,8 +17,20 @@ NAME="$(basename "$PWD")"
 STAMP="$(date +%Y%m%d-%H%M)"
 mkdir -p "$DEST/$NAME/kb" "$DEST/$NAME/files" || exit 1
 
+# Python's sqlite3 (cron's PATH has no sqlite3 binary): the online backup API,
+# waiting out the daemon's writes, then an integrity check.
 tmp="$DEST/$NAME/kb/.kb-$STAMP.sqlite3"
-if sqlite3 state/kb.sqlite3 ".backup '$tmp'" && [[ "$(sqlite3 "$tmp" 'PRAGMA integrity_check')" == ok ]]; then
+if python3 - state/kb.sqlite3 "$tmp" <<'PY'
+import sqlite3, sys
+src = sqlite3.connect(f"file:{sys.argv[1]}?mode=ro", uri=True, timeout=300)
+dst = sqlite3.connect(sys.argv[2])
+src.backup(dst)
+ok = dst.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+dst.close()
+src.close()
+sys.exit(0 if ok else 1)
+PY
+then
   gzip -c "$tmp" > "$DEST/$NAME/kb/kb-$STAMP.sqlite3.gz.part" \
     && mv "$DEST/$NAME/kb/kb-$STAMP.sqlite3.gz.part" "$DEST/$NAME/kb/kb-$STAMP.sqlite3.gz"
   print "$(date '+%F %T') kb backed up: kb-$STAMP.sqlite3.gz"
