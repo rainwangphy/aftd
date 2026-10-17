@@ -82,6 +82,16 @@ def pick_cores(n: int, sample_s: float = 2.0) -> list[int]:
     return sorted(sorted(busy, key=lambda c: (busy[c], c))[:n])
 
 
+def _alive(pid) -> bool:
+    try:
+        os.kill(int(pid), 0)
+    except (ProcessLookupError, ValueError, TypeError):
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
 def parse_hhmm(s: str) -> tuple[int, int]:
     h, m = s.split(":")
     return int(h), int(m)
@@ -222,9 +232,21 @@ class Daemon:
             fh.write(line + "\n")
 
         self.log = log
-        main = Daemon(cfg, lane="main")
-        cores = (main.info().get("cores") if self.lane != "main" and main.running() else None) \
-            or pick_cores(cfg.daemon_cores)
+        cores = None
+        if self.lane != "main":
+            # The main lane's cores, so AFTD stays within daemon_cores. When both
+            # start together its record may still be the last run's: wait for
+            # one written by a live process.
+            main = Daemon(cfg, lane="main")
+            for _ in range(60):
+                info = main.info()
+                if not main.running():
+                    break
+                if info.get("cores") and _alive(info.get("pid")):
+                    cores = info["cores"]
+                    break
+                time.sleep(3)
+        cores = cores or pick_cores(cfg.daemon_cores)
         try:
             os.sched_setaffinity(0, cores)
         except OSError as e:
