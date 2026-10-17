@@ -322,6 +322,7 @@ class Daemon:
                     d.formalize()
                     if d.report.formalized != before:
                         continue
+                log(f"daemon: nothing ready; next look in {cfg.daemon_idle_minutes:g} min")
                 nap(cfg.daemon_idle_minutes * 60)
 
         try:
