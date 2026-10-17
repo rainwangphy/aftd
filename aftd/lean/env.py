@@ -657,7 +657,11 @@ class LeanEnv:
             lines += ["", f"-- {domain or 'unclassified'}"]
             lines += [f"import {m}" for m in sorted(set(by_domain[domain]))]
         p = self.root / "AFTD.lean"
-        p.write_text("\n".join(lines) + "\n")
+        # Atomically: the daemon's lanes and Claude Code's `aftd add` rewrite
+        # it from their own processes, and a `lake build` may be reading it.
+        tmp = p.with_name(f".AFTD.lean.{os.getpid()}.tmp")
+        tmp.write_text("\n".join(lines) + "\n")
+        os.replace(tmp, p)
         return p
 
     def lake_build(
