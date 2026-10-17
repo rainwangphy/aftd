@@ -107,6 +107,11 @@ def main() -> int:
     ops.link(partial_only.id, "partial_only_case", "partial")
     check("an entry with only partial results is still a target",
           partial_only.id in {p.id for p in ops.formalize_targets(10)})
+    hard = ops.add(title="Hard", statement="s " * 20, origin="stated",
+                   topic="fair_division", tractability=2, interest=5)
+    check("an entry rated below min_tractability is not a target",
+          hard.id in {p.id for p in ops.formalize_targets(10)}
+          and hard.id not in {p.id for p in ops.formalize_targets(10, min_tractability=3)})
 
     # ------------------------------------------------------------- prove
     old = store.add_node(name="yesterday_open", kind="theorem", topic="fair_division",
@@ -304,8 +309,8 @@ def main() -> int:
     d2 = Daily(cfg, log=lambda m: None, day=day)
     d2.agents = lambda steps, lean: ran.extend(s.__name__ for s in steps) and False
     d2.run("prove")
-    check("the prove step lets the Proposer pose from the knowledge base first",
-          ran == ["pose_from_kb", "triage", "prove", "explain"], str(ran))
+    check("the prove step formalizes earlier entries, then poses from the knowledge base",
+          ran == ["formalize", "pose_from_kb", "triage", "prove", "explain"], str(ran))
 
     # ------------------------------------------------- the driver's day
     import argparse

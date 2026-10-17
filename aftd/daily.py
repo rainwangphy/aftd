@@ -161,7 +161,9 @@ class Daily:
             "machine": (True, ["read", "formalize", "pose_from_kb", "triage", "prove", "explain"]),
             "all": (True, ["read", "formalize", "pose_from_kb", "triage", "prove", "explain"]),
             "read": (False, ["read"]),
-            "prove": (True, ["pose_from_kb", "triage", "prove", "explain"]),
+            # `formalize` here too: Claude Code states the day's papers, and
+            # the entries of earlier days would otherwise never be formalized.
+            "prove": (True, ["formalize", "pose_from_kb", "triage", "prove", "explain"]),
         }
         if phase in steps:
             lean, names = steps[phase]
@@ -348,7 +350,8 @@ class Daily:
         return ""
 
     def formalize(self) -> None:
-        targets = self.problems.formalize_targets(self.cfg.daily_formalize)
+        targets = self.problems.formalize_targets(
+            self.cfg.daily_formalize, min_tractability=self.cfg.daily_formalize_min_tractability)
         for p in targets:
             why = self.over_budget(self.cfg.daily_formalize_share)
             if why:

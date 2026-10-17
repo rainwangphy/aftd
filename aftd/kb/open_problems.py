@@ -307,12 +307,14 @@ class OpenProblems:
                 (json.dumps(meta), time.time(), pid),
             )
 
-    def formalize_targets(self, limit: int, max_tries: int = 2) -> list[OpenProblem]:
+    def formalize_targets(self, limit: int, max_tries: int = 2,
+                          min_tractability: int = 1) -> list[OpenProblem]:
         """Open entries no Lean statement covers yet, most promising first.
 
         An entry the Proposer has declared unformalizable, or tried `max_tries`
         times without a statement surviving, is left alone: it stays on the
-        list for a human, but the daily run stops spending on it.
+        list for a human, but the daily run stops spending on it. So is one
+        below `min_tractability`.
         """
         out = [
             p
@@ -320,6 +322,7 @@ class OpenProblems:
             if not self.has_statement(p)
             and not p.meta.get("unformalizable")
             and int(p.meta.get("formalize_tries", 0)) < max_tries
+            and p.tractability >= min_tractability
         ]
         out.sort(key=lambda p: (-(p.tractability * p.interest), -p.found_at))
         return out[:limit]
