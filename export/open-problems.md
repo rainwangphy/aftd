@@ -1,10 +1,10 @@
 # Open problems
 
-Generated 2026-10-17 20:09 from the knowledge base (`aftd problems export`). 332 entries; the scout has screened 1367 papers and read 135 in full.
+Generated 2026-10-18 20:08 from the knowledge base (`aftd problems export`). 332 entries; the scout has screened 1367 papers and read 135 in full.
 
 *stated*: the source poses it (the quote is checked against the text). *proposed*: raised by the scout from what the source proves. Only a Lean proof settles an entry here.
 
-## Open (202)
+## Open (197)
 
 ### OP-100 · Maximal secant variety order testable by linear flattenings in even dimensions
 
@@ -332,41 +332,6 @@ Sprouts starts with $n$ spots in the plane. A move draws a simple curve joining 
 *Why:* This is a well-known conjecture about a famous topological game, and it is supported by massive computation. Outcomes are known for all $n\le62$ plus 27 larger cases up to $n=104$ ('Massively Parallel Proof-Number Search for Impartial Games and Beyond', arXiv:2511.10339), up from $n\le 44$ with a few sporadic larger values (earlier work, e.g. 'Computer analysis of Sprouts with nimbers', arXiv:1008.2320). There is no theoretical approach to the mod-6 pattern.
 
 *In Lean:* The planar topology is the obstacle. Use the standard combinatorial encoding of Sprouts positions as planar embedded graphs (rotation systems or the region/boundary string representation used by solvers). Prove the moves equivalent to the topological game, or simply take the combinatorial model as the definition. The conjecture is `∀ n, FirstPlayerWins (start n) ↔ n % 6 ∈ {3,4,5}`. Small-n cases (n ≤ 6) are realistic `decide` targets once the encoding is fixed.
-
-### OP-253 · Glove Number of Complete Graphs
-
-- **topic** combinatorics · **origin** stated · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2610.17602, Conjecture 2 — *Clean handshake sequences*
-
-Let $K_n$ denote the complete graph on $n$ vertices, and let $\mathrm{gl}(K_n)$ denote its glove number. While it is proved that $\mathrm{gl}(K_n) \le n - 1$ for all $n \ge 2$ and that $\mathrm{gl}(K_n) = n - 1$ holds for $n \in \{2, 3, 4, 5\}$, is it true that $\mathrm{gl}(K_n) = n - 1$ for all integers $n \ge 2$?
-
-> In contrast with 2 , the upper bound in 3 is known to be correct for $n=2,3,4,5$ and we conjecture that this holds for all $n$ .
-
-*In Lean:* Formalized using `SimpleGraph.completeGraph (Fin n)` in Mathlib. Glove number is the minimum cardinality of the glove set admitting a clean handshake sequence covering all edges. The conjecture states $\mathrm{gl}(K_n) = n - 1$ for all $n \ge 2$. Small cases such as $n = 6$ can be tested computationally via SAT encoding or exhaustive search.
-
-### OP-258 · Coincidence of Triangle-Forcing Density Sequences and Decay-Ramsey Sequences
-
-- **topic** combinatorics · **origin** proposed · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2610.20577, after Theorem 1.3 — *Decay-Ramsey Sequences*
-
-Let $\mathcal{A}$ be the class of non-increasing sequences $\mathbf{a} = (a_i)_{i \ge 1}$ of positive real numbers with $\sum_{i=1}^\infty a_i > 1$. For an integer $k \ge 2$, write $\mathbf{a} \to K_k$ if for all sufficiently large $n$, every edge-colouring $c: E(K_n) \to \mathbb{N}$ with $|c^{-1}(i)| \le a_i \binom{n}{2}$ for all $i \ge 1$ contains a monochromatic $K_k$. Is it true that for every $\mathbf{a} \in \mathcal{A}$, if $\mathbf{a} \to K_3$, then $\mathbf{a} \to K_k$ for all $k \ge 3$? Equivalently, does there exist a sequence $\mathbf{a} \in \mathcal{A}$ such that $\mathbf{a} \to K_3$ but $\mathbf{a} \not\to K_4$?
-
-*Why:* The paper defines a sequence $\mathbf{a} \in \mathcal{A}$ to be Decay-Ramsey if $\mathbf{a} \to K_k$ for all $k \ge 2$. Both of its main negative results (Theorem 1.3 showing non-Decay-Ramsey for divergent series $\sum a_i = \infty$, and Proposition 1.5 showing non-Decay-Ramsey for exponential sequences $C \beta^i$) actually establish the strictly stronger conclusion that $\mathbf{a} \not\to K_3$. It is left open whether the property $\mathbf{a} \to K_3$ is strictly weaker than being Decay-Ramsey, or whether forcing monochromatic triangles already forces monochromatic cliques of all sizes.
-
-*In Lean:* Stated in Lean 4 using `SimpleGraph.completeGraph (Fin n)` and edge-colourings. The property `DecayRamsey (a : ℕ+ → ℝ) := ∀ k ≥ 2, Arrow a k` versus `Arrow a 3`. Mathlib's `Combinatorics.SimpleGraph.Clique` provides `IsNClique`. Determining whether $\mathbf{a} \to K_3$ implies $\mathbf{a} \to K_4$ for a specific test sequence on small graphs could be explored computationally by bounding the clique numbers of density-constrained edge-colourings.
-
-### OP-270 · Exact value of the k-color Ramsey number of the 5-diamond
-
-- **topic** combinatorics · **origin** stated · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2610.20545, Sec. 1, after Corollary 3 — *The $k$-color poset Ramsey number of the diamond is $2k$*
-
-For an integer $j \ge 2$, let $D_j$ be the $(j+2)$-element poset consisting of a unique minimum element $\hat{0}$, a unique maximum element $\hat{1}$, and an antichain of $j$ elements strictly between $\hat{0}$ and $\hat{1}$. For an integer $k \ge 1$, let $R_k(D_j)$ be the poset Ramsey number of $D_j$, defined as the minimum dimension $d$ such that every $k$-coloring of the Boolean lattice $B_d$ contains a monochromatic induced copy of $D_j$. What is the exact value of $R_k(D_5)$ for all $k \ge 2$, and in particular does $R_k(D_5) = 4k$ or $R_k(D_5) = 5k$?
-
-> The smallest diamond for which the $k$ -color Ramsey number remains open is $D_{5}$ .
-
-*Why:* Theorem 2 proves $R_k(D_j) \le jk$ for all $j \ge 2$, and matching lower bounds $R_k(D_j) \ge jk$ hold for $j \in \{2, 3, 4\}$ via level-set colorings because $B_{j-1}$ contains no copy of $D_j$. However, for $j = 5$, $B_4$ contains $D_5$ because $\binom{4}{2} = 6 \ge 5$, so level-set colorings only show $R_k(D_5) \ge 4k$, leaving a gap between $4k$ and $5k$.
-
-*In Lean:* Define the diamond poset $D_5$ as a 7-element poset with a unique minimum, a unique maximum, and 5 pairwise incomparable middle elements. Define $B_d$ as the Boolean lattice on $d$ elements (`Finset (Fin d)` under inclusion). An induced copy of $D_5$ is an order embedding `D_5 ↪o Finset (Fin d)`. The problem asks for the exact formula for $R_k(D_5)$ as a function of $k$; for any fixed $k$, verifying whether $R_k(D_5) = 4k$ or whether a lower-dimensional coloring exists is a finite combinatorial problem.
 
 ### OP-200 · Erdos Matching Conjecture for Uniform Hypergraphs with Small Matching Number
 
@@ -1209,19 +1174,6 @@ Let $k \ge 3$ and $m \ge 4k - 3$ be integers. Let $G = C_m \sqcup K_1$ be the di
 > even the simplest case not covered by Schrijver’s theorem, a cycle of length at least $4k-3$ together with an isolated vertex, is open; we were only able to prove it asymptotically.
 
 *In Lean:* Stated in Lean by taking $G$ to be the disjoint union of `SimpleGraph.cycleGraph m` and a singleton graph `⊥ : SimpleGraph Unit`. The statement is `(GStableKneser G k).chromaticNumber = m - 2 * k + 3`. For specific small values, such as $k=3$ and $m=9$ on 10 vertices, this is decidable by computation on finite graphs.
-
-### OP-216 · Strong chromatic-choosability of odd antiholes
-
-- **topic** graphs · **origin** stated · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2610.14241, Conjecture 9 — *Restricting Odd Antiholes in Critical Graphs via List Coloring*
-
-For every integer $\ell \ge 3$, is the odd antihole $\overline{C_{2\ell-1}}$ (the complement of the cycle of length $2\ell-1$) strongly $\ell$-chromatic-choosable? That is, since $\chi(\overline{C_{2\ell-1}}) = \ell$, does every list assignment $L$ assigning a list of size $\ell-1$ to each vertex of $\overline{C_{2\ell-1}}$ admit a proper list coloring unless all vertices are assigned the identical list of colors?
-
-> For every integer $\ell\geq 3$ , the odd antihole $\overline{C_{2\ell-1}}$ is strongly $\ell$ -chromatic-choosable.
-
-*Why:* Theorem 8 establishes list-colorability for complements of hypomatchable graphs under a common palette assumption. Removing the common palette assumption yields Conjecture 9, which the authors prove implies the full extremal antihole characterization (Conjecture 3) for all critical graphs. The case ell = 3 is classical and ell = 4 is known, leaving ell >= 5 open.
-
-*In Lean:* A graph $G$ on vertex set $V$ has list-assignment $L : V \to \text{Finset } C$. An $L$-coloring is a proper coloring $\varphi : V \to C$ with $\varphi(v) \in L(v)$ for all $v$. A graph with $\chi(G) = \ell$ is strongly $\ell$-chromatic-choosable if for every assignment $L$ with $|L(v)| = \ell - 1$ for all $v$, $G$ is $L$-colorable unless $L(u) = L(v)$ for all $u, v \in V$. The complement of an odd cycle $\overline{C_{2\ell-1}}$ can be defined directly via `SimpleGraph.compl (SimpleGraph.cycleGraph (2 * \ell - 1))`. For each fixed small $\ell$ (e.g. $\ell = 5$, i.e. $\overline{C_9}$), strong 5-chromatic-choosability is a finite combinatorial problem over list colorings, verifiable by computational list-coloring checkers.
 
 ### OP-223 · Poset connectivity of sustainable and non-sustainable trees under generalized tree shifts
 
@@ -2164,17 +2116,6 @@ Under a common deferred commitment rule (either deferred-to-deadline or deferred
 
 *In Lean:* Formalize the classes of fully adaptive and partially adaptive policies under a chosen deferred commitment rule (either deferred-to-deadline or deferred-until-stopping). The question asks for the supremum over all instances of the adaptivity gap: whether $\inf_{\mathcal{I}} (\sup_{\pi \in \mathrm{FA}} u(\pi) / \sup_{\pi \in \mathrm{PA}} u(\pi)) > 1$ implies that polynomial-time fully adaptive policies can guarantee a strictly better approximation factor against the optimum than any polynomial-time partially adaptive policy can. Finite discrete distributions allow checking specific instances computationally via Markov decision processes.
 
-### OP-284 · Optimal Deterministic Competitive Ratio for Paging with Deadlines on at Least Two Holes
-
-- **topic** online_algorithms · **origin** stated · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2610.18767, Sec. 4, after Theorem 4.3 — *Two Holes Make a Difference: Deterministic Paging with Delay and Deadlines*
-
-Let $k \ge 2$ and $n \ge k+2$. In online paging with deadlines, each request $r$ for a page $v_r$ arrives at time $a_r$ with a deadline $d_r \ge a_r$, and must be served by having $v_r$ in cache at some time in $[a_r, d_r]$. The cost is the total number of page fetches into a cache of size $k$. The optimal deterministic competitive ratio is known to lie in $[k + 1/2, k + 1]$. What is the exact optimal deterministic competitive ratio for paging with deadlines on $n \ge k+2$ pages? In particular, for $k=2$ and $n=4$, is the optimal ratio $5/2$, $3$, or an intermediate value?
-
-> Together with Theorem 1.3 , the deterministic competitive ratio of paging with deadlines on $n\geq k+2$ pages lies in $[k+\tfrac{1}{2},k+1]$ .
-
-*In Lean:* Defined by restricting the delay model to step functions (deadlines), where requests must be covered before their deadline and cost only fetch operations. Strategies can be represented as online policies reacting to past requests and deadlines. For k=2, n=4, min-max games on finite state spaces of cache configurations and pending deadlines can be solved or verified algorithmically by `decide`.
-
 ### OP-184 · Tight Adaptivity Gap for Partially Adaptive Policies in Pandora's Problem with Deadlines
 
 - **topic** online_algorithms · **origin** proposed · **tractability** 3/5 · **interest** 3/5
@@ -2396,7 +2337,7 @@ Let $K \subseteq [0, 1]^n$ be a non-empty compact convex down-closed set, and le
 
 *In Lean:* Formalizing this in Lean 4 requires defining compact convex down-closed subsets of Euclidean space [0, 1]^n (using Mathlib's `Convex`, `IsCompact`, and order relations), C^1 functions with antitone gradients (DR-submodularity), and L-smoothness (Lipschitz gradients). The achievable ratio is defined with respect to polynomial query complexity in value/gradient and linear maximization oracles. Finite-dimensional approximations and symmetry gaps of explicit instances (such as Aggarwal's three-block partition construction) can be checked computationally or symbolically.
 
-## Formalized (a Lean statement exists, not yet settled) (51)
+## Formalized (a Lean statement exists, not yet settled) (56)
 
 ### OP-1 · Existence of a 22-multiplication algorithm for 3x3 matrix multiplication over ℤ
 
@@ -2492,6 +2433,47 @@ Let $k \ge 1$ be an integer such that $k+1 = 2^m$ for some positive integer $m$.
 *In Lean:* Defined via `SimpleGraph (ZMod n)` where adjacent vertices have cyclic distance at most `k`. An equivalence subgraph is an equivalence relation on `ZMod n` that is a subgraph of `C_n^k`. The equivalence covering number `eq` is the minimal cardinality of a family of equivalence subgraphs covering all edges. For small parameters such as k = 3 and n = 10, deciding whether eq(C_{10}^3) ≤ 3 can be computed via `decide` on an exhaustive search or Boolean satisfiability encoding.
 
 *Nodes:* `simple_graph_equivalence_covering_number_cycle_power_two_pow_even_not_dvd` (statement), `simple_graph_equivalence_covering_number_cycle_power_forty_six_three` (partial), `simple_graph_not_has_equivalence_cover_cycle_power_three_of_not_dvd` (partial), `simple_graph_equivalence_covering_number_cycle_power_three_of_mod_four_eq_two` (partial)
+
+### OP-253 · Glove Number of Complete Graphs
+
+- **topic** combinatorics · **origin** stated · **tractability** 3/5 · **interest** 4/5
+- **source** arXiv:2610.17602, Conjecture 2 — *Clean handshake sequences*
+
+Let $K_n$ denote the complete graph on $n$ vertices, and let $\mathrm{gl}(K_n)$ denote its glove number. While it is proved that $\mathrm{gl}(K_n) \le n - 1$ for all $n \ge 2$ and that $\mathrm{gl}(K_n) = n - 1$ holds for $n \in \{2, 3, 4, 5\}$, is it true that $\mathrm{gl}(K_n) = n - 1$ for all integers $n \ge 2$?
+
+> In contrast with 2 , the upper bound in 3 is known to be correct for $n=2,3,4,5$ and we conjecture that this holds for all $n$ .
+
+*In Lean:* Formalized using `SimpleGraph.completeGraph (Fin n)` in Mathlib. Glove number is the minimum cardinality of the glove set admitting a clean handshake sequence covering all edges. The conjecture states $\mathrm{gl}(K_n) = n - 1$ for all $n \ge 2$. Small cases such as $n = 6$ can be tested computationally via SAT encoding or exhaustive search.
+
+*Nodes:* `glove_number_complete_graph_conjecture` (statement), `glove_number_complete_graph_upper_bound` (partial), `glove_number_k2` (partial), `glove_number_k3` (partial), `glove_number_k4` (partial), `glove_number_k5` (partial)
+
+### OP-258 · Coincidence of Triangle-Forcing Density Sequences and Decay-Ramsey Sequences
+
+- **topic** combinatorics · **origin** proposed · **tractability** 3/5 · **interest** 4/5
+- **source** arXiv:2610.20577, after Theorem 1.3 — *Decay-Ramsey Sequences*
+
+Let $\mathcal{A}$ be the class of non-increasing sequences $\mathbf{a} = (a_i)_{i \ge 1}$ of positive real numbers with $\sum_{i=1}^\infty a_i > 1$. For an integer $k \ge 2$, write $\mathbf{a} \to K_k$ if for all sufficiently large $n$, every edge-colouring $c: E(K_n) \to \mathbb{N}$ with $|c^{-1}(i)| \le a_i \binom{n}{2}$ for all $i \ge 1$ contains a monochromatic $K_k$. Is it true that for every $\mathbf{a} \in \mathcal{A}$, if $\mathbf{a} \to K_3$, then $\mathbf{a} \to K_k$ for all $k \ge 3$? Equivalently, does there exist a sequence $\mathbf{a} \in \mathcal{A}$ such that $\mathbf{a} \to K_3$ but $\mathbf{a} \not\to K_4$?
+
+*Why:* The paper defines a sequence $\mathbf{a} \in \mathcal{A}$ to be Decay-Ramsey if $\mathbf{a} \to K_k$ for all $k \ge 2$. Both of its main negative results (Theorem 1.3 showing non-Decay-Ramsey for divergent series $\sum a_i = \infty$, and Proposition 1.5 showing non-Decay-Ramsey for exponential sequences $C \beta^i$) actually establish the strictly stronger conclusion that $\mathbf{a} \not\to K_3$. It is left open whether the property $\mathbf{a} \to K_3$ is strictly weaker than being Decay-Ramsey, or whether forcing monochromatic triangles already forces monochromatic cliques of all sizes.
+
+*In Lean:* Stated in Lean 4 using `SimpleGraph.completeGraph (Fin n)` and edge-colourings. The property `DecayRamsey (a : ℕ+ → ℝ) := ∀ k ≥ 2, Arrow a k` versus `Arrow a 3`. Mathlib's `Combinatorics.SimpleGraph.Clique` provides `IsNClique`. Determining whether $\mathbf{a} \to K_3$ implies $\mathbf{a} \to K_4$ for a specific test sequence on small graphs could be explored computationally by bounding the clique numbers of density-constrained edge-colourings.
+
+*Nodes:* `op_258_triangle_forcing_implies_decay_ramsey` (statement), `decay_ramsey_arrow_mono` (partial)
+
+### OP-270 · Exact value of the k-color Ramsey number of the 5-diamond
+
+- **topic** combinatorics · **origin** stated · **tractability** 3/5 · **interest** 4/5
+- **source** arXiv:2610.20545, Sec. 1, after Corollary 3 — *The $k$-color poset Ramsey number of the diamond is $2k$*
+
+For an integer $j \ge 2$, let $D_j$ be the $(j+2)$-element poset consisting of a unique minimum element $\hat{0}$, a unique maximum element $\hat{1}$, and an antichain of $j$ elements strictly between $\hat{0}$ and $\hat{1}$. For an integer $k \ge 1$, let $R_k(D_j)$ be the poset Ramsey number of $D_j$, defined as the minimum dimension $d$ such that every $k$-coloring of the Boolean lattice $B_d$ contains a monochromatic induced copy of $D_j$. What is the exact value of $R_k(D_5)$ for all $k \ge 2$, and in particular does $R_k(D_5) = 4k$ or $R_k(D_5) = 5k$?
+
+> The smallest diamond for which the $k$ -color Ramsey number remains open is $D_{5}$ .
+
+*Why:* Theorem 2 proves $R_k(D_j) \le jk$ for all $j \ge 2$, and matching lower bounds $R_k(D_j) \ge jk$ hold for $j \in \{2, 3, 4\}$ via level-set colorings because $B_{j-1}$ contains no copy of $D_j$. However, for $j = 5$, $B_4$ contains $D_5$ because $\binom{4}{2} = 6 \ge 5$, so level-set colorings only show $R_k(D_5) \ge 4k$, leaving a gap between $4k$ and $5k$.
+
+*In Lean:* Define the diamond poset $D_5$ as a 7-element poset with a unique minimum, a unique maximum, and 5 pairwise incomparable middle elements. Define $B_d$ as the Boolean lattice on $d$ elements (`Finset (Fin d)` under inclusion). An induced copy of $D_5$ is an order embedding `D_5 ↪o Finset (Fin d)`. The problem asks for the exact formula for $R_k(D_5)$ as a function of $k$; for any fixed $k$, verifying whether $R_k(D_5) = 4k$ or whether a lower-dimensional coloring exists is a finite combinatorial problem.
+
+*Nodes:* `op_270_five_diamond_poset_ramsey_number` (statement), `diamond_poset_ramsey_number_le` (partial), `five_diamond_poset_ramsey_number_ge` (partial), `five_diamond_poset_ramsey_number_le` (partial)
 
 ### OP-275 · Principal isotope avoidance between arbitrary Latin squares
 
@@ -2789,6 +2771,21 @@ Let $T$ be any finite tree. The stacking number $\operatorname{stack}(T)$ is the
 
 *Nodes:* `simple_graph_is_tree_stacking_number_eq_tree_estimate` (statement), `simple_graph_is_tree_tree_estimate_le_stacking_number` (partial), `path_graph_two_stacking_number_eq_tree_estimate` (partial), `path_graph_three_stacking_number_eq_tree_estimate` (partial), `star_graph_four_stacking_number_eq_tree_estimate` (partial)
 
+### OP-216 · Strong chromatic-choosability of odd antiholes
+
+- **topic** graphs · **origin** stated · **tractability** 3/5 · **interest** 4/5
+- **source** arXiv:2610.14241, Conjecture 9 — *Restricting Odd Antiholes in Critical Graphs via List Coloring*
+
+For every integer $\ell \ge 3$, is the odd antihole $\overline{C_{2\ell-1}}$ (the complement of the cycle of length $2\ell-1$) strongly $\ell$-chromatic-choosable? That is, since $\chi(\overline{C_{2\ell-1}}) = \ell$, does every list assignment $L$ assigning a list of size $\ell-1$ to each vertex of $\overline{C_{2\ell-1}}$ admit a proper list coloring unless all vertices are assigned the identical list of colors?
+
+> For every integer $\ell\geq 3$ , the odd antihole $\overline{C_{2\ell-1}}$ is strongly $\ell$ -chromatic-choosable.
+
+*Why:* Theorem 8 establishes list-colorability for complements of hypomatchable graphs under a common palette assumption. Removing the common palette assumption yields Conjecture 9, which the authors prove implies the full extremal antihole characterization (Conjecture 3) for all critical graphs. The case ell = 3 is classical and ell = 4 is known, leaving ell >= 5 open.
+
+*In Lean:* A graph $G$ on vertex set $V$ has list-assignment $L : V \to \text{Finset } C$. An $L$-coloring is a proper coloring $\varphi : V \to C$ with $\varphi(v) \in L(v)$ for all $v$. A graph with $\chi(G) = \ell$ is strongly $\ell$-chromatic-choosable if for every assignment $L$ with $|L(v)| = \ell - 1$ for all $v$, $G$ is $L$-colorable unless $L(u) = L(v)$ for all $u, v \in V$. The complement of an odd cycle $\overline{C_{2\ell-1}}$ can be defined directly via `SimpleGraph.compl (SimpleGraph.cycleGraph (2 * \ell - 1))`. For each fixed small $\ell$ (e.g. $\ell = 5$, i.e. $\overline{C_9}$), strong 5-chromatic-choosability is a finite combinatorial problem over list colorings, verifiable by computational list-coloring checkers.
+
+*Nodes:* `odd_antihole_not_colorable_of_identical_lists` (partial), `odd_antihole_colorable_of_common_palette` (partial), `odd_antihole_chromaticNumber` (partial), `odd_antihole_strongly_chromatic_choosable` (statement), `cycle_five_compl_strongly_chromatic_choosable` (partial), `cycle_nine_compl_strongly_chromatic_choosable` (partial), `cycle_eleven_compl_strongly_chromatic_choosable` (partial)
+
 ### OP-250 · Exact order of (1, z, g)-mixed cages
 
 - **topic** graphs · **origin** stated · **tractability** 3/5 · **interest** 4/5
@@ -3010,6 +3007,19 @@ One facility is placed at y in [0, 1]; agent i at x_i has cost d(x_i, y) q(y), w
 *Why:* For single-peaked preferences, strategyproof anonymous rules are the phantom-median mechanisms; for unrestricted preferences, strategyproof surjective rules are dictatorial. The source shows preferences stay single-peaked iff q(y) - |q'(y)| >= 0 wherever q is differentiable (Theorem 4).
 
 *Nodes:* `fse_dictatorship_conjecture_false` (partial), `fse_scaling_oblivious_dictatorship` (partial)
+
+### OP-284 · Optimal Deterministic Competitive Ratio for Paging with Deadlines on at Least Two Holes
+
+- **topic** online_algorithms · **origin** stated · **tractability** 3/5 · **interest** 4/5
+- **source** arXiv:2610.18767, Sec. 4, after Theorem 4.3 — *Two Holes Make a Difference: Deterministic Paging with Delay and Deadlines*
+
+Let $k \ge 2$ and $n \ge k+2$. In online paging with deadlines, each request $r$ for a page $v_r$ arrives at time $a_r$ with a deadline $d_r \ge a_r$, and must be served by having $v_r$ in cache at some time in $[a_r, d_r]$. The cost is the total number of page fetches into a cache of size $k$. The optimal deterministic competitive ratio is known to lie in $[k + 1/2, k + 1]$. What is the exact optimal deterministic competitive ratio for paging with deadlines on $n \ge k+2$ pages? In particular, for $k=2$ and $n=4$, is the optimal ratio $5/2$, $3$, or an intermediate value?
+
+> Together with Theorem 1.3 , the deterministic competitive ratio of paging with deadlines on $n\geq k+2$ pages lies in $[k+\tfrac{1}{2},k+1]$ .
+
+*In Lean:* Defined by restricting the delay model to step functions (deadlines), where requests must be covered before their deadline and cost only fetch operations. Strategies can be represented as online policies reacting to past requests and deadlines. For k=2, n=4, min-max games on finite state spaces of cache configurations and pending deadlines can be solved or verified algorithmically by `decide`.
+
+*Nodes:* `deadline_paging_optimal_competitive_ratio_two_holes` (statement), `deadline_paging_upper_bound_k_plus_one` (partial), `deadline_paging_lower_bound_k_plus_half` (partial)
 
 ### OP-6 · FPT-sized resolution refutations parameterized by incidence treewidth
 
