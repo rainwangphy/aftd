@@ -22,7 +22,7 @@ from aftd.kb import OpenProblems, Store, queues  # noqa: E402
 from aftd.kb.threads import Threads  # noqa: E402
 
 FAILS = 0
-DAY = "2026-10-17"
+DAY = time.strftime("%Y-%m-%d")  # "yesterday" below is relative to now too
 
 
 def check(label: str, cond: bool, detail: str = "") -> None:
