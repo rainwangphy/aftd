@@ -561,7 +561,8 @@ class Daily:
         proved, what a daily run posed, today or earlier (`meta.daily`, also
         set by a takeover's `aftd add --daily`, which keeps an earlier day's
         tag), and what the agents inserted already proved (definitions, the
-        Manager's lemmas). A statement posed yesterday and proved today is
+        Manager's lemmas, the Prover's disproofs -- `not_<name>`; the publish
+        runs in its own process, so `self.proven` is empty there). A statement posed yesterday and proved today is
         today's: otherwise its module is never committed.
 
         Keyed on the append-only `proved_seq`, not on timestamps alone:
@@ -573,7 +574,7 @@ class Daily:
             if n.proved_seq > self.seq0
             and (n.id in self.proven
                  or n.meta.get("daily")
-                 or (n.created_at >= self.t0 and n.origin in ("proposer", "manager")))
+                 or (n.created_at >= self.t0 and n.origin in ("proposer", "manager", "prover")))
         ]
 
     def proved_today(self) -> list[Node]:
