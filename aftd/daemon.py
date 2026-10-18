@@ -395,7 +395,7 @@ class Daemon:
         env.setdefault("AFTD_PYTHON", sys.executable)
         env["PATH"] = f"{Path(sys.executable).parent}:{env.get('PATH', '')}"
         with open(self.cfg.log_dir / "daily.log", "a") as out:
-            for step in ("publish", "explain", "weekly"):
+            for step in ("publish", "weekly"):
                 out.write(f"=== {time.strftime('%Y-%m-%d %H:%M:%S')} step {step} (daemon)\n")
                 out.flush()
                 rc = subprocess.call(["zsh", "scripts/daily.sh", "--step", step], cwd=self.cfg.root,
@@ -403,6 +403,16 @@ class Daemon:
                 out.write(f"driver: step {step} exited {rc}\n")
                 out.flush()
                 self.log(f"daemon: step {step} exited {rc}")
+            # The explanations take an hour or two on a day with many proofs:
+            # in the background, on the daemon's cores and at its priority
+            # (inherited), so the proving resumes at once.
+            out.write(f"=== {time.strftime('%Y-%m-%d %H:%M:%S')} step explain (daemon, background)\n")
+            out.flush()
+            # `setsid -f` forks it off, so the daemon (about to execv) leaves no zombie.
+            subprocess.call(["setsid", "-f", "zsh", "scripts/daily.sh", "--step", "explain"],
+                            cwd=self.cfg.root, env=env, stdin=subprocess.DEVNULL, stdout=out,
+                            stderr=subprocess.STDOUT)
+            self.log("daemon: step explain started in the background")
 
 
 def daemon_owns(phase: str, cfg: Config) -> bool:
