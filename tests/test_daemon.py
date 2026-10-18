@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import datetime as dt
 import fcntl
+import json
 import os
 import sys
 import tempfile
@@ -69,6 +70,17 @@ def main() -> int:
     d.agents = lambda steps, lean: (_ for _ in ()).throw(AssertionError("ran"))
     d.run("prove")
     check("the daily's prove step leaves it to the daemon", any("daemon is running" in m for m in logged), str(logged))
+    fcntl.flock(fd, fcntl.LOCK_UN)
+    os.close(fd)
+
+    ds_lane = Daemon(cfg, log=lambda m: None, lane="deepseek")
+    check("no other lane running: no cores to share", dm.shared_cores("2026-10-18") is None)
+    fd = os.open(ds_lane.lock_path, os.O_RDWR | os.O_CREAT)
+    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    ds_lane.info_path.write_text(json.dumps({"pid": os.getpid(), "day": "2026-10-18", "cores": [3, 5]}))
+    check("the main lane restarting alone joins the running lane's cores",
+          dm.shared_cores("2026-10-18") == [3, 5])
+    check("but not a record for another day", dm.shared_cores("2026-10-19") is None)
     fcntl.flock(fd, fcntl.LOCK_UN)
     os.close(fd)
 

@@ -207,6 +207,26 @@ class Daemon:
         self.off_path.unlink(missing_ok=True)
         return self.ensure()
 
+    def shared_cores(self, day: str, wait_s: float = 180.0) -> list[int] | None:
+        """The other lane's cores, so AFTD stays within daemon_cores: a lane
+        that restarts alone joins the one still running. Only a record for
+        `day` written by a live process counts (after a publish both lanes
+        execv with their pids unchanged). The second lane waits up to `wait_s`
+        for the main lane's when both start together; the main lane does not
+        wait."""
+        end = time.time() + (0 if self.lane == "main" else wait_s)
+        for other in self.lanes():
+            if other.lane == self.lane:
+                continue
+            while other.running():
+                info = other.info()
+                if info.get("cores") and info.get("day") == day and _alive(info.get("pid")):
+                    return info["cores"]
+                if time.time() >= end:
+                    break
+                time.sleep(3)
+        return None
+
     # ---------------------------------------------------------------- run
     def run(self) -> int:
         fd = os.open(self.lock_path, os.O_RDWR | os.O_CREAT, 0o644)
@@ -232,20 +252,7 @@ class Daemon:
             fh.write(line + "\n")
 
         self.log = log
-        cores = None
-        if self.lane != "main":
-            # The main lane's cores, so AFTD stays within daemon_cores. When both
-            # start together its record may still be the last run's: wait for
-            # one written by a live process.
-            main = Daemon(cfg, lane="main")
-            for _ in range(60):
-                info = main.info()
-                if not main.running():
-                    break
-                if info.get("cores") and _alive(info.get("pid")):
-                    cores = info["cores"]
-                    break
-                time.sleep(3)
+        cores = self.shared_cores(day)
         cores = cores or pick_cores(cfg.daemon_cores)
         try:
             os.sched_setaffinity(0, cores)
