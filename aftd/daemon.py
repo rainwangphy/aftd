@@ -389,7 +389,11 @@ class Daemon:
 
     def publish(self, day: str) -> None:
         """The day's steps after the proving, as the daily runs them."""
+        # The daemon's own Python: under cron, `python3` on PATH is the
+        # system's, which may be too old for aftd.
         env = dict(os.environ, AFTD_DAY=day, **{ENV: "1"})
+        env.setdefault("AFTD_PYTHON", sys.executable)
+        env["PATH"] = f"{Path(sys.executable).parent}:{env.get('PATH', '')}"
         with open(self.cfg.log_dir / "daily.log", "a") as out:
             for step in ("publish", "explain", "weekly"):
                 out.write(f"=== {time.strftime('%Y-%m-%d %H:%M:%S')} step {step} (daemon)\n")
