@@ -114,13 +114,14 @@ def copy_file(src: Path, dst: Path, rel: str) -> Changes:
     return ch
 
 
-def mirror_dir(src: Path, dst: Path, rel: str) -> Changes:
-    """Make `dst` hold exactly the files of `src`, ignoring caches."""
+def mirror_dir(src: Path, dst: Path, rel: str, keep=None) -> Changes:
+    """Make `dst` hold exactly the files of `src` (those `keep` accepts, if
+    given), ignoring caches."""
     ch = Changes()
     want = set()
     for f in sorted(src.rglob("*")):
         r = f"{rel}/{f.relative_to(src).as_posix()}"
-        if f.is_file() and not ignored(r):
+        if f.is_file() and not ignored(r) and (keep is None or keep(f)):
             want.add(r)
             ch += copy_file(f, dst / f.relative_to(src), r)
     if dst.is_dir():
@@ -152,8 +153,19 @@ def sync(src_root: Path, target: Path) -> Changes:
     for rel in LEAN_FILES:
         if (lean / rel).is_file():
             ch += copy_file(lean / rel, target / "lean" / rel, f"lean/{rel}")
+    # Only the modules the root imports: the agents keep proving while this
+    # runs, and a module written before the root is regenerated to import it
+    # would fail the check below. It is published next time.
+    root = lean / "AFTD.lean"
+    imported = set(_IMPORT.findall(root.read_text(encoding="utf-8"))) if root.is_file() else None
+
+    def in_root(f: Path) -> bool:
+        if imported is None or f.suffix != ".lean":
+            return True
+        return ".".join(f.relative_to(lean).with_suffix("").parts) in imported
+
     for rel in LEAN_DIRS:
-        ch += mirror_dir(lean / rel, target / "lean" / rel, f"lean/{rel}")
+        ch += mirror_dir(lean / rel, target / "lean" / rel, f"lean/{rel}", keep=in_root)
     return ch
 
 
@@ -183,6 +195,31 @@ def check_lean(target: Path, snap: dict) -> list[str]:
         elif not (target / d["lean_path"]).is_file():
             problems.append(f"{d['name']}: {d['lean_path']} was not published")
     return problems
+
+
+def defer_late(snap: dict, src_root: Path, target: Path, log=print) -> dict:
+    """`snap` without the declarations whose module `sync` held back."""
+    decls = snap["declarations"]
+    late = {d["name"] for d in decls
+            if d.get("lean_path") and not (target / d["lean_path"]).is_file()
+            and (src_root / d["lean_path"]).is_file()}
+    if not late:
+        return snap
+    grew = True
+    while grew:
+        more = {d["name"] for d in decls if d["name"] not in late and late & set(d.get("deps") or ())}
+        grew = bool(more)
+        late |= more
+    kept = [{**d, "used_by": [u for u in d.get("used_by") or () if u not in late]}
+            for d in decls if d["name"] not in late]
+    totals = dict(snap.get("totals") or {})
+    if "declarations" in totals:
+        totals["declarations"] = len(kept)
+        totals["definitions"] = sum(1 for d in kept if d.get("is_def"))
+        totals["theorems"] = len(kept) - totals["definitions"]
+    log(f"{len(late)} declaration(s) not yet in lean/AFTD.lean, published next time: "
+        + ", ".join(sorted(late)[:5]))
+    return {**snap, "declarations": kept, "totals": totals}
 
 
 def run_site_checks(target: Path) -> list[str]:
@@ -530,6 +567,10 @@ def _sync_and_commit(target: Path, snap: dict, src_root: Path, commit: bool,
     if old is not None and {**old, "generated": ""} == {**snap, "generated": ""}:
         snap = {**snap, "generated": old["generated"]}
     sync(src_root, target)
+    # Declarations proved after the root was last regenerated: their modules
+    # were held back by sync, so they wait for the next publish, and so does
+    # anything that depends on them.
+    snap = defer_late(snap, src_root, target, log)
     from snapshot import write, write_traces  # the one writer, so the format never forks
 
     write(snap, target / SNAPSHOT)
@@ -540,11 +581,14 @@ def _sync_and_commit(target: Path, snap: dict, src_root: Path, commit: bool,
     if site_checks and not problems:
         problems += run_site_checks(target)
     if problems:
+        # Not left in the working tree, where they would block every later
+        # publish ("uncommitted changes"): stashed, to inspect if need be.
+        _ok(target, "stash", "push", "-q", "--include-untracked", "-m", f"publish failed {stamp}")
         raise PublishError(
             "not committed -- the public CI would fail on this:\n  "
             + "\n  ".join(problems)
-            + f"\nThe files are left in {target} to inspect; "
-            f"`git -C {target} checkout . && git -C {target} clean -fd` undoes them."
+            + f"\nThe attempt is stashed in {target}: `git -C {target} stash show -p --include-untracked`"
+            " shows it, `git stash drop` discards it."
         )
 
     git(target, "add", "-A")

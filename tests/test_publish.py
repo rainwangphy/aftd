@@ -10,6 +10,7 @@ reviewed.
 
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 import tempfile
@@ -204,15 +205,36 @@ def main() -> int:
             check("uncommitted edits there are refused", "uncommitted changes" in str(err), str(err))
         git(target, "checkout", ".")
 
+        # The agents keep proving while a publish runs: a module written before
+        # the root is regenerated to import it waits for the next publish.
         put(src, "lean/AFTD/Kb/Tcs/Orphan.lean", "theorem orphan : True := trivial\n")
+        publish(target, snap(decl("alpha"), decl("gamma")), src_root=src, site_checks=False, log=quiet)
+        check("a module the root does not import yet is held back",
+              not (target / "lean/AFTD/Kb/Tcs/Orphan.lean").exists()
+              and not git(target, "status", "--porcelain"))
+        said = []
+        publish(target, snap(decl("alpha", used_by=["orphan"]), decl("gamma"), decl("orphan"),
+                             decl("beyond", deps=["orphan"])),
+                src_root=src, site_checks=False, log=said.append)
+        kb = json.loads((target / "web/data/kb.json").read_text())
+        names = [d["name"] for d in kb["declarations"]]
+        check("so does its declaration, and what depends on it",
+              names == ["alpha", "gamma"] and kb["totals"]["declarations"] == 2, str(names))
+        check("and nothing on the site links to it", kb["declarations"][0]["used_by"] == [], str(kb))
+        check("the publish says what waits", any("orphan" in m for m in said), str(said))
+
         head = git(target, "rev-parse", "HEAD")
         try:
-            publish(target, snap(decl("alpha"), decl("gamma")), src_root=src, site_checks=False, log=quiet)
-            check("a module lake build would skip blocks the commit", False)
+            publish(target, snap(decl("alpha"), decl("gamma"), decl("bar", lean_path="")),
+                    src_root=src, site_checks=False, log=quiet)
+            check("a failed check blocks the commit", False)
         except PublishError as err:
-            check("a module lake build would skip blocks the commit",
-                  "not imported by AFTD.lean" in str(err) and git(target, "rev-parse", "HEAD") == head,
+            check("a failed check blocks the commit",
+                  "bar has no Lean module" in str(err) and git(target, "rev-parse", "HEAD") == head,
                   str(err))
+        check("and leaves the checkout clean, so the next publish is not refused",
+              not git(target, "status", "--porcelain"))
+        check("the attempt is kept in a stash", "publish failed" in git(target, "stash", "list"))
 
     print("work pushed from elsewhere")
     with tempfile.TemporaryDirectory() as tmp:
