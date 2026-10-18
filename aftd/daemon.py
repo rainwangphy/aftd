@@ -300,7 +300,9 @@ class Daemon:
             while time.time() < end and not stop_wanted():
                 time.sleep(min(30.0, max(0.0, end - time.time())))
 
-        def loop() -> None:
+        def begin() -> None:
+            # Before the first step: what was spent today counts against the cap,
+            # and what the steps spend is kept on disk as they go.
             d.orch.state.cost = self.spent(day)
             budget = d.over_budget
 
@@ -316,6 +318,8 @@ class Daemon:
                 return why
 
             d.over_budget = over_budget
+
+        def loop() -> None:
             tried: dict[str, int] = {}
             last_formalize = 0.0
             while True:
@@ -357,7 +361,7 @@ class Daemon:
         try:
             # The main lane formalizes at the start of each day too: with
             # retries always waiting, the queue may never run dry.
-            d.agents([loop] if deepseek else [d.rebalance, d.formalize, loop], lean=True)
+            d.agents([begin, loop] if deepseek else [begin, d.rebalance, d.formalize, loop], lean=True)
         except Exception as e:  # noqa: BLE001 -- cron's ensure restarts it
             log(f"daemon: the loop failed: {type(e).__name__}: {e}")
             if getattr(d, "orch", None) is not None:
