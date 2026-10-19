@@ -1,6 +1,6 @@
 # Open problems
 
-Generated 2026-10-19 20:05 from the knowledge base (`aftd problems export`). 364 entries; the scout has screened 1494 papers and read 148 in full.
+Generated 2026-10-19 20:37 from the knowledge base (`aftd problems export`). 364 entries; the scout has screened 1494 papers and read 148 in full.
 
 *stated*: the source poses it (the quote is checked against the text). *proposed*: raised by the scout from what the source proves. Only a Lean proof settles an entry here.
 
