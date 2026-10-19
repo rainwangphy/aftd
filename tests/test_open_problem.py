@@ -110,6 +110,16 @@ def main() -> int:
           not sp.running(t + 7300) and sp.cutoff(t + 7300) == t)
     check("a pass two days old holds nothing back", sp.cutoff(t + 40 * 3600) == t + 40 * 3600)
 
+    from aftd.kb.paper_results import PaperResults
+    prs = PaperResults(store)
+    r1 = prs.add(title="Main theorem", statement="Every x is y.", source="arXiv:2610.00001")
+    r2 = prs.add(title="Lemma 2", statement="Some z.", source="arXiv:2610.00001")
+    prs.update_meta(r2.id, formalize_tries=2)
+    check("the formalize lane skips a paper result tried twice",
+          [r.ref for r in prs.targets(max_tries=2)] == [r1.ref])
+    check("and one Claude Code has not seen yet", prs.targets(max_tries=2, found_before=0.0) == [])
+    check("Claude Code's own list still shows both", len(prs.targets()) == 2)
+
     print(f"\n{'ALL PASSED' if FAILS == 0 else f'{FAILS} FAILURE(S)'}")
     return 1 if FAILS else 0
 

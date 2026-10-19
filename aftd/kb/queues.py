@@ -129,12 +129,13 @@ def keep_quota(store, cfg, day: str, now: float | None = None) -> tuple[int, int
 def rebalance(store, cfg, day: str, now: float | None = None,
               log: Callable[[str], None] = lambda m: None) -> list[str]:
     """Hand back to the agents what Claude Code kept `claude_keep_days` ago
-    and has not proved, unless an active research thread holds it."""
+    and has not proved, unless an active research thread holds it. Without
+    Claude Code in the loop (`claude_code: false`), all it kept."""
     now = now or time.time()
     held = thread_held(store)
     out = []
     for n in claude_kept(store):
-        if n.name in held or now - _kept_since(n) < cfg.claude_keep_days * DAY:
+        if cfg.claude_code and (n.name in held or now - _kept_since(n) < cfg.claude_keep_days * DAY):
             continue
         meta = dict(n.meta, assigned_prover="agents", handed_back=day)
         store.update(n.id, meta=meta)

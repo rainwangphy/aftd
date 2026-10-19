@@ -248,6 +248,10 @@ class Config:
     deepseek_cost_usd: float = 10.0  # its cap per day, at the prices it pays
     deepseek_peak_margin_minutes: float = 20.0  # take nothing new this close to peak
     formalize_lane: bool = True  # a lane that only formalizes list entries, beside the proving
+    # Claude Code in the loop: it picks from the stating queue first, reviews
+    # the agents' questions, and takes the hardest proofs. Off, the agents do
+    # all of it: no waiting for its pick, questions adopted on the Referee's say.
+    claude_code: bool = True
     formalize_cost_usd: float = 15.0  # its cap per day
     daily_kb_proposals: int = 1  # Proposer batches drawn from the knowledge base
     daily_kb_proposals_no_papers: int = 3  # the same on a day no paper was read (arXiv announces nothing on weekends)

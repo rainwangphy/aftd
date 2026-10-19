@@ -16,9 +16,12 @@ mkdir -p logs
 export PATH="$HOME/.elan/bin:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 export AFTD_PYTHON="${AFTD_PYTHON:-python3}"
 export AFTD_DAY="$(date +%Y-%m-%d)"
-# Claude Code poses the day's research questions itself (daily_claude_pose.md),
-# so the agents' Proposer does not (aftd/daily.py, pose_from_kb).
-export AFTD_QUESTIONS_BY=claude
+# `claude_code: false` in the config takes Claude Code out of the loop: the
+# agents then do all of it (aftd/config.py), and this run does nothing.
+if ! "$AFTD_PYTHON" -c "import sys; from aftd.config import Config; sys.exit(0 if Config.load().claude_code else 1)" 2>/dev/null; then
+  print "$(date '+%F %T') claude_code is off in the config; no Claude Code run"
+  exit 0
+fi
 # The cores the daemon proves on (the least busy ones when it is not running):
 # Claude Code's own Lean runs share them, so AFTD stays within daemon_cores.
 CORES="$("$AFTD_PYTHON" -m aftd daemon cores 2>/dev/null)"

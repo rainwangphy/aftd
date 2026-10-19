@@ -11,8 +11,8 @@ part it does in the main loop:
 2. **pose** -- the Proposer turns the most promising unformalized entries into
    Lean (the problem as posed, linked to its entry, and the partial results
    beneath it), each through the round trip. New questions are posed by the
-   daily Claude Code run (`AFTD_QUESTIONS_BY=claude`); only a day run without
-   it has the Proposer pose them from the knowledge base. Unproved statements
+   daily Claude Code run, and the Proposer pitches more from the knowledge
+   base for it to review (kb/candidates.py). Unproved statements
    are knowledge-base entries like any other, marked unproved;
 3. **triage** -- the Manager reviews the new statements and rejects the
    unfaithful or worthless ones before anyone spends a proof attempt on them;
@@ -72,6 +72,7 @@ class DayReport:
     problems_added: list[str] = field(default_factory=list)  # OP refs
     formalized: dict[str, list[str]] = field(default_factory=dict)  # ref -> nodes
     stated_by_claude: list[str] = field(default_factory=list)  # refs Claude Code stated
+    results_stated: dict[str, str] = field(default_factory=dict)  # PR ref -> node
     declined: dict[str, str] = field(default_factory=dict)  # ref -> reason
     posed_from_kb: int = 0  # statements the Proposer drew from the knowledge base
     rejected: list[str] = field(default_factory=list)  # triage
@@ -82,16 +83,19 @@ class DayReport:
     stopped: str = ""
     published: str = ""
 
-    def by_whom(self) -> str:
-        """Who stated the day's list entries: one queue, two hands."""
-        cc = len(set(self.stated_by_claude) & set(self.formalized))
-        return f"Claude Code {cc}, the agents {len(self.formalized) - cc}"
+    def by_whom(self, refs=None) -> str:
+        """Who stated the day's list entries (or `refs`): one queue, two hands."""
+        refs = set(self.formalized if refs is None else refs)
+        cc = len(set(self.stated_by_claude) & refs)
+        return f"Claude Code {cc}, the agents {len(refs) - cc}"
 
     def summary(self) -> str:
         return (
             f"{self.day}: {len(self.papers)} paper(s) read, "
             f"{len(self.problems_added)} problem(s) listed, "
-            f"{len(self.formalized)} formalized ({self.by_whom()}), {self.posed_from_kb} posed from the "
+            f"{len(self.formalized)} formalized ({self.by_whom()}), "
+            f"{len(self.results_stated)} paper result(s) stated "
+            f"({self.by_whom(self.results_stated)}), {self.posed_from_kb} posed from the "
             f"knowledge base, {len(self.proved)} theorem(s) proved, "
             f"{len(self.open)} left open, ${self.cost:.2f}"
             + (f" (stopped: {self.stopped})" if self.stopped else "")
@@ -365,74 +369,114 @@ class Daily:
         queues.rebalance(self.store, self.cfg, self.day, log=self.log)
 
     def formalize(self) -> None:
-        """The entries Claude Code's stating pass has seen and left (see
-        `StatingPass`); none while the pass runs."""
+        """The queue's next items -- list entries and paper results, most
+        promising first -- in Lean: what Claude Code's stating pass has seen
+        and left (see `StatingPass`); nothing while the pass runs."""
         from .kb.open_problems import StatingPass
         stating = StatingPass(self.cfg.db_path.parent / "stating.json")
-        if stating.running():
+        if not self.cfg.claude_code:
+            stating = None  # nobody to wait for
+        elif stating.running():
             self.log("  formalize: Claude Code is stating; its pick comes first")
             return
-        targets = self.problems.formalize_targets(
-            self.cfg.daily_formalize, min_tractability=self.cfg.daily_formalize_min_tractability,
-            found_before=stating.cutoff())
-        for p in targets:
+        cutoff = stating.cutoff() if stating else None
+        floor = self.cfg.daily_formalize_min_tractability
+        results = PaperResults(self.store)
+        items = [p for p in self.problems.formalize_targets(
+            self.cfg.daily_formalize, min_tractability=floor, found_before=cutoff)]
+        items += [r for r in results.targets(self.cfg.daily_formalize, max_tries=2,
+                                             found_before=cutoff) if r.tractability >= floor]
+        items.sort(key=lambda x: (-(x.tractability * x.interest), -x.found_at))
+        for it in items[: self.cfg.daily_formalize]:
             why = self.over_budget(self.cfg.daily_formalize_share)
             if why:
                 self.report.stopped = why
                 return
-            if stating.running():
+            if stating and stating.running():
                 self.log("  formalize: Claude Code started stating; the rest waits")
                 return
-            p = self.problems.get(p.id) or p
-            if self.problems.has_statement(p):
-                continue  # Claude Code stated it meanwhile
-            if time.time() - float(p.meta.get("agents_stating") or 0) < 2 * 3600:
-                continue  # another lane is stating it
-            tries = int(p.meta.get("formalize_tries", 0)) + 1
-            # `aftd problems stating start` tells Claude Code which one this is.
-            self.problems.update_meta(p.id, formalize_tries=tries, agents_stating=time.time())
-            topic = next((t for t in self.store.topics() if t["name"] == p.topic), {})
-            dom = DOMAIN_BY_NAME.get(topic.get("domain", ""))
-            self.log(f"  proposer -> formalize {p.ref}: {p.title[:70]}")
-            prop = self.orch._proposer()
-            try:
-                run = prop.formalize(
-                    p,
-                    paper_path=self._paper_path(p.source),
-                    day=self.day,
-                    topic_title=topic.get("title", ""),
-                    mathlib_hint=dom.mathlib_hint if dom else "",
-                )
-            except Exception as e:
-                self.log(f"  proposer failed on {p.ref}: {type(e).__name__}: {e}")
-                continue
-            finally:
-                self.problems.update_meta(p.id, agents_stating=0)
-            self.store.log("proposer", "formalize", None, problem=p.id, ok=run.ok,
-                           reason=run.reason, result=run.result, turns=run.turns)
-            if prop._declined:
-                self.problems.update_meta(p.id, unformalizable=True, declined_on=self.day)
-                self.problems.set_status(p.id, "open", f"not formalizable: {prop._declined}")
-                self.report.declined[p.ref] = prop._declined
-                self.log(f"  {p.ref}: declined -- {prop._declined[:120]}")
-                continue
-            linked = [l["node"] for l in (self.problems.get(p.id).links or [])]
-            if linked:
-                self.report.formalized[p.ref] = linked
-            self.log(f"  {p.ref}: {len(linked)} linked statement(s)")
+            if it.ref.startswith("PR-"):
+                self._formalize_result(it, results)
+            else:
+                self._formalize_problem(it)
+
+    def _stating_args(self, topic_name: str) -> dict:
+        topic = next((t for t in self.store.topics() if t["name"] == topic_name), {})
+        dom = DOMAIN_BY_NAME.get(topic.get("domain", ""))
+        return {"day": self.day, "topic_title": topic.get("title", ""),
+                "mathlib_hint": dom.mathlib_hint if dom else ""}
+
+    def _formalize_problem(self, p) -> None:
+        p = self.problems.get(p.id) or p
+        if self.problems.has_statement(p):
+            return  # Claude Code stated it meanwhile
+        if time.time() - float(p.meta.get("agents_stating") or 0) < 2 * 3600:
+            return  # another lane is stating it
+        tries = int(p.meta.get("formalize_tries", 0)) + 1
+        # `aftd problems stating start` tells Claude Code which one this is.
+        self.problems.update_meta(p.id, formalize_tries=tries, agents_stating=time.time())
+        self.log(f"  proposer -> formalize {p.ref}: {p.title[:70]}")
+        prop = self.orch._proposer()
+        try:
+            run = prop.formalize(p, paper_path=self._paper_path(p.source),
+                                 **self._stating_args(p.topic))
+        except Exception as e:
+            self.log(f"  proposer failed on {p.ref}: {type(e).__name__}: {e}")
+            return
+        finally:
+            self.problems.update_meta(p.id, agents_stating=0)
+        self.store.log("proposer", "formalize", None, problem=p.id, ok=run.ok,
+                       reason=run.reason, result=run.result, turns=run.turns)
+        if prop._declined:
+            self.problems.update_meta(p.id, unformalizable=True, declined_on=self.day)
+            self.problems.set_status(p.id, "open", f"not formalizable: {prop._declined}")
+            self.report.declined[p.ref] = prop._declined
+            self.log(f"  {p.ref}: declined -- {prop._declined[:120]}")
+            return
+        linked = [l["node"] for l in (self.problems.get(p.id).links or [])]
+        if linked:
+            self.report.formalized[p.ref] = linked
+        self.log(f"  {p.ref}: {len(linked)} linked statement(s)")
+
+    def _formalize_result(self, r, results: PaperResults) -> None:
+        r = results.get(r.id) or r
+        if results.effective_status(r) != "open":
+            return  # Claude Code stated it meanwhile
+        if time.time() - float(r.meta.get("agents_stating") or 0) < 2 * 3600:
+            return  # another lane is stating it
+        tries = int(r.meta.get("formalize_tries", 0)) + 1
+        results.update_meta(r.id, formalize_tries=tries, agents_stating=time.time())
+        self.log(f"  proposer -> formalize {r.ref}: {r.title[:70]}")
+        prop = self.orch._proposer()
+        try:
+            run = prop.formalize_result(r, paper_path=self._paper_path(r.source),
+                                        **self._stating_args(r.topic))
+        except Exception as e:
+            self.log(f"  proposer failed on {r.ref}: {type(e).__name__}: {e}")
+            return
+        finally:
+            results.update_meta(r.id, agents_stating=0)
+        self.store.log("proposer", "formalize_result", None, paper_result=r.id, ok=run.ok,
+                       reason=run.reason, result=run.result, turns=run.turns)
+        if prop._declined:
+            results.update_meta(r.id, unformalizable=True, declined_on=self.day)
+            self.log(f"  {r.ref}: declined -- {prop._declined[:120]}")
+            return
+        node = (results.get(r.id) or r).node
+        if node:
+            self.report.results_stated[r.ref] = node
+        self.log(f"  {r.ref}: " + (f"stated as {node}" if node else "not stated"))
 
     def pose_from_kb(self) -> None:
-        """New statements from the knowledge base itself, as `aftd run` makes them.
+        """New statements and questions from the knowledge base itself, as `aftd
+        run` makes them. The questions the Referee approves go to review
+        (kb/candidates.py): Claude Code adopts the good ones into the
+        open-problem list, or, without it (`claude_code: false`), they are
+        adopted at once.
 
         More of them on a day that read no paper -- arXiv announces nothing on
         Saturdays and Sundays -- since then they are all the day has that is new.
         """
-        if os.environ.get("AFTD_QUESTIONS_BY") == "claude":
-            # The day is driven by Claude Code, which poses the questions
-            # itself (scripts/daily_claude_pose.md); the agents' model is kept
-            # for the work that is long rather than hard.
-            self.log("  new questions are Claude Code's today; the agents' Proposer does not pose")
-            return
         batches = self.cfg.daily_kb_proposals
         if not self.papers_read_today():
             batches = max(batches, self.cfg.daily_kb_proposals_no_papers)
@@ -655,6 +699,12 @@ class Daily:
                     r.stated_by_claude.append(p.ref)
             if p.meta.get("declined_on") == self.day:
                 r.declined[p.ref] = p.status_note
+        r.results_stated = {}
+        for x in PaperResults(self.store).all():
+            if x.node in names:
+                r.results_stated[x.ref] = x.node
+                if origin.get(x.node, "").startswith("operator"):
+                    r.stated_by_claude.append(x.ref)
         r.posed_from_kb = sum(1 for n in today if n.kind == "theorem"
                               and n.origin == "proposer" and not n.meta.get("open_problem_id"))
         r.rejected = [n.name for n in today if n.status == "rejected"]
@@ -980,7 +1030,8 @@ class Daily:
         paras = [head,
             f"The Proposer read {len(r.papers)} new paper(s) and listed "
             f"{len(r.problems_added)} open problem(s); {len(r.formalized)} list entries "
-            f"were stated in Lean ({r.by_whom()}), and the Proposer posed {r.posed_from_kb} more "
+            f"were stated in Lean ({r.by_whom()}), as were {len(r.results_stated)} results the "
+            f"papers prove ({r.by_whom(r.results_stated)}); the Proposer posed {r.posed_from_kb} more "
             f"from what the knowledgebase already holds ({n_new} new theorem "
             f"statement(s) in all, each checked against its English in both "
             f"directions). The Prover proved {len(r.proved)} theorem(s); "

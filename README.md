@@ -509,11 +509,18 @@ python3 -m aftd interpret --week 2026-10-01 --out export/weekly.md --lang 简体
    的方式，**从现有知识库出发**提出 `daily_kb_proposals` 批新命题（推广、逆命题、下一个
    情形）。未被证明的命题照样进知识库，只是标为未证明。
 
-   **一个队列，两只手**：清单上的条目 Claude Code（每日第 2 步）先挑，开始和结束时运行
-   `aftd problems stating start|done`；daemon 的 formalize 线（`formalize_lane`，主线的
-   模型，`formalize_cost_usd` 封顶）在 CC 挑的时候等着，之后只接 CC 已经看过、没有写的
-   条目。两边写同样的链接角色、过同样的检查；节点的 `origin` 说明是谁写的，日报的
-   “formalized” 分开列出 CC 和 agents 各几条。主线因此只证明。
+   **一个队列，两只手**：清单上的开放问题和论文结果（paper results）是同一个待陈述队列。
+   Claude Code（每日第 2 步）先挑，开始和结束时运行 `aftd problems stating start|done`；
+   daemon 的 formalize 线（`formalize_lane`，主线的模型，`formalize_cost_usd` 封顶）在
+   CC 挑的时候等着，之后只接 CC 已经看过、没有写的条目：开放问题只写陈述（和可证的
+   partial），论文结果写陈述，论文的证明思路作为 prover 的计划。两边写同样的链接、过同样
+   的检查；节点的 `origin` 说明是谁写的，日报分开列出 CC 和 agents 各几条。主线因此只证明。
+
+   **新问题**：Proposer 从知识库出发提问题，Referee 批准的进候选（`aftd candidates`），
+   CC 在第 3 步审：采纳的进开放问题清单（再由上面的队列写成 Lean），不要的写明原因丢掉。
+
+   **不用 CC**：`claude_code: false` 时 agents 做全部：formalize 线不等 CC，Referee 批准的
+   问题直接进清单，CC 保留的证明全部交还 agents，`scripts/daily_cc.sh` 什么也不做。
 3. **Manager 审查**：新声明先过 triage，不忠实、平凡、重复的在花证明之前拒掉（对清单问题
    的**新鲜**形式化，Manager 可以拒；维护者标的 open problem 仍然只能挂起）。
 4. **证明**：Prover 从**整个就绪队列**里挑命题来证——今天提出的优先，其余按调度器的顺序

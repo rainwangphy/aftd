@@ -257,6 +257,23 @@ def main() -> int:
           not pv._kept and "vetoed" in outv.content, outv.content)
     check("and memory says why", kbv.memory.recorded[0]["outcome"] == "vetoed")
 
+    from aftd.kb.candidates import Candidates
+    from aftd.kb import OpenProblems
+    pc, kbc, addedc = make(FakeReferee(table))
+    pc._pitch_only = True
+    out = pc._pitch({"questions": [pitch("q_good")]})
+    cands = Candidates(pc.store)
+    pending = cands.all(status="pending")
+    check("pitch-only: an approved question goes to review and ends the call",
+          out.done and [c.name for c in pending] == ["q_good"] and addedc == [], out.content)
+    check("with its axis, delta and the referee's review",
+          pending and pending[0].meta.get("baseline") and "score" in pending[0].meta.get("review", {}))
+    op = cands.adopt(pending[0], by="claude", interest=4)
+    fresh = OpenProblems(pc.store).get(op.ref)
+    check("adopted, it joins the open-problem list, raised from the knowledge base",
+          fresh is not None and fresh.origin == "proposed" and fresh.interest == 4
+          and cands.get(pending[0].id).status == "adopted")
+
     print("\n[4] slots, re-pitching and budget")
     p, kb, added = make(FakeReferee(table))
     p._pitch({"questions": [pitch("q_good"), pitch("q_ok", baseline="arXiv:y")]})

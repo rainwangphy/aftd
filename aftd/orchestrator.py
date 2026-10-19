@@ -25,6 +25,7 @@ from .agents.referee import Referee
 from .agents.roundtrip import RoundTrip
 from .config import Config
 from .kb import KnowledgeBase, Node, OpenProblems, Store
+from .kb.candidates import Candidates
 from .kb.paper_results import PaperResults
 from .kb.curriculum import DOMAIN_BY_NAME, DOMAIN_NAMES, all_topics
 from .kb.curriculum import install as install_curriculum
@@ -513,6 +514,9 @@ class Orchestrator:
         return "\n".join(lines)
 
     def run_proposer(self, day: str = "", research: bool = False) -> int:
+        """A batch of statements in one topic. The questions the Referee approves
+        go to review (kb/candidates.py); without Claude Code to review them
+        they are adopted into the open-problem list at once."""
         topic = self.pick_research_topic() if research else self.pick_topic()
         blurb = self.topic_blurb(topic)
         existing = self.retrieval.kb_index(topic=topic, status="proved", limit=120)
@@ -534,8 +538,16 @@ class Orchestrator:
             guidance=self.state.guidance,
             open_problems=self.open_problems_for(topic),
             paper_results=self.paper_results_for(topic),
+            pitch_only=True,
             **blurb,
         )
+        refs = (run.result or {}).get("candidates") or []
+        if refs and not self.cfg.claude_code:
+            cands = Candidates(self.store)
+            for ref in refs:
+                c = cands.get(ref)
+                if c is not None and c.status == "pending":
+                    self.log(f"  {ref} adopted as {cands.adopt(c, by='the referee').ref}")
         self.store.log(
             "proposer",
             "batch",

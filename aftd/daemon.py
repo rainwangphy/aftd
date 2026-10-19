@@ -290,7 +290,6 @@ class Daemon:
         os.environ["PATH"] = f"{home}/.elan/bin:{home}/.local/bin:" + os.environ.get("PATH", "")
         os.environ["LEAN_NUM_THREADS"] = str(len(cores))
         os.environ["AFTD_DAY"] = day
-        os.environ["AFTD_QUESTIONS_BY"] = "claude"
         os.environ[ENV] = "1"
         self.info_path.write_text(json.dumps({
             "pid": os.getpid(), "day": day, "cores": cores, "started": now,
@@ -387,15 +386,22 @@ class Daemon:
             # A pass takes up to `daily_formalize` entries, and an entry is
             # tried at most twice: the passes run dry and the lane naps until
             # the scout or Claude Code adds entries.
+            posed = False
             while not stop_wanted() and time.time() < due:
                 why = d.over_budget()
                 if why:
                     log(f"daemon: {why} reached; idle until the publish")
                     nap(due - time.time())
                     continue
-                before = dict(d.report.formalized)
+                before = (dict(d.report.formalized), dict(d.report.results_stated))
                 d.formalize()
-                if d.report.formalized == before:
+                if (d.report.formalized, d.report.results_stated) == before and not posed:
+                    # The queue is dry: the day's questions from the knowledge
+                    # base, pitched for Claude Code's review.
+                    posed = True
+                    d.pose_from_kb()
+                    continue
+                if (d.report.formalized, d.report.results_stated) == before:
                     log("daemon: nothing to formalize; next look in 60 min")
                     nap(3600)
             if stop_wanted():

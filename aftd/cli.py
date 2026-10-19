@@ -1579,6 +1579,41 @@ def cmd_compute(args, cfg: Config) -> int:
     return 0 if res.ok else 1
 
 
+def cmd_candidates(args, cfg: Config) -> int:
+    """The agents' questions waiting for review: adopt one into the open-problem
+    list, or drop it with why."""
+    from .kb.candidates import Candidates
+
+    cands = Candidates(Store(cfg.db_path))
+    if args.action == "list":
+        items = cands.all(status=None if args.all else "pending")
+        for c in items:
+            _p(c.one_line() + ("" if c.status == "pending" else f"  [{c.status}: {c.note}]"))
+            if args.verbose:
+                m = c.meta
+                for k in ("baseline", "axis", "delta", "rationale", "evidence"):
+                    if m.get(k):
+                        _p(f"    {k}: {m[k]}")
+                if (m.get("review") or {}).get("comment"):
+                    _p(f"    referee: {m['review']['comment']}")
+        _p(f"({len(items)} candidate(s))")
+        return 0
+    c = cands.get(args.ref)
+    if c is None or c.status != "pending":
+        _p(f"no pending candidate {args.ref}")
+        return 1
+    if args.action == "adopt":
+        p = cands.adopt(c, by="claude", interest=args.interest, tractability=args.tractability)
+        _p(f"{c.ref} adopted as {p.ref}: it waits in the stating queue")
+        return 0
+    if not args.why.strip():
+        _p("say why with --why")
+        return 1
+    cands.drop(c, args.why)
+    _p(f"{c.ref} dropped")
+    return 0
+
+
 def cmd_research(args, cfg: Config) -> int:
     """The day's research-level results, with why each one is (the News leads
     with them), and the candidates: partial results and research threads'
@@ -2119,6 +2154,16 @@ def build_parser() -> argparse.ArgumentParser:
                    help="set: leave the Lean modules alone (a header change makes "
                    "`lake build` recompile everything that imports them)")
     p.set_defaults(fn=cmd_provenance)
+
+    p = sub.add_parser("candidates", help="the agents' questions waiting for review")
+    p.add_argument("action", nargs="?", default="list", choices=["list", "adopt", "drop"])
+    p.add_argument("ref", nargs="?", default="", help="QC-n (adopt, drop)")
+    p.add_argument("--why", default="", help="drop: the reason, kept in memory of the review")
+    p.add_argument("--interest", type=int, default=3, help="adopt: 1..5")
+    p.add_argument("--tractability", type=int, default=3, help="adopt: 1..5")
+    p.add_argument("--all", action="store_true", help="list: decided ones too")
+    p.add_argument("-v", "--verbose", action="store_true")
+    p.set_defaults(fn=cmd_candidates)
 
     p = sub.add_parser("research", help="the day's research-level results, and the candidates")
     p.add_argument("--day", default="", help="YYYY-MM-DD (default: AFTD_DAY, else today)")

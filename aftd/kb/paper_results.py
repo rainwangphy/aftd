@@ -172,8 +172,25 @@ class PaperResults:
             return "proved" if n.status == "proved" else "stated"
         return r.status
 
-    def targets(self, limit: int | None = None) -> list[PaperResult]:
-        """Results no node states yet, most promising first: tractable and central."""
+    def update_meta(self, rid: int, **fields: Any) -> None:
+        r = self.get(rid)
+        if r is None:
+            raise ValueError(f"no paper result {rid}")
+        with self.store.tx() as c:
+            c.execute("UPDATE paper_results SET meta=?, updated_at=? WHERE id=?",
+                      (json.dumps({**r.meta, **fields}), time.time(), rid))
+
+    def targets(self, limit: int | None = None, *, max_tries: int | None = None,
+                found_before: float | None = None) -> list[PaperResult]:
+        """Results no node states yet, most promising first: tractable and central.
+        For the formalize lane: not one tried `max_tries` times, declared
+        unformalizable, or found at or after `found_before` (Claude Code has not
+        had its pick of it yet)."""
         out = self.all(status="open")
+        if max_tries is not None:
+            out = [r for r in out if int(r.meta.get("formalize_tries", 0)) < max_tries
+                   and not r.meta.get("unformalizable")]
+        if found_before is not None:
+            out = [r for r in out if r.found_at < found_before]
         out.sort(key=lambda r: (-(r.tractability * r.interest), -r.found_at))
         return out[:limit] if limit else out

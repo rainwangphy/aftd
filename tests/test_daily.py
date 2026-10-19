@@ -300,14 +300,6 @@ def main() -> int:
     posed.clear()
     d.pose_from_kb()
     check("a day with a paper read poses the usual number", len(posed) == 1, str(posed))
-    posed.clear()
-    os.environ["AFTD_QUESTIONS_BY"] = "claude"
-    try:
-        d.pose_from_kb()
-    finally:
-        del os.environ["AFTD_QUESTIONS_BY"]
-    check("a day Claude Code drives: the questions are its own, the agents pose none",
-          posed == [], str(posed))
 
     # --------------------------------------------------------- the steps
     ran: list[str] = []

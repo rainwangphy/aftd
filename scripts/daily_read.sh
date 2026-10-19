@@ -9,6 +9,5 @@ cd "${0:A:h}/.." || exit 1
 mkdir -p logs
 export AFTD_PYTHON="${AFTD_PYTHON:-python3}"
 export AFTD_DAY="$(date +%Y-%m-%d)"
-export AFTD_QUESTIONS_BY=claude
 zsh scripts/daily.sh --step sync
 zsh scripts/daily.sh --step read

@@ -5,6 +5,8 @@ from __future__ import annotations
 from typing import Any
 
 from ..kb import KnowledgeBase, OpenProblems
+from ..kb.candidates import Candidates
+from ..kb.paper_results import PaperResults
 from ..kb.open_problems import LINK_ROLES
 from ..kb.questions import AXES, PATTERNS, check_axis, check_pitch, needs_axis, question_skill
 from ..lean import DEFINITION_KINDS, name_overreach
@@ -141,6 +143,11 @@ STATEMENT_SCHEMA = {
             "description": "when this formalizes an entry of the open-problem list: "
             "its id, e.g. `OP-12`",
         },
+        "paper_result": {
+            **_STR,
+            "description": "when this states the paper result you were asked to "
+            "formalize: its id, e.g. `PR-7` (on the main statement only)",
+        },
         "open_problem_role": {
             "type": "string",
             "enum": list(LINK_ROLES),
@@ -258,6 +265,10 @@ class Proposer(Agent):
         # Set by `formalize`: the list entry this call turns into Lean, and the
         # day of the daily run that asked for it (recorded on every node).
         self._formalizing = None
+        self._result = None  # set by `formalize_result`: the paper result this call states
+        # Set by `propose(pitch_only=True)`: approved questions go to review
+        # (kb/candidates.py) instead of being formalized in this call.
+        self._pitch_only = False
         self._daily = ""
         self._declined = ""
         self._topic = ""
@@ -280,7 +291,7 @@ class Proposer(Agent):
 
     def tools(self) -> list[Tool]:
         extra = []
-        if self._formalizing is not None:
+        if self._stating():
             extra.append(
                 Tool(
                     "report_unformalizable",
@@ -297,7 +308,7 @@ class Proposer(Agent):
                     self._decline,
                 )
             )
-        if self._scoring() and self._formalizing is None:
+        if self._scoring() and not self._stating():
             extra.append(
                 Tool(
                     "pitch_questions",
@@ -380,7 +391,7 @@ class Proposer(Agent):
     PITCH_GRACE = 6
 
     def _pitch_reminders(self, tools: list[Tool]) -> list[Tool]:
-        if not self._scoring() or self._formalizing is not None:
+        if not self._scoring() or self._stating():
             return tools
         due = max(8, self.cfg.proposer_max_turns // 3)
 
@@ -734,6 +745,16 @@ class Proposer(Agent):
         self._declined = (a.get("reason") or "").strip() or "(no reason given)"
         return ToolOutcome("Recorded.", done=True, result={"declined": self._declined})
 
+    def _stating(self) -> bool:
+        """Whether this call states one list entry or paper result (no pitching)."""
+        return self._formalizing is not None or self._result is not None
+
+    def _paper_result(self, it: dict):
+        ref = (it.get("paper_result") or "").strip()
+        if not ref or self._result is None or ref.upper() != self._result.ref:
+            return None
+        return self._result
+
     def _open_problem(self, it: dict):
         ref = (it.get("open_problem") or "").strip()
         if not ref or self.problems is None:
@@ -850,6 +871,8 @@ class Proposer(Agent):
             passed.append((it, m))
         board, refused = self._choose(passed)
         rejected += refused
+        if self._pitch_only and self._kept:
+            return self._to_review(board)
         lines = []
         if rejected:
             lines.append(f"Not approved {len(rejected)}:")
@@ -879,6 +902,22 @@ class Proposer(Agent):
                          "candidates.")
         return ToolOutcome("\n".join(lines), done=done,
                            result={"approved": list(self._kept), "accepted": self._accepted})
+
+    def _to_review(self, board: str) -> ToolOutcome:
+        """Record the approved questions for review, and end the call."""
+        cands = Candidates(self.store)
+        refs = []
+        for name, review in self._kept.items():
+            it, m = self._kept_items[name]
+            meta = {**{k: v for k, v in m.items() if v},
+                    **{k: it[k] for k in ("rationale", "evidence", "evidence_ids", "pattern")
+                       if it.get(k)}, "review": review.to_meta()}
+            refs.append(cands.add(name=name, topic=self._topic,
+                                  question=(it.get("informal") or "").strip(), meta=meta).ref)
+            self._record_question(it, m, review, "to_review")
+        self._inserted.update(self._kept)
+        return ToolOutcome(f"{board}\nRecorded for review: {', '.join(refs)}. This call is done.",
+                           done=True, result={"candidates": refs, "accepted": self._accepted})
 
     def _choose(self, passed: list[tuple[dict, dict]]) -> tuple[str, list[tuple[str, str]]]:
         """Score pitched questions together; approve the best into the call's slots.
@@ -1091,6 +1130,11 @@ class Proposer(Agent):
                     meta["question"] = pitched  # as scored, before formalization
             if self._daily:
                 meta["daily"] = self._daily
+            result = self._paper_result(it)
+            if result is not None:
+                meta["paper_result"] = result.ref
+                meta.setdefault("plan", f"Follow the paper's proof ({result.source} "
+                                        f"{result.location}): {result.proof_sketch}")
             problem = self._open_problem(it)
             role = it.get("open_problem_role") or "statement"
             if problem is not None:
@@ -1134,6 +1178,8 @@ class Proposer(Agent):
                     self._record_question(it, axis_meta, review, "kept", node=res.node)
                 if problem is not None and self.problems is not None:
                     self.problems.link(problem.id, res.node.name, role)
+                if result is not None:
+                    PaperResults(self.store).link(result.id, res.node.name)
             else:
                 refused.add(name)
                 if review is not None:
@@ -1192,6 +1238,15 @@ class Proposer(Agent):
                     f"not in the knowledge base yet: fix the refused statements and "
                     f"resubmit only those (the main one first)."
                 )
+        res_target = self._result
+        if done and res_target is not None and rejected:
+            fresh = PaperResults(self.store).get(res_target.id)
+            if fresh is not None and not fresh.node:
+                done = False
+                lines.append(
+                    f"The accepted declarations are saved. {res_target.ref} itself is "
+                    f"not in the knowledge base yet: fix the refused statements and "
+                    f"resubmit only those (the main one first).")
         # With no question approved and no scoring left, insisting on one would
         # only burn the rest of the call.
         scoring_spent = (self._scoring() and not self._kept
@@ -1238,8 +1293,10 @@ class Proposer(Agent):
         sources: tuple[str, ...] = (),
         open_problems: str = "",
         paper_results: str = "",
+        pitch_only: bool = False,
     ) -> AgentRun:
         self._topic = topic
+        self._pitch_only = pitch_only and self._scoring()
         self._experiment_floor = self._last_attempt_id()
         self._rounds = {}
         self._got_original = False
@@ -1377,7 +1434,14 @@ Expect the round-trip check to send some of them back. Leave yourself the turns
 to fix and resubmit -- that exchange is where the formalization actually gets
 right, and anything still unsubmitted when the budget runs out is discarded.
 {skill_block}"""
-        run = self.run(prompt, max_turns=self.cfg.proposer_max_turns)
+        if self._pitch_only:
+            prompt += ("\n\nThis call pitches questions for review: the ones the referee "
+                       "approves are recorded for a reviewer, who decides which join the "
+                       "open-problem list, and the call ends there. Do not formalize them.\n")
+        try:
+            run = self.run(prompt, max_turns=self.cfg.proposer_max_turns)
+        finally:
+            self._pitch_only = False
         if self._accepted and not (run.result or {}).get("accepted"):
             # Ended on its budget after a partial save: the count must say so.
             run.result = {**(run.result or {}), "accepted": list(self._accepted)}
@@ -1489,6 +1553,63 @@ a special case -- call `report_unformalizable` with what is missing.
             return self.run(prompt, max_turns=self.cfg.proposer_max_turns)
         finally:
             self._formalizing = None
+
+    def formalize_result(self, result, *, paper_path: str = "", day: str = "",
+                         topic_title: str = "", mathlib_hint: str = "") -> AgentRun:
+        """State one result a paper proves in Lean, for the prover to prove
+        along the paper's own argument (attached as the statement's plan).
+        The same checks as `formalize`."""
+        self._topic = result.topic
+        self._rounds = {}
+        self._result = result
+        self._daily = day
+        self._declined = ""
+        self._accepted = []
+        quote = f"\nThe paper's words:\n> {result.quote}\n" if result.quote else ""
+        paper = (
+            f"\nThe paper is in the corpus as `{paper_path}`: `paper_search` it with "
+            f"`path_glob` set to that file for the definitions the result rests on, "
+            f"and match them exactly.\n" if paper_path else "")
+        hint = (f"\n### What already exists in Mathlib for this domain\n{mathlib_hint}\n"
+                if mathlib_hint else "")
+        prompt = f"""\
+State **{result.ref}**, a result the paper proves, in Lean, in the topic
+**{result.topic}** ({topic_title or result.topic}).
+
+### The result
+{result.title}
+
+{result.statement}
+
+Source: {result.source} {result.location} -- {result.source_title}
+{quote}
+The paper's proof, in outline (it becomes the prover's plan):
+{result.proof_sketch or "(none recorded)"}
+
+Formalization note from the reading: {result.formalization or "(none)"}
+{paper}{hint}
+### What to submit
+1. The **definitions** it needs. Reuse Mathlib's and this knowledge base's
+   (`kb_search`, `mathlib_find_decl`); a new one follows the usual rules
+   (`provenance` and `prior_art`, sanity lemmas).
+2. The **main statement**: the result exactly as the paper states it, with
+   `paper_result: "{result.ref}"` and `provenance: "literature"`. Do not
+   weaken it.
+3. The **lemmas** the paper's proof goes through, as separate statements the
+   main one `depends_on`, when the proof has clear steps: each is a smaller
+   job for the prover.
+
+Every statement must pass `check_statement`, and expect the round trip to
+send some back. Cite the paper by its arXiv id and title in `source`. Keep
+researchers' names out of names, docstrings and the English.
+
+If after a real attempt the result cannot be stated faithfully, call
+`report_unformalizable` with what is missing.
+"""
+        try:
+            return self.run(prompt, max_turns=self.cfg.proposer_max_turns)
+        finally:
+            self._result = None
 
 
 def _refused_dependencies(it: dict, refused: set[str]) -> str:

@@ -11,6 +11,17 @@ its answer, is stated faithfully in Lean, and has the ladder of lemmas beneath
 it. Better one real question than four textbook ones. A day with no good
 question says so in the summary, and that is a fine outcome.
 
+## First: the agents' questions
+
+The agents' Proposer pitches questions from the knowledge base too, and the
+Referee's approved ones wait for you: `$AFTD_PYTHON -m aftd candidates -v`.
+Review each (ten minutes in all, not more): adopt the ones a researcher would
+want answered, with `$AFTD_PYTHON -m aftd candidates adopt QC-n --interest N
+--tractability N` -- they join the open-problem list and the stating queue --
+and drop the rest with `$AFTD_PYTHON -m aftd candidates drop QC-n --why
+"..."` (a textbook fact, settled by a known result, vague). Be as strict as
+with your own. Then pose your own.
+
 ## How
 
 1. Read `.claude/skills/pose-research-questions/SKILL.md` and follow it: where
