@@ -55,7 +55,7 @@ question says so in the summary, and that is a fine outcome.
    question you keep that needs more than a day is a candidate for a research
    thread, which the next step (`scripts/daily_claude_threads.md`) may open.
 
-Insert with `$AFTD_PYTHON -m aftd add spec.json --daily`, as in the first pass;
+Insert with `$AFTD_PYTHON -m aftd add spec.json --daily --batch 20`, as in the first pass;
 the same rules hold there (memory, round trip, triviality probe, the axis
 check against the baseline).
 

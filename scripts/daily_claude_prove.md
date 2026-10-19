@@ -76,7 +76,7 @@ open problem's statement retired as `out_of_reach` is parked, not rejected.
 
 Submit proofs with
 
-    $AFTD_PYTHON -m aftd add spec.json --daily
+    $AFTD_PYTHON -m aftd add spec.json --daily --batch 20
 
 giving just `name` and `proof` (and `helpers` for auxiliary declarations, and
 `approach` -- the idea of the proof in a sentence or two) for a statement

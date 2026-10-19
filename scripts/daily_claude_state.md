@@ -127,7 +127,14 @@ prover. To add one that is refused anyway, you need a real reason:
 
 Insert everything with
 
-    $AFTD_PYTHON -m aftd add spec.json --daily
+    $AFTD_PYTHON -m aftd add spec.json --daily --batch 20
+
+One spec, one call, for as many items as you have ready: each call spends
+minutes loading Lean before its first item, and `--batch 20` builds up to 20
+new modules in one `lake build` -- every fresh Lean process here waits minutes
+for the endpoint scanner, so a batch costs about what one module does, where
+one item at a time costs that for every item. Each item is still checked on
+its own, and what depends on a failed item fails with it.
 
 Give each proof an `approach` (a sentence or two on its idea); a proof that
 fails is kept in memory with it, so the next attempt starts from yours.

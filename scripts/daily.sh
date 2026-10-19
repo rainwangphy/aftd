@@ -62,8 +62,11 @@ step() {
     # Work pushed from elsewhere first, so the day runs on the newest code. A
     # merge that would conflict is left undone (and logged); the run goes on.
     sync) "$AFTD_PYTHON" -m aftd.gitsync || print "driver: origin not merged; see above" ;;
+    # The early read (scripts/daily_read.sh, an hour before the day) may still
+    # be running: wait for it, then read what it could not see yet -- arXiv
+    # can announce late. A second read takes only the papers not read before.
     read) print "driver: reading (agents)"
-      "$AFTD_PYTHON" -m aftd daily --phase read ;;
+      flock -w 7200 logs/.read.lock "$AFTD_PYTHON" -m aftd daily --phase read ;;
     prove) print "driver: proving (agents)"
       "$AFTD_PYTHON" -m aftd daily --phase prove ;;
     # The results go out first; explanations are slow (Lean traces, one model

@@ -46,7 +46,7 @@ Progress on a thread is one of:
 - **a better ladder**: the goal broken into statements a prover can finish,
   wired with `depends_on`, each one with a plan.
 
-Add new statements with `aftd add spec.json --daily` as in the other passes,
+Add new statements with `aftd add spec.json --daily --batch 20` as in the other passes,
 with `"thread": "RT-n"` on each, so they count for the thread; give the agents
 (`"prover": "agents"`) the steps they can finish -- their prove step runs
 after you -- and keep the ones that need an idea. Compute when the answer
