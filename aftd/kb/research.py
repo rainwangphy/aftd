@@ -39,7 +39,8 @@ def research_note(n: Node, links: dict[str, tuple[str, str, str]]) -> str:
     """Why `n` is a research-level result, in one line; "" when it is not."""
     if n.status != "proved" or n.kind not in SETTLING_KINDS:
         return ""
-    advance = " ".join(str(n.meta.get("advance") or "").split())
+    # The sentence, without its full stop: callers join several with "; ".
+    advance = " ".join(str(n.meta.get("advance") or "").split()).rstrip(".")
     if advance:
         return advance
     ref, title, role = links.get(n.name, ("", "", ""))

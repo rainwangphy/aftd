@@ -37,7 +37,7 @@ def main() -> int:
                 quote="Are gadgets red")
     settles, refutes = node("widgets_blue"), node("not_gadgets_red")
     small, marked = node("widgets_blue_three"), node("widgets_blue_ten")
-    store.update(marked.id, meta={"advance": "the paper stops at five widgets"})
+    store.update(marked.id, meta={"advance": "the paper stops at five widgets."})
     marked = store.get(marked.id)
     definition = node("widget_colour", kind="def")
     unproved = node("widgets_blue_four", status="stated")
