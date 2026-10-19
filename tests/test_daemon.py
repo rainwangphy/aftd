@@ -17,7 +17,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from aftd.config import Config  # noqa: E402
-from aftd.daemon import ENV, Daemon, daemon_owns, pick_cores, publish_time, window_day  # noqa: E402
+from aftd.daemon import ENV, Daemon, daemon_owns, peak_ends, pick_cores, publish_time, window_day  # noqa: E402
 
 FAILS = 0
 
@@ -98,6 +98,11 @@ def main() -> int:
     check("Saturday is off-peak all day", ds.off_peak(utc(2026, 10, 17, 2, 0)))
     check("the next peak after Saturday is Monday 01:00 UTC",
           ds.next_peak(utc(2026, 10, 17, 14, 0)) == utc(2026, 10, 19, 1, 0))
+    due = utc(2026, 10, 19, 12, 0)
+    check("in the margin before a peak the lane idles until the peak is over",
+          peak_ends(utc(2026, 10, 19, 0, 45), due) == utc(2026, 10, 19, 4, 0))
+    check("and inside a peak too", peak_ends(utc(2026, 10, 19, 2, 0), due) == utc(2026, 10, 19, 4, 0))
+    check("but never past the publish", peak_ends(utc(2026, 10, 19, 9, 50), utc(2026, 10, 19, 9, 55)) == utc(2026, 10, 19, 9, 55))
     full = ds.estimate_cost("deepseek-flash", 1_000_000, 1_000_000) / (
         ds.OFF_PEAK_FACTOR if ds.off_peak() else 1.0)
     check("flash at peak: $0.30 in, $1.20 out per million", abs(full - 1.50) < 1e-9, str(full))

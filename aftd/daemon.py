@@ -111,6 +111,19 @@ def window_day(now: float, hhmm: str) -> str:
     return today.isoformat()
 
 
+def peak_ends(now: float, due: float) -> float:
+    """When the DeepSeek peak stretch under way, or about to start, is over
+    (`due` at the latest). Counting from the stretch's start, not from `now`:
+    in the margin before a peak it is still off-peak, and a nap until the next
+    off-peak minute would be no nap at all."""
+    from .llm import deepseek as ds
+
+    t = ds.next_peak(now)
+    while t < due and not ds.off_peak(t):
+        t += 60
+    return min(t, due)
+
+
 class Daemon:
     def __init__(self, cfg: Config, log: Callable[[str], None] | None = None,
                  lane: str = "main"):
@@ -334,11 +347,9 @@ class Daemon:
                     nap(due - time.time())
                     continue
                 if why == "DeepSeek peak hours":
-                    t = time.time()
-                    while t < due and not ds.off_peak(t):
-                        t += 60
+                    t = peak_ends(time.time(), due)
                     log("daemon: DeepSeek peak hours; idle until "
-                        + time.strftime("%Y-%m-%d %H:%M", time.localtime(min(t, due))))
+                        + time.strftime("%Y-%m-%d %H:%M", time.localtime(t)))
                     nap(t - time.time())
                     continue
                 n0 = len(d.proven)
