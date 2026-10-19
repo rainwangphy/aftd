@@ -58,6 +58,7 @@ from .config import TRUSTED_AXIOMS, Config
 from .kb import Node
 from .kb.curriculum import DOMAIN_BY_NAME
 from .kb.paper_results import PaperResults
+from .kb.research import problem_links, research_note
 from .lean import module_of
 
 NEWS_PATH = Path("platform") / "web" / "news.json"
@@ -937,7 +938,17 @@ class Daily:
             if p and p.source and p.source not in sources:
                 sources.append(p.source)
         n_new = len([x for x in self.todays() if x.kind == "theorem"])
-        paras = [
+        # Research-level results first; the rest of what Lean accepted after them.
+        links = problem_links(self.problems)
+        research = [(x, research_note(by_name[x], links)) for x in r.proved if x in by_name]
+        research = [(x, why) for x, why in research if why]
+        if research:
+            head = (f"Research-level results today: {len(research)}. "
+                    + "; ".join(why for _, why in research[:6])
+                    + ("; …" if len(research) > 6 else "") + ".")
+        else:
+            head = "No research-level result today; the day's work is listed below."
+        paras = [head,
             f"The Proposer read {len(r.papers)} new paper(s), listed "
             f"{len(r.problems_added)} open problem(s), and stated "
             f"{len(r.formalized)} of them in Lean, and posed {r.posed_from_kb} more "
@@ -947,12 +958,16 @@ class Daily:
             f"{len(r.open)} of today's statements are not yet proved and stay in "
             f"the knowledgebase, marked as such."
         ]
-        paras += [f"{proved_label(by_name.get(x))}. {line(x)}" for x in r.proved[:12]]
+        paras += [f"Research-level. {line(x)} — {why}" for x, why in research[:12]]
+        shown = {x for x, _ in research}
+        rest = [x for x in r.proved if x not in shown]
+        paras += [f"{proved_label(by_name.get(x))}. {line(x)}" for x in rest[:12]]
         paras += [f"Open. {line(x)}" for x in r.open[:12]]
         return {
             "date": self.day,
             "kind": "daily",
-            "title": f"Daily reading: {len(r.proved)} proved, {len(r.open)} open",
+            "title": f"Daily reading: {len(research)} research-level, {len(r.proved)} proved, "
+                     f"{len(r.open)} open",
             "body": "\n\n".join(paras),
             "declarations": list(r.proved),
             "links": [

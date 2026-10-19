@@ -155,6 +155,11 @@ def main() -> int:
     check("it lists only what was proved", set(e["declarations"]) == set(d.report.proved))
     check("it names the open ones in the text", "`too_late`" in e["body"])
     check("it links the paper", any("2610.00001" in l["href"] for l in e["links"]))
+    check("it leads with the research-level results: the entry settled, not its small case",
+          e["body"].startswith("Research-level results today: 1. settles OP-")
+          and "Research-level. `good_main`" in e["body"]
+          and "Research-level. `good_small_case`" not in e["body"]
+          and e["title"].startswith("Daily reading: 1 research-level, "), e["body"][:200])
 
     # --------------------------------------------- a takeover, then publish
     store.log("daily", "daily_start", None, day=day, seq0=d.seq0, t0=d.t0)

@@ -91,6 +91,23 @@ knowledge base (about a minute per run, so batch your attempts). Your shell
 tool stops a command after ten minutes: run anything slower in the background
 and poll it.
 
+## Which of today's results are research-level
+
+The day's News and the weekly report lead with the research-level results;
+everything else Lean accepted is listed after them. Settling a list entry and
+answering a question posed here count by themselves. A partial result or a
+research thread's theorem counts only when you say what it adds beyond the
+literature. Run `$AFTD_PYTHON -m aftd research`: it lists today's
+research-level results and the candidates with no reason recorded. For each
+candidate that goes beyond what its paper (or the known literature) has -- a
+case or bound the paper does not prove, a milestone a thread was after --
+record one sentence saying exactly what is new, with `aftd add` and
+`{"name": ..., "advance": "..."}`. Leave the rest: the smallest cases, the
+paper's own results restated, steps and helper lemmas. Be strict; a reader
+judges the whole system by what is called research-level. Do this first in
+this step, before the 20:00 publish when the daemon runs, and again at the
+end for what you proved since.
+
 ## Rules that are not negotiable
 
 - **Only Lean decides.** Never call something proved that Lean did not accept,

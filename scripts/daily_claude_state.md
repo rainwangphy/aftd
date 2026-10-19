@@ -36,7 +36,9 @@ often finish, and they give later work something to build on.
   the evidence says it is false).
 - **State one to four partial results** beneath it that look provable
   (`open_problem_role: "partial"`): the smallest cases, special cases, one
-  direction, the bound the paper proves -- wired with `depends_on`.
+  direction, the bound the paper proves -- wired with `depends_on`. When a
+  partial result goes beyond what the paper proves, say what is new in
+  `advance` (one sentence): once proved, it is a research-level result.
 - **Decide who proves each theorem**, with the `prover` field:
   - `"agents"` -- routine: a computation or small case closed by `decide` on
     a computable mirror, a direct consequence of a Mathlib or knowledge-base

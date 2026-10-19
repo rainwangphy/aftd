@@ -331,6 +331,7 @@ class Theorem:
     sketch: str = ""  # the interpreter's proof sketch, when current
     provenance: str = ""  # literature | original | erratum | lemma, or "" if unlabelled
     cite: str = ""  # meta["source"] as written: "arXiv:2410.15738 Thm 7"
+    research: str = ""  # why it is a research-level result (kb/research.py), or ""
 
 
 @dataclass
@@ -396,6 +397,7 @@ class Material:
         return {
             **{k: prov.count(k) for k in ("original", "erratum", "literature", "lemma")},
             "theorems": len(self.theorems),
+            "research": sum(1 for t in self.theorems if t.research),
             "sources": len({t.source for t in self.theorems if t.source}),
             "topics": len({t.topic for t in self.theorems}),
             "announcements": len(self.announcements),
@@ -436,6 +438,7 @@ def gather(
     """The material of the week that starts on `monday` -- or, with
     `period="month"`, of the month that starts on that day (the 1st)."""
     from ..kb import OpenProblems
+    from ..kb.research import problem_links, research_note
 
     now = now or dt.datetime.now()
     if period == "month":
@@ -487,6 +490,7 @@ def gather(
                 week_nodes.append(n)
                 have.add(name)
 
+    links = problem_links(problems)
     for n in sorted(week_nodes, key=lambda n: (n.proved_seq, n.name)):
         it = Interpretation.of(n)
         m.theorems.append(Theorem(
@@ -495,6 +499,7 @@ def gather(
             sketch=it.summary if it is not None and it.ok else "",
             provenance=str(n.meta.get("provenance") or ""),
             cite=" ".join(str(n.meta.get("source") or "").split()),
+            research=research_note(n, links),
         ))
 
     m.open = [
@@ -547,6 +552,7 @@ def render_material(m: Material, language: str) -> str:
         "",
         f"### The {w}'s numbers (computed; printed with the report)",
         f"- theorems Lean accepted: {st['theorems']}",
+        f"- research-level results among them: {st['research']}",
         f"- papers they come from: {st['sources']}; topics: {st['topics']}",
         f"- announcements published: {st['announcements']}",
         f"- statements posed this {w} and still unproved: {st['open']}",
@@ -556,6 +562,9 @@ def render_material(m: Material, language: str) -> str:
     ]
     if m.partial:
         parts.append(f"- the {w} is not over: this is the report so far")
+    research = [t for t in m.theorems if t.research]
+    parts += ["", f"### Research-level results this {w} (each the `main` of a result of its own)"]
+    parts += [f"- {t.name}: {_clip(t.research, 240)}" for t in research] or ["(none)"]
     parts += ["", "### Fields (use exactly these names for `fields[].name`)"]
     parts += [f"- {f}" for f in m.fields()]
     parts += ["", f"### Announcements published this {w} (cover every one)"]
@@ -576,11 +585,13 @@ def render_material(m: Material, language: str) -> str:
         fields = sorted({m.field_of(t) for t in ts})
         parts += ["", f"#### {key} ({len(ts)} theorem(s); field: {', '.join(fields)})"]
         # Results first: a helper lemma is never what a reader came for.
-        ts = sorted(ts, key=lambda t: t.provenance == "lemma")
+        ts = sorted(ts, key=lambda t: (not t.research, t.provenance == "lemma"))
         for t in ts[:MAX_PER_GROUP]:
             label = t.provenance or "unlabelled"
             if t.cite and t.provenance != "lemma":
                 label += f"; source: {_clip(t.cite, 160)}"
+            if t.research:
+                label += "; research-level"
             line = f"- {t.name} [{label}]: {_clip(t.informal, 240) or '(no English)'}"
             if t.sketch:
                 line += f"\n  Proof idea: {_clip(t.sketch, 280)}"
@@ -810,6 +821,10 @@ class WeeklyReport:
                     f"{_n(s.get('erratum', 0), 'corrects', 'correct')} a published claim, "
                     f"{_n(s.get('literature', 0), 'formalizes', 'formalize')} a published "
                     f"result and {_n(s.get('lemma', 0), 'is a helper lemma', 'are helper lemmas')}.")
+        if "research" in s:
+            out += (f" {_n(s['research'], 'is a research-level result', 'are research-level results')}"
+                    f" -- {'it leads' if s['research'] == 1 else 'they lead'} the report."
+                    if s["research"] else " None is a research-level result.")
         o = s.get("open", 0)
         out += (f" {_n(o, 'statement')} posed this {self.kind.noun} {'is' if o == 1 else 'are'} "
                 f"not yet proved.")
@@ -835,6 +850,11 @@ class WeeklyReport:
                f"## The {self.kind.noun} in one minute", "", self.summary.strip(), ""]
         out += [f"- **{OUTCOMES[r['outcome']]}.** {r['headline']}. {r.get('plain', '')}"
                 for r in self.results() if r["highlight"]]
+        out += ["", "## Research-level results", ""]
+        out += [f"- **{r['headline']}.** {r['research']}"
+                for r in self.results() if r.get("research")] or [
+            f"None this {self.kind.noun}: every result below is a step, a small case or a "
+            f"formalization."]
         out += ["", self.numbers(), ""]
         if self.lead:
             ld = self.lead
@@ -885,7 +905,10 @@ class WeeklyReport:
             out += [f"## {ld['title']}", "", ld["story"], ""]
             if ld.get("header"):
                 out += _md_table(ld.get("caption", ""), ld["header"], ld.get("rows") or [])
-        out += ["## 本期结果", ""]
+        research = [i for i, r in enumerate(self.results()) if r.get("research")]
+        out += ["## 研究级成果", ""]
+        out += [f"- {z['results'][i]['headline']}" for i in research] or ["本期没有研究级成果。"]
+        out += ["", "## 本期结果", ""]
         out += [f"- **{ZH_OUTCOMES[r['outcome']]}** {z['results'][i]['headline']}："
                 f"{z['results'][i]['plain']}" for i, r in enumerate(self.results())]
         if z.get("outlook"):
@@ -1007,6 +1030,11 @@ def check_report(rep: WeeklyReport, m: Material) -> list[str]:
                           f"question from one paper; split it")
         elif papers and r["source"] and r["source"] != papers[0]:
             issues.append(f"{where}: its theorems come from {papers[0]}, not {r['source']}")
+    mains = {r["main"] for r in results}
+    for t in m.theorems:
+        if t.research and t.name not in mains:
+            issues.append(f"{t.name} is a research-level result: give it a result of its "
+                          f"own, with it as `main`")
     hl = sum(1 for r in results if r["highlight"])
     if not 1 <= hl <= MAX_HIGHLIGHTS:
         issues.append(f"{hl} highlights: mark between 1 and {MAX_HIGHLIGHTS}")
@@ -1317,6 +1345,7 @@ class WeeklyReporter(Agent):
         rep.outlook = [_s(x) for x in a.get("outlook") or [] if _s(x)]
         mine = [{"term": _s(g.get("term")), "meaning": _s(g.get("meaning"))}
                 for g in a.get("glossary") or [] if isinstance(g, dict) and g.get("term")]
+        research = {t.name: t.research for t in m.theorems if t.research}
         rep.fields = []
         for f in a.get("fields") or []:
             if not isinstance(f, dict):
@@ -1340,6 +1369,7 @@ class WeeklyReporter(Agent):
                     "main": main or (decls[0] if decls else ""),
                     "declarations": decls,
                     "highlight": bool(r.get("highlight")),
+                    "research": research.get(main or (decls[0] if decls else ""), ""),
                 })
             rep.fields.append({"name": _s(f.get("name")), "context": _s(f.get("context")),
                                "results": results})

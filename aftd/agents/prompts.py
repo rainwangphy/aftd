@@ -851,6 +851,14 @@ the short layers for the second reader and the cards for the first.
     `declarations`: every theorem it rests on. Names go here only -- never in the prose; the page
     links them.
   - `highlight`: true for the week's three to five most important results.
+* **Research-level results** (the material lists them under that heading:
+  an open problem settled, a question posed here answered, a partial result
+  that goes beyond its paper) lead the report. Each is the `main` of a result
+  of its own; the fields holding them come first; the highlights and the
+  story of the week are drawn from them when there are any. The page lists
+  them in a section of their own, after the minute; everything else follows
+  as usual. Never call any other result research-level, new or a
+  breakthrough.
 * `outlook`: up to five open questions worth watching, one sentence each.
 * `glossary`: the abbreviations the report uses that are specific to a paper,
   each with what it stands for and means, taken from the material. Standard

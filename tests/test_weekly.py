@@ -149,11 +149,14 @@ def main() -> int:
     check("provenance is counted", (st["erratum"], st["lemma"], st["original"],
                                      st["literature"]) == (1, 1, 1, 1), str(st))
     check("the prompt carries each theorem's provenance and citation",
-          "efx_counterexample [erratum; source: arXiv:2609.10493 Thm 7]"
+          "efx_counterexample [erratum; source: arXiv:2609.10493 Thm 7; research-level]"
           in weekly.render_material(m, "English"))
     check("numbers are computed", st["theorems"] == 5 and st["sources"] == 2
           and st["open"] == 1 and st["papers_read"] == 1, str(st))
     prompt = weekly.render_material(m, "English")
+    check("an erratum is research-level, and the prompt lists it first",
+          st["research"] == 1 and "- efx_counterexample: shows a published claim false "
+          "(arXiv:2609.10493 Thm 7)" in prompt, str(st))
     check("the prompt groups by paper, with its field",
           "#### arXiv:2609.10493 — Chores and EFX (2 theorem(s); field: Fair Division)" in prompt)
     check("the fields are the topics' titles", m.fields() == ["Fair Division"])
@@ -203,6 +206,16 @@ def main() -> int:
 
     rep0 = submit(good)
     check("a grounded report passes", rep0.issues == [], str(rep0.issues))
+    check("the research-level result's card says why, the others' do not",
+          [r["research"] for r in rep0.results()]
+          == ["shows a published claim false (arXiv:2609.10493 Thm 7)", ""])
+    check("the Markdown has a section for it",
+          "## Research-level results\n\n- **Envy-free allocations up to any item can fail "
+          "for three agents.** shows a published claim false" in rep0.to_markdown())
+    no_card = issues(lead={**good["lead"], "main": "old_result"},
+                     fields=[{**good["fields"][0], "results": [{**old, "highlight": True}]}])
+    check("a research-level result without a card of its own is refused",
+          any("efx_counterexample is a research-level result" in x for x in no_card), str(no_card))
     check("the story keeps its paragraphs, each tidied",
           rep0.lead["story"] == "Three people share chores.\n\nSometimes no split is fair."
           and rep0.lead["example"]["rows"] == [["a", "1"], ["b", "2"]], str(rep0.lead))

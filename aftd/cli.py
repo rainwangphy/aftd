@@ -584,9 +584,10 @@ def cmd_add(args, cfg: Config) -> int:
     (how the question was found: one of PATTERNS there, see the skill
     .claude/skills/pose-research-questions), with optionally evidence (what
     the computations showed) and evidence_ids (the ids `aftd compute`
-    printed). An item whose
-    name is already in the knowledge
-    base is only given its proof and/or its prover. A theorem without a proof
+    printed), and advance (one sentence: what a result adds beyond the
+    literature, which makes it research-level -- see aftd/kb/research.py). An
+    item whose name is already in the knowledge base is only given its proof,
+    its prover and/or its advance. A theorem without a proof
     goes in unproved, marked as such.
 
     Memory applies here as everywhere: a statement already refused (under any
@@ -686,7 +687,7 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
                     failures += 1
                     continue
                 meta = {k: it[k].strip() for k in ("provenance", "source", "rationale", "plan",
-                                                   "pattern", "evidence")
+                                                   "pattern", "evidence", "advance")
                         if isinstance(it.get(k), str) and it[k].strip()}
                 why = _question_refusal(it, meta, store)
                 if why:
@@ -785,6 +786,8 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
                         failures += 1
                         continue
                     meta["thread"] = it["thread"].strip().upper()
+                if isinstance(it.get("advance"), str) and it["advance"].strip():
+                    meta["advance"] = it["advance"].strip()
                 if meta != node.meta:
                     store.update(node.id, meta=meta)
                     node = store.get(node.id)
@@ -1561,6 +1564,34 @@ def cmd_compute(args, cfg: Config) -> int:
     return 0 if res.ok else 1
 
 
+def cmd_research(args, cfg: Config) -> int:
+    """The day's research-level results, with why each one is (the News leads
+    with them), and the candidates: partial results and research threads'
+    theorems no one has said are research-level. Mark one with
+    `aftd add` and `{"name": ..., "advance": "what it adds beyond the literature"}`."""
+    from .daily import Daily
+    from .kb.research import candidates, problem_links, research_note
+
+    store = Store(cfg.db_path)
+    d = Daily(cfg, log=lambda m: None, day=args.day or os.environ.get("AFTD_DAY") or None)
+    d.store = store
+    d.load_day()
+    nodes = d.made_today()
+    links = problem_links(OpenProblems(store))
+    research = [(n, research_note(n, links)) for n in nodes]
+    research = [(n, why) for n, why in research if why]
+    _p(f"{d.day}: {len(research)} research-level result(s) of {len(nodes)} proved")
+    for n, why in research:
+        _p(f"  {n.name}: {why}")
+    rest = candidates(nodes, links)
+    if rest:
+        _p(f"candidates, no reason recorded ({len(rest)}):")
+        for n in rest:
+            ref = links.get(n.name, ("", "", ""))[0] or n.meta.get("thread", "")
+            _p(f"  {n.name} [{ref}]: {' '.join(n.informal.split())[:160]}")
+    return 0
+
+
 def cmd_thread(args, cfg: Config) -> int:
     """Research threads: hard questions worked on across days (aftd/kb/threads.py).
 
@@ -2072,6 +2103,10 @@ def build_parser() -> argparse.ArgumentParser:
                    help="set: leave the Lean modules alone (a header change makes "
                    "`lake build` recompile everything that imports them)")
     p.set_defaults(fn=cmd_provenance)
+
+    p = sub.add_parser("research", help="the day's research-level results, and the candidates")
+    p.add_argument("--day", default="", help="YYYY-MM-DD (default: AFTD_DAY, else today)")
+    p.set_defaults(fn=cmd_research)
 
     p = sub.add_parser("problems", help="the open-problem list")
     p.add_argument(
