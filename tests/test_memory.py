@@ -127,6 +127,9 @@ def main() -> int:
     check("a stronger prover may take it on", r4.ok, r4.reason)
     check("and the node says it is a retry", r4.ok and r4.node.meta.get("retry_of"))
     check("the retry is counted", kb.memory.get(row["fingerprint"])["retries"] == 1)
+    r5 = add("FooClaude", "theorem FooClaude (n : ℕ) : n = n", origin="operator:claude")
+    check("a name sharing a live node's Lean module is refused",
+          not r5.ok and "foo_claude" in r5.reason, r5.reason)
 
     print("\n[3] a final verdict holds even for Claude Code, unless overridden")
     v = "theorem vac (n : ℕ) (h : n < 0) : n = 7"

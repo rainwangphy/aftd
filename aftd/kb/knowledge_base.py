@@ -271,6 +271,10 @@ class KnowledgeBase:
                     f"a retired name is not reused",
                 )
             return AddResult(False, reason=f"'{name}' is already a knowledge-base node")
+        owner = self.store.module_owner(name)
+        if owner:
+            return AddResult(False, reason=f"'{name}' would share the Lean module of '{owner}'; "
+                             f"pick a name that differs by more than case or underscores")
         meta = dict(meta or {})
         strength = strength or ("claude" if origin.startswith("operator") else "agents")
         fp = self.memory.fingerprint_of(kind, statement, body)
@@ -1123,6 +1127,9 @@ class KnowledgeBase:
             return AddResult(False, reason="a different, non-empty name is required")
         if self.store.name_taken(new_name):
             return AddResult(False, reason=f"'{new_name}' is already a node")
+        owner = self.store.module_owner(new_name)
+        if owner and owner != node.name:
+            return AddResult(False, reason=f"'{new_name}' would share the Lean module of '{owner}'")
         if self.env.name_is_free(new_name) is False:
             return AddResult(False, reason=f"'{new_name}' already exists in Mathlib")
         users = self.store.dependents(node.id)

@@ -623,6 +623,15 @@ class Store:
         ).fetchone()
         return row is not None
 
+    def module_owner(self, name: str) -> str:
+        """The live node whose Lean module `name` would be written to, or "".
+        `spider_tree` and `SpiderTree` are one module: adding the one overwrote
+        the other's file, and its failed build then deleted it."""
+        from ..lean.source import module_suffix
+        stem = module_suffix(name)
+        rows = self.conn.execute("SELECT name FROM nodes WHERE status != 'rejected'")
+        return next((n for (n,) in rows if n != name and module_suffix(n) == stem), "")
+
     def unproved_deps(self, node_id: str) -> list[Node]:
         return [d for d in self.direct_deps(node_id) if d.status != "proved"]
 
