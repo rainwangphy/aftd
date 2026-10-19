@@ -572,7 +572,7 @@ def cmd_add(args, cfg: Config) -> int:
     as source; erratum: corrects the published claim its source names; lemma),
     and optionally body (definitions), doc, depends_on, proof, helpers,
     source, rationale, plan, open_problem ("OP-n"),
-    open_problem_role (statement | negation | partial), paper_result ("PR-n":
+    open_problem_role (statement | negation | partial | definition), paper_result ("PR-n":
     a result a paper proves, which the item states; its proof sketch is the
     plan unless the item gives one), prover (agents |
     claude: who should prove it -- the agents' Prover skips statements

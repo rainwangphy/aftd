@@ -145,8 +145,9 @@ STATEMENT_SCHEMA = {
             "type": "string",
             "enum": list(LINK_ROLES),
             "description": "with `open_problem`: `statement` (the problem as posed), "
-            "`negation` (its refutation, when you believe it false) or `partial` "
-            "(a special case or one direction)",
+            "`negation` (its refutation, when you believe it false), `partial` "
+            "(a special case or one direction) or `definition` (the quantity or "
+            "notion it asks about)",
         },
     },
     "required": [

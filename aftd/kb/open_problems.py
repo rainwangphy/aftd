@@ -81,11 +81,12 @@ CREATE INDEX IF NOT EXISTS open_problems_source ON open_problems(source);
 ORIGINS = ("stated", "proposed")
 STORED_STATUSES = ("open", "reported_solved", "dropped")
 # How a knowledge-base node relates to a problem. Only proving a `statement` or
-# a `negation` node settles it; a `partial` result is progress, not an answer.
-LINK_ROLES = ("statement", "negation", "partial")
+# a `negation` node settles it; a `partial` result is progress, not an answer;
+# a `definition` is the quantity or notion the entry asks about.
+LINK_ROLES = ("statement", "negation", "partial", "definition")
 # What a link must be to settle its entry: a proposition, proved. A definition
-# linked as the `statement` (the quantity an entry asks about) is "proved" the
-# moment it is accepted, and says nothing about the answer.
+# (even one linked as the `statement`) is "proved" the moment it is accepted,
+# and says nothing about the answer.
 SETTLING_KINDS = ("theorem", "lemma")
 
 
