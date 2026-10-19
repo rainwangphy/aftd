@@ -386,6 +386,8 @@ class Daily:
             p = self.problems.get(p.id) or p
             if self.problems.has_statement(p):
                 continue  # Claude Code stated it meanwhile
+            if time.time() - float(p.meta.get("agents_stating") or 0) < 2 * 3600:
+                continue  # another lane is stating it
             tries = int(p.meta.get("formalize_tries", 0)) + 1
             # `aftd problems stating start` tells Claude Code which one this is.
             self.problems.update_meta(p.id, formalize_tries=tries, agents_stating=time.time())
