@@ -443,8 +443,7 @@ class Manager(Agent):
     @staticmethod
     def _verdict(a: dict) -> str | None:
         """The memory verdict a rejection carries; None: read it off the reason."""
-        v = a.get("verdict")
-        return _VERDICTS.get(v) if v in _VERDICTS else None
+        return _VERDICTS.get(a.get("verdict"))
 
     @staticmethod
     def _reason(a: dict) -> str:

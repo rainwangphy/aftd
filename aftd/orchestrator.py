@@ -23,7 +23,6 @@ from .agents.proposer import Proposer
 from .agents.prover import Prover
 from .agents.referee import Referee
 from .agents.roundtrip import RoundTrip
-from .agents.scout import Scout, last_scout_run
 from .config import Config
 from .kb import KnowledgeBase, Node, OpenProblems, Store
 from .kb.paper_results import PaperResults
@@ -338,18 +337,10 @@ class Orchestrator:
                 failure_class="infra_error", error_excerpt=f"{type(e).__name__}: {e}",
             )
             raise
-        self.store.log(
-            "prover",
-            "attempt",
-            node.id,
-            ok=run.ok,
-            reason=run.reason,
-            turns=run.turns,
-            elapsed=run.elapsed,
-            kind=(run.result or {}).get("kind") if run.ok else None,
-        )
-        fresh = self.store.get(node.id) or node
         kind = (run.result or {}).get("kind") if run.ok else None
+        self.store.log("prover", "attempt", node.id, ok=run.ok, reason=run.reason,
+                       turns=run.turns, elapsed=run.elapsed, kind=kind)
+        fresh = self.store.get(node.id) or node
         self._record_prove_attempt(fresh, run, prover.debrief, kind, cost0)
 
         if kind == "proved":
@@ -521,24 +512,6 @@ class Orchestrator:
             )
         return "\n".join(lines)
 
-    def run_scout(self) -> None:
-        """One day's reading. A failure costs the reading, not the run."""
-        self.log("  scout -> reading new papers for open problems")
-        try:
-            Scout(
-                self.cfg,
-                self.store,
-                self.llm,
-                corpus=self.corpus,
-                retrieval=self.retrieval,
-                log=self.log,
-            ).run()
-        except Exception as e:
-            self.log(f"  scout failed: {type(e).__name__}: {e}")
-            # Recorded as a run, so a feed that is down is retried tomorrow
-            # rather than on every iteration.
-            self.store.log("scout", "scout_run", None, error=str(e))
-
     def run_proposer(self, day: str = "", research: bool = False) -> int:
         topic = self.pick_research_topic() if research else self.pick_topic()
         blurb = self.topic_blurb(topic)
@@ -697,11 +670,6 @@ class Orchestrator:
         cfg = self.cfg
         it = self.state.iteration
 
-        if (
-            cfg.scout_every_hours
-            and time.time() - last_scout_run(self.store) >= cfg.scout_every_hours * 3600
-        ):
-            self.run_scout()
         if it % cfg.direct_every == 0:
             self.run_direct()
         if it % cfg.triage_every == 0:

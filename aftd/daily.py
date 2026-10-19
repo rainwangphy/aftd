@@ -10,10 +10,10 @@ part it does in the main loop:
    papers and proceedings and adds their open problems to the list;
 2. **pose** -- the Proposer turns the most promising unformalized entries into
    Lean (the problem as posed, linked to its entry, and the partial results
-   beneath it), and also poses new statements from what the knowledge base
-   already holds -- generalizations, converses, the next case -- each through
-   the round trip. Unproved statements are knowledge-base entries like any
-   other, marked unproved;
+   beneath it), each through the round trip. New questions are posed by the
+   daily Claude Code run (`AFTD_QUESTIONS_BY=claude`); only a day run without
+   it has the Proposer pose them from the knowledge base. Unproved statements
+   are knowledge-base entries like any other, marked unproved;
 3. **triage** -- the Manager reviews the new statements and rejects the
    unfaithful or worthless ones before anyone spends a proof attempt on them;
 4. **prove** -- the Prover takes statements from the whole ready queue (today's
@@ -28,6 +28,9 @@ part it does in the main loop:
 7. **weekly** -- on a Sunday, once the day is published and explained, the
    Interpreter's report on the week that day ends (on the last day of a month,
    on the month too), committed and published on its own.
+
+While the daemon runs (`aftd/daemon.py`), it does prove, explain, publish and
+weekly itself, all day; the daily run then reads, poses and reports.
 
 The scheduler is the same deterministic code as `aftd run`; this module only
 decides which nodes the day is about.
@@ -95,27 +98,26 @@ class DirLock:
         self.path, self.what, self.wait_s, self.log = path, what, wait_s, log
         self.held = ""
 
-    def acquire(self, slots: int = 1) -> bool:
+    def acquire(self) -> bool:
         if not self.path:
             return True
-        names = [self.path] if slots == 1 else [f"{self.path}.{i}" for i in range(1, slots + 1)]
         deadline = time.time() + self.wait_s
         said = False
         while True:
-            for name in names:
-                try:
-                    os.mkdir(name)
-                except FileExistsError:
-                    continue
-                Path(name, "owner").write_text(
+            try:
+                os.mkdir(self.path)
+            except FileExistsError:
+                pass
+            else:
+                Path(self.path, "owner").write_text(
                     f"aftd daily pid {os.getpid()} since {time.strftime('%H:%M')}\n"
                 )
-                self.held = name
+                self.held = self.path
                 return True
             if time.time() >= deadline:
                 return False
             if not said:
-                self.log(f"  waiting for the {self.what} ({', '.join(names)})")
+                self.log(f"  waiting for the {self.what} ({self.path})")
                 said = True
             time.sleep(30)
 
@@ -146,8 +148,8 @@ class Daily:
         `read`     the scout reads the day's papers into the open-problem list
                    (no Lean); then Claude Code writes the Lean (`aftd add`)
         `prove`    the Proposer's batch from the knowledge base, triage of the
-                   agents' statements, the Prover over the whole queue,
-                   explanations
+                   agents' statements, rebalancing and formalizing the queue,
+                   the Prover over the whole queue, explanations
         `publish`  explanations still missing (unless --no-explain), News,
                    commit, site
         `explain`  explanations still missing, then the site again
@@ -235,12 +237,6 @@ class Daily:
     def agents(self, steps: list, *, lean: bool) -> bool:
         from .orchestrator import Orchestrator
 
-        slot = DirLock(self.cfg.kb_slot_prefix if lean else "", "Lean slot",
-                       self.cfg.daily_slot_wait_hours * 3600, self.log)
-        if not slot.acquire(slots=self.cfg.kb_slots):
-            self.report.stopped = "no free Lean slot"
-            self.log(f"daily: {self.report.stopped}; nothing done")
-            return False
         self.start_day()
         # Budgets are per phase: this phase's clock, this phase's spending.
         self.phase_t0 = time.time()
@@ -264,7 +260,6 @@ class Daily:
                 self.orch.env.shutdown()
                 self.store.log("daily", "daily_proven", None, day=self.day,
                                ids=sorted(self.proven))
-            slot.release()
         self.load_day()
         self.tally()
         self.export_list()
@@ -580,9 +575,12 @@ class Daily:
     def proved_today(self) -> list[Node]:
         return [n for n in self.made_today() if n.kind == "theorem"]
 
-    def explain(self) -> None:
-        todo = [n for n in self.proved_today() if interpretable(n)
+    def unexplained(self) -> list[Node]:
+        return [n for n in self.proved_today() if interpretable(n)
                 and not n.meta.get("interpretation")]
+
+    def explain(self) -> None:
+        todo = self.unexplained()
         if not todo:
             return
         interp = Interpreter(self.cfg, self.orch.llm, self.store, env=self.orch.env,
@@ -590,17 +588,23 @@ class Daily:
         for n in todo:
             if self.over_budget():
                 return
-            try:
-                it = interp.explain(n)
-            except Exception as e:
-                self.log(f"  interpreter failed on {n.name}: {e}")
-                continue
-            cur = self.store.get(n.id) or n
-            self.store.update(n.id, meta={**cur.meta, "interpretation": it.to_meta()})
-            save_trace(self.store, cur, interp)
-            self.store.log("interpret", "interpretation", n.id, name=n.name, ok=it.ok,
-                           grounding=it.grounding)
-            self.report.explained.append(n.name)
+            if self.explain_one(interp, self.store, n):
+                self.report.explained.append(n.name)
+
+    def explain_one(self, interp: Interpreter, store, n: Node) -> bool:
+        """Explain `n` and keep the explanation, with Lean's goals at each tactic
+        for the site's proof stepper. False if the interpreter failed."""
+        try:
+            it = interp.explain(store.get(n.id) or n)
+        except Exception as e:
+            self.log(f"  interpreter failed on {n.name}: {e}")
+            return False
+        cur = store.get(n.id) or n
+        store.update(n.id, meta={**cur.meta, "interpretation": it.to_meta()})
+        save_trace(store, cur, interp)
+        store.log("interpret", "interpretation", n.id, name=n.name, ok=it.ok,
+                  grounding=it.grounding)
+        return True
 
     def tally(self) -> None:
         """The day's report, read back from the database, so the publish phase
@@ -641,36 +645,28 @@ class Daily:
 
     def explain_leftovers(self) -> None:
         """Explanations for theorems proved after the machine phase (a takeover's)."""
-        todo = [n for n in self.proved_today() if interpretable(n)
-                and not n.meta.get("interpretation")]
+        todo = self.unexplained()
         if not todo:
             return
-        slot = DirLock(self.cfg.kb_slot_prefix, "Lean slot",
-                       self.cfg.daily_slot_wait_hours * 3600, self.log)
-        if not slot.acquire(slots=self.cfg.kb_slots):
-            return
-        try:
-            compiled = self.build_root()
-            workers = max(1, min(self.cfg.explain_workers if compiled else 1, len(todo)))
-            self.log(f"daily: explaining {len(todo)} theorem(s) with {workers} worker(s), "
-                     + ("from the compiled knowledge base" if compiled
-                        else "replaying the knowledge base"))
-            pending = list(todo)
-            lock = threading.Lock()
+        compiled = self.build_root()
+        workers = max(1, min(self.cfg.explain_workers if compiled else 1, len(todo)))
+        self.log(f"daily: explaining {len(todo)} theorem(s) with {workers} worker(s), "
+                 + ("from the compiled knowledge base" if compiled
+                    else "replaying the knowledge base"))
+        pending = list(todo)
+        lock = threading.Lock()
 
-            def take() -> Node | None:
-                with lock:
-                    return pending.pop(0) if pending else None
+        def take() -> Node | None:
+            with lock:
+                return pending.pop(0) if pending else None
 
-            threads = [threading.Thread(target=self._explain_worker,
-                                        args=(take, lock, compiled), daemon=True)
-                       for _ in range(workers)]
-            for t in threads:
-                t.start()
-            for t in threads:
-                t.join()
-        finally:
-            slot.release()
+        threads = [threading.Thread(target=self._explain_worker,
+                                    args=(take, lock, compiled), daemon=True)
+                   for _ in range(workers)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
 
     def build_root(self) -> bool:
         """Bring the compiled knowledge base up to date: `lake build AFTD`.
@@ -721,19 +717,9 @@ class Daily:
             interp = Interpreter(cfg, llm, store, env=env,
                                  language=cfg.interpreter_language, log=self.log)
             while (n := take()) is not None:
-                try:
-                    it = interp.explain(store.get(n.id) or n)
-                except Exception as e:
-                    self.log(f"  interpreter failed on {n.name}: {e}")
-                    continue
-                cur = store.get(n.id) or n
-                store.update(n.id, meta={**cur.meta, "interpretation": it.to_meta()})
-                # Lean's goals at each tactic, for the site's proof stepper.
-                save_trace(store, cur, interp)
-                store.log("interpret", "interpretation", n.id, name=n.name, ok=it.ok,
-                          grounding=it.grounding)
-                with lock:
-                    self.report.explained.append(n.name)
+                if self.explain_one(interp, store, n):
+                    with lock:
+                        self.report.explained.append(n.name)
         finally:
             env.shutdown()
             store.close()
@@ -980,8 +966,6 @@ class Daily:
         month, the report on that month -- each once: a report already on file
         is not rewritten by a second run. A failure here costs the report,
         never the day's publication."""
-        from .agents import weekly
-
         self.weekly_files: list[Path] = []
         today = dt.date.fromisoformat(self.day)
         if self.cfg.weekly_report and today.weekday() == 6:

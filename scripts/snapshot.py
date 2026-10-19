@@ -35,7 +35,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from aftd.agents.interpreter import Interpretation, source_hash  # noqa: E402
+from aftd.agents.interpreter import Interpretation, stored_trace  # noqa: E402
 from aftd.config import Config, TRUSTED_AXIOMS  # noqa: E402
 from aftd.kb import OpenProblems  # noqa: E402
 from aftd.kb.curriculum import DOMAINS  # noqa: E402
@@ -101,7 +101,7 @@ def trace_of(store, n) -> dict | None:
     or nothing, if none was taken from its current source. Each trace is a
     file of its own (`write_traces`): together they are larger than the rest
     of the snapshot, and a page loads only its own."""
-    t = store.get_trace(n.id, source_hash(n.source()))
+    t = stored_trace(store, n)
     if not t or not t.get("steps"):
         return None
     return {"name": n.name, **t}

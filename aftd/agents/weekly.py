@@ -311,6 +311,11 @@ def _arxiv(text: str) -> set[str]:
     return set(_ARXIV.findall(text or ""))
 
 
+def _announcement_ids(a: dict) -> set[str]:
+    """The arXiv ids an announcement names, in its body or its links."""
+    return _arxiv(a.get("body", "")) | _arxiv(json.dumps(a.get("links") or []))
+
+
 def _clean(n: Node) -> bool:
     axioms = [a.strip() for a in (n.axioms or "").split(",") if a.strip()]
     return all(a in TRUSTED_AXIOMS for a in axioms)
@@ -381,7 +386,7 @@ class Material:
         for t in self.theorems:
             ids |= _arxiv(t.source) | _arxiv(t.informal)
         for a in self.announcements + self.context:
-            ids |= _arxiv(a.get("body", "")) | _arxiv(json.dumps(a.get("links") or []))
+            ids |= _announcement_ids(a)
         for _, src in self.new_problems:
             ids |= _arxiv(src)
         return ids | {a for a, _ in self.papers}
@@ -505,7 +510,7 @@ def gather(
     ).fetchall()
     wanted = {t.source.removeprefix("arXiv:") for t in m.theorems if t.source}
     for a in m.announcements:
-        wanted |= _arxiv(a.get("body", "")) | _arxiv(json.dumps(a.get("links") or []))
+        wanted |= _announcement_ids(a)
     for r in rows:
         aid = r["arxiv_id"]
         read = str(r["verdict"]).startswith("read") and t0 <= r["scanned_at"] < t1
@@ -837,10 +842,7 @@ class WeeklyReport:
                     ld["story"].strip(), ""]
             ex = ld.get("example")
             if ex:
-                out += [f"*{ex['caption']}*", "", "| " + " | ".join(ex["header"]) + " |",
-                        "|" + "---|" * len(ex["header"])]
-                out += ["| " + " | ".join(row) + " |" for row in ex["rows"]]
-                out.append("")
+                out += _md_table(ex["caption"], ex["header"], ex["rows"])
         out += ["## At a glance", "",
                 "| Field | Result | Outcome | Source |", "|---|---|---|---|"]
         out += [f"| {f['name']} | {r['headline']} | {OUTCOMES[r['outcome']]} | "
@@ -882,10 +884,7 @@ class WeeklyReport:
         if ld:
             out += [f"## {ld['title']}", "", ld["story"], ""]
             if ld.get("header"):
-                out += [f"*{ld.get('caption', '')}*", "", "| " + " | ".join(ld["header"]) + " |",
-                        "|" + "---|" * len(ld["header"])]
-                out += ["| " + " | ".join(row) + " |" for row in ld.get("rows") or []]
-                out.append("")
+                out += _md_table(ld.get("caption", ""), ld["header"], ld.get("rows") or [])
         out += ["## 本期结果", ""]
         out += [f"- **{ZH_OUTCOMES[r['outcome']]}** {z['results'][i]['headline']}："
                 f"{z['results'][i]['plain']}" for i, r in enumerate(self.results())]
@@ -1163,6 +1162,12 @@ def _s(x: Any) -> str:
     return " ".join(str(x or "").split())
 
 
+def _md_table(caption: str, header: list[str], rows: list[list[str]]) -> list[str]:
+    """A Markdown table under its italic caption, then a blank line."""
+    return ([f"*{caption}*", "", "| " + " | ".join(header) + " |", "|" + "---|" * len(header)]
+            + ["| " + " | ".join(row) + " |" for row in rows] + [""])
+
+
 def _para(x: Any) -> str:
     """Text in paragraphs: blank lines kept, all other whitespace collapsed."""
     return "\n\n".join(p for p in (_s(q) for q in re.split(r"\n\s*\n", str(x or ""))) if p)
@@ -1211,10 +1216,6 @@ _REVIEW_SCHEMA = {
 }
 
 
-def _norm(text: str) -> str:
-    return " ".join((text or "").split()).lower()
-
-
 class WeeklyReviewer(Agent):
     """Reads a report's cards against the material, the way the round trip
     reads a formalization against its English: a second reading by a model
@@ -1236,12 +1237,12 @@ class WeeklyReviewer(Agent):
                      _REVIEW_SCHEMA, self._submit)]
 
     def _submit(self, a: dict) -> ToolOutcome:
-        corpus = _norm(self._corpus)
+        corpus = _s(self._corpus).lower()
         self._found = []
         for p in a.get("problems") or []:
             if not isinstance(p, dict):
                 continue
-            quote = _norm(str(p.get("quote") or "")).strip(" .\"'")
+            quote = _s(p.get("quote")).lower().strip(" .\"'")
             if len(quote) < 12 or quote not in corpus:
                 continue  # unquotable: the reviewer may be the one mistaken
             self._found.append(p)

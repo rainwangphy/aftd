@@ -174,9 +174,6 @@ class Config:
     weekly_chinese: bool = True
 
     # --- scout: daily reading for open problems (see agents/scout.py) ---
-    # Inside `aftd run`, read the new papers when the last reading is older than
-    # this many hours. 0 leaves it to `aftd scout` (cron/launchd) alone.
-    scout_every_hours: float = 0.0
     # arXiv categories read every day.
     scout_categories: list[str] = field(
         default_factory=lambda: ["cs.GT", "econ.TH", "cs.DS", "cs.CC", "cs.DM"]
@@ -265,11 +262,7 @@ class Config:
     # time and cost caps, so the rest is left for proofs and explanations.
     daily_formalize_share: float = 0.4
     # Machine-wide coordination with other sessions sharing this checkout, by
-    # the `mkdir` convention: a Lean REPL takes a slot (`<prefix>.1` ..
-    # `<prefix>.<kb_slots>`), a commit takes the git lock. Empty: no locking.
-    kb_slot_prefix: str = ""
-    kb_slots: int = 3  # the daemon's two lanes, and Claude Code's `aftd add`
-    daily_slot_wait_hours: float = 3.0
+    # the `mkdir` convention: a commit takes the git lock. Empty: no locking.
     git_lock_dir: str = ""
 
     # --- agent loop limits (the anti-chaos budget) ---

@@ -295,7 +295,7 @@ def compose_decl(statement: str, body: str = "") -> str:
     return f"{statement} := {body}"
 
 
-def check_statement_tool(env: LeanEnv, *, allow_sorry: bool = True) -> Tool:
+def check_statement_tool(env: LeanEnv) -> Tool:
     def run(a: dict) -> ToolOutcome:
         name = (a.get("name") or "").strip()
         statement = a.get("statement", "")
@@ -311,7 +311,7 @@ def check_statement_tool(env: LeanEnv, *, allow_sorry: bool = True) -> Tool:
                 f"said its name is '{name}'. They must match.",
                 is_error=True,
             )
-        res = env.elaborate(src, allow_sorry=allow_sorry)
+        res = env.elaborate(src, allow_sorry=True)
         if not res.ok:
             return ToolOutcome("Statement does NOT elaborate:\n" + res.report())
         note = ""
@@ -534,7 +534,7 @@ def compute_tool(memory, cfg, *, agent: str, topic: str = "", max_runs: int = 0)
 
     `max_runs` (0: no limit) caps the runs of one agent call.
     """
-    if unavailable(cfg.compute_python):
+    if not computing(cfg):
         return None
     sage = sage_configured(cfg)
     runs = [0]

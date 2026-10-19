@@ -323,10 +323,6 @@ class RoundTrip:
         self.env = env
         self.spec: ModelSpec = cfg.verifier
 
-    # ------------------------------------------------------------- context
-    def symbol_context(self, source: str, max_depth: int = 2) -> str:
-        return symbol_context(self.store, source, max_depth)
-
     # --------------------------------------------------------------- steps
     def back_translate(self, *, lean: str, context: str) -> dict:
         prompt = f"""\
@@ -597,7 +593,7 @@ enough to license both.
         res = RoundTripResult()
         is_definition = kind in DEFINITION_KINDS
         try:
-            context = self.symbol_context(lean)
+            context = symbol_context(self.store, lean)
             back = self.back_translate(lean=lean, context=context)
             res.reading = (back.get("reading") or "").strip()
             if not res.reading:

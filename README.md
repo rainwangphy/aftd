@@ -546,8 +546,7 @@ python3 -m aftd interpret --week 2026-10-01 --out export/weekly.md --lang 简体
 时长，默认 3 小时）可在环境里改。
 
 预算：`daily_hours`（默认 3）、`daily_cost_usd`（默认 5）——只管模型的那部分。和其他会话共用工作树时，按
-`mkdir` 约定协调：`kb_slot_prefix` 指定 Lean 槽位（最多 `kb_slots` 个 REPL 同时跑），
-`git_lock_dir` 指定提交锁；为空则不加锁。
+`mkdir` 约定协调：`git_lock_dir` 指定提交锁；为空则不加锁。
 
 每天定时：`bash scripts/install_daily_launchd.sh 11 30`（不带参数是 08:30；睡眠错过则醒来补跑；日志
 `logs/daily.log`；`--uninstall` 卸载）。Linux 服务器上用 cron：`bash scripts/install_daily_cron.sh`
@@ -635,8 +634,7 @@ python3 -m aftd problems export            # -> export/open-problems.md（每次
 `meta.open_problem`（不会被拒，只会挂起，拆分预算 6），清单条目自动链接、变成 `formalized`。
 指向不存在、已 dropped / reported_solved / settled 的条目会被拒。
 
-**每天跑。** 平时由 `aftd daily` 调用。只跑 `aftd run` 时也可以设 `"scout_every_hours": 24`，
-调度器在距上次阅读超过 24 小时时先读一次论文（失败只记一笔，第二天再试）。
+**每天跑。** 由 `aftd daily` 调用，也可以单独跑 `aftd scout`。
 
 用 Proposer 的模型（`"scout": {...}` 可单独指定）。Gemini Flash 上一篇论文精读约 $0.05–0.08，
 一天 10 篇加筛选约 $1。单元测试：`tests/test_scout.py`（秒级，不需要 Lean / API key / 网络）。

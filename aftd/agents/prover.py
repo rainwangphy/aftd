@@ -79,7 +79,6 @@ class Prover(Agent):
         self.kb = kb
         self.retrieval = retrieval
         self.node: Node | None = None
-        self.attempts_here = 0
         # What this attempt has to leave behind for the next one, whatever
         # happens: the approach, where it stuck, what it ruled out, the last
         # candidate Lean saw. Collected from every terminal tool and from
@@ -221,7 +220,6 @@ class Prover(Agent):
     # ----------------------------------------------------------------- tools
     def _submit(self, a: dict) -> ToolOutcome:
         assert self.node is not None
-        self.attempts_here += 1
         proof = a.get("proof", "")
         helpers = a.get("helper_lemmas", "") or ""
         if not proof.strip():
@@ -337,7 +335,6 @@ class Prover(Agent):
     # ---------------------------------------------------------------- driver
     def prove(self, node: Node) -> AgentRun:
         self.node = node
-        self.attempts_here = 0
         self.debrief = {}
         context = self.kb.prover_context(node)
         prompt = f"""\

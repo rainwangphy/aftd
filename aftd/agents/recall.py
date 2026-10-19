@@ -1,6 +1,6 @@
 """Recall: reading long-term memory by program, the way a recursive LM reads a long context.
 
-Memory only grows, and the ways it reaches a prompt today are fixed slices --
+Memory only grows, and without recall it reaches a prompt only as fixed slices --
 the last eight attempts, the eight failures with the most words in common, a
 substring search. Past a few hundred records the slice drops the attempt that
 mattered, and the raw trail of every run (the `events` table) is never read at
@@ -391,8 +391,8 @@ class Recaller(Agent):
 
         # Its own name: the base loop offers the debrief only when that tool
         # has not been called, and a refused `submit_recall` must not use it up.
-        return Tool("submit_recall_now", self._submit_tool().description,
-                    self._submit_tool().schema, late)
+        submit = self._submit_tool()
+        return Tool("submit_recall_now", submit.description, submit.schema, late)
 
     def debrief_note(self, tool_name: str) -> str:
         return (f"[budget] The turn budget is spent. Call {tool_name} now with what "
@@ -482,12 +482,11 @@ class MemoryRecall:
     a recall that breaks costs an answer, never a run.
     """
 
-    def __init__(self, cfg: Config, store: Store, llm: LLM, log=None,
-                 spec: ModelSpec | None = None, sub_spec: ModelSpec | None = None):
+    def __init__(self, cfg: Config, store: Store, llm: LLM, log=None):
         self.cfg, self.store, self.llm = cfg, store, llm
         self.log = log or (lambda m: None)
-        self.spec = spec or cfg.recall or cfg.verifier
-        self.sub_spec = sub_spec or cfg.recall_sub or replace(
+        self.spec = cfg.recall or cfg.verifier
+        self.sub_spec = cfg.recall_sub or replace(
             self.spec, thinking=False, max_tokens=min(self.spec.max_tokens, 4000))
 
     # ------------------------------------------------------------ the cache

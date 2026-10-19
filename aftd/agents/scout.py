@@ -12,8 +12,11 @@ Every day it
    the passages where the paper talks about what it leaves open are pulled out
    mechanically, and the agent turns them into list entries -- problems the
    paper *states* (with a verbatim quote, checked against the text) and
-   problems it *raises* (with a rationale);
-4. rewrites the Markdown export of the list.
+   problems it *raises* (with a rationale) -- and records the results the paper
+   proves (`PaperResults`, with the theorem's quote and proof sketch);
+4. has the Referee score the problems a paper raises, as it scores any
+   proposed question;
+5. rewrites the Markdown export of the list.
 
 It runs on the Proposer's model, and it is the Proposer that later draws on the
 list: when its topic comes round, the open entries for that topic are in its
@@ -45,12 +48,10 @@ _STR = {"type": "string"}
 _SCORE = {"type": "integer", "minimum": 1, "maximum": 5}
 
 
-def topics_text(domains: list[str] | None = None) -> str:
+def topics_text() -> str:
     """The curriculum as the scout sees it: one line per topic, by domain."""
     lines, last = [], None
     for dom, t in all_topics():
-        if domains and dom.name not in domains:
-            continue
         if dom.name != last:
             lines.append(f"[{dom.name}] {dom.title}")
             last = dom.name
@@ -229,9 +230,9 @@ class Reader(Agent):
         store,
         problems: OpenProblems,
         corpus: Corpus,
+        results: PaperResults,
         retrieval: Retrieval | None = None,
         log=None,
-        results: PaperResults | None = None,
     ):
         super().__init__(cfg, spec, llm, store, log)
         self.problems = problems
@@ -387,6 +388,8 @@ class Reader(Agent):
 
     def _submit(self, a: dict) -> ToolOutcome:
         added, refused, resolved = [], [], []
+        source_title = self._paper.title if self._paper else ""
+        meta = {"via": self._paper.via if self._paper else []}
         for it in a.get("problems") or []:
             why = self._refusal(it)
             if why:
@@ -397,7 +400,7 @@ class Reader(Agent):
                 statement=it["statement"],
                 origin=it["origin"],
                 source=self._source,
-                source_title=self._paper.title if self._paper else "",
+                source_title=source_title,
                 location=it.get("location", ""),
                 quote=it.get("quote", "") if it["origin"] == "stated" else "",
                 rationale=it.get("rationale", ""),
@@ -406,7 +409,7 @@ class Reader(Agent):
                 interest=it.get("interest", 3),
                 formalization=it.get("formalization", ""),
                 found_by="scout",
-                meta={"via": self._paper.via if self._paper else []},
+                meta=meta,
             )
             if it["origin"] == "proposed":
                 self._proposed += 1
@@ -415,18 +418,18 @@ class Reader(Agent):
             self.store.log("scout", "problem_added", None, id=p.id, title=p.title,
                            source=p.source, origin=p.origin, topic=p.topic)
         recorded = []
-        for it in a.get("results") or [] if self.results is not None else []:
+        for it in a.get("results") or []:
             why = self._result_refusal(it)
             if why:
                 refused.append(f"result {it.get('title', '?')}: {why}")
                 continue
             r = self.results.add(
                 title=it["title"], statement=it["statement"], source=self._source,
-                source_title=self._paper.title if self._paper else "",
+                source_title=source_title,
                 location=it["location"], quote=it["quote"], proof_sketch=it["proof_sketch"],
                 topic=it["topic"], tractability=it.get("tractability", 3),
                 interest=it.get("interest", 3), formalization=it.get("formalization", ""),
-                found_by="scout", meta={"via": self._paper.via if self._paper else []},
+                found_by="scout", meta=meta,
             )
             self._results.append(r.id)
             recorded.append(r.ref)
@@ -476,7 +479,7 @@ class Reader(Agent):
         self._paper, self._text = paper, text
         self._added, self._resolved, self._results, self._proposed = [], [], [], 0
         passages = open_problem_passages(text, limit=self.cfg.scout_passage_chars)
-        theorems = theorem_passages(text) if self.results is not None else ""
+        theorems = theorem_passages(text)
         nearby = self.problems.all(status=["open", "formalized"],
                                    topic=(hint.split(":", 1)[0] or None))
         existing = "\n".join(p.one_line() for p in nearby[-40:]) or "(none yet)"
@@ -635,7 +638,7 @@ class Scout:
         rel = str(dest.relative_to(self.corpus.root))
         hint = f"{topic}: {pick.get('reason', '')}" if pick else ""
         reader = Reader(self.cfg, self.spec, self.llm, self.store, self.problems,
-                        self.corpus, self.retrieval, self.log, results=self.results)
+                        self.corpus, self.results, self.retrieval, self.log)
         run = reader.read(entry, paper.text, rel, topics_text(), hint=hint)
         added = reader._added
         self.referee_raised(added)
@@ -673,13 +676,12 @@ class Scout:
                          "baseline": f"{p.location} of {p.source}".strip(),
                          "axis": "raised by a reader", "source": f"{p.source} {p.source_title}"}
                         for p in raised])
-        weights = getattr(self.cfg, "question_weights", None)
         for p, r in zip(raised, reviews):
             if r.error:
                 self.log(f"  scout: {p.ref} not scored ({r.error}); kept")
                 continue
             r.axis_ok = True
-            finish(r, weights)
+            finish(r, self.cfg.question_weights)
             self.problems.update_meta(p.id, referee=r.to_meta())
             self.store.log("referee", "review", None, name=p.ref, topic=p.topic, **r.to_meta())
             if r.veto or r.score < self.cfg.question_min_score:
@@ -740,14 +742,6 @@ def _paper_fields(e: FeedEntry) -> dict[str, str]:
         "comment": e.comment,
         "via": ",".join(e.via),
     }
-
-
-def last_scout_run(store) -> float:
-    """When the scout last finished a day's reading (epoch seconds), or 0."""
-    row = store.conn.execute(
-        "SELECT MAX(ts) FROM events WHERE agent='scout' AND kind='scout_run'"
-    ).fetchone()
-    return float(row[0] or 0)
 
 
 def entry_from_arxiv(paper: Any) -> FeedEntry:

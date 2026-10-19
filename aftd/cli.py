@@ -603,15 +603,9 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
     import datetime as dt
     from dataclasses import replace
 
-    from .daily import DirLock
-
     store = Store(cfg.db_path)
     ops = OpenProblems(store)
     results = PaperResults(store)
-    slot = DirLock(cfg.kb_slot_prefix, "Lean slot", cfg.daily_slot_wait_hours * 3600, _p)
-    if not slot.acquire(slots=cfg.kb_slots):
-        _p("no free Lean slot")
-        return 1
     failures = 0
     batch = max(1, getattr(args, "batch", 1) or 1)
     # What to do once a queued node's batch is built: name, item, freshness.
@@ -830,7 +824,6 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
             # memory is not told they failed, since they were never tried.
             kb.abandon_offline("the run stopped before its batch was built",
                                after=lambda node, why: settle(node, why, record=False))
-        slot.release()
     _p(f"{len(items) - failures} of {len(items)} done")
     return 1 if failures else 0
 

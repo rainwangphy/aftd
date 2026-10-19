@@ -288,7 +288,7 @@ class Referee:
             self.log(f"referee: {type(e).__name__}: {e}")
             return [Review(name=c["name"], error=f"{type(e).__name__}") for c in candidates]
 
-        weights = getattr(self.cfg, "question_weights", None) or DEFAULT_WEIGHTS
+        weights = self.cfg.question_weights
         by_name = {str(r.get("name", "")).strip().strip("`"): r for r in raw}
         out = []
         for i, c in enumerate(candidates):

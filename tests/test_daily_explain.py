@@ -72,7 +72,6 @@ def run(compiled: bool, n_nodes: int, workers: int):
     cfg = Config()
     cfg.root = tmp
     cfg.db_path = tmp / "kb.sqlite3"
-    cfg.kb_slot_prefix = ""
     cfg.explain_workers = workers
     store = Store(cfg.db_path)
     nodes = [

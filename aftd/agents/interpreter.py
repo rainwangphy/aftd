@@ -48,7 +48,7 @@ from __future__ import annotations
 import hashlib
 import re
 import time
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, replace
 from typing import Any
 
 from ..config import Config, ModelSpec
@@ -223,14 +223,7 @@ class Step:
     automation: bool = False
 
     def to_dict(self) -> dict[str, Any]:
-        return {
-            "start_line": self.start_line,
-            "end_line": self.end_line,
-            "claim": self.claim,
-            "explanation": self.explanation,
-            "lemmas": self.lemmas,
-            "automation": self.automation,
-        }
+        return asdict(self)
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "Step":
@@ -276,18 +269,10 @@ class Interpretation:
         return self.source_hash == source_hash(node.source())
 
     def to_meta(self) -> dict[str, Any]:
-        return {
-            "summary": self.summary,
-            "steps": [s.to_dict() for s in self.steps],
-            "glossary": self.glossary,
-            "caveats": self.caveats,
-            "grounding": self.grounding,
-            "issues": self.issues,
-            "language": self.language,
-            "model": self.model,
-            "source_hash": self.source_hash,
-            "rounds": self.rounds,
-        }
+        """Everything but the name, which is the node's own."""
+        meta = asdict(self)
+        del meta["name"]
+        return meta
 
     @classmethod
     def from_meta(cls, name: str, d: dict[str, Any]) -> "Interpretation":
@@ -671,9 +656,8 @@ def check_grounding(
 
 
 def interpreter_spec(cfg: Config) -> ModelSpec:
-    """The interpreter's model. A config written before the interpreter existed
-    names none; the verifier's is the right fallback -- same provider, and it
-    is already the "careful reader" slot."""
+    """The interpreter's model: the config's `interpreter`, or by default the
+    verifier's -- same provider, and it is already the "careful reader" slot."""
     return cfg.interpreter or replace(
         cfg.verifier, max_tokens=max(cfg.verifier.max_tokens, 16000)
     )

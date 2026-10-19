@@ -348,9 +348,6 @@ def main() -> int:
     check("a lock is exclusive", a.acquire() and not b.acquire())
     a.release()
     check("and released", b.acquire())
-    slots = [DirLock(str(tmp / "slot"), "slot", 0, lambda m: None) for _ in range(3)]
-    got = [s.acquire(slots=2) for s in slots]
-    check("two slots, the third waits", got == [True, True, False])
 
     print(f"\n{'ALL PASSED' if FAILS == 0 else f'{FAILS} FAILURE(S)'}")
     return 1 if FAILS else 0

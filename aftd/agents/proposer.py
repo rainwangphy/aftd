@@ -260,9 +260,20 @@ class Proposer(Agent):
         self._formalizing = None
         self._daily = ""
         self._declined = ""
+        self._topic = ""
+        self._experiment_floor = 0  # attempts up to this id were there before the call
         # How many times each name has been round-tripped in this call. The
         # back-and-forth is the point, but it has to terminate.
         self._rounds: dict[str, int] = {}
+
+    # The knowledge base's memory and store; a test's stand-in may have neither.
+    @property
+    def memory(self):
+        return getattr(self.kb, "memory", None)
+
+    @property
+    def kb_store(self):
+        return getattr(self.kb, "store", None)
 
     def system_prompt(self) -> str:
         return PROPOSER_SYSTEM + ("\n" + computing_text(self.cfg) if computing(self.cfg) else "")
@@ -467,7 +478,7 @@ class Proposer(Agent):
         Not a verdict on the mathematics -- the next round may fix it -- but
         the first-hand record of what the Lean said against what was meant.
         """
-        memory = getattr(self.kb, "memory", None)
+        memory = self.memory
         if memory is None:
             return
         statement = it.get("statement", "")
@@ -589,7 +600,7 @@ class Proposer(Agent):
         )
 
     def _covered(self, topic: str) -> bool:
-        store = getattr(self.kb, "store", None) or self.store
+        store = self.kb_store or self.store
         try:
             row = next((r for r in store.coverage() if r["name"] == topic), None)
         except Exception:
@@ -597,16 +608,16 @@ class Proposer(Agent):
         return bool(row) and row["deficit"] == 0
 
     def _memory_tools(self) -> list[Tool]:
-        memory = getattr(self.kb, "memory", None)
+        memory = self.memory
         if memory is None:
             return []
         return [
             memory_search_tool(memory),
-            *memory_ask_tools(self, topic=getattr(self, "_topic", "")),
+            *memory_ask_tools(self, topic=self._topic),
             experiment_tool(memory, self.kb.env, agent=self.name,
-                            topic=getattr(self, "_topic", "")),
+                            topic=self._topic),
             *filter(None, [compute_tool(memory, self.cfg, agent=self.name,
-                                        topic=getattr(self, "_topic", ""),
+                                        topic=self._topic,
                                         max_runs=self.cfg.compute_max_runs_proposer)]),
         ]
 
@@ -645,10 +656,9 @@ class Proposer(Agent):
             f"something people might believe -- submit it as a theorem too."
         )
 
-    _experiment_floor = 0  # attempts up to this id were there before the call
 
     def _last_attempt_id(self) -> int:
-        memory = getattr(self.kb, "memory", None)
+        memory = self.memory
         return memory.last_attempt_id() if memory is not None else 0
 
     def _experiments_cited(self, it: dict) -> tuple[list[dict], str]:
@@ -658,7 +668,7 @@ class Proposer(Agent):
             ids = [int(x) for x in ids]
         except (TypeError, ValueError):
             return [], "`evidence_ids` are the integer ids `experiment` returned"
-        memory = getattr(self.kb, "memory", None)
+        memory = self.memory
         if memory is None:
             return [], ""
         runs, bad = [], []
@@ -697,7 +707,7 @@ class Proposer(Agent):
         a statement worded like one memory has a verdict on, submitted without
         a word about what is different this time.
         """
-        memory = getattr(self.kb, "memory", None)
+        memory = self.memory
         if memory is None:
             return ""
         near = memory.near(
@@ -763,7 +773,7 @@ class Proposer(Agent):
         c["experiments"] = [{"question": r["approach"], "code": r["meta"].get("code", ""),
                              "output": r["meta"].get("output", ""),
                              "language": r["meta"].get("language", "lean")} for r in runs[:3]]
-        store = getattr(self.kb, "store", None)
+        store = self.kb_store
         base = store.by_name(c["baseline"]) if store is not None and c["baseline"] else None
         if base is not None:
             c["baseline_statement"] = base.statement
@@ -773,7 +783,7 @@ class Proposer(Agent):
         parts = []
         if self._existing:
             parts.append(f"## What this topic already holds (proved)\n{self._existing[:8000]}")
-        memory = getattr(self.kb, "memory", None)
+        memory = self.memory
         if memory is not None:
             failed = memory.topic_failures_text(self._topic, limit=self.cfg.memory_in_prompt)
             if failed:
@@ -787,7 +797,7 @@ class Proposer(Agent):
     def _record_question(self, it: dict, m: dict, review: Review, outcome: str,
                          node=None) -> None:
         """Every scored question goes into memory, kept or not, with its review."""
-        memory = getattr(self.kb, "memory", None)
+        memory = self.memory
         if memory is None:
             return
         kind, statement = it.get("kind", "theorem"), it.get("statement", "")
@@ -812,7 +822,7 @@ class Proposer(Agent):
         """Score pitched questions before any is formalized; approve the best."""
         rejected: list[tuple[str, str]] = []
         passed: list[tuple[dict, dict]] = []
-        store = getattr(self.kb, "store", None)
+        store = self.kb_store
         for it in a.get("questions") or []:
             it = {**it, "kind": "theorem", "provenance": "original"}
             name = (it.get("name") or "").strip()
@@ -987,11 +997,10 @@ class Proposer(Agent):
         for it in items:
             # A statement built on one refused in this batch cannot be inserted,
             # so do not spend a round trip finding that out.
-            gone = [d for d in it.get("depends_on") or [] if d in refused]
-            if gone:
+            why = _refused_dependencies(it, refused)
+            if why:
                 refused.add(it.get("name", "?"))
-                rejected.append((it.get("name", "?"), f"depends on {', '.join(gone)}, "
-                                 f"which was refused in this batch; resubmit after fixing it"))
+                rejected.append((it.get("name", "?"), why))
                 continue
             # Both are structural, cost nothing, and are checked before any
             # model call: there is no point round-tripping a statement that is
@@ -1016,7 +1025,7 @@ class Proposer(Agent):
                     unapproved.add(it.get("name", "?"))
                     rejected.append((it.get("name", "?"), why))
                     continue
-            if self.kb is not None and getattr(self.kb, "store", None) is not None:
+            if self.kb_store is not None:
                 why = check_axis(self.kb, name=it.get("name", ""), kind=it.get("kind", "theorem"),
                                  statement=it.get("statement", ""), item=it, meta=axis_meta)
                 if why:
@@ -1042,11 +1051,10 @@ class Proposer(Agent):
             name = it.get("name", "?")
             if name in refused:
                 continue
-            gone = [d for d in it.get("depends_on") or [] if d in refused]
-            if gone:
+            why = _refused_dependencies(it, refused)
+            if why:
                 refused.add(name)
-                rejected.append((name, f"depends on {', '.join(gone)}, which was refused "
-                                 f"in this batch; resubmit after fixing it"))
+                rejected.append((name, why))
                 continue
             if name in dropped:
                 refused.add(name)
@@ -1117,16 +1125,6 @@ class Proposer(Agent):
                 origin="proposer",
                 meta=meta,
             )
-            if not (res.ok and res.node):
-                refused.add(it.get("name", "?"))
-                if review is not None:
-                    # Refused by the knowledge base (trivial, a duplicate, a
-                    # memory verdict): nothing to fix, so the slot is free again,
-                    # and the question is not pitched again in this call.
-                    self._kept.pop(name, None)
-                    self._kept_items.pop(name, None)
-                    self._dead[name] = res.reason
-                    self._record_question(it, axis_meta, review, "refused_formalized")
             if res.ok and res.node:
                 accepted.append((res.node, rt))
                 if meta.get("axis"):
@@ -1137,7 +1135,16 @@ class Proposer(Agent):
                 if problem is not None and self.problems is not None:
                     self.problems.link(problem.id, res.node.name, role)
             else:
-                rejected.append((it.get("name", "?"), res.reason))
+                refused.add(name)
+                if review is not None:
+                    # Refused by the knowledge base (trivial, a duplicate, a
+                    # memory verdict): nothing to fix, so the slot is free again,
+                    # and the question is not pitched again in this call.
+                    self._kept.pop(name, None)
+                    self._kept_items.pop(name, None)
+                    self._dead[name] = res.reason
+                    self._record_question(it, axis_meta, review, "refused_formalized")
+                rejected.append((name, res.reason))
 
         lines = []
         if accepted:
@@ -1241,13 +1248,13 @@ class Proposer(Agent):
         self._existing = existing
         self._accepted = []
         self._need_original = self.cfg.require_original_when_covered and self._covered(topic)
-        memory = getattr(self.kb, "memory", None)
+        memory = self.memory
         failed = memory.topic_failures_text(
             topic, focus=f"{frontier}\n{existing}", limit=self.cfg.memory_in_prompt
         ) if memory else ""
         experiments = (memory.search_attempts(topic=topic, kinds=("experiment",), limit=5)
                        if memory else [])
-        reviewed = ([q for q in memory.search_attempts(topic=topic, kinds=("question",), limit=8)]
+        reviewed = (memory.search_attempts(topic=topic, kinds=("question",), limit=8)
                     if memory and self._scoring() else [])
         mismatched = (memory.search_attempts(topic=topic, kinds=("roundtrip",), limit=5)
                       if memory else [])
@@ -1482,6 +1489,15 @@ a special case -- call `report_unformalizable` with what is missing.
             return self.run(prompt, max_turns=self.cfg.proposer_max_turns)
         finally:
             self._formalizing = None
+
+
+def _refused_dependencies(it: dict, refused: set[str]) -> str:
+    """Why an item cannot go in when it builds on one refused in this batch ("" if it can)."""
+    gone = [d for d in it.get("depends_on") or [] if d in refused]
+    if not gone:
+        return ""
+    return (f"depends on {', '.join(gone)}, which was refused in this batch; "
+            f"resubmit after fixing it")
 
 
 def _dependency_order(items: list[dict]) -> list[dict]:

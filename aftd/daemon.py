@@ -130,7 +130,7 @@ class Daemon:
         self.cfg = cfg
         self.lane = lane
         state = cfg.db_path.parent
-        sfx = "" if lane == "main" else f"-{lane}"
+        self.sfx = sfx = "" if lane == "main" else f"-{lane}"
         self.lock_path = state / f"daemon{sfx}.lock"
         self.off_path = state / "daemon.off"  # stops every lane
         self.spent_path = state / f"daemon{sfx}-spent.json"
@@ -255,8 +255,7 @@ class Daemon:
         cfg.daemon_publish = os.environ.get("AFTD_DAEMON_PUBLISH") or cfg.daemon_publish
         day = window_day(now, cfg.daemon_publish)
         due = publish_time(day, cfg.daemon_publish)
-        sfx = "" if self.lane == "main" else f"-{self.lane}"
-        logfile = cfg.log_dir / f"daemon{sfx}-{day}.log"
+        logfile = cfg.log_dir / f"daemon{self.sfx}-{day}.log"
         logfile.parent.mkdir(parents=True, exist_ok=True)
         fh = open(logfile, "a", buffering=1)
 
@@ -265,8 +264,7 @@ class Daemon:
             fh.write(line + "\n")
 
         self.log = log
-        cores = self.shared_cores(day)
-        cores = cores or pick_cores(cfg.daemon_cores)
+        cores = self.shared_cores(day) or pick_cores(cfg.daemon_cores)
         try:
             os.sched_setaffinity(0, cores)
         except OSError as e:

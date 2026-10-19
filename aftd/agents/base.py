@@ -114,11 +114,9 @@ class Agent:
         *,
         max_turns: int,
         node_id: str | None = None,
-        extra_context: str = "",
     ) -> AgentRun:
         ev0 = self._last_event()
-        out = self._run(user_prompt, max_turns=max_turns, node_id=node_id,
-                        extra_context=extra_context)
+        out = self._run(user_prompt, max_turns=max_turns, node_id=node_id)
         out.events = (ev0 + 1, self._last_event())
         return out
 
@@ -158,14 +156,11 @@ class Agent:
         *,
         max_turns: int,
         node_id: str | None = None,
-        extra_context: str = "",
     ) -> AgentRun:
         tools = self.tools()
         by_name = {t.name: t for t in tools}
         specs = [t.spec() for t in tools]
         messages: list[dict] = [{"role": "user", "content": user_prompt}]
-        if extra_context:
-            messages[0]["content"] = f"{user_prompt}\n\n{extra_context}"
 
         t0 = time.time()
         calls: list[tuple[str, dict]] = []

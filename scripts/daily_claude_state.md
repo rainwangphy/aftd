@@ -167,7 +167,7 @@ command after ten minutes: run anything slower in the background and poll it.
   papers by arXiv id or title (terms like "Nash equilibrium" are fine).
 - **You share this machine and checkout with other sessions.** Do not edit the
   AFTD code. Do not kill processes you did not start. Run one Lean process at
-  a time (`aftd add` waits for a free Lean slot itself). Do not commit or
+  a time. Do not commit or
   publish: the later steps commit exactly the day's files.
 
 Spend your effort where it moves a problem: the main statement of a fresh,
