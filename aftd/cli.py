@@ -525,7 +525,7 @@ def cmd_daemon(args, cfg: Config) -> int:
         for ln in dm.lanes():
             info, run = ln.info(), ln.running()
             day = info.get("day") or window_day(_t.time(), cfg.daemon_publish)
-            cap = cfg.deepseek_cost_usd if ln.lane == "deepseek" else cfg.daemon_cost_usd
+            cap = ln.cap()
             _p(f"{ln.lane}: " + ("running" if run else "not running")
                + (" (stopped: daemon.off)" if ln.off_path.exists() else ""))
             if run:
@@ -1949,8 +1949,9 @@ def build_parser() -> argparse.ArgumentParser:
         "stays off), start, cores (the cores to pin Lean and Claude Code to).",
     )
     p.add_argument("action", choices=["run", "ensure", "status", "stop", "start", "cores"])
-    p.add_argument("--lane", choices=["main", "deepseek"], default="main",
-                   help="run: which lane (main: the configured agents; deepseek: off-peak only)")
+    p.add_argument("--lane", choices=["main", "deepseek", "formalize"], default="main",
+                   help="run: which lane (main: the configured agents; deepseek: off-peak "
+                        "only; formalize: the list entries' statements, nothing proved)")
     p.set_defaults(fn=cmd_daemon)
 
     p = sub.add_parser(

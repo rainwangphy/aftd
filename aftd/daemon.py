@@ -27,7 +27,13 @@ and publishes nothing: the main lane does, after waiting for it to finish the
 statement in hand. Claims are atomic in the database, so the two never work
 the same statement.
 
-    aftd daemon run       the loop itself (in the foreground; --lane deepseek)
+The formalize lane (`--lane formalize`, on when `formalize_lane`) turns the
+open-problem list's entries into Lean statements, with the main lane's model,
+under its own cap (`formalize_cost_usd`). It proves nothing, so the main lane
+proves from the publish on instead of formalizing for hours first; and the
+main lane no longer formalizes.
+
+    aftd daemon run       the loop itself (in the foreground; --lane deepseek|formalize)
     aftd daemon ensure    start it in the background if it is not running
                           (cron, every 5 minutes)
     aftd daemon status    running or not, the day, cores, spending
@@ -182,7 +188,14 @@ class Daemon:
         out = [Daemon(self.cfg, self.log, "main")]
         if self.cfg.deepseek_lane:
             out.append(Daemon(self.cfg, self.log, "deepseek"))
+        if self.cfg.formalize_lane:
+            out.append(Daemon(self.cfg, self.log, "formalize"))
         return out
+
+    def cap(self) -> float:
+        """This lane's spending cap per day."""
+        return {"deepseek": self.cfg.deepseek_cost_usd,
+                "formalize": self.cfg.formalize_cost_usd}.get(self.lane, self.cfg.daemon_cost_usd)
 
     def ensure(self) -> str:
         return "; ".join(f"{d.lane}: {d.ensure_one()}" for d in self.lanes())
@@ -283,7 +296,8 @@ class Daemon:
             "pid": os.getpid(), "day": day, "cores": cores, "started": now,
             "publish_at": due, "lane": self.lane}, indent=1))
         deepseek = self.lane == "deepseek"
-        cap = cfg.deepseek_cost_usd if deepseek else cfg.daemon_cost_usd
+        formalizing = self.lane == "formalize"
+        cap = self.cap()
         if deepseek:
             from .llm import deepseek as ds
 
@@ -299,6 +313,8 @@ class Daemon:
         from .daily import Daily
 
         cfg.daily_cost_usd = cap
+        if formalizing:
+            cfg.daily_formalize_share = 1.0  # the lane's whole cap is for it
         cfg.daily_hours = max(0.01, (due - now) / 3600)
         d = Daily(cfg, log=log, day=day)
         stopped = {"why": ""}
@@ -358,7 +374,7 @@ class Daemon:
                     log(f"daemon: {len(d.proven)} proved so far today")
                 if d.over_budget():
                     continue
-                if not deepseek and time.time() - last_formalize >= 3600:
+                if not deepseek and not cfg.formalize_lane and time.time() - last_formalize >= 3600:
                     last_formalize = time.time()
                     before = dict(d.report.formalized)
                     d.formalize()
@@ -367,10 +383,34 @@ class Daemon:
                 log(f"daemon: nothing ready; next look in {cfg.daemon_idle_minutes:g} min")
                 nap(cfg.daemon_idle_minutes * 60)
 
+        def formalize_loop() -> None:
+            # A pass takes up to `daily_formalize` entries, and an entry is
+            # tried at most twice: the passes run dry and the lane naps until
+            # the scout or Claude Code adds entries.
+            while not stop_wanted() and time.time() < due:
+                why = d.over_budget()
+                if why:
+                    log(f"daemon: {why} reached; idle until the publish")
+                    nap(due - time.time())
+                    continue
+                before = dict(d.report.formalized)
+                d.formalize()
+                if d.report.formalized == before:
+                    log("daemon: nothing to formalize; next look in 60 min")
+                    nap(3600)
+            if stop_wanted():
+                stopped["why"] = "stop requested"
+
+        if deepseek:
+            steps = [begin, loop]
+        elif formalizing:
+            steps = [begin, formalize_loop]
+        else:
+            # Without its own lane, the main lane formalizes at the start of
+            # each day too: with retries always waiting, the queue may never run dry.
+            steps = [begin, d.rebalance, *([] if cfg.formalize_lane else [d.formalize]), loop]
         try:
-            # The main lane formalizes at the start of each day too: with
-            # retries always waiting, the queue may never run dry.
-            d.agents([begin, loop] if deepseek else [begin, d.rebalance, d.formalize, loop], lean=True)
+            d.agents(steps, lean=True)
         except Exception as e:  # noqa: BLE001 -- cron's ensure restarts it
             log(f"daemon: the loop failed: {type(e).__name__}: {e}")
             if getattr(d, "orch", None) is not None:
@@ -381,15 +421,15 @@ class Daemon:
         if stopped["why"] or self.off_path.exists():
             log(f"daemon: stopped ({stopped['why'] or 'stop requested'})")
             return 0
-        if deepseek:
-            # The main lane publishes once this lane's proofs are on the day.
+        if self.lane != "main":
+            # The main lane publishes once this lane's work is on the day.
             self.info_path.write_text(json.dumps({**self.info(), "done": day}, indent=1))
         elif time.time() >= due and not os.environ.get("AFTD_DAEMON_NO_PUBLISH"):
-            other = Daemon(cfg, lane="deepseek")
             wait = time.time() + 45 * 60
-            while (other.running() and other.info().get("day") == day
-                   and other.info().get("done") != day and time.time() < wait):
-                time.sleep(20)
+            for other in self.lanes()[1:]:
+                while (other.running() and other.info().get("day") == day
+                       and other.info().get("done") != day and time.time() < wait):
+                    time.sleep(20)
             self.publish(day)
         log("daemon: starting afresh")
         fh.flush()

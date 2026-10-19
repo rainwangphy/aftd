@@ -110,7 +110,12 @@ def main() -> int:
     check("the DeepSeek lane has its own lock and spending",
           lane.lock_path.name == "daemon-deepseek.lock" and lane.spent_path != dm.spent_path
           and lane.off_path == dm.off_path)
-    check("both lanes when deepseek_lane", [x.lane for x in dm.lanes()] == ["main", "deepseek"])
+    check("all three lanes when deepseek_lane and formalize_lane",
+          [x.lane for x in dm.lanes()] == ["main", "deepseek", "formalize"])
+    fl = Daemon(cfg, lane="formalize")
+    check("the formalize lane has its own lock, spending and cap",
+          fl.lock_path.name == "daemon-formalize.lock" and fl.spent_path != dm.spent_path
+          and fl.cap() == cfg.formalize_cost_usd and dm.cap() == cfg.daemon_cost_usd)
 
     print("\nALL PASSED" if not FAILS else f"\n{FAILS} FAILURE(S)")
     return 1 if FAILS else 0

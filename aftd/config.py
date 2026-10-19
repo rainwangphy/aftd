@@ -247,6 +247,8 @@ class Config:
     deepseek_model: str = "deepseek-flash"
     deepseek_cost_usd: float = 10.0  # its cap per day, at the prices it pays
     deepseek_peak_margin_minutes: float = 20.0  # take nothing new this close to peak
+    formalize_lane: bool = True  # a lane that only formalizes list entries, beside the proving
+    formalize_cost_usd: float = 15.0  # its cap per day
     daily_kb_proposals: int = 1  # Proposer batches drawn from the knowledge base
     daily_kb_proposals_no_papers: int = 3  # the same on a day no paper was read (arXiv announces nothing on weekends)
     # Those batches go to the topic with the most research material (open
