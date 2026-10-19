@@ -25,6 +25,17 @@ from the knowledge base through `links`: an entry with a linked node is
 
 The scout also records every paper it has looked at, so a paper is read once no
 matter how many feeds or days it shows up in.
+
+Who states an entry
+-------------------
+One queue, two hands, one rule. Claude Code's stating pass (daily, step 2)
+picks first, from the gaps file; it marks the pass's start and end
+(`aftd problems stating start|done`). The agents' Proposer -- the daemon's
+formalize lane -- waits while the pass runs, and then takes only what the
+pass has seen and left: entries found before the pass started
+(`StatingPass.cutoff`). Both write the same links (statement, negation,
+partial, definition) through the same checks; a node's `origin` says whose
+it is.
 """
 
 from __future__ import annotations
@@ -34,6 +45,7 @@ import re
 import sqlite3
 import time
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Sequence
 
 SCHEMA = """
@@ -309,18 +321,21 @@ class OpenProblems:
             )
 
     def formalize_targets(self, limit: int, max_tries: int = 2,
-                          min_tractability: int = 1) -> list[OpenProblem]:
+                          min_tractability: int = 1,
+                          found_before: float | None = None) -> list[OpenProblem]:
         """Open entries no Lean statement covers yet, most promising first.
 
         An entry the Proposer has declared unformalizable, or tried `max_tries`
         times without a statement surviving, is left alone: it stays on the
         list for a human, but the daily run stops spending on it. So is one
-        below `min_tractability`.
+        below `min_tractability`, and one found at or after `found_before`
+        (Claude Code has not had its pick of it yet).
         """
         out = [
             p
             for p in self.all(status=["open", "formalized"])
-            if not self.has_statement(p)
+            if (found_before is None or p.found_at < found_before)
+            and not self.has_statement(p)
             and not p.meta.get("unformalizable")
             and int(p.meta.get("formalize_tries", 0)) < max_tries
             and p.tractability >= min_tractability
@@ -494,3 +509,44 @@ def _clamp(x: Any) -> int:
         return max(1, min(5, int(round(float(x)))))
     except (TypeError, ValueError):
         return 3
+
+
+class StatingPass:
+    """Claude Code's stating pass, as the formalize lane sees it: running or
+    not, and which entries it has had its pick of. Kept in a small JSON file
+    (state/stating.json): {"start": t, "done": t}."""
+
+    HOURS = 3.5  # the pass's three hours, and some slack if `done` is never marked
+    STALE_HOURS = 36.0  # no pass for this long: Claude Code is not running
+
+    def __init__(self, path: Path):
+        self.path = Path(path)
+
+    def _read(self) -> dict:
+        try:
+            return json.loads(self.path.read_text())
+        except (OSError, ValueError):
+            return {}
+
+    def mark(self, what: str, now: float | None = None) -> None:
+        now = time.time() if now is None else now
+        d = {"start": now} if what == "start" else {**self._read(), "done": now}
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(d))
+        tmp.replace(self.path)
+
+    def running(self, now: float | None = None) -> bool:
+        now = time.time() if now is None else now
+        d = self._read()
+        start, done = d.get("start"), d.get("done")
+        return bool(start) and not (done and done >= start) and now - start < self.HOURS * 3600
+
+    def cutoff(self, now: float | None = None) -> float:
+        """Entries found before this have been on a finished pass's list. Without
+        any pass on record, or none for STALE_HOURS, there is no one to wait for."""
+        now = time.time() if now is None else now
+        start = self._read().get("start")
+        if not start or now - start > self.STALE_HOURS * 3600:
+            return now
+        return start
+

@@ -98,6 +98,18 @@ def main() -> int:
     check("marking a piece of an ordinary node open is refused",
           out.is_error and store.by_name("half_b") is None)
 
+    from aftd.kb.open_problems import StatingPass
+    sp = StatingPass(Path(tempfile.mkdtemp()) / "stating.json")
+    t = 1_000_000.0
+    check("no pass on record: nothing to wait for", not sp.running(t) and sp.cutoff(t) == t)
+    sp.mark("start", t)
+    check("while Claude Code states, the lane waits", sp.running(t + 3600))
+    check("and not forever if `done` is never marked", not sp.running(t + 4 * 3600))
+    sp.mark("done", t + 7200)
+    check("after the pass, it takes only what the pass saw",
+          not sp.running(t + 7300) and sp.cutoff(t + 7300) == t)
+    check("a pass two days old holds nothing back", sp.cutoff(t + 40 * 3600) == t + 40 * 3600)
+
     print(f"\n{'ALL PASSED' if FAILS == 0 else f'{FAILS} FAILURE(S)'}")
     return 1 if FAILS else 0
 

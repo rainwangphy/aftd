@@ -71,6 +71,7 @@ class DayReport:
     papers: list[tuple[str, str]] = field(default_factory=list)  # (arXiv id, title)
     problems_added: list[str] = field(default_factory=list)  # OP refs
     formalized: dict[str, list[str]] = field(default_factory=dict)  # ref -> nodes
+    stated_by_claude: list[str] = field(default_factory=list)  # refs Claude Code stated
     declined: dict[str, str] = field(default_factory=dict)  # ref -> reason
     posed_from_kb: int = 0  # statements the Proposer drew from the knowledge base
     rejected: list[str] = field(default_factory=list)  # triage
@@ -81,11 +82,16 @@ class DayReport:
     stopped: str = ""
     published: str = ""
 
+    def by_whom(self) -> str:
+        """Who stated the day's list entries: one queue, two hands."""
+        cc = len(set(self.stated_by_claude) & set(self.formalized))
+        return f"Claude Code {cc}, the agents {len(self.formalized) - cc}"
+
     def summary(self) -> str:
         return (
             f"{self.day}: {len(self.papers)} paper(s) read, "
             f"{len(self.problems_added)} problem(s) listed, "
-            f"{len(self.formalized)} formalized, {self.posed_from_kb} posed from the "
+            f"{len(self.formalized)} formalized ({self.by_whom()}), {self.posed_from_kb} posed from the "
             f"knowledge base, {len(self.proved)} theorem(s) proved, "
             f"{len(self.open)} left open, ${self.cost:.2f}"
             + (f" (stopped: {self.stopped})" if self.stopped else "")
@@ -359,15 +365,30 @@ class Daily:
         queues.rebalance(self.store, self.cfg, self.day, log=self.log)
 
     def formalize(self) -> None:
+        """The entries Claude Code's stating pass has seen and left (see
+        `StatingPass`); none while the pass runs."""
+        from .kb.open_problems import StatingPass
+        stating = StatingPass(self.cfg.db_path.parent / "stating.json")
+        if stating.running():
+            self.log("  formalize: Claude Code is stating; its pick comes first")
+            return
         targets = self.problems.formalize_targets(
-            self.cfg.daily_formalize, min_tractability=self.cfg.daily_formalize_min_tractability)
+            self.cfg.daily_formalize, min_tractability=self.cfg.daily_formalize_min_tractability,
+            found_before=stating.cutoff())
         for p in targets:
             why = self.over_budget(self.cfg.daily_formalize_share)
             if why:
                 self.report.stopped = why
                 return
+            if stating.running():
+                self.log("  formalize: Claude Code started stating; the rest waits")
+                return
+            p = self.problems.get(p.id) or p
+            if self.problems.has_statement(p):
+                continue  # Claude Code stated it meanwhile
             tries = int(p.meta.get("formalize_tries", 0)) + 1
-            self.problems.update_meta(p.id, formalize_tries=tries)
+            # `aftd problems stating start` tells Claude Code which one this is.
+            self.problems.update_meta(p.id, formalize_tries=tries, agents_stating=time.time())
             topic = next((t for t in self.store.topics() if t["name"] == p.topic), {})
             dom = DOMAIN_BY_NAME.get(topic.get("domain", ""))
             self.log(f"  proposer -> formalize {p.ref}: {p.title[:70]}")
@@ -383,6 +404,8 @@ class Daily:
             except Exception as e:
                 self.log(f"  proposer failed on {p.ref}: {type(e).__name__}: {e}")
                 continue
+            finally:
+                self.problems.update_meta(p.id, agents_stating=0)
             self.store.log("proposer", "formalize", None, problem=p.id, ok=run.ok,
                            reason=run.reason, result=run.result, turns=run.turns)
             if prop._declined:
@@ -619,11 +642,15 @@ class Daily:
         ]
         r.problems_added = [p.ref for p in self.problems.all() if p.found_at >= self.t0]
         r.formalized = {}
+        r.stated_by_claude = []
         r.declined = {}
+        origin = {n.name: n.origin for n in today}
         for p in self.problems.all():
             mine = [l["node"] for l in p.links if l.get("node") in names]
             if mine:
                 r.formalized[p.ref] = mine
+                if any(origin.get(x, "").startswith("operator") for x in mine):
+                    r.stated_by_claude.append(p.ref)
             if p.meta.get("declined_on") == self.day:
                 r.declined[p.ref] = p.status_note
         r.posed_from_kb = sum(1 for n in today if n.kind == "theorem"
@@ -949,9 +976,9 @@ class Daily:
         else:
             head = "No research-level result today; the day's work is listed below."
         paras = [head,
-            f"The Proposer read {len(r.papers)} new paper(s), listed "
-            f"{len(r.problems_added)} open problem(s), and stated "
-            f"{len(r.formalized)} of them in Lean, and posed {r.posed_from_kb} more "
+            f"The Proposer read {len(r.papers)} new paper(s) and listed "
+            f"{len(r.problems_added)} open problem(s); {len(r.formalized)} list entries "
+            f"were stated in Lean ({r.by_whom()}), and the Proposer posed {r.posed_from_kb} more "
             f"from what the knowledgebase already holds ({n_new} new theorem "
             f"statement(s) in all, each checked against its English in both "
             f"directions). The Prover proved {len(r.proved)} theorem(s); "

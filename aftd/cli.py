@@ -17,7 +17,7 @@ from .agents.roundtrip import RoundTrip
 from .agents.scout import Scout, entry_from_arxiv
 from .config import Config
 from .kb import KnowledgeBase, OpenProblems, Store, provenance
-from .kb.open_problems import LINK_ROLES, STORED_STATUSES
+from .kb.open_problems import LINK_ROLES, STORED_STATUSES, StatingPass
 from .kb.paper_results import PaperResults
 from .kb.questions import PATTERNS, check_axis, needs_axis
 from .kb.curriculum import DOMAIN_BY_NAME, DOMAIN_NAMES, all_topics
@@ -1064,6 +1064,21 @@ def cmd_problems(args, cfg: Config) -> int:
             if args.verbose:
                 _p(f"    {p.statement}")
         _p(f"({len(items)} entr{'y' if len(items) == 1 else 'ies'})")
+        return 0
+
+    if act == "stating":
+        if args.ident not in ("start", "done"):
+            _p("usage: aftd problems stating start|done")
+            return 1
+        StatingPass(cfg.db_path.parent / "stating.json").mark(args.ident)
+        if args.ident == "done":
+            _p("the formalize lane takes what you left")
+            return 0
+        _p("the formalize lane waits for your pick")
+        busy = [p.ref for p in ops.all(status=["open", "formalized"])
+                if time.time() - float(p.meta.get("agents_stating") or 0) < 2 * 3600]
+        if busy:
+            _p(f"it is finishing {', '.join(busy)}: leave {'it' if len(busy) == 1 else 'them'}")
         return 0
 
     if act == "papers":
@@ -2114,9 +2129,10 @@ def build_parser() -> argparse.ArgumentParser:
         "action",
         nargs="?",
         default="list",
-        choices=["list", "show", "export", "papers", "add", "set-status", "link"],
+        choices=["list", "show", "export", "papers", "add", "set-status", "link", "stating"],
         help="list | show OP-n | export | papers (what the scout read) | add | "
-        "set-status OP-n STATUS | link OP-n NODE",
+        "set-status OP-n STATUS | link OP-n NODE | stating start|done (Claude Code's "
+        "stating pass; the formalize lane waits for it)",
     )
     p.add_argument("ident", nargs="?", default="", help="OP-n")
     p.add_argument("value", nargs="?", default="", help="status (set-status) or node (link)")

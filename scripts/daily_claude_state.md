@@ -21,6 +21,14 @@ summary; the agents' proving starts when you finish.
 
 ## What to do
 
+First run `$AFTD_PYTHON -m aftd problems stating start`, and when you are done
+with this pass `$AFTD_PYTHON -m aftd problems stating done`. The list is one
+queue with two hands: you pick first, and the daemon's formalize lane (the
+agents' Proposer, a cheaper model) waits while you work, then takes the
+entries you left. So pick what needs you -- the hardest, the most
+interesting -- and leave the routine ones. `stating start` names any entry
+the lane is still finishing: leave that one to it.
+
 Read `logs/daily-$AFTD_DAY.md`. It has two lists to work from, each most
 promising first, with the corpus file of each paper (`papers/scout/...`; read
 the definitions there before you write anything): the open-problem entries
