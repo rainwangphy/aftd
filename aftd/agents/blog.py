@@ -42,7 +42,7 @@ import datetime as dt
 import json
 import re
 import time
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -50,14 +50,19 @@ from ..config import Config
 from ..kb import Node, Store
 from .base import Agent, Tool, ToolOutcome
 from .interpreter import Interpretation, interpreter_spec
-from .prompts import BLOG_REVIEW_SYSTEM, BLOG_SYSTEM
-from .weekly import _ARXIV, _HYPE, _clean, _source_of, _words
+from .prompts import BLOG_REVIEW_SYSTEM, BLOG_SYSTEM, BLOG_ZH_SYSTEM
+from .weekly import _ARXIV, _CJK, _HYPE, _ZH_HYPE, _clean, _source_of, _words, _zh_numbers
 
 BLOG_DIR = Path("platform") / "web" / "blog"
-FORMAT = 1
-SECTIONS = ("abstract", "introduction", "result", "proof", "discussion")
-LIMITS = {"title": 22, "abstract": 170, "introduction": 450, "result": 380,
-          "proof": 750, "discussion": 350}
+FORMAT = 2
+SECTIONS = ("abstract", "introduction", "preliminaries", "result", "proof", "discussion")
+LIMITS = {"title": 22, "abstract": 250, "introduction": 900, "preliminaries": 900,
+          "result": 700, "proof": 1800, "discussion": 700}
+# A post is a short paper, not a note: below these it is sent back to say
+# more of what the material holds.
+MINIMA = {"introduction": 250, "preliminaries": 150, "proof": 450}
+MIN_WORDS = 1800
+PROOF_CHARS = 6000  # the main theorem's Lean proof, as the material shows it
 _STR = {"type": "string"}
 _SCHEMA = {
     "type": "object",
@@ -80,6 +85,13 @@ _REVIEW_SCHEMA = {
 # A backticked name that looks like one of ours: snake_case, maybe qualified.
 _DECL = re.compile(r"`([A-Za-z][\w.']*_[\w.']*)`")
 _OLD_NAMES = re.compile(r"[Kk]nowledge[\s-]+[Bb]ase|Verified results|All results")
+
+
+def blog_spec(cfg: Config):
+    """The interpreter's model, with room to think and then write a short
+    paper in one tool call: at 16k tokens the thinking used it all up."""
+    spec = interpreter_spec(cfg)
+    return replace(spec, max_tokens=max(spec.max_tokens, 48000))
 
 
 def drafts_dir(cfg: Config) -> Path:
@@ -141,15 +153,30 @@ class Story:
             if n.meta.get("provenance"):
                 out.append(f"Provenance: {n.meta['provenance']}")
             out += ["Lean statement:", "```lean", n.statement.strip(), "```"]
+            proof = n.proof.strip()
+            if proof:
+                if len(proof) > PROOF_CHARS:
+                    proof = proof[:PROOF_CHARS] + "\n  -- ... (the rest of the proof)"
+                out += ["Lean proof:", "```lean", proof, "```"]
             it = Interpretation.of(n)
             if it is not None and it.ok:
                 out.append(f"How the proof goes: {it.summary}")
                 out += [f"  - {s.claim}: {s.explanation}" for s in it.steps]
                 out += [f"  caveat: {c}" for c in it.caveats]
             out.append("")
-        if self.deps:
+        defs = [n for n in self.deps if n.kind not in ("theorem", "lemma")]
+        lemmas = [n for n in self.deps if n.kind in ("theorem", "lemma")]
+        if defs:
+            out += ["### The definitions they use", ""]
+            for n in defs:
+                out += [f"`{n.name}`: {' '.join(n.informal.split())}", "```lean",
+                        n.source().strip()[:1500], "```"]
+            out.append("")
+        if lemmas:
             out += ["### The lemmas they rest on", ""]
-            out += [f"`{n.name}`: {' '.join(n.informal.split())}" for n in self.deps]
+            for n in lemmas:
+                out += [f"`{n.name}`: {' '.join(n.informal.split())}", "```lean",
+                        n.statement.strip(), "```"]
             out.append("")
         if self.earlier:
             out += ["### Results on the same entry proved earlier", ""]
@@ -237,6 +264,7 @@ class Post:
     result: str = ""
     proof: str = ""
     discussion: str = ""
+    preliminaries: str = ""
     main: str = ""
     theorems: list[str] = field(default_factory=list)  # the story's research-level results
     declarations: list[str] = field(default_factory=list)
@@ -258,6 +286,7 @@ class Post:
     arxiv: list[str] = field(default_factory=list)
     authors: list[str] = field(default_factory=list)
     titles: dict[str, str] = field(default_factory=dict)
+    zh: dict[str, str] = field(default_factory=dict)  # the Chinese version, once approved
     format: int = FORMAT
 
     @property
@@ -315,6 +344,14 @@ def check_post(post: Post) -> list[str]:
             issues.append(f"the {k} is empty")
         elif _words(text) > LIMITS[k]:
             issues.append(f"the {k} has {_words(text)} words, at most {LIMITS[k]}")
+        elif _words(text) < MINIMA.get(k, 0):
+            issues.append(f"the {k} has {_words(text)} words, at least {MINIMA[k]}: say "
+                          "more of what the material holds")
+    total = sum(_words(getattr(post, k)) for k in SECTIONS)
+    if total < MIN_WORDS:
+        issues.append(f"the post has {total} words, at least {MIN_WORDS}: a short paper, "
+                      "not a note. Expand from the material -- the definitions, every step "
+                      "of the proof, the lemmas, the source's question -- never by repeating")
     allowed = set(post.allowed)
     if post.main not in post.theorems:
         issues.append(f"main {post.main!r} must be one of the research-level results: "
@@ -387,7 +424,7 @@ class BlogWriter(Agent):
     name = "blog"
 
     def __init__(self, cfg: Config, llm, store: Store, *, log=None):
-        super().__init__(cfg, interpreter_spec(cfg), llm, store, log=log)
+        super().__init__(cfg, blog_spec(cfg), llm, store, log=log)
         self._post: Post | None = None
         self._story: Story | None = None
 
@@ -440,6 +477,85 @@ class BlogWriter(Agent):
         return post
 
 
+# ------------------------------------------------------------------ Chinese
+_MATH = re.compile(r"\$\$.+?\$\$|\$[^$]+\$", re.S)
+_ZH_SCHEMA = {
+    "type": "object",
+    "properties": {k: {**_STR, "description": "in Chinese"} for k in ("title", *SECTIONS)},
+    "required": ["title", *SECTIONS],
+}
+
+
+def check_zh(z: dict[str, str], post: Post) -> list[str]:
+    """The Chinese says what the checked English says: every section, the same
+    formulas, Lean names, arXiv numbers and numbers, nobody named."""
+    issues = [f"the {k} is empty" for k in ("title", *SECTIONS) if not z.get(k, "").strip()]
+    en = post.prose()
+    zh = "\n\n".join(z.get(k, "") for k in ("title", *SECTIONS))
+    if len(_CJK.findall(zh)) < 100:
+        issues.append("it is not in Chinese")
+    for what, got, want in (
+        ("formulas", set(_MATH.findall(zh)), set(_MATH.findall(en))),
+        ("Lean names", set(_DECL.findall(zh)), set(_DECL.findall(en))),
+        ("arXiv numbers", set(_ARXIV.findall(zh)), set(_ARXIV.findall(en))),
+    ):
+        if got - want:
+            issues.append(f"{what} the English does not have: " + ", ".join(sorted(got - want)[:6]))
+        if want - got:
+            issues.append(f"{what} of the English left out (keep them exactly): "
+                          + ", ".join(sorted(want - got)[:6]))
+    extra = _zh_numbers(_MATH.sub(" ", zh)) - _zh_numbers(en)
+    if extra:
+        issues.append("numbers the English does not have: " + ", ".join(sorted(extra)[:8]))
+    named = sorted(a for a in post.authors if a in zh)
+    if named or re.search(r"\bet al\b|等人", zh):
+        issues.append("names researchers: cite papers by arXiv number only")
+    hype = sorted(set(_ZH_HYPE.findall(zh)))
+    if hype:
+        issues.append("claims of priority or importance (" + ", ".join(hype) + ")")
+    return issues
+
+
+class BlogTranslator(Agent):
+    """The approved post in Chinese, checked against the English."""
+
+    name = "blog_zh"
+
+    def __init__(self, cfg: Config, llm, store: Store, *, log=None):
+        super().__init__(cfg, blog_spec(cfg), llm, store, log=log)
+        self._post: Post | None = None
+        self._zh: dict[str, str] = {}
+        self._rounds = 0
+
+    def system_prompt(self) -> str:
+        return BLOG_ZH_SYSTEM
+
+    def tools(self) -> list[Tool]:
+        return [Tool("submit_translation", "Submit the whole Chinese version. It is checked "
+                     "against the English: the same formulas, Lean names, arXiv numbers and "
+                     "numbers; nobody named.", _ZH_SCHEMA, self._submit)]
+
+    def _submit(self, a: dict) -> ToolOutcome:
+        assert self._post is not None
+        self._rounds += 1
+        z = {k: str(a.get(k) or "").strip() for k in ("title", *SECTIONS)}
+        issues = check_zh(z, self._post)
+        if not issues:
+            self._zh = z
+            return ToolOutcome("Accepted.", done=True, result=z)
+        if self._rounds >= max(1, self.cfg.blog_max_rounds):
+            return ToolOutcome("Not accepted.", done=True)
+        return ToolOutcome("Refused -- fix all of these and submit the whole version again:\n"
+                           + "\n".join(f"- {x}" for x in issues), is_error=True)
+
+    def translate(self, post: Post) -> dict[str, str]:
+        self._post, self._zh, self._rounds = post, {}, 0
+        en = {k: getattr(post, k) for k in ("title", *SECTIONS)}
+        self.run(json.dumps(en, ensure_ascii=False, indent=1),
+                 max_turns=self.cfg.blog_max_rounds + 2)
+        return self._zh
+
+
 # ------------------------------------------------------------------- files
 def load(cfg: Config, slug: str) -> Post | None:
     path = drafts_dir(cfg) / f"{slug}.json"
@@ -460,8 +576,10 @@ def save_draft(cfg: Config, post: Post) -> Path:
     return path
 
 
-def approve(cfg: Config, store: Store, post: Post, by: str) -> Path:
-    """Check the post again as it now reads, and put it where the site reads it."""
+def approve(cfg: Config, store: Store, post: Post, by: str, llm=None, log=print) -> Path:
+    """Check the post again as it now reads, and put it where the site reads it,
+    with its Chinese version when `llm` is given (`blog_chinese`); a version
+    that fails its checks is left out, the English published all the same."""
     post.finish()
     issues = check_post(post)
     unproved = [x for x in post.declarations
@@ -471,6 +589,11 @@ def approve(cfg: Config, store: Store, post: Post, by: str) -> Path:
     if issues:
         raise ValueError("; ".join(issues))
     post.status, post.reviewed_by, post.issues = "approved", by, []
+    post.zh = {}
+    if llm is not None and cfg.blog_chinese:
+        post.zh = BlogTranslator(cfg, llm, store, log=log).translate(post) or {}
+        if not post.zh:
+            log(f"blog: {post.slug}: no Chinese version passed its checks")
     save_draft(cfg, post)
     path = cfg.root / BLOG_DIR / f"{post.slug}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -505,7 +628,7 @@ def draft_all(cfg: Config, store: Store, llm, *, days: int | None = None, log=pr
             f" with {len(post.issues)} unresolved issue(s)"))
         if post.ok and not cfg.claude_code:
             try:
-                approve(cfg, store, post, by="the checks")
+                approve(cfg, store, post, by="the checks", llm=llm, log=log)
                 log(f"blog: {post.slug} approved on its checks")
             except ValueError as e:
                 log(f"blog: {post.slug} not approved: {e}")
