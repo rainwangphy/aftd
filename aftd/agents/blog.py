@@ -79,6 +79,7 @@ _REVIEW_SCHEMA = {
 }
 # A backticked name that looks like one of ours: snake_case, maybe qualified.
 _DECL = re.compile(r"`([A-Za-z][\w.']*_[\w.']*)`")
+_OLD_NAMES = re.compile(r"[Kk]nowledge[\s-]+[Bb]ase|Verified results|All results")
 
 
 def drafts_dir(cfg: Config) -> Path:
@@ -332,6 +333,12 @@ def check_post(post: Post) -> list[str]:
     if named:
         issues.append("names researchers (" + ", ".join(named[:5]) + "): cite papers by "
                       "arXiv number, never by author")
+    # The site's own naming rule (platform/tests/test_web.py): its CI refuses
+    # the page's old names anywhere public.
+    old = sorted(set(_OLD_NAMES.findall(prose)))
+    if old:
+        issues.append("words the site reserves (" + ", ".join(old) + "): write "
+                      '"knowledgebase" as one word, and "every result" or "these results"')
     hype = sorted({x.lower() for x in _HYPE.findall(prose)})
     if hype:
         issues.append("claims of priority or importance (" + ", ".join(hype) + "): say "

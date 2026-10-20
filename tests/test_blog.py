@@ -111,6 +111,9 @@ def main() -> int:
           str(post.issues))
     issues = blog.check_post(blog.Post.from_json({**post.to_json(), **bad}))
     text = " ".join(issues)
+    bad2 = {**bad, "discussion": "All results are in the knowledge base."}
+    text2 = " ".join(blog.check_post(blog.Post.from_json({**post.to_json(), **bad2})))
+    check("refused for the site's reserved words", "reserves" in text2, text2)
     for what in ("made_up_lemma", "2601.99999", "Ada Lovelace", "breakthrough", "main"):
         check(f"refused for {what}", what in text, text)
     check("declarations and references are computed from the prose",
