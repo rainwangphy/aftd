@@ -1,17 +1,29 @@
 # The research blog: review the drafts
 
 The agents draft a post for every research-level result after the day's
-explanations (`aftd/agents/blog.py`): a short paper -- abstract, introduction,
-main result, proof, discussion -- from the knowledge base's own material, and
+explanations (`aftd/agents/blog.py`): a short paper of 2500-4000 words --
+abstract, introduction, preliminaries, main result, proof, discussion -- from
+the knowledge base's own material, and
 checked mechanically (names, arXiv numbers, word limits, no researchers, no
 hype) and by a second reading. A draft is not on the site until you approve
 it. Readers in the field will read these as the system's research output:
 hold them to the standard of a careful short paper.
 
-    $AFTD_PYTHON -m aftd blog list            # the drafts waiting
+    $AFTD_PYTHON -m aftd blog list -v         # the drafts waiting: abstract, why research-level
     $AFTD_PYTHON -m aftd blog show SLUG       # one, as Markdown, with the file to edit
 
-For each draft, read it against the Lean statements of the theorems it names
+**First, select.** The blog is for the results worth a paper, not for every
+research-level one (those are in the News and the weekly report already).
+From `list -v` alone, keep a draft only when a researcher in the field would
+want to read it and could cite it: a published theorem or claim shown false; a
+named conjecture or an open question of a paper settled in general (not one
+small case of it); an exact value, a tight bound or a characterization where
+the paper had a gap. Drop the rest with `--why` before reading them in full:
+a witness for one small case, a counterexample to a side question, a special
+case of the paper's own theorem, a result a reader could write down in an
+afternoon. Expect to keep a minority.
+
+Then, for each draft you keep, read it against the Lean statements of the theorems it names
 (`$AFTD_PYTHON -m aftd show NAME`) and, where it cites one, the paper's words
 in the open-problem entry. Then:
 
@@ -23,8 +35,9 @@ in the open-problem entry. Then:
   (experiment or entry numbers), padding. Keep it plain and precise; do not
   add claims about the literature that the material does not support.
 * **Approve**: `$AFTD_PYTHON -m aftd blog approve SLUG`. It checks the post
-  again as it now reads; a refusal says what to fix. The next publish (20:00)
-  puts it on the site.
+  again as it now reads (a refusal says what to fix), translates it into
+  Chinese and checks the translation; the next publish (20:00) puts both on
+  the site. You need not read the Chinese.
 * **Drop** a post that is not worth a reader's time -- the result is not
   research-level after all, or another post covers it:
   `$AFTD_PYTHON -m aftd blog drop SLUG --why "..."`.

@@ -45,6 +45,7 @@ GOOD = {
     "title": "Every instance with three agents has an answer",
     "abstract": "The question of arXiv:2609.10493 is answered, and checked in Lean.",
     "introduction": "The question comes from arXiv:2609.10493.",
+    "preliminaries": "Definition 1. An answer is $x = 3$.",
     "result": "The main theorem `op_one_answer` says so.",
     "proof": "It follows from `helper_one`.",
     "discussion": "Larger instances stay open.",
@@ -54,6 +55,8 @@ GOOD = {
 
 def main() -> int:
     tmp = Path(tempfile.mkdtemp(prefix="aftd-blog-"))
+    minima, min_words = blog.MINIMA, blog.MIN_WORDS
+    blog.MINIMA, blog.MIN_WORDS = {}, 0  # the posts here are short; section 2 checks the minima
     cfg = Config()
     cfg.db_path = tmp / "kb.sqlite3"
     cfg.root = tmp
@@ -121,6 +124,11 @@ def main() -> int:
           and post.references == [{"id": "arXiv:2609.10493", "title": "Three agents"}],
           f"{post.declarations} {post.references}")
 
+    blog.MINIMA, blog.MIN_WORDS = minima, min_words
+    text3 = " ".join(blog.check_post(post))
+    check("a post as short as a note is sent back to say more", "at least" in text3, text3)
+    blog.MINIMA, blog.MIN_WORDS = {}, 0
+
     print("3. drafts, approval")
     cfg.blog_days = 7
     real = blog.BlogWriter.write
@@ -145,8 +153,20 @@ def main() -> int:
     except ValueError as e:
         check("an edited draft is checked again", "made_up_lemma" in str(e), str(e))
     d = blog.load(cfg, post.slug)
-    path = blog.approve(cfg, store, d, by="Claude Code")
+    zh = {k: "这是中文的翻译文字，" * 4 for k in ("title", *blog.SECTIONS)}
+    zh["result"] = "主要定理 `op_one_answer` 成立。" + "这是中文的翻译文字，" * 4
+    zh["proof"] = "由 `helper_one` 推出。" + "这是中文的翻译文字，" * 4
+    zh["abstract"] = "arXiv:2609.10493 的问题得到回答。" + "这是中文的翻译文字，" * 4
+    zh["introduction"] = "问题来自 arXiv:2609.10493。" + "这是中文的翻译文字，" * 4
+    zh["preliminaries"] = "定义 1。答案是 $x = 3$。" + "这是中文的翻译文字，" * 4
+    issues_zh = " ".join(blog.check_zh({**zh, "preliminaries": "定义 1。答案是 47。"}, d))
+    check("a translation that drops a formula or adds a number is refused",
+          "formulas" in issues_zh and "numbers" in issues_zh, issues_zh)
+    path = blog.approve(cfg, store, d, by="Claude Code", llm=ScriptedLLM([zh]),
+                        log=lambda *_: None)
     pub = json.loads(path.read_text())
+    check("approval adds the checked Chinese version", pub.get("zh", {}).get("proof") == zh["proof"],
+          str(pub.get("zh"))[:200])
     check("approved: on the site, without the checks' bookkeeping",
           pub["status"] == "approved" and pub["reviewed_by"] == "Claude Code"
           and "authors" not in pub and "allowed" not in pub
@@ -161,6 +181,7 @@ def main() -> int:
     node("lone_result", informal="Alone.", meta={"advance": "a lone advance"})
     cfg.claude_code = False
     lone = next(s for s in blog.gather(store, days=7) if s.key == "lone_result")
+    cfg.blog_chinese = False
     good = {**GOOD, "abstract": "Alone.", "introduction": "Alone.", "result": "`lone_result`.",
             "proof": "Directly.", "main": "lone_result"}
     made = blog.draft_all(cfg, store, ScriptedLLM([good]), log=lambda *_: None)

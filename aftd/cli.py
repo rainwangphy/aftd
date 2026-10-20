@@ -1630,6 +1630,9 @@ def cmd_blog(args, cfg: Config) -> int:
         for p in posts:
             flag = f"  [{len(p.issues)} issue(s)]" if p.issues else ""
             _p(f"{p.slug}  [{p.status}]{flag}  {p.title}")
+            if args.verbose:
+                _p("    research-level because: " + "; ".join(p.research))
+                _p("    " + " ".join(p.abstract.split()))
         _p(f"({len(posts)} post(s))")
         return 0
     post = blog.load(cfg, args.slug)
@@ -1647,12 +1650,15 @@ def cmd_blog(args, cfg: Config) -> int:
         _p(f"{post.slug} is {post.status} already")
         return 1
     if args.action == "approve":
+        from .llm import make_llm
         try:
-            path = blog.approve(cfg, store, post, by=args.by)
+            path = blog.approve(cfg, store, post, by=args.by, log=_p,
+                                llm=make_llm(cfg, log=_p) if cfg.blog_chinese else None)
         except ValueError as e:
             _p(f"not approved: {e}")
             return 1
-        _p(f"{post.slug} approved: {path.relative_to(cfg.root)}; the next publish shows it")
+        _p(f"{post.slug} approved{', with its Chinese version' if post.zh else ''}: "
+           f"{path.relative_to(cfg.root)}; the next publish shows it")
         return 0
     if not args.why.strip():
         _p("say why with --why")
@@ -2221,6 +2227,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--by", default="Claude Code", help="approve: the reviewer, as printed")
     p.add_argument("--why", default="", help="drop: the reason")
     p.add_argument("--all", action="store_true", help="list: approved and dropped ones too")
+    p.add_argument("-v", "--verbose", action="store_true",
+                   help="list: each one's abstract and why it is research-level")
     p.set_defaults(fn=cmd_blog)
 
     p = sub.add_parser("research", help="the day's research-level results, and the candidates")

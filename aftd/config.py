@@ -174,6 +174,7 @@ class Config:
     research_blog: bool = True
     blog_days: int = 7  # results proved this many days back still get a post
     blog_max_rounds: int = 4
+    blog_chinese: bool = True  # each approved post also in Chinese, checked against it
     # Then a Chinese version of the short layers (title, summary, the story,
     # every result's headline and plain line, what is still open), translated
     # from the checked English and checked for the same numbers; the site

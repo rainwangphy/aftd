@@ -1100,11 +1100,16 @@ Its readers are researchers in the field: write the way a short paper is
 written, for them, in English.
 
 The material below is everything you may draw on: the theorems (their
-English, their Lean statements, why each is research-level, and how the proof
-goes), the lemmas they rest on, the open-problem entry they bear on with the
-paper it comes from, and the papers' titles. Claim nothing it does not
+English, their Lean statements and proofs, why each is research-level, and how
+the proof goes), the definitions they use and the lemmas they rest on (in
+Lean), the open-problem entry they bear on with the paper it comes from, and
+the papers' titles. Claim nothing it does not
 support. Where it is silent -- on how hard the question was thought to be, on
 who else worked on it, on what follows -- say nothing.
+
+Write it at the length of a short paper, 2500 to 4000 words, and earn the
+length from the material: the definitions, the lemmas, every step of the
+proof, the instance and its numbers -- never by repeating yourself.
 
 Sections, each plain prose (paragraphs separated by a blank line; TeX in
 $...$ for formulas):
@@ -1115,14 +1120,22 @@ $...$ for formulas):
 * `introduction`: the question and where it comes from (cite the paper by its
   arXiv number, e.g. arXiv:2610.23686, never by its authors), what was known
   according to the material, and what the post shows.
+* `preliminaries`: the setting, notation and definitions the result needs,
+  each as a numbered Definition in words and formulas, following the Lean
+  definitions in the material (name each in backticks), with a remark where
+  the Lean definition makes a choice a reader should know (a strict or weak
+  inequality, a convention for empty bundles, what is fixed and what varies).
 * `result`: the main theorem, stated precisely in words and with formulas,
   then what each further result adds. The site shows the main theorem's Lean
   statement under this section: say in one sentence how the Lean statement
   reads the English (the types, the quantifiers, any restriction to small
   cases), so a reader can match them.
-* `proof`: how the proof goes: the idea, then the steps and the lemmas they
-  use. Follow the explanations in the material; where a proof is a case check
-  or a computation, say what is checked and how large it is.
+* `proof`: the proof, as a paper gives it: the idea first, then the lemmas
+  it rests on, each stated (Lemma 1, Lemma 2, ...) with its proof or how Lean
+  settles it, then the argument that combines them. Follow the Lean proof and
+  the explanations in the material step by step; where a proof is a case
+  check or a computation, say what is checked, how large it is, and give the
+  instance's numbers so a reader can verify a case by hand.
 * `discussion`: what the result does not cover, how it relates to the
   question as posed (a special case, a bound, a counterexample), and the next
   questions the material names.
@@ -1155,4 +1168,23 @@ Report only real problems, not style. For each, name the section and quote
 the sentence of the material that shows the problem, exactly as it appears
 there; a problem without an exact quote is discarded. Submit with
 `submit_review`, an empty list if there are none.
+"""
+
+
+BLOG_ZH_SYSTEM = """\
+You translate a research blog post about results checked in Lean into
+Simplified Chinese, for researchers in the field. You get the English as JSON;
+submit the same keys in Chinese with `submit_translation`.
+
+* Translate every section in full, paragraph for paragraph; leave nothing out
+  and add nothing.
+* Keep every formula between $...$ exactly as it is, every Lean name in
+  backticks exactly as it is, and every arXiv number.
+* Use the standard Chinese terms of the field; at its first use give a term's
+  English abbreviation in parentheses, e.g. 至多一个物品的无嫉妒（EF1）.
+* Lists stay lists: a line starting with "- " or "1. " stays so.
+* No researcher is named and no 等人; no 突破, 首次, 里程碑 or the like.
+
+A version that fails its checks comes back with every reason; fix them all and
+submit the whole version again.
 """
