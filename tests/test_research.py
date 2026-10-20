@@ -46,7 +46,10 @@ def main() -> int:
     for n in (small, marked, unproved):
         ops.link(p.id, n.name, "partial")
     ops.link(p.id, definition.name, "definition")
-    posed = node("posed_question", {"provenance": "original", "delta": "four colours become five"})
+    posed = node("posed_question", {"provenance": "original", "delta": "four colours become five",
+                                    "source": "arXiv:2601.00001, Theorem 2"})
+    textbook = node("textbook_variant", {"provenance": "original", "delta": "det becomes perm",
+                                         "source": "folklore; Mathlib.LinearAlgebra"})
     lemma = node("a_step", {"provenance": "lemma"})
     thread = node("thread_rung", {"thread": "RT-1"})
     links = problem_links(ops)
@@ -56,6 +59,8 @@ def main() -> int:
     check("proving its negation refutes it", research_note(refutes, links).startswith(f"refutes {q.ref}"))
     check("a posed question answered says what it varies",
           research_note(posed, links) == "a new question answered: four colours become five")
+    check("a question posed from a textbook fact is not research-level",
+          research_note(textbook, links) == "")
     check("a partial result with an advance says what is new",
           research_note(marked, links) == "the paper stops at five widgets")
     check("a partial result without one is not research-level", research_note(small, links) == "")
