@@ -139,6 +139,39 @@ class DirLock:
             self.held = ""
 
 
+def unmark_news(root: Path, day: str, names: list[str]) -> bool:
+    """Take `names` out of the research-level results of `day`'s News entry
+    (their blog post was dropped): their paragraphs become plain `Proved.`
+    ones, and the count and the opening line follow. Edits the entry in
+    place, since the day's report cannot be counted again once the day is
+    over. True when the entry changed."""
+    path = root / NEWS_PATH
+    data = json.loads(path.read_text(encoding="utf-8"))
+    for e in data["entries"]:
+        if e.get("kind") != "daily" or e.get("date") != day:
+            continue
+        paras = e["body"].split("\n\n")
+        tags = tuple(f"Research-level. `{x}`" for x in names)
+        hit = [i for i, p in enumerate(paras) if p.startswith(tags)]
+        if not hit:
+            return False
+        for i in hit:
+            paras[i] = "Proved." + paras[i].removeprefix("Research-level.").rsplit(" — ", 1)[0]
+        whys = [p.rsplit(" — ", 1)[1] for p in paras if p.startswith("Research-level. ")
+                and " — " in p]
+        m = re.match(r"Daily reading: (\d+) research-level", e["title"])
+        left = max(int(m.group(1)) - len(hit), 0) if m else len(whys)
+        e["title"] = re.sub(r"^Daily reading: \d+ research-level",
+                            f"Daily reading: {left} research-level", e["title"])
+        paras[0] = (f"Research-level results today: {left}. " + "; ".join(whys[:6])
+                    + ("; …" if len(whys) > 6 else "") + "." if left
+                    else "No research-level result today; the day's work is listed below.")
+        e["body"] = "\n\n".join(paras)
+        path.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        return True
+    return False
+
+
 class Daily:
     def __init__(self, cfg: Config, *, log: Callable[[str], None] | None = None,
                  publish: bool = True, commit: bool = True, scout: bool = True,

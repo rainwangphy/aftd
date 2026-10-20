@@ -12,18 +12,19 @@ hold them to the standard of a careful short paper.
     $AFTD_PYTHON -m aftd blog list -v         # the drafts waiting: abstract, why research-level
     $AFTD_PYTHON -m aftd blog show SLUG       # one, as Markdown, with the file to edit
 
-**First, select.** The blog is for the results worth a paper, not for every
-research-level one (those are in the News and the weekly report already).
-From `list -v` alone, keep a draft only when a researcher in the field would
-want to read it and could cite it: a published theorem or claim shown false; a
-named conjecture or an open question of a paper settled in general (not one
-small case of it); an exact value, a tight bound or a characterization where
-the paper had a gap. Drop the rest with `--why` before reading them in full:
-a witness for one small case, a counterexample to a side question, a special
+**Every research-level result has a post, and a result whose post is not
+worth publishing is not research-level.** Dropping a post takes the mark off
+its theorems everywhere (the News entry of its day, the weekly report, the
+site). So keep a draft when a researcher in the field would want to read it
+and could cite it: a published theorem or claim shown false; a named
+conjecture or an open question of a paper settled in general (not one small
+case of it); an exact value, a tight bound or a characterization where the
+paper had a gap. Drop the rest with `--why` before reading them in full: a
+witness for one small case, a counterexample to a side question, a special
 case of the paper's own theorem, a result a reader could write down in an
-afternoon. Expect to keep a minority.
+afternoon.
 
-Then, for each draft you keep, read it against the Lean statements of the theorems it names
+For each draft you keep, read it against the Lean statements of the theorems it names
 (`$AFTD_PYTHON -m aftd show NAME`) and, where it cites one, the paper's words
 in the open-problem entry. Then:
 
@@ -39,7 +40,7 @@ in the open-problem entry. Then:
   Chinese and checks the translation; the publish after this review (or at
   20:00) puts both on the site. You need not read the Chinese.
 * **Drop** a post that is not worth a reader's time -- the result is not
-  research-level after all, or another post covers it:
+  research-level after all (the drop un-marks it), or another post covers it:
   `$AFTD_PYTHON -m aftd blog drop SLUG --why "..."`.
 
 A draft listed with issues failed its checks after every round: fix them, or

@@ -49,6 +49,9 @@ def research_note(n: Node, links: dict[str, tuple[str, str, str]]) -> str:
     """Why `n` is a research-level result, in one line; "" when it is not."""
     if n.status != "proved" or n.kind not in SETTLING_KINDS:
         return ""
+    # Its blog post was dropped: a result not worth a post is not research-level.
+    if n.meta.get("not_research"):
+        return ""
     # The sentence, without its full stop: callers join several with "; ".
     advance = " ".join(str(n.meta.get("advance") or "").split()).rstrip(".")
     if advance:

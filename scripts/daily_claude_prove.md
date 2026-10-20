@@ -103,7 +103,8 @@ research-level results and the candidates with no reason recorded. For each
 candidate that goes beyond what its paper (or the known literature) has -- a
 case or bound the paper does not prove, a milestone a thread was after --
 record one sentence saying exactly what is new, with `aftd add` and
-`{"name": ..., "advance": "..."}`. Leave the rest: the smallest cases, the
+`{"name": ..., "advance": "..."}` -- only when it is worth a research blog post:
+every research-level result gets one, and a post the review drops un-marks it. Leave the rest: the smallest cases, the
 paper's own results restated, steps and helper lemmas, and a textbook,
 Mathlib or folklore fact moved to a neighbouring setting (the determinant's
 identities for the permanent, a classical bound shown sharp by the obvious

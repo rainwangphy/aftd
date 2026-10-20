@@ -174,10 +174,29 @@ def main() -> int:
           and "authors" not in pub and "allowed" not in pub
           and blog.load(cfg, post.slug).status == "approved")
     other = next(x for x in blog.all_posts(cfg) if x.key != p.ref)
-    blog.drop(cfg, other, "covered elsewhere")
+    news = tmp / "platform" / "web" / "news.json"
+    news.parent.mkdir(parents=True, exist_ok=True)
+    news.write_text(json.dumps({"entries": [{"date": other.date, "kind": "daily",
+        "title": "Daily reading: 1 research-level, 2 proved, 0 open",
+        "body": "Research-level results today: 1. goes past the paper's bound.\n\nRead.\n\n"
+                "Research-level. `paper_advance`: Beyond the paper. — goes past the paper's bound"
+                "\n\nProved. `plain_step`: Not research-level."}]}))
+    names = blog.drop(cfg, other, "covered elsewhere", store)
     check("a dropped draft stays dropped, with why",
           blog.load(cfg, other.slug).status == "dropped"
           and blog.load(cfg, other.slug).note == "covered elsewhere")
+    from aftd.daily import unmark_news
+    from aftd.kb.research import problem_links, research_note
+    check("and its theorems are no longer research-level",
+          names == ["paper_advance"] and not research_note(
+              store.by_name("paper_advance"), problem_links(problems)), str(names))
+    check("the day's News entry says so", unmark_news(tmp, other.date, names))
+    e = json.loads(news.read_text())["entries"][0]
+    check("count, opening line and paragraph follow",
+          e["title"].startswith("Daily reading: 0 research-level")
+          and e["body"].startswith("No research-level result today")
+          and "Proved. `paper_advance`: Beyond the paper.\n" in e["body"]
+          and "— goes past" not in e["body"], e["body"])
 
     print("4. without Claude Code")
     node("lone_result", informal="Alone.", meta={"advance": "a lone advance"})

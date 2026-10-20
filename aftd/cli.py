@@ -1659,9 +1659,10 @@ def cmd_blog(args, cfg: Config) -> int:
         # commit the approved posts and put them on the site.
         from .daily import Daily
         d = Daily(cfg, log=_p)
+        from .daily import NEWS_PATH
         d._commit([str(p.relative_to(cfg.root))
-                   for p in sorted((cfg.root / blog.BLOG_DIR).glob("*.json"))],
-                  "Research blog: approved posts\n")
+                   for p in sorted((cfg.root / blog.BLOG_DIR).glob("*.json"))] + [str(NEWS_PATH)],
+                  "Research blog: the reviewed posts\n")
         d.publish_site()
         return 0 if d.report.published == "ok" else 1
     post = blog.load(cfg, args.slug)
@@ -1692,8 +1693,11 @@ def cmd_blog(args, cfg: Config) -> int:
     if not args.why.strip():
         _p("say why with --why")
         return 1
-    blog.drop(cfg, post, args.why)
-    _p(f"{post.slug} dropped")
+    names = blog.drop(cfg, post, args.why, store)
+    from .daily import unmark_news
+    news = unmark_news(cfg.root, post.date, names)
+    _p(f"{post.slug} dropped; no longer research-level: {', '.join(names) or 'none'}"
+       + ("; the News entry of " + post.date + " says so" if news else ""))
     return 0
 
 

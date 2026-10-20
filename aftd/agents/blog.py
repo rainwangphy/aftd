@@ -608,9 +608,19 @@ def approve(cfg: Config, store: Store, post: Post, by: str, llm=None, log=print)
     return path
 
 
-def drop(cfg: Config, post: Post, why: str) -> None:
+def drop(cfg: Config, post: Post, why: str, store: Store | None = None) -> list[str]:
+    """Drop the post, and with it the research-level mark of its theorems
+    (`not_research`, kb/research.py): every research-level result has a post,
+    so one not worth a post is not research-level. Returns their names."""
     post.status, post.note = "dropped", why.strip()
     save_draft(cfg, post)
+    names = []
+    for name in post.theorems if store is not None else []:
+        n = store.by_name(name)
+        if n is not None:
+            store.update(n.id, meta={**n.meta, "not_research": post.note})
+            names.append(name)
+    return names
 
 
 def draft_all(cfg: Config, store: Store, llm, *, days: int | None = None, log=print,
