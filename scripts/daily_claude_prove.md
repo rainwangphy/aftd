@@ -94,8 +94,9 @@ and poll it.
 ## Which of today's results are research-level
 
 The day's News and the weekly report lead with the research-level results;
-everything else Lean accepted is listed after them. Settling a list entry and
-answering a question posed here count by themselves. A partial result or a
+everything else Lean accepted is listed after them. Settling a list entry
+counts by itself, and so does answering a question posed here when it grows
+out of a recent paper (an arXiv paper in its `source`). A partial result or a
 research thread's theorem counts only when you say what it adds beyond the
 literature. Run `$AFTD_PYTHON -m aftd research`: it lists today's
 research-level results and the candidates with no reason recorded. For each
@@ -103,7 +104,11 @@ candidate that goes beyond what its paper (or the known literature) has -- a
 case or bound the paper does not prove, a milestone a thread was after --
 record one sentence saying exactly what is new, with `aftd add` and
 `{"name": ..., "advance": "..."}`. Leave the rest: the smallest cases, the
-paper's own results restated, steps and helper lemmas. Be strict; a reader
+paper's own results restated, steps and helper lemmas, and a textbook,
+Mathlib or folklore fact moved to a neighbouring setting (the determinant's
+identities for the permanent, a classical bound shown sharp by the obvious
+example, a definition unfolded): a reader in the field must learn something
+they could not have written down themselves. Be strict; a reader
 judges the whole system by what is called research-level. Do this first in
 this step, before the 20:00 publish when the daemon runs, and again at the
 end for what you proved since.

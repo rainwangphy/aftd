@@ -8,20 +8,30 @@ reason:
 
 1. it settles an entry of the open-problem list: its `statement` link, proved,
    answers the entry; its `negation` link refutes it;
-2. it answers a question posed here (an `original` theorem with the `delta`
-   that says what it varies), or shows a published claim false (an `erratum`);
+2. it answers a question posed here that grows out of a recent paper (an
+   `original` theorem with the `delta` that says what it varies, and an arXiv
+   paper in its `source`), or shows a published claim false (an `erratum`);
 3. whoever stated or proved it recorded what it adds beyond the literature, in
    the node's `advance` (`aftd add` with `"advance": "..."`): a partial result
    the paper does not have, a research thread's milestone.
 
 A partial result without an `advance` is not research-level by default: most
-are the smallest cases, or the paper's own bound, restated.
+are the smallest cases, or the paper's own bound, restated. Nor is a question
+posed from a textbook, Mathlib or folklore fact (its `source` names no arXiv
+paper): those are a known result moved to a neighbouring setting -- the
+determinant's identities for the permanent, a classical bound shown sharp by
+the obvious example, a definition unfolded -- and a reader in the field
+learns nothing from them. One that does go further gets an `advance`.
 """
 
 from __future__ import annotations
 
+import re
+
 from .open_problems import SETTLING_KINDS, OpenProblems
 from .store import Node
+
+_ARXIV = re.compile(r"(?<![\d.])\d{4}\.\d{4,5}(?![\d])")
 
 
 def problem_links(problems: OpenProblems) -> dict[str, tuple[str, str, str]]:
@@ -49,7 +59,8 @@ def research_note(n: Node, links: dict[str, tuple[str, str, str]]) -> str:
     if role == "negation":
         return f"refutes {ref} ({title})"
     delta = " ".join(str(n.meta.get("delta") or "").split())
-    if n.meta.get("provenance") == "original" and delta:
+    if (n.meta.get("provenance") == "original" and delta
+            and _ARXIV.search(str(n.meta.get("source") or ""))):
         return f"a new question answered: {delta}"
     if n.meta.get("provenance") == "erratum":
         source = " ".join(str(n.meta.get("source") or "").split())
