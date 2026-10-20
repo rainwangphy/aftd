@@ -14,8 +14,9 @@ hold them to the standard of a careful short paper.
 
 **Every research-level result has a post, and a result whose post is not
 worth publishing is not research-level.** Dropping a post takes the mark off
-its theorems everywhere (the News entry of its day, the weekly report, the
-site). So keep a draft when a researcher in the field would want to read it
+its theorems everywhere. The News and the weekly report call a result
+research-level only once its post is approved, so review promptly: a draft
+still waiting at the 20:00 publish is announced in a later reading. So keep a draft when a researcher in the field would want to read it
 and could cite it: a published theorem or claim shown false; a named
 conjecture or an open question of a paper settled in general (not one small
 case of it); an exact value, a tight bound or a characterization where the

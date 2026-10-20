@@ -1719,7 +1719,8 @@ def cmd_research(args, cfg: Config) -> int:
     research = [(n, why) for n, why in research if why]
     _p(f"{d.day}: {len(research)} research-level result(s) of {len(nodes)} proved")
     for n, why in research:
-        _p(f"  {n.name}: {why}")
+        # The News calls it research-level only once its blog post is approved.
+        _p(f"  {n.name}{'' if n.meta.get('blog_approved') else ' [blog post not approved yet]'}: {why}")
     rest = candidates(nodes, links)
     if rest:
         _p(f"candidates, no reason recorded ({len(rest)}):")

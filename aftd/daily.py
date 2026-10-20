@@ -59,7 +59,7 @@ from .config import TRUSTED_AXIOMS, Config
 from .kb import Node
 from .kb.curriculum import DOMAIN_BY_NAME
 from .kb.paper_results import PaperResults
-from .kb.research import problem_links, research_note
+from .kb.research import announced, problem_links
 from .lean import module_of
 
 NEWS_PATH = Path("platform") / "web" / "news.json"
@@ -1057,7 +1057,12 @@ class Daily:
         n_new = len([x for x in self.todays() if x.kind == "theorem"])
         # Research-level results first; the rest of what Lean accepted after them.
         links = problem_links(self.problems)
-        research = [(x, research_note(by_name[x], links)) for x in r.proved if x in by_name]
+        # Only those whose blog post is approved (kb/research.py `announced`);
+        # one approved since the last reading is announced now, whenever proved.
+        research = [(x, announced(by_name[x], links)) for x in r.proved if x in by_name]
+        research += [(n.name, announced(n, links)) for n in by_name.values()
+                     if n.name not in r.proved
+                     and float(n.meta.get("blog_approved") or 0) >= self.t0]
         research = [(x, why) for x, why in research if why]
         if research:
             head = (f"Research-level results today: {len(research)}. "

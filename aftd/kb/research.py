@@ -71,6 +71,13 @@ def research_note(n: Node, links: dict[str, tuple[str, str, str]]) -> str:
     return ""
 
 
+def announced(n: Node, links: dict[str, tuple[str, str, str]]) -> str:
+    """`research_note`, once the result's blog post is approved (`blog_approved`,
+    agents/blog.py): the News and the weekly report call a result
+    research-level only with its post ready, never to take it back later."""
+    return research_note(n, links) if n.meta.get("blog_approved") else ""
+
+
 def candidates(nodes: list[Node], links: dict[str, tuple[str, str, str]]) -> list[Node]:
     """Proved theorems that may be research-level but have no reason recorded:
     partial results on list entries and research threads' theorems."""

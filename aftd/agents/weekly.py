@@ -438,7 +438,7 @@ def gather(
     """The material of the week that starts on `monday` -- or, with
     `period="month"`, of the month that starts on that day (the 1st)."""
     from ..kb import OpenProblems
-    from ..kb.research import problem_links, research_note
+    from ..kb.research import announced, problem_links
 
     now = now or dt.datetime.now()
     if period == "month":
@@ -499,7 +499,7 @@ def gather(
             sketch=it.summary if it is not None and it.ok else "",
             provenance=str(n.meta.get("provenance") or ""),
             cite=" ".join(str(n.meta.get("source") or "").split()),
-            research=research_note(n, links),
+            research=announced(n, links),
         ))
 
     m.open = [

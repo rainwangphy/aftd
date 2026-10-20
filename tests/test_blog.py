@@ -173,6 +173,11 @@ def main() -> int:
           pub["status"] == "approved" and pub["reviewed_by"] == "Claude Code"
           and "authors" not in pub and "allowed" not in pub
           and blog.load(cfg, post.slug).status == "approved")
+    from aftd.kb.research import announced, problem_links
+    links = problem_links(problems)
+    check("announced as research-level once its post is approved, not before",
+          announced(store.by_name("op_one_answer"), links)
+          and not announced(store.by_name("paper_advance"), links))
     other = next(x for x in blog.all_posts(cfg) if x.key != p.ref)
     news = tmp / "platform" / "web" / "news.json"
     news.parent.mkdir(parents=True, exist_ok=True)
@@ -186,7 +191,7 @@ def main() -> int:
           blog.load(cfg, other.slug).status == "dropped"
           and blog.load(cfg, other.slug).note == "covered elsewhere")
     from aftd.daily import unmark_news
-    from aftd.kb.research import problem_links, research_note
+    from aftd.kb.research import research_note
     check("and its theorems are no longer research-level",
           names == ["paper_advance"] and not research_note(
               store.by_name("paper_advance"), problem_links(problems)), str(names))

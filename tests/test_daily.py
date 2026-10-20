@@ -147,6 +147,11 @@ def main() -> int:
     check("today's unproved statements are reported open", d.report.open == ["too_late"])
     d.report.papers = [("2610.00001", "Good paper")]
     d.write_news()
+    e = json.loads((tmp / "platform" / "web" / "news.json").read_text())["entries"][0]
+    check("not called research-level before its blog post is approved",
+          e["body"].startswith("No research-level result today"), e["body"][:80])
+    gm = store.by_name("good_main")
+    store.update(gm.id, meta={**gm.meta, "blog_approved": time.time()})
     d.write_news()  # a rerun replaces the day's entry
     news = json.loads((tmp / "platform" / "web" / "news.json").read_text())["entries"]
     mine = [e for e in news if e.get("kind") == "daily" and e["date"] == day]

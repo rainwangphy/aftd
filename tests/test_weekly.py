@@ -73,7 +73,8 @@ def main() -> int:
 
     wed = MONDAY + dt.timedelta(days=2)
     node("efx_counterexample", when=at(wed), informal="EFX fails for 3 agents.",
-         meta={"source": "arXiv:2609.10493 Thm 7", "provenance": "erratum"})
+         meta={"source": "arXiv:2609.10493 Thm 7", "provenance": "erratum",
+               "blog_approved": 1.0})
     node("efx_helper_bound", when=at(wed), informal="A bound.",
          meta={"source": "arXiv:2609.10493", "provenance": "lemma"})
     node("old_result", when=at(MONDAY - dt.timedelta(days=3)), informal="Last week.",

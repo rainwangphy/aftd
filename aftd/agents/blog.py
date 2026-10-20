@@ -601,6 +601,9 @@ def approve(cfg: Config, store: Store, post: Post, by: str, llm=None, log=print)
         if not post.zh:
             log(f"blog: {post.slug}: no Chinese version passed its checks")
     save_draft(cfg, post)
+    for name in post.theorems:
+        if (n := store.by_name(name)) is not None:
+            store.update(n.id, meta={**n.meta, "blog_approved": time.time()})
     path = cfg.root / BLOG_DIR / f"{post.slug}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(post.public(), ensure_ascii=False, indent=1) + "\n",
