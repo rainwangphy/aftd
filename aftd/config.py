@@ -77,6 +77,10 @@ class Config:
     provider: str = "anthropic"
     gemini_key_file: str = "api_keys/gemini_api.txt"
     deepseek_key_file: str = "api_keys/deepseek_api.txt"
+    # One Gemini/DeepSeek HTTP call's timeout, in seconds; a timed-out call is
+    # retried (up to 5 tries). At 1800 one stuck call held the formalize lane
+    # for 3 hours (2026-10-20); a 40k-token answer takes under 10 minutes.
+    llm_timeout_s: float = 900.0
 
     # --- Lean ---
     # Everything the REPL imports once at startup. Narrowing this list makes

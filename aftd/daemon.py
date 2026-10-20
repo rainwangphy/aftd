@@ -23,15 +23,15 @@ it starts.
 The DeepSeek lane (`--lane deepseek`, on when `deepseek_lane`) proves beside
 it with deepseek-flash, on the same cores, only in DeepSeek's off-peak hours
 (half price), under its own cap (`deepseek_cost_usd`). It formalizes, triages
-and publishes nothing: the main lane does, after waiting for it to finish the
-statement in hand. Claims are atomic in the database, so the two never work
-the same statement.
+and publishes nothing: the main lane does, without waiting for it. Claims
+are atomic in the database, so the two never work the same statement.
 
 The formalize lane (`--lane formalize`, on when `formalize_lane`) turns the
 open-problem list's entries into Lean statements, with the main lane's model,
 under its own cap (`formalize_cost_usd`). It proves nothing, so the main lane
 proves from the publish on instead of formalizing for hours first; and the
-main lane no longer formalizes.
+main lane no longer formalizes. The publish does not wait for it either: a
+statement it is still stating goes out with the next day's.
 
     aftd daemon run       the loop itself (in the foreground; --lane deepseek|formalize)
     aftd daemon ensure    start it in the background if it is not running
@@ -427,23 +427,33 @@ class Daemon:
         if stopped["why"] or self.off_path.exists():
             log(f"daemon: stopped ({stopped['why'] or 'stop requested'})")
             return 0
-        if self.lane != "main":
-            # The main lane publishes once this lane's work is on the day.
-            self.info_path.write_text(json.dumps({**self.info(), "done": day}, indent=1))
-        elif time.time() >= due and not os.environ.get("AFTD_DAEMON_NO_PUBLISH"):
-            wait = time.time() + 45 * 60
-            for other in self.lanes()[1:]:
-                while (other.running() and other.info().get("day") == day
-                       and other.info().get("done") != day and time.time() < wait):
-                    time.sleep(20)
+        if (self.lane == "main" and time.time() >= due
+                and not os.environ.get("AFTD_DAEMON_NO_PUBLISH")):
             self.publish(day)
         log("daemon: starting afresh")
         fh.flush()
         os.execv(sys.executable, [sys.executable, "-m", "aftd", "daemon", "run", "--lane", self.lane])
         return 0  # not reached
 
+    def start_next_day(self) -> None:
+        """Record the next day's `daily_start` now (as `Daily.start` would, and
+        it keeps a start already recorded): its `seq0` puts every proof from
+        here on in the next day's count."""
+        from .kb import Store
+
+        nxt = window_day(time.time(), self.cfg.daemon_publish)
+        store = Store(self.cfg.db_path)
+        if not any(json.loads(p).get("day") == nxt for (p,) in store.conn.execute(
+                "SELECT payload FROM events WHERE agent='daily' AND kind='daily_start'")):
+            seq0 = store.conn.execute("SELECT COALESCE(MAX(proved_seq), 0) FROM nodes").fetchone()[0]
+            store.log("daily", "daily_start", None, day=nxt, seq0=seq0, t0=time.time())
+
     def publish(self, day: str) -> None:
-        """The day's steps after the proving, as the daily runs them."""
+        """The day's steps after the proving, as the daily runs them. They wait
+        for no lane (a stuck call held the 2026-10-20 publish for 45 minutes):
+        the next day starts counting first, so a proof another lane finishes
+        during the publish is the next day's, not lost between the two."""
+        self.start_next_day()
         # The daemon's own Python: under cron, `python3` on PATH is the
         # system's, which may be too old for aftd.
         env = dict(os.environ, AFTD_DAY=day, **{ENV: "1"})
