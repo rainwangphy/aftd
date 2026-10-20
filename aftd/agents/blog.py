@@ -1,0 +1,506 @@
+"""The research blog: research-level results, written up as a short paper.
+
+    aftd blog draft [--days N]          # a post for each story without one
+    aftd blog list [--all]
+    aftd blog show SLUG                 # the draft, and the file to edit
+    aftd blog approve SLUG [--by NAME]  # checked again, then on the site
+    aftd blog drop SLUG --why TEXT
+
+The day's News gives a research-level result one line (kb/research.py says
+which results are). A reader who wants to know what was asked, what was known,
+what is new and how the proof goes needs a post, laid out as a paper is:
+abstract, introduction, main result, proof, discussion, references. There is
+one post per story: the research-level results proved in the last
+`blog_days` days that bear on one open-problem entry, or else on one paper,
+or else the one result.
+
+*Built from what Lean accepted.* `gather` assembles each story's material in
+code: the theorems with their English, Lean statements, research notes and
+the interpreter's explanations; the lemmas they rest on; the entry they bear
+on, with its paper's words; the cited papers' titles. The model writes the
+prose only. The references are computed from it, and the Lean statement the
+post shows is put in by the site from the knowledgebase.
+
+*Checked before it is kept.* `submit_post` refuses a post that leaves a
+section empty, runs past a section's word limit, names a declaration outside
+its material, cites an arXiv number the material lacks, names a researcher or
+claims priority; a second model call then reads it against the material, and
+each problem it backs with an exact quote goes back too (as for the weekly
+report).
+
+*Reviewed before it is shown.* A post is first a draft, in
+`state/blog/<slug>.json`, not on the site. Claude Code reads the drafts in its
+daily run, edits what is wrong in the file and approves or drops each; an
+approved post is written to `platform/web/blog/<slug>.json`, and the next
+publish puts it on the site. Without Claude Code (`claude_code: false`) a post
+that passed its checks is approved at once.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import re
+import time
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Any
+
+from ..config import Config
+from ..kb import Node, Store
+from .base import Agent, Tool, ToolOutcome
+from .interpreter import Interpretation, interpreter_spec
+from .prompts import BLOG_REVIEW_SYSTEM, BLOG_SYSTEM
+from .weekly import _ARXIV, _HYPE, _clean, _source_of, _words
+
+BLOG_DIR = Path("platform") / "web" / "blog"
+FORMAT = 1
+SECTIONS = ("abstract", "introduction", "result", "proof", "discussion")
+LIMITS = {"title": 22, "abstract": 170, "introduction": 450, "result": 380,
+          "proof": 750, "discussion": 350}
+_STR = {"type": "string"}
+_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "title": {**_STR, "description": f"at most {LIMITS['title']} words"},
+        **{k: {**_STR, "description": f"at most {LIMITS[k]} words"} for k in SECTIONS},
+        "main": {**_STR, "description": "the Lean name of the main theorem"},
+    },
+    "required": ["title", *SECTIONS, "main"],
+}
+_REVIEW_SCHEMA = {
+    "type": "object",
+    "properties": {"problems": {"type": "array", "items": {
+        "type": "object",
+        "properties": {"section": _STR, "problem": _STR,
+                       "quote": {**_STR, "description": "the material's sentence, verbatim"}},
+        "required": ["section", "problem", "quote"]}}},
+    "required": ["problems"],
+}
+# A backticked name that looks like one of ours: snake_case, maybe qualified.
+_DECL = re.compile(r"`([A-Za-z][\w.']*_[\w.']*)`")
+
+
+def drafts_dir(cfg: Config) -> Path:
+    return cfg.root / "state" / "blog"
+
+
+def slugify(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:60].rstrip("-")
+
+
+# ---------------------------------------------------------------- material
+@dataclass
+class Story:
+    key: str  # OP-n, arXiv:..., or the theorem's name
+    day: str  # when its newest result was first proved
+    theorems: list[Node]
+    notes: dict[str, str]  # theorem -> why it is research-level
+    deps: list[Node] = field(default_factory=list)
+    earlier: list[Node] = field(default_factory=list)  # the entry's other proved links
+    problem: Any = None  # the OpenProblem, when there is one
+    titles: dict[str, str] = field(default_factory=dict)  # arXiv id -> title
+    authors: set[str] = field(default_factory=set)
+
+    @property
+    def slug(self) -> str:
+        return f"{self.day}-{slugify(self.key)}"
+
+    def names(self) -> set[str]:
+        return {n.name for n in self.theorems + self.deps + self.earlier}
+
+    def arxiv_ids(self) -> set[str]:
+        ids = set(self.titles)
+        for n in self.theorems + self.earlier:
+            ids |= set(_ARXIV.findall(f"{n.informal} {n.meta.get('source') or ''}"))
+        if self.problem is not None:
+            ids |= set(_ARXIV.findall(f"{self.problem.source} {self.problem.statement}"))
+        return ids
+
+    def render(self) -> str:
+        out: list[str] = []
+        p = self.problem
+        if p is not None:
+            out += [f"### The open-problem entry: {p.ref}, {p.title}", ""]
+            src = p.source + (f" — {self.titles.get(p.source.removeprefix('arXiv:'), '')}"
+                              if p.source.startswith("arXiv:") else "")
+            out += [f"Source: {src}" + (f" ({p.location})" if p.location else ""),
+                    f"Question: {p.statement}"]
+            if p.quote:
+                out.append(f"The paper's words: {p.quote}")
+            if p.rationale:
+                out.append(f"Why it is open and worth it: {p.rationale}")
+            out.append("")
+        out += ["### The research-level results", ""]
+        for n in self.theorems:
+            out += [f"`{n.name}` -- research-level because: {self.notes[n.name]}",
+                    f"English: {n.informal}"]
+            if n.meta.get("source"):
+                out.append(f"Source as cited: {' '.join(str(n.meta['source']).split())}")
+            if n.meta.get("provenance"):
+                out.append(f"Provenance: {n.meta['provenance']}")
+            out += ["Lean statement:", "```lean", n.statement.strip(), "```"]
+            it = Interpretation.of(n)
+            if it is not None and it.ok:
+                out.append(f"How the proof goes: {it.summary}")
+                out += [f"  - {s.claim}: {s.explanation}" for s in it.steps]
+                out += [f"  caveat: {c}" for c in it.caveats]
+            out.append("")
+        if self.deps:
+            out += ["### The lemmas they rest on", ""]
+            out += [f"`{n.name}`: {' '.join(n.informal.split())}" for n in self.deps]
+            out.append("")
+        if self.earlier:
+            out += ["### Results on the same entry proved earlier", ""]
+            out += [f"`{n.name}`: {' '.join(n.informal.split())}" for n in self.earlier]
+            out.append("")
+        if self.titles:
+            out += ["### Papers", ""]
+            out += [f"arXiv:{a} — {t}" for a, t in sorted(self.titles.items())]
+        return "\n".join(out).strip() + "\n"
+
+
+def gather(store: Store, *, days: int = 7, now: float | None = None,
+           include_posted: bool = False) -> list[Story]:
+    """The stories with no post yet: research-level results first proved in
+    the last `days` days, grouped by the entry, else the paper, they bear on."""
+    from ..kb import OpenProblems
+    from ..kb.research import problem_links, research_note
+
+    now = now or time.time()
+    problems = OpenProblems(store)
+    links = problem_links(problems)
+    first = dict(store.conn.execute(
+        "SELECT node_id, MIN(ts) FROM events WHERE kind='node_proved' "
+        "AND node_id IS NOT NULL GROUP BY node_id"))
+    groups: dict[str, list[tuple[Node, float, str]]] = {}
+    for n in store.nodes(status="proved"):
+        if n.kind != "theorem" or n.meta.get("lean_from") or not _clean(n):
+            continue
+        if n.meta.get("blog") and not include_posted:
+            continue
+        ts = first.get(n.id, n.created_at)
+        if ts < now - days * 86400:
+            continue
+        note = research_note(n, links)
+        if not note:
+            continue
+        key = links.get(n.name, ("", "", ""))[0] or _source_of(n, problems) or n.name
+        groups.setdefault(key, []).append((n, ts, note))
+
+    papers = {r["arxiv_id"]: r for r in store.conn.execute(
+        "SELECT arxiv_id, title, authors FROM scouted_papers")}
+    stories = []
+    for key, items in groups.items():
+        items.sort(key=lambda x: (x[0].proved_seq, x[0].name))
+        theorems = [n for n, _, _ in items]
+        st = Story(key=key, day=dt.date.fromtimestamp(max(t for _, t, _ in items)).isoformat(),
+                   theorems=theorems, notes={n.name: why for n, _, why in items})
+        if key.startswith("OP-"):
+            st.problem = problems.get(key)
+        have = {n.name for n in theorems}
+        if st.problem is not None:
+            for l in st.problem.links:
+                m = store.by_name(l.get("node", ""))
+                if m and m.status == "proved" and m.name not in have and len(st.earlier) < 10:
+                    st.earlier.append(m)
+                    have.add(m.name)
+        for n in theorems:
+            for d in store.direct_deps(n.id):
+                if d.status == "proved" and d.name not in have and len(st.deps) < 16:
+                    st.deps.append(d)
+                    have.add(d.name)
+        for aid in st.arxiv_ids():
+            r = papers.get(aid)
+            if r is not None:
+                st.titles[aid] = " ".join(str(r["title"]).split())
+                st.authors |= {" ".join(a.split()) for a in str(r["authors"]).split(",")
+                               if " " in a.strip()}
+        if st.problem is not None and st.problem.source_title:
+            aid = st.problem.source.removeprefix("arXiv:")
+            if _ARXIV.fullmatch(aid):
+                st.titles.setdefault(aid, st.problem.source_title)
+        stories.append(st)
+    return sorted(stories, key=lambda s: (s.day, s.key))
+
+
+# -------------------------------------------------------------------- post
+@dataclass
+class Post:
+    slug: str
+    date: str
+    key: str
+    title: str = ""
+    abstract: str = ""
+    introduction: str = ""
+    result: str = ""
+    proof: str = ""
+    discussion: str = ""
+    main: str = ""
+    theorems: list[str] = field(default_factory=list)  # the story's research-level results
+    declarations: list[str] = field(default_factory=list)
+    references: list[dict[str, str]] = field(default_factory=list)  # {"id", "title"}
+    problem: dict[str, str] = field(default_factory=dict)  # {"ref", "title", "source"}
+    research: list[str] = field(default_factory=list)  # the research notes
+    topic: str = ""
+    status: str = "draft"  # draft | approved | dropped
+    reviewed_by: str = ""
+    note: str = ""  # why it was dropped
+    model: str = ""
+    drafted: str = ""
+    rounds: int = 0
+    issues: list[str] = field(default_factory=list)
+    # What the checks hold the post to, kept so an edited draft can be checked
+    # again without the model: the names and arXiv numbers it may cite, the
+    # names it must not print.
+    allowed: list[str] = field(default_factory=list)
+    arxiv: list[str] = field(default_factory=list)
+    authors: list[str] = field(default_factory=list)
+    titles: dict[str, str] = field(default_factory=dict)
+    format: int = FORMAT
+
+    @property
+    def ok(self) -> bool:
+        return not self.issues
+
+    def prose(self) -> str:
+        return "\n\n".join([self.title, *(getattr(self, k) for k in SECTIONS)])
+
+    def to_json(self) -> dict[str, Any]:
+        return asdict(self)
+
+    @classmethod
+    def from_json(cls, d: dict[str, Any]) -> "Post":
+        return cls(**{k: v for k, v in d.items() if k in cls.__dataclass_fields__})
+
+    def public(self) -> dict[str, Any]:
+        """What the site gets: the post, not the checks' bookkeeping."""
+        d = self.to_json()
+        for k in ("issues", "allowed", "arxiv", "authors", "titles", "note", "rounds"):
+            d.pop(k)
+        return d
+
+    def finish(self) -> None:
+        """The declarations and references, computed from the prose."""
+        cited = list(dict.fromkeys(_DECL.findall(self.prose())))
+        ok = set(self.allowed)
+        self.declarations = list(dict.fromkeys(
+            [x for x in (self.main, *self.theorems) if x]
+            + [x for x in cited if x in ok]))
+        ids = sorted(set(_ARXIV.findall(self.prose())) & set(self.arxiv))
+        if self.problem.get("source", "").startswith("arXiv:"):
+            src = self.problem["source"].removeprefix("arXiv:")
+            ids = [src, *(i for i in ids if i != src)]
+        self.references = [{"id": f"arXiv:{i}", "title": self.titles.get(i, "")} for i in ids]
+
+    def to_markdown(self) -> str:
+        out = [f"# {self.title}", "", f"*{self.date} · {self.key} · {self.status}*", "",
+               "**Abstract.** " + self.abstract, ""]
+        for i, k in enumerate(SECTIONS[1:], 1):
+            out += [f"## {i}. {k.capitalize()}", "", getattr(self, k), ""]
+        out += ["## Lean declarations", "", *(f"- `{x}`" for x in self.declarations), ""]
+        if self.references:
+            out += ["## References", "",
+                    *(f"- {r['id']} {r['title']}".rstrip() for r in self.references)]
+        return "\n".join(out).strip() + "\n"
+
+
+def check_post(post: Post) -> list[str]:
+    """What can be checked without a model; every failure at once."""
+    issues: list[str] = []
+    for k in ("title", *SECTIONS):
+        text = getattr(post, k)
+        if not text.strip():
+            issues.append(f"the {k} is empty")
+        elif _words(text) > LIMITS[k]:
+            issues.append(f"the {k} has {_words(text)} words, at most {LIMITS[k]}")
+    allowed = set(post.allowed)
+    if post.main not in post.theorems:
+        issues.append(f"main {post.main!r} must be one of the research-level results: "
+                      + ", ".join(post.theorems))
+    prose = post.prose()
+    bad = sorted({x for x in _DECL.findall(prose) if x not in allowed})
+    if bad:
+        issues.append("names that are not declarations in the material: " + ", ".join(bad[:8])
+                      + ". Name only the theorems and lemmas the material lists")
+    unknown = sorted(set(_ARXIV.findall(prose)) - set(post.arxiv))
+    if unknown:
+        issues.append("arXiv numbers that are not in the material: " + ", ".join(unknown))
+    if re.search(r"\bet al\b", prose, re.I):
+        issues.append('"et al." names authors: cite the paper by arXiv number instead')
+    named = sorted(a for a in post.authors if a in prose)
+    if named:
+        issues.append("names researchers (" + ", ".join(named[:5]) + "): cite papers by "
+                      "arXiv number, never by author")
+    hype = sorted({x.lower() for x in _HYPE.findall(prose)})
+    if hype:
+        issues.append("claims of priority or importance (" + ", ".join(hype) + "): say "
+                      "what was shown, not how notable it is")
+    return issues
+
+
+class BlogReviewer(Agent):
+    """Reads a post against its material; reports only what it can quote."""
+
+    name = "blog_review"
+
+    def __init__(self, cfg: Config, llm, store: Store, *, log=None):
+        super().__init__(cfg, interpreter_spec(cfg), llm, store, log=log)
+        self._found: list[dict] = []
+        self._corpus = ""
+
+    def system_prompt(self) -> str:
+        return BLOG_REVIEW_SYSTEM
+
+    def tools(self) -> list[Tool]:
+        return [Tool("submit_review", "Submit the problems found, each with an exact quote "
+                     "from the material; an empty list if there are none.",
+                     _REVIEW_SCHEMA, self._submit)]
+
+    def _submit(self, a: dict) -> ToolOutcome:
+        corpus = " ".join(self._corpus.lower().split())
+        self._found = [p for p in a.get("problems") or [] if isinstance(p, dict)
+                       and len(q := " ".join(str(p.get("quote", "")).lower().split())
+                               .strip(" .\"'")) >= 12 and q in corpus]
+        return ToolOutcome("Recorded.", done=True)
+
+    def review(self, post: Post, story: Story) -> list[str]:
+        self._corpus = story.render()
+        self._found = []
+        self.run("### The post\n\n" + post.to_markdown() + "\n\n### The material\n\n"
+                 + self._corpus, max_turns=3)
+        return [f"review, {p.get('section')}: {' '.join(str(p.get('problem', '')).split())} "
+                f"-- the material says: \"{' '.join(str(p.get('quote', '')).split())}\""
+                for p in self._found]
+
+
+class BlogWriter(Agent):
+    """Writes one story's post."""
+
+    name = "blog"
+
+    def __init__(self, cfg: Config, llm, store: Store, *, log=None):
+        super().__init__(cfg, interpreter_spec(cfg), llm, store, log=log)
+        self._post: Post | None = None
+        self._story: Story | None = None
+
+    def system_prompt(self) -> str:
+        return BLOG_SYSTEM
+
+    def tools(self) -> list[Tool]:
+        return [Tool("submit_post", "Submit the whole post. It is checked mechanically "
+                     "(sections, word limits, names, arXiv numbers, no researchers named, "
+                     "no claims of priority) and then read against the material; a refused "
+                     "post comes back with every reason.", _SCHEMA, self._submit)]
+
+    def _submit(self, a: dict) -> ToolOutcome:
+        post, story = self._post, self._story
+        assert post is not None and story is not None, "submit_post outside write()"
+        post.rounds += 1
+        for k in ("title", *SECTIONS):
+            setattr(post, k, str(a.get(k) or "").strip())
+        post.main = str(a.get("main") or "").strip().strip("`")
+        post.finish()
+        post.issues = check_post(post)
+        if not post.issues and self.cfg.weekly_review:
+            post.issues = BlogReviewer(self.cfg, self.llm, self.store,
+                                       log=self.log).review(post, story)
+        if not post.issues:
+            return ToolOutcome("Accepted.", done=True, result=post)
+        self.log(f"blog: {post.slug}: submission {post.rounds} failed {len(post.issues)} check(s)")
+        if post.rounds >= max(1, self.cfg.blog_max_rounds):
+            return ToolOutcome("Recorded with unresolved issues.", done=True, result=post)
+        return ToolOutcome("Refused -- the post failed these checks:\n"
+                           + "\n".join(f"- {x}" for x in post.issues)
+                           + "\n\nFix all of them and call `submit_post` again with the whole "
+                           "post.", is_error=True)
+
+    def write(self, story: Story) -> Post:
+        p = story.problem
+        post = Post(
+            slug=story.slug, date=story.day, key=story.key, model=self.spec.model,
+            drafted=dt.date.today().isoformat(), topic=story.theorems[0].topic,
+            problem={"ref": p.ref, "title": p.title, "source": p.source} if p is not None else {},
+            theorems=[n.name for n in story.theorems],
+            research=[story.notes[n.name] for n in story.theorems],
+            allowed=sorted(story.names()), arxiv=sorted(story.arxiv_ids()),
+            authors=sorted(story.authors), titles=dict(story.titles),
+        )
+        self._post, self._story = post, story
+        run = self.run(story.render(), max_turns=self.cfg.blog_max_rounds + 2)
+        if not run.ok and not post.rounds:
+            post.issues = [f"no post was submitted ({run.reason})"]
+        return post
+
+
+# ------------------------------------------------------------------- files
+def load(cfg: Config, slug: str) -> Post | None:
+    path = drafts_dir(cfg) / f"{slug}.json"
+    return Post.from_json(json.loads(path.read_text(encoding="utf-8"))) if path.is_file() else None
+
+
+def all_posts(cfg: Config) -> list[Post]:
+    d = drafts_dir(cfg)
+    return [Post.from_json(json.loads(f.read_text(encoding="utf-8")))
+            for f in sorted(d.glob("*.json"))] if d.is_dir() else []
+
+
+def save_draft(cfg: Config, post: Post) -> Path:
+    path = drafts_dir(cfg) / f"{post.slug}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(post.to_json(), ensure_ascii=False, indent=1) + "\n",
+                    encoding="utf-8")
+    return path
+
+
+def approve(cfg: Config, store: Store, post: Post, by: str) -> Path:
+    """Check the post again as it now reads, and put it where the site reads it."""
+    post.finish()
+    issues = check_post(post)
+    unproved = [x for x in post.declarations
+                if (n := store.by_name(x)) is None or n.status != "proved"]
+    if unproved:
+        issues.append("not proved in the knowledgebase: " + ", ".join(unproved))
+    if issues:
+        raise ValueError("; ".join(issues))
+    post.status, post.reviewed_by, post.issues = "approved", by, []
+    save_draft(cfg, post)
+    path = cfg.root / BLOG_DIR / f"{post.slug}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(post.public(), ensure_ascii=False, indent=1) + "\n",
+                    encoding="utf-8")
+    return path
+
+
+def drop(cfg: Config, post: Post, why: str) -> None:
+    post.status, post.note = "dropped", why.strip()
+    save_draft(cfg, post)
+
+
+def draft_all(cfg: Config, store: Store, llm, *, days: int | None = None, log=print,
+              budget_ok=lambda: True) -> list[Post]:
+    """A draft for every story without a post. Its theorems are marked, so a
+    story is drafted once; a draft that failed its checks is kept, with its
+    issues, for the review to fix or drop. Without Claude Code a post that
+    passed is approved at once."""
+    posts = []
+    for story in gather(store, days=cfg.blog_days if days is None else days):
+        if not budget_ok():
+            break
+        if load(cfg, story.slug) is not None:
+            continue
+        post = BlogWriter(cfg, llm, store, log=log).write(story)
+        save_draft(cfg, post)
+        for n in story.theorems:
+            n = store.by_name(n.name) or n
+            store.update(n.id, meta={**n.meta, "blog": post.slug})
+        log(f"blog: drafted {post.slug}" + ("" if post.ok else
+            f" with {len(post.issues)} unresolved issue(s)"))
+        if post.ok and not cfg.claude_code:
+            try:
+                approve(cfg, store, post, by="the checks")
+                log(f"blog: {post.slug} approved on its checks")
+            except ValueError as e:
+                log(f"blog: {post.slug} not approved: {e}")
+        posts.append(post)
+    return posts

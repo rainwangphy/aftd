@@ -167,6 +167,13 @@ class Config:
     # against the material (outcome, direction, numbers); the problems it can
     # back with an exact quote go back to the writer like any refusal.
     weekly_review: bool = True
+    # The research blog (`aftd blog`): every research-level result gets a
+    # post written like a short paper, drafted by the interpreter's model
+    # after the day's explanations, checked as a weekly report is, and
+    # published once Claude Code approves it (on the checks alone without it).
+    research_blog: bool = True
+    blog_days: int = 7  # results proved this many days back still get a post
+    blog_max_rounds: int = 4
     # Then a Chinese version of the short layers (title, summary, the story,
     # every result's headline and plain line, what is still open), translated
     # from the checked English and checked for the same numbers; the site

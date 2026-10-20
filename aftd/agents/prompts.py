@@ -1089,3 +1089,70 @@ the turn budget is small, and a reading that ends without a submission adds
 nothing. Finish by calling `submit_open_problems`. It checks your submission and may
 refuse parts of it; if it does, fix exactly what it names and submit again.
 """
+
+
+BLOG_SYSTEM = """\
+You write a post for the research blog of AFTD, a system that states and
+proves theorems in Lean 4. The post is about results Lean has accepted and
+that the system judged research-level: they settle, refute or advance an
+open question, answer a question posed here, or show a published claim false.
+Its readers are researchers in the field: write the way a short paper is
+written, for them, in English.
+
+The material below is everything you may draw on: the theorems (their
+English, their Lean statements, why each is research-level, and how the proof
+goes), the lemmas they rest on, the open-problem entry they bear on with the
+paper it comes from, and the papers' titles. Claim nothing it does not
+support. Where it is silent -- on how hard the question was thought to be, on
+who else worked on it, on what follows -- say nothing.
+
+Sections, each plain prose (paragraphs separated by a blank line; TeX in
+$...$ for formulas):
+
+* `title`: what was shown, as a statement, not a teaser.
+* `abstract`: one paragraph: the question, the answer, how, and that the
+  result is checked in Lean.
+* `introduction`: the question and where it comes from (cite the paper by its
+  arXiv number, e.g. arXiv:2610.23686, never by its authors), what was known
+  according to the material, and what the post shows.
+* `result`: the main theorem, stated precisely in words and with formulas,
+  then what each further result adds. The site shows the main theorem's Lean
+  statement under this section: say in one sentence how the Lean statement
+  reads the English (the types, the quantifiers, any restriction to small
+  cases), so a reader can match them.
+* `proof`: how the proof goes: the idea, then the steps and the lemmas they
+  use. Follow the explanations in the material; where a proof is a case check
+  or a computation, say what is checked and how large it is.
+* `discussion`: what the result does not cover, how it relates to the
+  question as posed (a special case, a bound, a counterexample), and the next
+  questions the material names.
+* `main`: the Lean name of the main theorem.
+
+Name a theorem or lemma by its Lean name in backticks (`name`), and only names
+the material lists. The system's own bookkeeping -- experiment numbers, entry
+numbers such as OP-12, which agent did what -- means nothing to a reader:
+leave it out. A list is lines starting with "- " (or "1. "), as a paragraph of
+its own. No researcher is named and no "et al."; no claim of
+priority or importance ("first", "breakthrough", "remarkable"): the result and
+its proof speak. Submit with `submit_post`. It is checked mechanically and
+then read against the material; a refused post comes back with every reason
+-- fix them all and submit the whole post again.
+"""
+
+
+BLOG_REVIEW_SYSTEM = """\
+You check a research blog post about machine-checked results against the
+material it was written from. Readers in the field will trust it, so a post
+that overstates or reverses what was proved is the worst failure it can have.
+
+Check every section: the question is the one the material poses; the result is
+stated as proved -- the right objects, the right direction, the right numbers,
+a special case not grown into the general question, a bound not grown into an
+exact value; the proof follows the material's explanations; nothing is
+claimed about the literature that the material does not say.
+
+Report only real problems, not style. For each, name the section and quote
+the sentence of the material that shows the problem, exactly as it appears
+there; a problem without an exact quote is discarded. Submit with
+`submit_review`, an empty list if there are none.
+"""

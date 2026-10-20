@@ -22,7 +22,8 @@ part it does in the main loop:
    budget is spent. Nothing is marked proved that Lean did not accept; what is
    left over stays in the knowledge base as unproved and is picked up again;
 5. **explain** -- the Interpreter writes the explanation of every theorem
-   proved today;
+   proved today, then a research blog draft for each research-level result
+   without a post (agents/blog.py), which waits for Claude Code's review;
 6. **publish** -- a News entry for the day, a commit of exactly the files the
    run produced, and `scripts/publish.py --push`, which redeploys the site;
 7. **weekly** -- on a Sunday, once the day is published and explained, the
@@ -198,7 +199,11 @@ class Daily:
             self.open_store()
             self.load_day()
             self.explain_leftovers()
-            if self.publish and self.report.explained:
+            self.write_blog()
+            if self.blog_files and self.commit:
+                self._commit([str(p.relative_to(self.root)) for p in self.blog_files],
+                             f"Research blog: {len(self.blog_files)} post(s)\n")
+            if self.publish and (self.report.explained or self.blog_files):
                 self.publish_site()
             self.log(f"daily: explained {len(self.report.explained)} theorem(s)")
         if phase in ("all", "weekly") and self.publish:
@@ -1056,6 +1061,27 @@ class Daily:
             ] + [{"label": "Open problems", "href": "problems/"}],
         }
 
+    def write_blog(self) -> None:
+        """The research blog's drafts (agents/blog.py), after the explanations
+        they draw on. They wait for Claude Code's review; without it, a draft
+        that passed its checks is approved and listed in `blog_files`. A
+        failure here costs the drafts, never the day."""
+        from .agents import blog
+        from .llm import make_llm
+
+        self.blog_files: list[Path] = []
+        if not self.cfg.research_blog:
+            return
+        try:
+            llm = getattr(getattr(self, "orch", None), "llm", None) or make_llm(
+                self.cfg, log=self.log)
+            posts = blog.draft_all(self.cfg, self.store, llm, log=self.log,
+                                   budget_ok=lambda: not self.over_budget())
+            self.blog_files = [self.root / blog.BLOG_DIR / f"{p.slug}.json"
+                               for p in posts if p.status == "approved"]
+        except Exception as e:
+            self.log(f"daily: blog drafts failed: {type(e).__name__}: {e}")
+
     def write_weekly(self) -> None:
         """On a Sunday, the report on the week it ends; on the last day of a
         month, the report on that month -- each once: a report already on file
@@ -1138,6 +1164,10 @@ class Daily:
                     if self.cfg.open_problems_md else ""):
             if rel and (self.root / rel).is_file():
                 files.append(rel)
+        # Research blog posts approved since the last publish (`aftd blog approve`).
+        from .agents.blog import BLOG_DIR
+        files += [str(p.relative_to(self.root))
+                  for p in sorted((self.root / BLOG_DIR).glob("*.json"))]
         tracked = set(self._git("ls-files", "lean").split())
         root_file = "lean/AFTD.lean"
         imports = re.findall(r"^import\s+(AFTD\.[\w.']+)", (self.root / root_file).read_text(), re.M)

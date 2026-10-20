@@ -1,0 +1,173 @@
+"""The research blog: stories, the writer's checks, drafts, approval. No Lean
+and no API key needed."""
+
+from __future__ import annotations
+
+import json
+import sys
+import tempfile
+import time
+import types
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from aftd.agents import blog
+from aftd.config import Config
+from aftd.kb import OpenProblems, Store
+
+FAILS = 0
+
+
+def check(label: str, cond: bool, detail: str = "") -> None:
+    global FAILS
+    print(("  PASS  " if cond else "  FAIL  ") + label
+          + (f"   {detail}" if detail and not cond else ""))
+    if not cond:
+        FAILS += 1
+
+
+class ScriptedLLM:
+    """Answers each call from a queue of submissions."""
+
+    def __init__(self, answers):
+        self.answers = list(answers)
+
+    def call(self, *, spec, system, messages, tools=None, agent="?", **kw):
+        block = types.SimpleNamespace(type="tool_use", id=f"t{len(self.answers)}",
+                                      name=tools[0]["name"], input=self.answers.pop(0))
+        msg = types.SimpleNamespace(content=[block], stop_reason="tool_use", usage=None)
+        return types.SimpleNamespace(message=msg, text="", tool_uses=[block],
+                                     stop_reason="tool_use", usage=None)
+
+
+GOOD = {
+    "title": "Every instance with three agents has an answer",
+    "abstract": "The question of arXiv:2609.10493 is answered, and checked in Lean.",
+    "introduction": "The question comes from arXiv:2609.10493.",
+    "result": "The main theorem `op_one_answer` says so.",
+    "proof": "It follows from `helper_one`.",
+    "discussion": "Larger instances stay open.",
+    "main": "op_one_answer",
+}
+
+
+def main() -> int:
+    tmp = Path(tempfile.mkdtemp(prefix="aftd-blog-"))
+    cfg = Config()
+    cfg.db_path = tmp / "kb.sqlite3"
+    cfg.root = tmp
+    cfg.weekly_review = False
+    store = Store(cfg.db_path)
+    problems = OpenProblems(store)
+    now = time.time()
+
+    def node(name, *, ago_days=0.5, **kw):
+        n = store.add_node(name=name, kind=kw.pop("kind", "theorem"), topic="fair_division",
+                           statement=f"theorem {name} : True", proof=":= trivial",
+                           status="proved", **kw)
+        when = now - ago_days * 86400
+        store.conn.execute("UPDATE nodes SET created_at=?, axioms='propext' WHERE id=?",
+                           (when, n.id))
+        store.log("kb", "node_proved", n.id, name=name)
+        store.conn.execute("UPDATE events SET ts=? WHERE id=(SELECT MAX(id) FROM events)",
+                           (when,))
+        store.conn.commit()
+        return n
+
+    helper = node("helper_one", informal="A helper.")
+    ans = node("op_one_answer", informal="The answer.")
+    store.add_edge(helper.id, ans.id)
+    node("old_answer", ago_days=30, informal="Long ago.", meta={"advance": "an old advance"})
+    node("plain_step", informal="Not research-level.")
+    node("paper_advance", informal="Beyond the paper.",
+         meta={"advance": "goes past the paper's bound", "source": "arXiv:2601.00001"})
+    p = problems.add(title="Three agents", statement="Is there an answer?", origin="stated",
+                     source="arXiv:2609.10493", rationale="open", topic="fair_division")
+    problems.link(p.id, "op_one_answer", "statement")
+    store.conn.execute("INSERT INTO scouted_papers (arxiv_id, title, authors, verdict, "
+                       "scanned_at) VALUES (?,?,?,?,?)",
+                       ("2609.10493", "Three agents", "Ada Lovelace, Alan Turing", "read", now))
+    store.conn.commit()
+
+    print("1. stories")
+    stories = blog.gather(store, days=7)
+    keys = sorted(s.key for s in stories)
+    check("one story per entry, else per paper; old and plain results left out",
+          keys == [p.ref, "arXiv:2601.00001"], str(keys))
+    st = next(s for s in stories if s.key == p.ref)
+    check("the story carries its lemmas, its paper's title and authors",
+          [d.name for d in st.deps] == ["helper_one"] and st.titles.get("2609.10493")
+          == "Three agents" and "Ada Lovelace" in st.authors)
+    check("its material shows the entry and the Lean statement",
+          "Is there an answer?" in st.render() and "theorem op_one_answer" in st.render())
+
+    print("2. the writer's checks")
+    bad = {**GOOD, "proof": "By `made_up_lemma`, as Ada Lovelace showed in arXiv:2601.99999, "
+           "a breakthrough.", "main": "helper_one"}
+    llm = ScriptedLLM([bad, GOOD])
+    post = blog.BlogWriter(cfg, llm, store, log=lambda *_: None).write(st)
+    check("a bad post is refused, the fixed one accepted", post.ok and post.rounds == 2,
+          str(post.issues))
+    issues = blog.check_post(blog.Post.from_json({**post.to_json(), **bad}))
+    text = " ".join(issues)
+    for what in ("made_up_lemma", "2601.99999", "Ada Lovelace", "breakthrough", "main"):
+        check(f"refused for {what}", what in text, text)
+    check("declarations and references are computed from the prose",
+          post.declarations == ["op_one_answer", "helper_one"]
+          and post.references == [{"id": "arXiv:2609.10493", "title": "Three agents"}],
+          f"{post.declarations} {post.references}")
+
+    print("3. drafts, approval")
+    cfg.blog_days = 7
+    real = blog.BlogWriter.write
+    blog.BlogWriter.write = lambda self, s: (setattr(self, "_x", 1), post if s.key == p.ref
+                                             else blog.Post(slug=s.slug, date=s.day, key=s.key,
+                                                            theorems=[n.name for n in s.theorems],
+                                                            issues=["unfixed"]))[1]
+    try:
+        made = blog.draft_all(cfg, store, None, log=lambda *_: None)
+        check("a draft for each story, not on the site yet",
+              len(made) == 2 and not (tmp / blog.BLOG_DIR).exists())
+        check("its theorems are marked, so a story is drafted once",
+              store.by_name("op_one_answer").meta.get("blog") == post.slug
+              and blog.draft_all(cfg, store, None, log=lambda *_: None) == [])
+    finally:
+        blog.BlogWriter.write = real
+    d = blog.load(cfg, post.slug)
+    d.proof = "By `made_up_lemma`."
+    try:
+        blog.approve(cfg, store, d, by="Claude Code")
+        check("an edited draft is checked again", False)
+    except ValueError as e:
+        check("an edited draft is checked again", "made_up_lemma" in str(e), str(e))
+    d = blog.load(cfg, post.slug)
+    path = blog.approve(cfg, store, d, by="Claude Code")
+    pub = json.loads(path.read_text())
+    check("approved: on the site, without the checks' bookkeeping",
+          pub["status"] == "approved" and pub["reviewed_by"] == "Claude Code"
+          and "authors" not in pub and "allowed" not in pub
+          and blog.load(cfg, post.slug).status == "approved")
+    other = next(x for x in blog.all_posts(cfg) if x.key != p.ref)
+    blog.drop(cfg, other, "covered elsewhere")
+    check("a dropped draft stays dropped, with why",
+          blog.load(cfg, other.slug).status == "dropped"
+          and blog.load(cfg, other.slug).note == "covered elsewhere")
+
+    print("4. without Claude Code")
+    node("lone_result", informal="Alone.", meta={"advance": "a lone advance"})
+    cfg.claude_code = False
+    lone = next(s for s in blog.gather(store, days=7) if s.key == "lone_result")
+    good = {**GOOD, "abstract": "Alone.", "introduction": "Alone.", "result": "`lone_result`.",
+            "proof": "Directly.", "main": "lone_result"}
+    made = blog.draft_all(cfg, store, ScriptedLLM([good]), log=lambda *_: None)
+    check("a post that passed is approved at once",
+          [x.status for x in made] == ["approved"] and (tmp / blog.BLOG_DIR /
+                                                       f"{lone.slug}.json").is_file())
+
+    print(f"\n{'ALL PASSED' if not FAILS else str(FAILS) + ' FAILED'}")
+    return 1 if FAILS else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

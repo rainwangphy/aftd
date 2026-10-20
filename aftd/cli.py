@@ -1614,6 +1614,54 @@ def cmd_candidates(args, cfg: Config) -> int:
     return 0
 
 
+def cmd_blog(args, cfg: Config) -> int:
+    """The research blog's drafts: write them, read one, approve it onto the
+    site or drop it with why (agents/blog.py)."""
+    from .agents import blog
+
+    store = Store(cfg.db_path)
+    if args.action == "draft":
+        from .llm import make_llm
+        posts = blog.draft_all(cfg, store, make_llm(cfg, log=_p), days=args.days, log=_p)
+        _p(f"({len(posts)} draft(s))")
+        return 0
+    if args.action == "list":
+        posts = [p for p in blog.all_posts(cfg) if args.all or p.status == "draft"]
+        for p in posts:
+            flag = f"  [{len(p.issues)} issue(s)]" if p.issues else ""
+            _p(f"{p.slug}  [{p.status}]{flag}  {p.title}")
+        _p(f"({len(posts)} post(s))")
+        return 0
+    post = blog.load(cfg, args.slug)
+    if post is None:
+        _p(f"no post {args.slug}")
+        return 1
+    if args.action == "show":
+        _p(post.to_markdown())
+        _p("research-level because: " + "; ".join(post.research))
+        for x in post.issues:
+            _p(f"issue: {x}")
+        _p(f"edit the prose in {blog.drafts_dir(cfg) / (post.slug + '.json')}")
+        return 0
+    if post.status != "draft":
+        _p(f"{post.slug} is {post.status} already")
+        return 1
+    if args.action == "approve":
+        try:
+            path = blog.approve(cfg, store, post, by=args.by)
+        except ValueError as e:
+            _p(f"not approved: {e}")
+            return 1
+        _p(f"{post.slug} approved: {path.relative_to(cfg.root)}; the next publish shows it")
+        return 0
+    if not args.why.strip():
+        _p("say why with --why")
+        return 1
+    blog.drop(cfg, post, args.why)
+    _p(f"{post.slug} dropped")
+    return 0
+
+
 def cmd_research(args, cfg: Config) -> int:
     """The day's research-level results, with why each one is (the News leads
     with them), and the candidates: partial results and research threads'
@@ -2164,6 +2212,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--all", action="store_true", help="list: decided ones too")
     p.add_argument("-v", "--verbose", action="store_true")
     p.set_defaults(fn=cmd_candidates)
+
+    p = sub.add_parser("blog", help="the research blog's drafts: draft, list, show, approve, drop")
+    p.add_argument("action", nargs="?", default="list",
+                   choices=["draft", "list", "show", "approve", "drop"])
+    p.add_argument("slug", nargs="?", default="", help="the post (show, approve, drop)")
+    p.add_argument("--days", type=int, default=None, help="draft: how far back (blog_days)")
+    p.add_argument("--by", default="Claude Code", help="approve: the reviewer, as printed")
+    p.add_argument("--why", default="", help="drop: the reason")
+    p.add_argument("--all", action="store_true", help="list: approved and dropped ones too")
+    p.set_defaults(fn=cmd_blog)
 
     p = sub.add_parser("research", help="the day's research-level results, and the candidates")
     p.add_argument("--day", default="", help="YYYY-MM-DD (default: AFTD_DAY, else today)")

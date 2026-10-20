@@ -495,6 +495,32 @@ python3 -m aftd interpret --week 2026-10-01 --out export/weekly.md --lang 简体
 单独更新网站；月末最后一天同样写这个月的月报。`weekly_report` / `monthly_report` 设成 false
 就不写。已有就不重写；周报失败不影响当天的发布。单元测试在 `tests/test_weekly.py`。
 
+### 研究博客（`aftd/agents/blog.py`）
+
+研究级成果（`aftd/kb/research.py` 判定：解决 / 否定开放问题、回答这里提出的问题、勘误、
+记录了 `advance` 的部分结果）每条值得一篇像短论文一样的文章，放在网站 Knowledgebase
+右边的 **Research Blog**：摘要、引言（问题从哪篇论文来、已知什么）、主结果（网站从知识库
+放入主定理的 Lean 陈述）、证明思路、讨论、参考文献。
+
+* **故事**：最近 `blog_days`（默认 7）天首次证出的研究级成果，按开放问题条目、否则按论文、
+  否则按定理本身分组，一组一篇；素材由代码收集（英文陈述、Lean 陈述、研究级理由、解释器的
+  证明思路、依赖的引理、条目原文、论文标题）。
+* **起草**：每天 explain 步骤之后，解释器的模型起草；`submit_post` 机械检查（各节非空且
+  不超字数、反引号里的名字必须在素材里、arXiv 号必须在素材里、不出现作者名和 "et al."、
+  不许 "breakthrough / first"），再由第二次调用对照素材审读，能给出原文引语的问题打回。
+* **审稿**：草稿在 `state/blog/<slug>.json`，不上网站。CC 每天第 1 步之后审
+  （`scripts/daily_claude_blog.md`）：改 JSON 里的文字，`aftd blog approve` 重新检查后写到
+  `platform/web/blog/`，20:00 发布时上线；不值得的 `aftd blog drop --why`。
+  `claude_code: false` 时，通过检查的草稿直接批准。
+
+```bash
+python3 -m aftd blog list                # 待审的草稿
+python3 -m aftd blog show SLUG           # 一篇，Markdown，附要编辑的文件
+python3 -m aftd blog approve SLUG        # 再检查一遍，放到网站目录
+python3 -m aftd blog drop SLUG --why "…"
+python3 -m aftd blog draft --days 7      # 手动起草（平时由 explain 步骤做）
+```
+
 ## 每日循环：读论文 → Lean → 证明 → 解释 → 网站
 
 `aftd daily`（`aftd/daily.py`）是一天的研究循环，每个 agent 做它在主循环里做的那部分：

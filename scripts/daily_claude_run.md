@@ -21,7 +21,9 @@ is done.
    (the agents read the day's papers into the open-problem list). The agents
    already read an hour before you started (`scripts/daily_read.sh`); this
    read waits for that one if it is still going, then takes only the papers
-   it could not see yet, so it is usually quick.
+   it could not see yet, so it is usually quick. Then review the research
+   blog's drafts: read `scripts/daily_claude_blog.md` and do what it says, in
+   at most forty-five minutes (`aftd blog list` empty: nothing to do).
 2. **Yours: state the problems in Lean and decide who proves what.** Read
    `scripts/daily_claude_state.md` and do what it says. Your deadline for this
    is three hours after you start it: compute it with `date +%s` when you
