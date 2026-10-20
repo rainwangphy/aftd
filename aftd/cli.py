@@ -2096,6 +2096,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--daily", action="store_true", help="count them on today's daily run")
     p.add_argument("--roundtrip", action="store_true", help="also run the round-trip check")
     p.add_argument("--origin", default="operator:claude", help="recorded as the node's origin")
+    p.add_argument("--batch", type=int, default=1, metavar="N",
+                   help="build up to N new modules in one `lake build` (each still checked on its own)")
     p.add_argument("--override-memory", default="", metavar="REASON",
                    help="add statements memory refuses, recording why")
     p.set_defaults(fn=cmd_add)

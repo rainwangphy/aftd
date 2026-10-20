@@ -338,6 +338,15 @@ def main() -> int:
     check("a step past midnight keeps the day the driver fixed (AFTD_DAY)",
           seen == ["2026-10-11", None], str(seen))
 
+    # ------------------------------------------- the passes' insert command
+    from aftd.cli import build_parser
+    cmd = "aftd add spec.json --daily --batch 20"
+    told = [f.name for f in sorted((ROOT / "scripts").glob("daily_claude_*.md"))
+            if cmd in f.read_text(encoding="utf-8")]
+    args = build_parser().parse_args(cmd.split()[1:])
+    check("the insert command the passes are told to run parses",
+          bool(told) and args.batch == 20 and args.daily, str(told))
+
     # -------------------------------------------------------------- locks
     lock_path = str(tmp / "lock")
     a = DirLock(lock_path, "test", 0, lambda m: None)
