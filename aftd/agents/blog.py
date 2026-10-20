@@ -352,6 +352,12 @@ def check_post(post: Post) -> list[str]:
         issues.append(f"the post has {total} words, at least {MIN_WORDS}: a short paper, "
                       "not a note. Expand from the material -- the definitions, every step "
                       "of the proof, the lemmas, the source's question -- never by repeating")
+    # An unclosed $ shifts every formula after it: the site's math breaks.
+    odd = [k for k in ("title", *SECTIONS) for para in re.split(r"\n\s*\n", getattr(post, k))
+           if para.replace("$$", "").count("$") % 2]
+    if odd:
+        issues.append("a formula is not closed: an odd number of $ in a paragraph of the "
+                      + ", ".join(sorted(set(odd))))
     allowed = set(post.allowed)
     if post.main not in post.theorems:
         issues.append(f"main {post.main!r} must be one of the research-level results: "

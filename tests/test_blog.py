@@ -114,6 +114,8 @@ def main() -> int:
           str(post.issues))
     issues = blog.check_post(blog.Post.from_json({**post.to_json(), **bad}))
     text = " ".join(issues)
+    text4 = " ".join(blog.check_post(blog.Post.from_json({**post.to_json(), "proof": "It is $x, not $y$."})))
+    check("an unclosed formula is refused", "not closed" in text4, text4)
     bad2 = {**bad, "discussion": "All results are in the knowledge base."}
     text2 = " ".join(blog.check_post(blog.Post.from_json({**post.to_json(), **bad2})))
     check("refused for the site's reserved words", "reserves" in text2, text2)
