@@ -117,6 +117,20 @@ def main() -> int:
           fl.lock_path.name == "daemon-formalize.lock" and fl.spent_path != dm.spent_path
           and fl.cap() == cfg.formalize_cost_usd and dm.cap() == cfg.daemon_cost_usd)
 
+    # The publish waits for no lane: the next day starts counting before it.
+    from aftd.kb import Store
+
+    def starts() -> list[dict]:
+        return [json.loads(p) for (p,) in Store(cfg.db_path).conn.execute(
+            "SELECT payload FROM events WHERE agent='daily' AND kind='daily_start'")]
+
+    dm.start_next_day()
+    nxt = window_day(dt.datetime.now().timestamp(), cfg.daemon_publish)
+    check("the publish opens the next day's count first",
+          [s["day"] for s in starts()] == [nxt] and starts()[0]["seq0"] == 0, str(starts()))
+    dm.start_next_day()
+    check("and keeps a start already recorded", len(starts()) == 1)
+
     print("\nALL PASSED" if not FAILS else f"\n{FAILS} FAILURE(S)")
     return 1 if FAILS else 0
 
