@@ -416,6 +416,26 @@ def main() -> int:
         rc = cli.cmd_retire(argparse.Namespace(name="ret_vac", verdict="vacuous",
                                                reason="again", agent="cli"), cfg)
         check("a retired node is not retired twice", rc == 1)
+
+        print("\n[add] a proof for a stated node gets the edges it names")
+        env.ensure_ready = env.shutdown = lambda: None
+        env.clear_build, env.built = (lambda m: None), (lambda m: True)
+        target = add("dep_target", "theorem dep_target : 1 + 1 = 2", origin="operator:claude").node
+        rc = cli._add_items([
+            {"name": "dep_helper", "kind": "theorem", "topic": "t", "provenance": "lemma",
+             "source": "helper for dep_target", "informal": "2 + 2 = 4.",
+             "statement": "theorem dep_helper : 2 + 2 = 4", "proof": ":= rfl"},
+            {"name": "dep_target", "proof": ":= dep_helper", "depends_on": ["dep_helper"]},
+        ], args := argparse.Namespace(daily=False, origin="operator:claude", roundtrip=False,
+                                      batch=5, override_memory=""), cfg)
+        deps = [d.name for d in store.direct_deps(target.id)]
+        check("the edge to a lemma added with it in a batch is recorded",
+              rc == 0 and "dep_helper" in deps, str(deps))
+        other = add("dep_other", "theorem dep_other : 3 + 3 = 6", origin="operator:claude").node
+        rc = cli._add_items([{"name": "dep_other", "proof": ":= rfl",
+                              "depends_on": ["no_such_lemma"]}], args, cfg)
+        check("an unknown dependency fails the item", rc != 0
+              and store.get(other.id).status != "proved")
     finally:
         cli.KnowledgeBase.open = opened
         cli.Store = Store

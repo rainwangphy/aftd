@@ -779,6 +779,24 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
                     # Proved on the day's account: the day's report and commit include it.
                     meta["daily"] = day
                 _assign_prover(meta, it, name, store, cfg, day)
+                # A proof can use lemmas added with it: they are not proved yet
+                # (queued for the batch build), so only these edges give the
+                # module their imports.
+                known = {d.id for d in store.direct_deps(node.id)}
+                why = ""
+                for dep_name in it.get("depends_on") or []:
+                    dep = store.by_name(dep_name)
+                    if dep is None:
+                        why = f"depends on {dep_name}, which is not in the knowledge base"
+                    elif dep.id not in known and dep.id != node.id:
+                        try:
+                            store.add_edge(dep.id, node.id)
+                        except ValueError as e:
+                            why = f"depends on {dep_name}: {e}"
+                if why:
+                    _p(f"FAILED {name}: {why}")
+                    failures += 1
+                    continue
                 if it.get("thread"):
                     why = _thread_refusal(it["thread"], store)
                     if why:
