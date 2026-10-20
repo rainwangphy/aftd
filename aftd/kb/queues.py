@@ -25,6 +25,10 @@ from typing import Any, Callable
 
 DAY = 86400.0
 GROWING_DAYS = 3
+# Queues allowed to grow: unproved statements pile up by design -- not every
+# one is expected to be proved, and the Prover picks the most worth proving.
+# Their size is still in the gaps file; only the alert is not raised.
+MAY_GROW = {"agents' prove queue"}
 STALE_DAYS = 3
 
 # Phase -> SQL for the time it last did something.
@@ -163,7 +167,7 @@ def section(store, problems, cfg, day: str, now: float | None = None,
         delta = "" if prev is None else f", {q['size'] - prev:+d}"
         lines.append(f"- {name}: {q['size']}, oldest {q['oldest']}{delta}")
         sizes = [h.get(name, {}).get("size") for h in past[-GROWING_DAYS:]] + [q["size"]]
-        if len(sizes) == GROWING_DAYS + 1 and None not in sizes and all(
+        if name not in MAY_GROW and len(sizes) == GROWING_DAYS + 1 and None not in sizes and all(
                 a < b for a, b in zip(sizes, sizes[1:])):
             alerts.append(f"queue '{name}' grew {GROWING_DAYS} days running "
                           f"({' -> '.join(str(s) for s in sizes)}): nothing takes from it fast enough")

@@ -99,14 +99,17 @@ def main() -> int:
     # --------------------------------------------------------- the section
     ops.add(title="Old entry", statement="s " * 20, origin="stated", topic="graph_theory")
     name = "kept by Claude Code, unproved"
+    grows = "agents' prove queue"
     for d, size in (("2026-10-13", 1), ("2026-10-14", 2), ("2026-10-15", 3), ("2026-10-16", 4)):
-        store.log("daily", "queues", None, day=d, queues={name: {"size": size, "oldest": 1}})
+        store.log("daily", "queues", None, day=d, queues={name: {"size": size, "oldest": 1},
+                                                          grows: {"size": -10 + size, "oldest": 1}})
     lines, alerts = queues.section(store, ops, cfg, DAY)
     text = "\n".join(lines)
     check("the section lists each queue", "list entries without a Lean statement: 1" in text, text)
     size_now = queues.snapshot(store, ops)[name]["size"]
     check("a queue grown three days running is an alert",
           (size_now > 4) == any("grew 3 days running" in a for a in alerts), str(alerts))
+    check("the agents' prove queue may grow: no alert", not any(grows in a for a in alerts), str(alerts))
     check("a phase that never ran is an alert", any("agents prove" in a and "ever" in a for a in alerts))
     check("the hand-back phase ran today", not any("hand-backs" in a for a in alerts), str(alerts))
     check("the quota is in the section", "keep quota today" in text)
