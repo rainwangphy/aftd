@@ -54,7 +54,7 @@ def main() -> int:
     # Ranked like any statement (kb/priority.py): neither linked to a list
     # entry nor further from done, so the older goes first.
     check("an open problem is ranked by the same rule as the ordinary nodes",
-          queue.index("open_target") < queue.index("plain_target"), str(queue))
+          queue.index("open_target") < queue.index("plain_target"))
 
     check("reject reports an open problem as parked", kb.reject(open_node, "out of reach") is False)
     fresh = store.get(open_node.id)
