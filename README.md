@@ -499,7 +499,7 @@ python3 -m aftd interpret --week 2026-10-01 --out export/weekly.md --lang 简体
 
 研究级成果（`aftd/kb/research.py` 判定：解决 / 否定开放问题、回答这里提出的问题、勘误、
 记录了 `advance` 的部分结果）每条值得一篇像短论文一样的文章，放在网站 Knowledgebase
-右边的 **Research Blog**：摘要、引言（问题从哪篇论文来、已知什么）、主结果（网站从知识库
+右边的 **Research Blogs**：摘要、引言（问题从哪篇论文来、已知什么）、主结果（网站从知识库
 放入主定理的 Lean 陈述）、证明思路、讨论、参考文献。
 
 * **故事**：最近 `blog_days`（默认 7）天首次证出的研究级成果，按开放问题条目、否则按论文、
