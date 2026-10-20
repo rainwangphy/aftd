@@ -31,7 +31,8 @@ The formalize lane (`--lane formalize`, on when `formalize_lane`) turns the
 open-problem list's entries into Lean statements, with the main lane's model,
 under its own cap (`formalize_cost_usd`). It proves nothing, so the main lane
 proves from the publish on instead of formalizing for hours first; and the
-main lane no longer formalizes.
+main lane no longer formalizes. The publish does not wait for it: a statement
+it is still stating goes out with the next day's.
 
     aftd daemon run       the loop itself (in the foreground; --lane deepseek|formalize)
     aftd daemon ensure    start it in the background if it is not running
@@ -432,7 +433,10 @@ class Daemon:
             self.info_path.write_text(json.dumps({**self.info(), "done": day}, indent=1))
         elif time.time() >= due and not os.environ.get("AFTD_DAEMON_NO_PUBLISH"):
             wait = time.time() + 45 * 60
-            for other in self.lanes()[1:]:
+            # Only the deepseek lane: a proof in hand is the day's, while the
+            # formalize lane's statement can wait a day (a stuck call held
+            # the 2026-10-20 publish for the full 45 minutes).
+            for other in [o for o in self.lanes()[1:] if o.lane == "deepseek"]:
                 while (other.running() and other.info().get("day") == day
                        and other.info().get("done") != day and time.time() < wait):
                     time.sleep(20)

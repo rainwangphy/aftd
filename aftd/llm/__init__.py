@@ -46,9 +46,9 @@ def make_llm(cfg, *, log=None, on_usage=None) -> LLM:
     """Build the client `cfg.provider` selects."""
     provider = getattr(cfg, "provider", "anthropic")
     if provider == "gemini":
-        return GeminiLLM(cfg=cfg, log=log, on_usage=on_usage)
+        return GeminiLLM(cfg=cfg, log=log, on_usage=on_usage, timeout=getattr(cfg, "llm_timeout_s", 900.0))
     if provider == "deepseek":
-        return DeepSeekLLM(cfg=cfg, log=log, on_usage=on_usage)
+        return DeepSeekLLM(cfg=cfg, log=log, on_usage=on_usage, timeout=getattr(cfg, "llm_timeout_s", 900.0))
     if provider != "anthropic":
         raise ValueError(
             f"unknown provider: {provider!r} (use {', '.join(map(repr, PROVIDERS))})"
