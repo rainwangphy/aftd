@@ -36,8 +36,8 @@ in the open-problem entry. Then:
   add claims about the literature that the material does not support.
 * **Approve**: `$AFTD_PYTHON -m aftd blog approve SLUG`. It checks the post
   again as it now reads (a refusal says what to fix), translates it into
-  Chinese and checks the translation; the next publish (20:00) puts both on
-  the site. You need not read the Chinese.
+  Chinese and checks the translation; the publish after this review (or at
+  20:00) puts both on the site. You need not read the Chinese.
 * **Drop** a post that is not worth a reader's time -- the result is not
   research-level after all, or another post covers it:
   `$AFTD_PYTHON -m aftd blog drop SLUG --why "..."`.

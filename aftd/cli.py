@@ -1634,7 +1634,8 @@ def cmd_candidates(args, cfg: Config) -> int:
 
 def cmd_blog(args, cfg: Config) -> int:
     """The research blog's drafts: write them, read one, approve it onto the
-    site or drop it with why (agents/blog.py)."""
+    site or drop it with why (agents/blog.py); `publish` commits the approved
+    ones and publishes the site."""
     from .agents import blog
 
     store = Store(cfg.db_path)
@@ -1653,6 +1654,16 @@ def cmd_blog(args, cfg: Config) -> int:
                 _p("    " + " ".join(p.abstract.split()))
         _p(f"({len(posts)} post(s))")
         return 0
+    if args.action == "publish":
+        # Right after the review (scripts/blog_review_cc.sh), not at 20:00:
+        # commit the approved posts and put them on the site.
+        from .daily import Daily
+        d = Daily(cfg, log=_p)
+        d._commit([str(p.relative_to(cfg.root))
+                   for p in sorted((cfg.root / blog.BLOG_DIR).glob("*.json"))],
+                  "Research blog: approved posts\n")
+        d.publish_site()
+        return 0 if d.report.published == "ok" else 1
     post = blog.load(cfg, args.slug)
     if post is None:
         _p(f"no post {args.slug}")
@@ -2241,7 +2252,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("blog", help="the research blog's drafts: draft, list, show, approve, drop")
     p.add_argument("action", nargs="?", default="list",
-                   choices=["draft", "list", "show", "approve", "drop"])
+                   choices=["draft", "list", "show", "approve", "drop", "publish"])
     p.add_argument("slug", nargs="?", default="", help="the post (show, approve, drop)")
     p.add_argument("--days", type=int, default=None, help="draft: how far back (blog_days)")
     p.add_argument("--by", default="Claude Code", help="approve: the reviewer, as printed")
