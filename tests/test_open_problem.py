@@ -51,8 +51,10 @@ def main() -> int:
     check("an open problem is queued before it is parked",
           open_node.id in {n.id for n in store.ready_to_prove()})
     queue = [n.name for n in store.ready_to_prove()]
-    check("an open problem is queued after the ordinary nodes",
-          queue.index("plain_target") < queue.index("open_target"))
+    # Ranked like any statement (kb/priority.py): neither linked to a list
+    # entry nor further from done, so the older goes first.
+    check("an open problem is ranked by the same rule as the ordinary nodes",
+          queue.index("open_target") < queue.index("plain_target"), str(queue))
 
     check("reject reports an open problem as parked", kb.reject(open_node, "out of reach") is False)
     fresh = store.get(open_node.id)

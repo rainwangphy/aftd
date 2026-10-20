@@ -649,17 +649,11 @@ class Store:
                 continue
             if not self.unproved_deps(n.id):
                 out.append(n)
-        # Open problems go last. Each decomposition hands one back with its
-        # attempts reset, so ranked by attempts it would always come first and
-        # starve the concrete lemmas -- the ones that can actually be proved.
-        out.sort(
-            key=lambda n: (
-                bool(n.meta.get("open_problem")),
-                n.attempts,
-                -n.interest,
-                n.created_at,
-            )
-        )
+        # Most worth proving first: the statement that brings the most
+        # valuable goal closest to done (kb/priority.py).
+        from .priority import rank
+
+        out = rank(self, out)
         return out[:limit] if limit else out
 
     # ---------------------------------------------------------------- topics

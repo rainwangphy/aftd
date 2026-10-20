@@ -17,8 +17,8 @@ part it does in the main loop:
 3. **triage** -- the Manager reviews the new statements and rejects the
    unfaithful or worthless ones before anyone spends a proof attempt on them;
 4. **prove** -- the Prover takes statements from the whole ready queue (today's
-   first, then the scheduler's own order: fewest failed attempts, most
-   interesting) and the lemmas the Manager splits them into, until the day's
+   first, then the one that brings the most valuable goal closest to done,
+   `kb/priority.py`) and the lemmas the Manager splits them into, until the day's
    budget is spent. Nothing is marked proved that Lean did not accept; what is
    left over stays in the knowledge base as unproved and is picked up again;
 5. **explain** -- the Interpreter writes the explanation of every theorem
@@ -528,9 +528,9 @@ class Daily:
     def prove(self, tried: dict[str, int] | None = None) -> None:
         """The Prover picks from everything ready, not just today's statements.
 
-        Today's go first, then the scheduler's own order (`ready_to_prove`:
-        ordinary statements before open problems, fewest failed attempts,
-        most interesting). A statement whose budget is spent is parked or
+        Today's go first, then the scheduler's own order (`ready_to_prove`,
+        kb/priority.py: the statement that brings the most valuable goal
+        closest to done, fewer failed attempts first). A statement whose budget is spent is parked or
         retired by the usual rules and leaves the queue, so this ends.
         """
         # The daemon passes its own, so a statement is tried at most
