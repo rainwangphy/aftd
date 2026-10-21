@@ -121,6 +121,16 @@ class Inbox:
             "ORDER BY id DESC LIMIT 1", (kind, ref)).fetchone()
         return self._row(row) if row else None
 
+    def returned(self, kind: str, ref: str) -> bool:
+        """Whether Claude Code has returned an item for `ref` before."""
+        return self.conn.execute("SELECT 1 FROM inbox WHERE kind=? AND ref=? AND status='returned'",
+                                 (kind, ref)).fetchone() is not None
+
+    def closed_since(self, t0: float, status: str = "returned") -> list[Item]:
+        rows = self.conn.execute("SELECT * FROM inbox WHERE status=? AND closed_at >= ? ORDER BY id",
+                                 (status, t0)).fetchall()
+        return [self._row(r) for r in rows]
+
     def add(self, kind: str, ref: str, *, why: str, title: str = "", tried: str = "",
             from_agent: str = "", urgent: bool = False, priority: float = 0.0,
             meta: dict[str, Any] | None = None) -> Item:
@@ -308,3 +318,86 @@ def session_due(inbox: Inbox, cfg, now: float | None = None, busy: int = 0) -> s
         return f"{len(urgent)} urgent item(s), {busy} session(s) running"
     return (f"{len(items)} item(s) waiting, {busy} session(s) running, in Claude Code's "
             f"hours ({cfg.cc_hours})")
+
+
+def retry_unsolved(store, cfg, now: float | None = None,
+                   log=lambda m: None) -> list[str]:
+    """Back to the agents, `cfg.retry_per_day` at a time, most valuable first:
+    what they gave up on at least `cfg.retry_days` ago and nobody has settled
+    since -- an open problem's statement parked out of reach, a list entry or
+    paper result no statement survived for or declared unformalizable --
+    whether or not Claude Code had it and returned it. By then the library
+    holds more lemmas and the models may be better. The retry is the agents'
+    alone: one that fails waits for the next, and is handed up to Claude
+    Code only if it never was. Returns the refs sent back."""
+    if not (cfg.retry_days and cfg.retry_per_day):
+        return []
+    from .open_problems import OpenProblems
+    from .paper_results import PaperResults
+
+    now = time.time() if now is None else now
+    due = now - cfg.retry_days * 86400
+    inbox, ctx = Inbox(store), _WorthContext(store)
+    floor = cfg.daily_formalize_min_tractability
+    cands = []
+    for n in store.nodes(status=["stuck"]):
+        last = max(float(n.meta.get("parked_at") or n.updated_at),
+                   float(n.meta.get("retried_at") or 0))
+        if n.meta.get("parked") and last <= due and inbox.pending("prove", n.name) is None:
+            cands.append((worth(store, Item(0, "prove", n.name), ctx), "prove", n))
+    problems, results = OpenProblems(store), PaperResults(store)
+    entries = [(p, problems) for p in problems.all(status=["open", "formalized"])
+               if not problems.has_statement(p)]
+    entries += [(r, results) for r in results.all(status="open")
+                if results.effective_status(r) == "open"]
+    for e, table in entries:
+        gave_up = e.meta.get("unformalizable") or int(e.meta.get("formalize_tries", 0)) >= 2
+        last = max(e.updated_at, float(e.meta.get("retried_at") or 0))
+        if (gave_up and e.tractability >= floor and last <= due
+                and inbox.pending("state", e.ref) is None):
+            cands.append((worth(store, Item(0, "state", e.ref), ctx), "state", (e, table)))
+    cands.sort(key=lambda c: -c[0])
+    sent = []
+    for _, kind, x in cands[: cfg.retry_per_day]:
+        if kind == "prove":
+            store.update(x.id, status="stated", meta=dict(
+                x.meta, parked=False, decompositions=0, assigned_prover="agents",
+                retried=int(x.meta.get("retried", 0)) + 1, retried_at=now))
+            ref = x.name
+        else:
+            e, table = x
+            table.update_meta(e.id, unformalizable=False, formalize_tries=0,
+                              retried=int(e.meta.get("retried", 0)) + 1, retried_at=now)
+            ref = e.ref
+        store.log("daily", "retry", None, kind=kind, ref=ref)
+        log(f"daily: {ref} back to the agents for a retry ({kind})")
+        sent.append(ref)
+    return sent
+
+
+def unsolved_report(store, cfg, since: float) -> tuple[list[str], str]:
+    """What Claude Code returned since `since`, what went back to the agents
+    for a retry, and how much memory holds open: the lines of
+    `logs/unsolved-<day>.md`, and a one-line summary."""
+    from .memory import Memory
+
+    back = Inbox(store).closed_since(since)
+    retried = [json.loads(p) for (p,) in store.conn.execute(
+        "SELECT payload FROM events WHERE agent='daily' AND kind='retry' AND ts >= ? ORDER BY id",
+        (since,))]
+    still = Memory(cfg, store).open_items()
+    lines = [f"## Returned by Claude Code ({len(back)})", ""]
+    for it in back:
+        lines += [f"### {it.tag} [{it.kind}] {it.ref}" + (f": {it.title}" if it.title else ""),
+                  f"- handed up because: {it.why}"]
+        if it.tried:
+            lines.append(f"- the agents tried: {it.tried[:600]}")
+        lines += [f"- Claude Code: {it.note}", ""]
+    if not back:
+        lines += ["None.", ""]
+    lines += [f"## Back to the agents for a retry ({len(retried)})", ""]
+    lines += [f"- {d.get('ref')} ({d.get('kind')})" for d in retried] or ["None."]
+    lines += ["", f"## Handed up and still open: {len(still)} (`aftd memory open` lists them)", ""]
+    summary = (f"Claude Code returned {len(back)} item(s), {len(retried)} went back to the "
+               f"agents for a retry, {len(still)} handed up still open")
+    return lines, summary

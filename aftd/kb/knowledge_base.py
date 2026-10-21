@@ -8,6 +8,7 @@ one place: names are unique, the graph stays acyclic, and nothing reaches status
 from __future__ import annotations
 
 import re
+import time
 from dataclasses import dataclass, replace
 from typing import Callable, Sequence
 
@@ -1264,6 +1265,7 @@ class KnowledgeBase:
         if node.meta.get("open_problem") and verdict not in FINAL:
             meta = dict(node.meta)
             meta["parked"] = True
+            meta["parked_at"] = time.time()
             self.store.update(node.id, status="stuck", last_error=reason, meta=meta)
             self.store.log(agent, "node_parked", node.id, name=node.name, reason=reason)
             self.memory.record_attempt(kind="retire", outcome="parked", node=node,

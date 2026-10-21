@@ -181,6 +181,8 @@ def day_items(store, cfg, day: str, log: Callable[[str], None] = lambda m: None)
     from .kb import queues
 
     queues.rebalance(store, cfg, day, log=log)
+    from .kb.inbox import retry_unsolved
+    retry_unsolved(store, cfg, log=log)
     if not cfg.claude_code:
         return
     from .kb.inbox import Inbox
@@ -344,6 +346,7 @@ class Daily:
         self.tally()
         self.export_list()
         self.write_news()
+        self.write_unsolved()
         if self.commit:
             self.commit_files()
         self.publish_site()
@@ -351,6 +354,18 @@ class Daily:
             k: v for k, v in self.report.__dict__.items() if k != "papers"
         }, papers=[a for a, _ in self.report.papers])
         self.log("daily: " + self.report.summary())
+
+    def write_unsolved(self) -> Path:
+        """`logs/unsolved-<day>.md`: what even Claude Code could not do today,
+        what went back to the agents for a retry, how much is still open."""
+        from .kb.inbox import unsolved_report
+
+        lines, summary = unsolved_report(self.store, self.cfg, self.t0)
+        out = self.cfg.log_dir / f"unsolved-{self.day}.md"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text("\n".join([f"# Unsolved, {self.day}", "", summary + ".", ""] + lines) + "\n")
+        self.log(f"daily: {summary} ({out.name})")
+        return out
 
     def load_day(self) -> None:
         """Where the day began, and what its Prover proved, from the event log."""
@@ -531,10 +546,11 @@ class Daily:
     def _hand_up_stating(self, it, why: str, tried: str = "") -> None:
         """A list entry or paper result the agents could not state goes to Claude
         Code's inbox; without it, it stays as it is, for a person."""
-        if not self.cfg.claude_code:
-            return
         from .kb.inbox import Inbox
-        Inbox(self.store).add("state", it.ref, title=it.title, why=why, tried=tried,
+        inbox = Inbox(self.store)
+        if not self.cfg.claude_code or inbox.returned("state", it.ref):
+            return  # Claude Code had it once: it waits for the next retry
+        inbox.add("state", it.ref, title=it.title, why=why, tried=tried,
                               from_agent="proposer", priority=it.tractability * it.interest)
         self.log(f"  {it.ref}: handed up to Claude Code -- {why[:120]}")
 

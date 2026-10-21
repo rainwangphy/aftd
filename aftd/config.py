@@ -257,6 +257,11 @@ class Config:
     cc_start_backlog: int = 3  # items waiting before a session starts (an urgent one: at once)
     cc_parallel: int = 2  # sessions at most at once; each takes items one by one
     cc_parallel_backlog: int = 10  # items waiting per running session before another starts
+    # What the agents gave up on (a parked open problem, an entry no statement
+    # survived for), Claude Code too when it was handed up, goes back to the
+    # agents every `retry_days`, `retry_per_day` a day, most valuable first.
+    retry_days: int = 14
+    retry_per_day: int = 3
     # The daemon (aftd/daemon.py): the agents proving all day.
     daemon_cost_usd: float = 20.0  # spending cap per day (up to the publish)
     daemon_cores: int = 16  # the least busy cores it runs on, Lean included

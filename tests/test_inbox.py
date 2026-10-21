@@ -190,6 +190,60 @@ def main() -> int:
           and "settled elsewhere" in [x for x in inbox.items(("done",))
                                       if x.ref == "proved_meanwhile"][0].note)
 
+    print("8. what even Claude Code could not do: reported, and retried")
+    for it in inbox.items():
+        inbox.close(it, "done", "cleared for this test")
+    t0 = time.time()
+    lines, summary = ib.unsolved_report(store, cfg, t0)
+    check("nothing returned today: said so", "returned 0 item(s)" in summary and "None." in lines)
+    parked = store.add_node(name="parked_one", kind="theorem", topic="graphs",
+                            statement="theorem parked_one : True", status="stuck").id
+    store.update(parked, meta={"parked": True, "parked_at": time.time() - 20 * 86400,
+                               "open_problem": True, "decompositions": 3,
+                               "handed_up": 1.0})
+    item = inbox.add("prove", "parked_two", why="out of reach", tried="induction")
+    inbox.close(item, "returned", "true but beyond me: needs a lemma on spans")
+    fresh = store.add_node(name="parked_two", kind="theorem", topic="graphs",
+                           statement="theorem parked_two : True", status="stuck").id
+    store.update(fresh, meta={"parked": True, "parked_at": time.time() - 3 * 86400})
+    hard = ops.add(title="Hard", statement="s " * 20, origin="stated", topic="graphs",
+                   tractability=4, interest=4)
+    ops.update_meta(hard.id, unformalizable=True)
+    store.conn.execute("UPDATE open_problems SET updated_at=? WHERE id=?",
+                       (time.time() - 30 * 86400, hard.id))
+    store.conn.commit()
+    lines, summary = ib.unsolved_report(store, cfg, t0)
+    check("a returned item is reported with Claude Code's note",
+          "returned 1 item(s)" in summary and any("needs a lemma on spans" in l for l in lines),
+          summary)
+    cfg.retry_days, cfg.retry_per_day = 14, 1
+    sent = ib.retry_unsolved(store, cfg)
+    check("one a day, the most valuable first", len(sent) == 1, str(sent))
+    sent += ib.retry_unsolved(store, cfg)
+    check("then the next; not one parked only 3 days ago",
+          sorted(sent) == sorted(["parked_one", hard.ref]), str(sent))
+    m = store.get(parked)
+    check("a parked statement is back in the prove queue, with its budget renewed",
+          m.status == "stated" and not m.meta.get("parked") and m.meta.get("decompositions") == 0
+          and m.meta.get("retried") == 1
+          and "parked_one" in {n.name for n in store.ready_to_prove()}, str(m.meta))
+    h = ops.get(hard.id)
+    check("an entry is back in the formalize queue",
+          not h.meta.get("unformalizable") and h.meta.get("formalize_tries") == 0
+          and hard.ref in {p.ref for p in ops.formalize_targets(10)})
+    check("not again before retry_days", ib.retry_unsolved(store, cfg) == [])
+    check("and the retries are reported", "2 went back to the agents" in
+          ib.unsolved_report(store, cfg, t0)[1])
+    cfg.retry_days = 0
+    store.update(parked, meta=dict(store.get(parked).meta, parked=True, retried_at=0,
+                                   parked_at=time.time() - 40 * 86400), status="stuck")
+    check("retry_days 0: never", ib.retry_unsolved(store, cfg) == [])
+    cfg.retry_days = 14
+    returned = inbox.add("state", "OP-77", why="x")
+    inbox.close(returned, "returned", "needs a definition Mathlib lacks")
+    check("returned once, an entry is not handed up again",
+          inbox.returned("state", "OP-77") and not inbox.returned("state", "OP-78"))
+
     print("\nALL PASSED" if not FAILS else f"\n{FAILS} FAILURE(S)")
     return 1 if FAILS else 0
 
