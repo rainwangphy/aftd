@@ -54,8 +54,8 @@ often finish, and they give later work something to build on.
   - `"claude"` -- needs a real idea, a long argument, a delicate induction,
     or a library lemma that is hard to find. The agents' Prover skips these.
   Prove `claude` ones now if you have time; if not, leave them -- you get
-  them back as items of your inbox. What you kept and have not proved in
-  7 days goes to the agents, unless a research thread holds it. A proof found is the best outcome of a day;
+  them back as items of your inbox, where they wait until you prove or
+  return them. A proof found is the best outcome of a day;
   a faithful unproved statement is also a real result -- it goes in marked
   unproved.
 - **An entry the scout raised itself** (`proposed`: the paper does not pose
