@@ -400,9 +400,8 @@ class Daily:
         return ""
 
     def rebalance(self) -> None:
-        """What Claude Code kept and has not proved in `claude_keep_days` goes
-        to the agents' queue (aftd/kb/queues.py); and the day's research goes
-        to its inbox: a session on each research thread whose turn it is, and
+        """Everything Claude Code holds is an item of its inbox (aftd/kb/queues.py);
+        and the day's research goes to it too: a session on each research thread whose turn it is, and
         posing questions -- one item each, not a second while one waits."""
         from .kb import queues
 

@@ -1,5 +1,5 @@
-"""The daily's queues: the health section, Claude Code's keep quota, and the
-hand-back of what it kept too long.
+"""The daily's queues: the health section, and the inbox items for what
+Claude Code holds.
 
 Run with `python3 tests/test_queues.py` (no Lean, no API key, no network).
 """
@@ -48,23 +48,22 @@ def main() -> int:
     ops = OpenProblems(store)
     cfg = Config()
 
-    # ------------------------------------------------------------ hand-back
-    old = theorem(store, "old_kept", age_days=9, assigned_prover="claude")
+    # ------------------------------------- what Claude Code holds is kept
+    from aftd.kb.inbox import Inbox
+    old = theorem(store, "old_kept", age_days=30, assigned_prover="claude")
     fresh = theorem(store, "fresh_kept", age_days=2, assigned_prover="claude")
-    held = theorem(store, "thread_goal", age_days=9, assigned_prover="claude")
-    recent_day = theorem(store, "kept_on_recently", age_days=9, assigned_prover="claude",
-                         kept_on=time.strftime("%Y-%m-%d", time.localtime(time.time() - 86400)))
-    Threads(store).open("thread_goal", why="a researcher wants it", day=DAY)
     moved = queues.rebalance(store, cfg, DAY)
-    check("what Claude Code kept 7+ days ago goes to the agents", moved == ["old_kept"], str(moved))
-    m = store.get(old.id).meta
-    check("and says so", m.get("assigned_prover") == "agents" and m.get("handed_back") == DAY, str(m))
-    check("a fresh one stays", store.get(fresh.id).meta.get("assigned_prover") == "claude")
-    check("an active thread's goal stays", store.get(held.id).meta.get("assigned_prover") == "claude")
-    check("kept_on counts, not creation", store.get(recent_day.id).meta.get("assigned_prover") == "claude")
-    check("the hand-back is an event",
-          store.conn.execute("SELECT count(*) FROM events WHERE kind='handback'").fetchone()[0] == 1)
+    check("what Claude Code holds, however old, is an item of its inbox",
+          sorted(moved) == ["fresh_kept", "old_kept"]
+          and Inbox(store).pending("prove", "old_kept") is not None, str(moved))
+    check("and stays Claude Code's", store.get(old.id).meta.get("assigned_prover") == "claude")
     check("and twice is a no-op", queues.rebalance(store, cfg, DAY) == [])
+    cfg.claude_code = False
+    check("without Claude Code it all goes to the agents",
+          sorted(queues.rebalance(store, cfg, DAY)) == ["fresh_kept", "old_kept"]
+          and store.get(fresh.id).meta.get("assigned_prover") == "agents"
+          and Inbox(store).pending("prove", "old_kept") is None)
+    cfg.claude_code = True
 
     # ------------------------------------------- kept: an item of the inbox
     from aftd.kb.inbox import Inbox
@@ -92,7 +91,7 @@ def main() -> int:
           (size_now > 4) == any("grew 3 days running" in a for a in alerts), str(alerts))
     check("the agents' prove queue may grow: no alert", not any(grows in a for a in alerts), str(alerts))
     check("a phase that never ran is an alert", any("agents prove" in a and "ever" in a for a in alerts))
-    check("the hand-back phase ran today", not any("hand-backs" in a for a in alerts), str(alerts))
+    check("Claude Code's inbox work is a phase", "Claude Code closes inbox items" in text, text)
     check("the inbox is in the section", "Claude Code's inbox: 1 item(s)" in text, text)
     last = store.conn.execute("SELECT payload FROM events WHERE kind='queues' ORDER BY ts DESC").fetchone()[0]
     check("today's sizes are recorded", json.loads(last)["day"] == DAY)

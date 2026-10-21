@@ -6,12 +6,9 @@ more, does not fail: the work just stops happening. So once a day the sizes
 are recorded (`events` daily/queues), and the gaps file says which queue grew
 three days running and which phase has not run for three days.
 
-One rule keeps Claude Code's own queue moving: what it kept for itself, or
-the agents handed up to it (aftd/kb/inbox.py), and it has not proved in
-`claude_keep_days` goes back to the agents (unless a research thread holds
-it): their Prover retries it with memory's record of the earlier attempts,
-and when its budget is spent the usual decomposition and retire/park path
-gives it a verdict.
+What Claude Code holds -- what it kept for itself and what the agents handed
+up -- waits in its inbox (aftd/kb/inbox.py) until it is done or returned:
+the inbox may grow, but nothing in it is lost or handed back by the clock.
 """
 
 from __future__ import annotations
@@ -36,7 +33,7 @@ PHASES = {
     "memory recall before a retry": "SELECT max(ts) FROM events WHERE agent='recall' AND kind='prefetch'",
     "research-thread sessions": "SELECT max(ts) FROM thread_log WHERE kind='session'",
     "verdicts in memory": "SELECT max(updated_at) FROM statement_memory WHERE verdict IS NOT NULL AND verdict != ''",
-    "hand-backs to the agents": "SELECT max(ts) FROM events WHERE agent='daily' AND kind='handback'",
+    "Claude Code closes inbox items": "SELECT max(ts) FROM events WHERE agent='inbox' AND kind IN ('done','returned')",
 }
 
 
@@ -58,19 +55,6 @@ def claude_kept(store) -> list:
     return [n for n in store.nodes(status=["stated", "stuck"])
             if n.kind == "theorem" and n.meta.get("assigned_prover") == "claude"
             and not n.meta.get("parked")]
-
-
-def thread_held(store) -> set[str]:
-    """Names an active research thread holds: its goal and its ladder."""
-    from .threads import Threads
-
-    th = Threads(store)
-    out: set[str] = set()
-    for t in th.all(status="active"):
-        out.add(t.goal)
-        for x in th.ladder(t):
-            out.add(getattr(x, "name", x))
-    return out
 
 
 def snapshot(store, problems, now: float | None = None) -> dict[str, dict[str, float]]:
@@ -116,27 +100,30 @@ def history(store, day: str) -> list[dict]:
 
 def rebalance(store, cfg, day: str, now: float | None = None,
               log: Callable[[str], None] = lambda m: None) -> list[str]:
-    """Hand back to the agents what Claude Code kept `claude_keep_days` ago
-    and has not proved, unless an active research thread holds it. Without
-    Claude Code in the loop (`claude_code: false`), all it kept."""
-    now = now or time.time()
-    held = thread_held(store)
+    """Every statement Claude Code holds is an item of its inbox, so none is
+    lost however long the inbox grows: one kept before the inbox existed gets
+    its item here. Without Claude Code in the loop (`claude_code: false`),
+    all it held goes back to the agents."""
+    from .inbox import Inbox
+
+    inbox = Inbox(store)
     out = []
     for n in claude_kept(store):
-        if cfg.claude_code and (n.name in held or now - _kept_since(n) < cfg.claude_keep_days * DAY):
+        if cfg.claude_code:
+            if inbox.pending("prove", n.name) is None:
+                inbox.add("prove", n.name, title=n.informal[:200], from_agent="claude",
+                          why="kept by Claude Code to prove itself")
+                out.append(n.name)
             continue
-        meta = dict(n.meta, assigned_prover="agents", handed_back=day)
-        store.update(n.id, meta=meta)
-        from .inbox import Inbox
-        inbox = Inbox(store)
+        store.update(n.id, meta=dict(n.meta, assigned_prover="agents", handed_back=day))
         if (it := inbox.pending("prove", n.name)) is not None:
-            inbox.close(it, "returned", f"waited {cfg.claude_keep_days} days; back to the agents")
-        store.log("daily", "handback", n.id, name=n.name, day=day,
-                  kept_days=round((now - _kept_since(n)) / DAY, 1))
+            inbox.close(it, "returned", "Claude Code is out of the loop; back to the agents")
+        store.log("daily", "handback", n.id, name=n.name, day=day)
         out.append(n.name)
     if out:
-        log(f"daily: {len(out)} statement(s) Claude Code kept {cfg.claude_keep_days}+ days "
-            f"go to the agents: {', '.join(out[:8])}{' ...' if len(out) > 8 else ''}")
+        log(f"daily: {len(out)} statement(s) Claude Code holds "
+            + ("now in its inbox" if cfg.claude_code else "go to the agents")
+            + f": {', '.join(out[:8])}{' ...' if len(out) > 8 else ''}")
     return out
 
 

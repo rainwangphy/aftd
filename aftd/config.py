@@ -248,7 +248,6 @@ class Config:
     # --- the daily run (`aftd daily`, see daily.py) ---
     daily_formalize: int = 4  # list entries the Proposer formalizes per day
     daily_formalize_min_tractability: int = 3  # skip entries rated harder than this
-    claude_keep_days: int = 7  # Claude Code's unproved statements go to the agents after this
     # Claude Code works its inbox (aftd/kb/inbox.py, scripts/inbox_cc.sh) in
     # these hours, local time ("always" for all day), in sessions of at most
     # `cc_session_minutes`; an urgent item (a blog post to review) starts a

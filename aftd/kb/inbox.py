@@ -9,11 +9,11 @@ news waits for it), and the day's research -- a session on each active
 research thread, and posing questions -- which code adds once a day.
 
 Claude Code does nothing else: it takes the next item (`aftd inbox next`),
-does it, and closes it as done or returns it with why. An item it took and
-did not close comes back after `LEASE_HOURS`, and one that waited
-`cfg.claude_keep_days` for it goes back to the agents, so nothing waits
-forever. Without Claude Code (`claude_code: false`) nothing is handed up:
-each caller keeps its old fallback.
+does it, and closes it as done or returns it with why. It need not empty the
+inbox: an item waits, in the knowledge base (backed up with it), until it is
+closed, and one taken and not closed comes back after `LEASE_HOURS`. Without
+Claude Code (`claude_code: false`) nothing is handed up: each caller keeps
+its old fallback.
 """
 
 from __future__ import annotations
@@ -170,14 +170,6 @@ class Inbox:
                       (status, note.strip(), time.time(), it.id))
         self.store.log("inbox", status, None, item=it.id, kind=it.kind, ref=it.ref,
                        note=note[:300])
-
-    def expire(self, days: float) -> list[Item]:
-        """Items open for `days` go back, unworked: the caller hands them back."""
-        old = [it for it in self.items("open") if time.time() - it.created_at >= days * 86400
-               and it.kind in ("state", "prove")]
-        for it in old:
-            self.close(it, "returned", f"waited {days:g} days; back to the agents")
-        return old
 
 
 def in_hours(spec: str, now: float | None = None) -> bool:

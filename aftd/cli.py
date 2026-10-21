@@ -851,8 +851,7 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
 
 def _assign_prover(meta: dict, it: dict, name: str, store: Store, cfg: Config, day: str) -> None:
     """`"prover"` of an item. One Claude Code keeps is an item of its inbox
-    (aftd/kb/inbox.py), back to the agents after `claude_keep_days` unless a
-    research thread holds it."""
+    (aftd/kb/inbox.py), until it proves or returns it."""
     who = it.get("prover")
     if who not in ("agents", "claude"):
         return
