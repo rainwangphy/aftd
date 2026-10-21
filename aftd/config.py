@@ -254,6 +254,7 @@ class Config:
     # blog post to review) starts a session at any hour.
     cc_hours: str = "11:30-19:30"
     cc_session_minutes: int = 180
+    cc_start_backlog: int = 3  # items waiting before a session starts (an urgent one: at once)
     cc_parallel: int = 2  # sessions at most at once; each takes items one by one
     cc_parallel_backlog: int = 10  # items waiting per running session before another starts
     # The daemon (aftd/daemon.py): the agents proving all day.
