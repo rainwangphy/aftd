@@ -529,8 +529,10 @@ def cmd_daemon(args, cfg: Config) -> int:
             _p(f"{ln.lane}: " + ("running" if run else "not running")
                + (" (stopped: daemon.off)" if ln.off_path.exists() else ""))
             if run:
-                _p(f"  pid {info.get('pid')}, day {day}, cores {info.get('cores')}")
-            _p(f"  spent today ${ln.spent(day):.2f} of ${cap:g}; publish at {cfg.daemon_publish}")
+                _p(f"  pid {info.get('pid')}, day {day}"
+                   + (f", cores {info.get('cores')}" if info.get("cores") else ""))
+            if ln.lane != "scheduler":
+                _p(f"  spent today ${ln.spent(day):.2f} of ${cap:g}; publish at {cfg.daemon_publish}")
         return 0
     _p(getattr(dm, args.action)())
     return 0
@@ -2213,9 +2215,11 @@ def build_parser() -> argparse.ArgumentParser:
         "stays off), start, cores (the cores to pin Lean and Claude Code to).",
     )
     p.add_argument("action", choices=["run", "ensure", "status", "stop", "start", "cores"])
-    p.add_argument("--lane", choices=["main", "deepseek", "formalize"], default="main",
-                   help="run: which lane (main: the configured agents; deepseek: off-peak "
-                        "only; formalize: the list entries' statements, nothing proved)")
+    p.add_argument("--lane", choices=["gemini", "main", "deepseek", "formalize", "scheduler"],
+                   default="gemini",
+                   help="run: which lane (gemini, formerly main: proves with the configured "
+                        "agents; deepseek: off-peak only; formalize: the list entries' "
+                        "statements, nothing proved; scheduler: the day's clock, no model)")
     p.set_defaults(fn=cmd_daemon)
 
     p = sub.add_parser(

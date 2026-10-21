@@ -267,9 +267,19 @@ class Config:
     deepseek_cost_usd: float = 10.0  # its cap per day, at the prices it pays
     deepseek_peak_margin_minutes: float = 20.0  # take nothing new this close to peak
     formalize_lane: bool = True  # a lane that only formalizes list entries, beside the proving
-    # Claude Code in the loop: it picks from the stating queue first, reviews
-    # the agents' questions, and takes the hardest proofs. Off, the agents do
-    # all of it: no waiting for its pick, questions adopted on the Referee's say.
+    # A lane that only keeps the clock (daemon.py `schedule`): the day's inbox
+    # items, the scout's readings at `read_at`, Claude Code's sessions hourly,
+    # the publication. Off, the gemini lane publishes and cron does the rest.
+    scheduler_lane: bool = True
+    # The second reading takes the papers the first could not see: arXiv's
+    # listing is rebuilt at 12:00 Beijing time.
+    read_at: list = field(default_factory=lambda: ["10:30", "12:30"])
+    # The environment of the jobs the scheduler starts (AFTD_CLAUDE,
+    # CLAUDE_CONFIG_DIR, ...): what cron used to set for them.
+    cc_env: dict = field(default_factory=dict)
+    # Claude Code in the loop: it works the inbox of what the agents hand up
+    # (kb/inbox.py). Off, the agents do all of it: nothing is handed up,
+    # questions adopted on the Referee's say.
     claude_code: bool = True
     formalize_cost_usd: float = 15.0  # its cap per day
     daily_kb_proposals: int = 1  # Proposer batches drawn from the knowledge base

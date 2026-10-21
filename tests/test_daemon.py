@@ -17,7 +17,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from aftd.config import Config  # noqa: E402
-from aftd.daemon import ENV, Daemon, daemon_owns, peak_ends, pick_cores, publish_time, window_day  # noqa: E402
+from aftd.daemon import (ENV, Daemon, daemon_owns, due_jobs, peak_ends, pick_cores,  # noqa: E402
+                         publish_time, window_day)
 
 FAILS = 0
 
@@ -110,8 +111,14 @@ def main() -> int:
     check("the DeepSeek lane has its own lock and spending",
           lane.lock_path.name == "daemon-deepseek.lock" and lane.spent_path != dm.spent_path
           and lane.off_path == dm.off_path)
-    check("all three lanes when deepseek_lane and formalize_lane",
-          [x.lane for x in dm.lanes()] == ["main", "deepseek", "formalize"])
+    check("four lanes when scheduler_lane, deepseek_lane and formalize_lane",
+          [x.lane for x in dm.lanes()] == ["scheduler", "gemini", "deepseek", "formalize"])
+    old = Daemon(cfg, lane="main")
+    check("main is the gemini lane's old name, with its files",
+          old.lane == "gemini" and old.lock_path == dm.lock_path and old.spent_path == dm.spent_path)
+    sch = Daemon(cfg, lane="scheduler")
+    check("the scheduler has no cap and shares no cores",
+          sch.cap() == 0.0 and sch.lock_path.name == "daemon-scheduler.lock")
     fl = Daemon(cfg, lane="formalize")
     check("the formalize lane has its own lock, spending and cap",
           fl.lock_path.name == "daemon-formalize.lock" and fl.spent_path != dm.spent_path
@@ -143,6 +150,19 @@ def main() -> int:
     check("the publish runs in a process of its own: publish, weekly, explain",
           len(calls) == 1 and calls[0][:2] == ["setsid", "-f"]
           and all(f"--step {s}" in calls[0][-1] for s in ("publish", "weekly", "explain")), str(calls))
+
+    at = lambda hm: dt.datetime(2026, 10, 22, *map(int, hm.split(":"))).timestamp()  # noqa: E731
+    cfg.read_at = ["10:30", "12:30"]
+    check("nothing due at 10:00", due_jobs(cfg, {}, at("10:00")) == [])
+    jobs = due_jobs(cfg, {}, at("10:35"))
+    check("the 10:30 reading and the hour's inbox at 10:35",
+          [j[0] for j in jobs] == ["read 10:30", "inbox"], str(jobs))
+    done = {k: v for k, v, _, _ in jobs}
+    check("each once", due_jobs(cfg, done, at("10:50")) == [])
+    check("the inbox again the next hour, from half past",
+          due_jobs(cfg, done, at("11:20")) == [] and [j[0] for j in due_jobs(cfg, done, at("11:31"))] == ["inbox"])
+    check("the second reading at 12:30",
+          "read 12:30" in [j[0] for j in due_jobs(cfg, done, at("12:40"))])
 
     print("\nALL PASSED" if not FAILS else f"\n{FAILS} FAILURE(S)")
     return 1 if FAILS else 0

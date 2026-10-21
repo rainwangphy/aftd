@@ -172,6 +172,26 @@ def unmark_news(root: Path, day: str, names: list[str]) -> bool:
     return False
 
 
+
+def day_items(store, cfg, day: str, log: Callable[[str], None] = lambda m: None) -> None:
+    """Everything Claude Code holds is an item of its inbox (kb/queues.py
+    `rebalance`); and the day's research goes to it too: a session on each
+    research thread whose turn it is, and posing questions -- one item each,
+    not a second while one waits. The scheduler lane runs it once a day."""
+    from .kb import queues
+
+    queues.rebalance(store, cfg, day, log=log)
+    if not cfg.claude_code:
+        return
+    from .kb.inbox import Inbox
+    from .kb.threads import Threads
+    inbox = Inbox(store)
+    for t in Threads(store).today(cfg.thread_per_day, day=day):
+        inbox.add("thread", t.ref, title=t.title or t.goal, from_agent="daily",
+                  why="the thread's session for the day")
+    inbox.add("pose", "pose", title="the day's research questions", from_agent="daily",
+              why="pose questions from the knowledge base and the day's papers")
+
 class Daily:
     def __init__(self, cfg: Config, *, log: Callable[[str], None] | None = None,
                  publish: bool = True, commit: bool = True, scout: bool = True,
@@ -400,22 +420,8 @@ class Daily:
         return ""
 
     def rebalance(self) -> None:
-        """Everything Claude Code holds is an item of its inbox (aftd/kb/queues.py);
-        and the day's research goes to it too: a session on each research thread whose turn it is, and
-        posing questions -- one item each, not a second while one waits."""
-        from .kb import queues
-
-        queues.rebalance(self.store, self.cfg, self.day, log=self.log)
-        if not self.cfg.claude_code:
-            return
-        from .kb.inbox import Inbox
-        from .kb.threads import Threads
-        inbox = Inbox(self.store)
-        for t in Threads(self.store).today(self.cfg.thread_per_day, day=self.day):
-            inbox.add("thread", t.ref, title=t.title or t.goal, from_agent="daily",
-                      why="the thread's session for the day")
-        inbox.add("pose", "pose", title="the day's research questions", from_agent="daily",
-                  why="pose questions from the knowledge base and the day's papers")
+        """The day's items for Claude Code's inbox (`day_items`)."""
+        day_items(self.store, self.cfg, self.day, self.log)
 
     def formalize(self) -> None:
         """The queue's next items -- list entries and paper results, most

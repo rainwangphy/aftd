@@ -1,40 +1,39 @@
 """The agents, running all the time.
 
 A day used to be one run: the agents proved for a few hours in the daily's
-step 5 and were idle the rest of the day. The daemon proves without stopping:
-it takes the next ready statement as soon as the last one is done, formalizes
-earlier days' list entries when the queue runs dry, and sleeps only when there
-is nothing at all. At `daemon_publish` (20:00) a process of its own publishes
-the day (News, commit, push, site), its explanations and, on a Sunday, the
-weekly report, while the lane finishes the statement in hand and starts again
-as a fresh process: the code the
-day's Claude Code pulled or fixed, a fresh Lean, the least busy cores.
+step 5 and were idle the rest of the day. The daemon proves without stopping,
+in lanes, each its own process:
 
-Claude Code still runs from cron at 11:30 (scripts/daily_cc.sh): it reads,
-states, poses and works the research threads, then proves what it kept. With
-the daemon running, the daily's steps `prove`, `publish`, `explain` and
-`weekly` are the daemon's, and refuse to run from anywhere else.
+- the gemini lane (formerly main) proves with the configured agents: it takes
+  the next ready statement as soon as the last one is done and sleeps only
+  when there is nothing to prove; the Manager splits what it fails on, and
+  what still fails it hands up to Claude Code's inbox (kb/inbox.py);
+- the DeepSeek lane (`deepseek_lane`) proves beside it with deepseek-flash,
+  only in DeepSeek's off-peak hours (half price), under its own cap
+  (`deepseek_cost_usd`). Claims are atomic in the database, so no two lanes
+  work the same statement;
+- the formalize lane (`formalize_lane`) turns the open-problem list's entries
+  and the papers' results into Lean statements, every one first, under its
+  own cap (`formalize_cost_usd`); what it cannot state it hands up;
+- the scheduler lane (`scheduler_lane`) keeps the clock and nothing else, no
+  model and no Lean, so no stuck call or proof can hold it up: the day's
+  items for Claude Code's inbox, the scout's readings (`read_at`), Claude
+  Code's sessions every hour (scripts/inbox_cc.sh) and, at `daemon_publish`
+  (20:00), the publication -- News, commit, push, site, explanations and on
+  a Sunday the weekly report -- in a process of its own.
+
+Each lane finishes the step in hand after 20:00 and starts again as a fresh
+process: the day's code, a fresh Lean, the least busy cores. With the daemon
+running, the daily's steps `prove`, `publish`, `explain` and `weekly` are the
+daemon's, and refuse to run from anywhere else.
 
 The day is the stretch up to the next publish: work done after 20:00 belongs
-to tomorrow. Spending is capped per day (`daemon_cost_usd`) and kept in
-state/daemon-spent.json, so a restart does not reset it. It runs nice 19 on
-`daemon_cores` of the machine's least busy cores, and so do the Lean processes
-it starts.
+to tomorrow. Spending is capped per lane and day and kept in
+state/daemon*-spent.json, so a restart does not reset it. The lanes run nice
+19 on `daemon_cores` of the machine's least busy cores, and so do the Lean
+processes they start.
 
-The DeepSeek lane (`--lane deepseek`, on when `deepseek_lane`) proves beside
-it with deepseek-flash, on the same cores, only in DeepSeek's off-peak hours
-(half price), under its own cap (`deepseek_cost_usd`). It formalizes, triages
-and publishes nothing: the main lane does, without waiting for it. Claims
-are atomic in the database, so the two never work the same statement.
-
-The formalize lane (`--lane formalize`, on when `formalize_lane`) turns the
-open-problem list's entries into Lean statements, with the main lane's model,
-under its own cap (`formalize_cost_usd`). It proves nothing, so the main lane
-proves from the publish on instead of formalizing for hours first; and the
-main lane no longer formalizes. The publish does not wait for it either: a
-statement it is still stating goes out with the next day's.
-
-    aftd daemon run       the loop itself (in the foreground; --lane deepseek|formalize)
+    aftd daemon run       the loop itself (in the foreground; --lane gemini|deepseek|formalize|scheduler)
     aftd daemon ensure    start it in the background if it is not running
                           (cron, every 5 minutes)
     aftd daemon status    running or not, the day, cores, spending
@@ -132,13 +131,30 @@ def peak_ends(now: float, due: float) -> float:
     return min(t, due)
 
 
+def due_jobs(cfg: Config, done: dict, now: float | None = None) -> list[tuple[str, str, str, str]]:
+    """The scheduler's jobs due at `now` and not yet `done`: (key, value to
+    mark it done with, script, what). The scout's reading at each of
+    `read_at`, once a day; the blog drafts and Claude Code's inbox
+    (scripts/inbox_cc.sh) once an hour, from half past."""
+    t = time.localtime(now if now is not None else time.time())
+    date, hm, hour = (time.strftime(f, t) for f in ("%Y-%m-%d", "%H:%M", "%Y-%m-%d %H"))
+    out = [(f"read {at}", date, "scripts/daily_read.sh", f"the {at} reading")
+           for at in cfg.read_at if hm >= at and done.get(f"read {at}") != date]
+    if t.tm_min >= 30 and done.get("inbox") != hour:
+        out.append(("inbox", hour, "scripts/inbox_cc.sh", "the blog drafts and Claude Code's inbox"))
+    return out
+
+
 class Daemon:
     def __init__(self, cfg: Config, log: Callable[[str], None] | None = None,
-                 lane: str = "main"):
+                 lane: str = "gemini"):
         self.cfg = cfg
-        self.lane = lane
+        # "main" is the gemini lane's old name: a process started by it still
+        # execs itself with it. Its files keep the old, unsuffixed names, so a
+        # day's spending survives the rename.
+        self.lane = lane = "gemini" if lane == "main" else lane
         state = cfg.db_path.parent
-        self.sfx = sfx = "" if lane == "main" else f"-{lane}"
+        self.sfx = sfx = "" if lane == "gemini" else f"-{lane}"
         self.lock_path = state / f"daemon{sfx}.lock"
         self.off_path = state / "daemon.off"  # stops every lane
         self.spent_path = state / f"daemon{sfx}-spent.json"
@@ -187,7 +203,8 @@ class Daemon:
         tmp.replace(self.spent_path)
 
     def lanes(self) -> list["Daemon"]:
-        out = [Daemon(self.cfg, self.log, "main")]
+        out = [Daemon(self.cfg, self.log, "scheduler")] if self.cfg.scheduler_lane else []
+        out.append(Daemon(self.cfg, self.log, "gemini"))
         if self.cfg.deepseek_lane:
             out.append(Daemon(self.cfg, self.log, "deepseek"))
         if self.cfg.formalize_lane:
@@ -196,8 +213,8 @@ class Daemon:
 
     def cap(self) -> float:
         """This lane's spending cap per day."""
-        return {"deepseek": self.cfg.deepseek_cost_usd,
-                "formalize": self.cfg.formalize_cost_usd}.get(self.lane, self.cfg.daemon_cost_usd)
+        return {"deepseek": self.cfg.deepseek_cost_usd, "formalize": self.cfg.formalize_cost_usd,
+                "scheduler": 0.0}.get(self.lane, self.cfg.daemon_cost_usd)
 
     def ensure(self) -> str:
         return "; ".join(f"{d.lane}: {d.ensure_one()}" for d in self.lanes())
@@ -242,9 +259,9 @@ class Daemon:
         execv with their pids unchanged). The second lane waits up to `wait_s`
         for the main lane's when both start together; the main lane does not
         wait."""
-        end = time.time() + (0 if self.lane == "main" else wait_s)
+        end = time.time() + (0 if self.lane == "gemini" else wait_s)
         for other in self.lanes():
-            if other.lane == self.lane:
+            if other.lane in (self.lane, "scheduler"):
                 continue
             while other.running():
                 info = other.info()
@@ -279,6 +296,8 @@ class Daemon:
             fh.write(line + "\n")
 
         self.log = log
+        if self.lane == "scheduler":
+            return self.schedule(day, due, fh)
         cores = self.shared_cores(day) or pick_cores(cfg.daemon_cores)
         try:
             os.sched_setaffinity(0, cores)
@@ -416,7 +435,8 @@ class Daemon:
         else:
             # Without its own lane, the main lane formalizes at the start of
             # each day too: with retries always waiting, the queue may never run dry.
-            steps = [begin, d.rebalance, *([] if cfg.formalize_lane else [d.formalize]), loop]
+            steps = [begin, *([] if cfg.scheduler_lane else [d.rebalance]),
+                     *([] if cfg.formalize_lane else [d.formalize]), loop]
         # The publish starts at `due` on a thread of its own, in a process of
         # its own: not after the attempt the lane is in the middle of (one held
         # the 2026-10-21 publish for 20 minutes).
@@ -431,7 +451,8 @@ class Daemon:
                     log(f"daemon: the publish failed to start: {type(e).__name__}: {e}")
 
         timer = None
-        if self.lane == "main" and not os.environ.get("AFTD_DAEMON_NO_PUBLISH"):
+        if (self.lane == "gemini" and not cfg.scheduler_lane
+                and not os.environ.get("AFTD_DAEMON_NO_PUBLISH")):
             timer = threading.Timer(max(0.0, due - time.time()), publish_now)
             timer.daemon = True
             timer.start()
@@ -452,8 +473,94 @@ class Daemon:
             publish_now()  # the timer's, unless it has run
         log("daemon: starting afresh")
         fh.flush()
-        os.execv(sys.executable, [sys.executable, "-m", "aftd", "daemon", "run", "--lane", self.lane])
+        os.execv(sys.executable, self._argv())
         return 0  # not reached
+
+    def schedule(self, day: str, due: float, fh) -> int:
+        """The scheduler lane: no model and no Lean, only the day's clock, so
+        nothing a prover does can hold it up. Once a day it puts the day's
+        research in Claude Code's inbox (daily.day_items); at each of
+        `read_at` it starts the scout's reading; every hour at half past, the
+        blog drafts and Claude Code's sessions (scripts/inbox_cc.sh); at
+        `daemon_publish` the publication, in a process of its own. Then it
+        starts again as a fresh process, with the day's code. What it did is
+        kept in state/scheduler.json, so a restart repeats nothing."""
+        cfg, log = self.cfg, self.log
+        try:
+            os.setpriority(os.PRIO_PROCESS, 0, 19)
+        except OSError:
+            pass
+        os.environ["AFTD_DAY"] = day
+        os.environ[ENV] = "1"
+        self.info_path.write_text(json.dumps({
+            "pid": os.getpid(), "day": day, "started": time.time(), "publish_at": due,
+            "lane": self.lane}, indent=1))
+        log(f"daemon: pid {os.getpid()}, day {day}, publish at "
+            f"{time.strftime('%Y-%m-%d %H:%M', time.localtime(due))}, lane scheduler")
+        stop = {"why": ""}
+        signal.signal(signal.SIGTERM, lambda *_: stop.update(why="stop requested"))
+        state = cfg.db_path.parent / "scheduler.json"
+        try:
+            done = json.loads(state.read_text())
+        except (OSError, ValueError):
+            # First start: what was due earlier today is not done again.
+            today = time.strftime("%Y-%m-%d")
+            done = {f"read {at}": today for at in cfg.read_at
+                    if time.strftime("%H:%M") >= at}
+
+        def mark(key: str, value: str) -> None:
+            done[key] = value
+            tmp = state.with_suffix(".tmp")
+            tmp.write_text(json.dumps(done, indent=1))
+            tmp.replace(state)
+
+        env = self._job_env(day)
+
+        def spawn(script: str, what: str) -> None:
+            with open(cfg.log_dir / "daily.cron.log", "a") as out:
+                subprocess.call(["setsid", "-f", "zsh", script], cwd=cfg.root, env=env,
+                                stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT)
+            log(f"scheduler: {what} started ({script})")
+
+        if done.get("items") != day:
+            from .daily import day_items
+            from .kb import Store
+            try:
+                day_items(Store(cfg.db_path), cfg, day, log)
+                mark("items", day)
+            except Exception as e:  # noqa: BLE001 -- tried again at the next start
+                log(f"scheduler: the day's items failed: {type(e).__name__}: {e}")
+        while not stop["why"] and not self.off_path.exists() and time.time() < due:
+            for key, value, script, what in due_jobs(cfg, done):
+                mark(key, value)
+                spawn(script, what)
+            time.sleep(max(0.0, min(30.0, due - time.time())))
+        if stop["why"] or self.off_path.exists():
+            log(f"daemon: stopped ({stop['why'] or 'stop requested'})")
+            return 0
+        if not os.environ.get("AFTD_DAEMON_NO_PUBLISH"):
+            self.publish(day)
+        log("daemon: starting afresh")
+        fh.flush()
+        os.execv(sys.executable, self._argv())
+        return 0  # not reached
+
+    def _argv(self) -> list[str]:
+        """This lane again, with the same config (`--config` kept)."""
+        cfg_args = []
+        if "--config" in sys.argv:
+            i = sys.argv.index("--config")
+            cfg_args = sys.argv[i:i + 2]
+        return [sys.executable, "-m", "aftd", *cfg_args, "daemon", "run", "--lane", self.lane]
+
+    def _job_env(self, day: str) -> dict:
+        """The environment of the jobs the daemon starts: its own Python (under
+        cron, `python3` on PATH is the system's), and `cc_env` -- where Claude
+        Code is and keeps its login."""
+        env = dict(os.environ, AFTD_DAY=day, **{ENV: "1"}, **(self.cfg.cc_env or {}))
+        env.setdefault("AFTD_PYTHON", sys.executable)
+        env["PATH"] = f"{Path(sys.executable).parent}:{env.get('PATH', '')}"
+        return env
 
     def start_next_day(self) -> None:
         """Record the next day's `daily_start` now (as `Daily.start` would, and
@@ -475,11 +582,7 @@ class Daemon:
         day starts counting first, so a proof finished during the publish is
         the next day's, not lost between the two."""
         self.start_next_day()
-        # The daemon's own Python: under cron, `python3` on PATH is the
-        # system's, which may be too old for aftd.
-        env = dict(os.environ, AFTD_DAY=day, **{ENV: "1"})
-        env.setdefault("AFTD_PYTHON", sys.executable)
-        env["PATH"] = f"{Path(sys.executable).parent}:{env.get('PATH', '')}"
+        env = self._job_env(day)
         # publish, weekly, then explain (an hour or two on a day with many
         # proofs), one after another, on the daemon's cores and priority.
         job = "".join(
