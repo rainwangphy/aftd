@@ -145,7 +145,22 @@ def main() -> int:
           {d["name"] for d in mem.open_items()})
     check("memory search shows what is open", "Open: handed up" in mem.search_all("OP-7"))
 
-    print("7. the Referee may hand a question up")
+    print("7. settled elsewhere: withdrawn")
+    for it in inbox.items():
+        inbox.close(it, "done", "cleared for this test")
+    gone = store.add_node(name="proved_meanwhile", kind="theorem", topic="graphs",
+                          statement="theorem proved_meanwhile : True", status="stated")
+    inbox.add("prove", "proved_meanwhile", why="stuck")
+    inbox.add("prove", "still_hard", why="stuck")
+    store.update(gone.id, status="proved")
+    took = inbox.next(by="Claude Code")
+    check("next skips what was proved meanwhile and closes it",
+          took is not None and took.ref == "still_hard"
+          and inbox.pending("prove", "proved_meanwhile") is None
+          and "settled elsewhere" in [x for x in inbox.items(("done",))
+                                      if x.ref == "proved_meanwhile"][0].note)
+
+    print("8. the Referee may hand a question up")
     from aftd.agents.referee import Review
 
     check("its why is kept with the review", Review(name="q", escalate="needs a topologist")

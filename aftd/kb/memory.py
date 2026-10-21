@@ -746,18 +746,17 @@ class Memory:
 
     def open_items(self, query: str = "") -> list[dict[str, Any]]:
         """Everything handed up and not resolved: the last `handed_up` record
-        of each thing says "open", and the facts agree -- a statement still
-        unproved, an entry still without one. Newest first."""
+        of each thing says "open", and the facts agree (`inbox.resolution`) --
+        a statement still unproved, an entry still without one. Newest first."""
         last: dict[tuple[str, str], dict[str, Any]] = {}
         for r in self.conn.execute(f"SELECT * FROM attempts WHERE kind='{HANDED_UP}' ORDER BY id"):
             d = dict(r)
             d["meta"] = json.loads(d["meta"] or "{}")
             last[(d["meta"].get("item_kind", ""), d["name"])] = d
+        from .inbox import resolution
         out = []
         for (kind, ref), d in last.items():
-            if d["outcome"] != "open":
-                continue
-            if kind == "prove" and (n := self.store.by_name(ref)) is not None and n.status == "proved":
+            if d["outcome"] != "open" or resolution(self.store, kind, ref):
                 continue
             if query and query.lower() not in json.dumps(d, default=str).lower():
                 continue

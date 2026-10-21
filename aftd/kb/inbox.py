@@ -158,10 +158,14 @@ class Inbox:
                       "AND taken_at < ?", (time.time() - LEASE_HOURS * 3600,))
 
     def next(self, by: str, urgent_only: bool = False) -> Item | None:
-        """Take the first open item (`urgent_only`: only an urgent one)."""
+        """Take the first open item (`urgent_only`: only an urgent one). One
+        settled meanwhile some other way is closed on the way, not handed out."""
         for it in self.items("open"):
             if urgent_only and not it.urgent:
                 return None
+            if why := resolution(self.store, it.kind, it.ref):
+                self.close(it, "done", f"settled elsewhere: {why}")
+                continue
             with self.store.tx() as c:
                 took = c.execute("UPDATE inbox SET status='taken', taken_by=?, taken_at=? "
                                  "WHERE id=? AND status='open'", (by, time.time(), it.id)).rowcount
@@ -183,6 +187,34 @@ class Inbox:
                          note=f"{status}: {note}", agent=it.taken_by or "Claude Code", item=it.id)
 
 
+def resolution(store, kind: str, ref: str) -> str:
+    """How the thing an item asks for got settled without it, or "": a
+    statement proved or refuted, an entry stated, a question decided."""
+    if kind == "prove":
+        n = store.by_name(ref)
+        if n is not None and n.status in ("proved", "rejected"):
+            return "proved" if n.status == "proved" else "refuted or retired"
+    elif kind == "state":
+        if ref.startswith("PR-"):
+            from .paper_results import PaperResults
+            res = PaperResults(store)
+            r = res.get(ref)
+            if r is not None and res.effective_status(r) != "open":
+                return f"{res.effective_status(r)} as {r.node}" if r.node else res.effective_status(r)
+        else:
+            from .open_problems import OpenProblems
+            ops = OpenProblems(store)
+            p = ops.get(ref)
+            if p is not None and ops.has_statement(p):
+                return "stated"
+    elif kind == "review_question":
+        from .candidates import Candidates
+        c = Candidates(store).get(ref)
+        if c is not None and c.status != "pending":
+            return f"{c.status}: {c.note}"
+    return ""
+
+
 def in_hours(spec: str, now: float | None = None) -> bool:
     """Whether local time `now` falls in `spec`: "always", or "HH:MM-HH:MM"
     (past midnight when the end is earlier than the start)."""
@@ -198,7 +230,7 @@ def in_hours(spec: str, now: float | None = None) -> bool:
 def session_due(inbox: Inbox, cfg, now: float | None = None) -> str:
     """Why a Claude Code session should start now, or "": an urgent item at
     any hour, any item in `cfg.cc_hours`."""
-    items = inbox.items("open")
+    items = [it for it in inbox.items("open") if not resolution(inbox.store, it.kind, it.ref)]
     if not cfg.claude_code or not items:
         return ""
     if any(it.urgent for it in items):
