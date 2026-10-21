@@ -4,9 +4,10 @@ A day used to be one run: the agents proved for a few hours in the daily's
 step 5 and were idle the rest of the day. The daemon proves without stopping:
 it takes the next ready statement as soon as the last one is done, formalizes
 earlier days' list entries when the queue runs dry, and sleeps only when there
-is nothing at all. At `daemon_publish` (20:00) it finishes the statement in
-hand, publishes the day (News, commit, push, site), its explanations and, on a
-Sunday, the weekly report, and starts again as a fresh process: the code the
+is nothing at all. At `daemon_publish` (20:00) a process of its own publishes
+the day (News, commit, push, site), its explanations and, on a Sunday, the
+weekly report, while the lane finishes the statement in hand and starts again
+as a fresh process: the code the
 day's Claude Code pulled or fixed, a fresh Lean, the least busy cores.
 
 Claude Code still runs from cron at 11:30 (scripts/daily_cc.sh): it reads,
@@ -51,6 +52,7 @@ import os
 import signal
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import Callable
@@ -415,6 +417,24 @@ class Daemon:
             # Without its own lane, the main lane formalizes at the start of
             # each day too: with retries always waiting, the queue may never run dry.
             steps = [begin, d.rebalance, *([] if cfg.formalize_lane else [d.formalize]), loop]
+        # The publish starts at `due` on a thread of its own, in a process of
+        # its own: not after the attempt the lane is in the middle of (one held
+        # the 2026-10-21 publish for 20 minutes).
+        published: list[bool] = []
+
+        def publish_now() -> None:
+            if not published and not stop_wanted():
+                published.append(True)
+                try:
+                    self.publish(day)
+                except Exception as e:  # noqa: BLE001 -- the lane goes on proving
+                    log(f"daemon: the publish failed to start: {type(e).__name__}: {e}")
+
+        timer = None
+        if self.lane == "main" and not os.environ.get("AFTD_DAEMON_NO_PUBLISH"):
+            timer = threading.Timer(max(0.0, due - time.time()), publish_now)
+            timer.daemon = True
+            timer.start()
         try:
             d.agents(steps, lean=True)
         except Exception as e:  # noqa: BLE001 -- cron's ensure restarts it
@@ -427,9 +447,9 @@ class Daemon:
         if stopped["why"] or self.off_path.exists():
             log(f"daemon: stopped ({stopped['why'] or 'stop requested'})")
             return 0
-        if (self.lane == "main" and time.time() >= due
-                and not os.environ.get("AFTD_DAEMON_NO_PUBLISH")):
-            self.publish(day)
+        if timer is not None and time.time() >= due:
+            timer.cancel()
+            publish_now()  # the timer's, unless it has run
         log("daemon: starting afresh")
         fh.flush()
         os.execv(sys.executable, [sys.executable, "-m", "aftd", "daemon", "run", "--lane", self.lane])
@@ -449,35 +469,27 @@ class Daemon:
             store.log("daily", "daily_start", None, day=nxt, seq0=seq0, t0=time.time())
 
     def publish(self, day: str) -> None:
-        """The day's steps after the proving, as the daily runs them. They wait
-        for no lane (a stuck call held the 2026-10-20 publish for 45 minutes):
-        the next day starts counting first, so a proof another lane finishes
-        during the publish is the next day's, not lost between the two."""
+        """The day's steps after the proving, as the daily runs them, in a
+        process of their own (`setsid -f`, so the daemon's execv leaves no
+        zombie): they wait for no lane, and no lane waits for them. The next
+        day starts counting first, so a proof finished during the publish is
+        the next day's, not lost between the two."""
         self.start_next_day()
         # The daemon's own Python: under cron, `python3` on PATH is the
         # system's, which may be too old for aftd.
         env = dict(os.environ, AFTD_DAY=day, **{ENV: "1"})
         env.setdefault("AFTD_PYTHON", sys.executable)
         env["PATH"] = f"{Path(sys.executable).parent}:{env.get('PATH', '')}"
+        # publish, weekly, then explain (an hour or two on a day with many
+        # proofs), one after another, on the daemon's cores and priority.
+        job = "".join(
+            f'echo "=== $(date \'+%Y-%m-%d %H:%M:%S\') step {step} (daemon)"; '
+            f'zsh scripts/daily.sh --step {step}; echo "driver: step {step} exited $?"; '
+            for step in ("publish", "weekly", "explain"))
         with open(self.cfg.log_dir / "daily.log", "a") as out:
-            for step in ("publish", "weekly"):
-                out.write(f"=== {time.strftime('%Y-%m-%d %H:%M:%S')} step {step} (daemon)\n")
-                out.flush()
-                rc = subprocess.call(["zsh", "scripts/daily.sh", "--step", step], cwd=self.cfg.root,
-                                     env=env, stdout=out, stderr=subprocess.STDOUT)
-                out.write(f"driver: step {step} exited {rc}\n")
-                out.flush()
-                self.log(f"daemon: step {step} exited {rc}")
-            # The explanations take an hour or two on a day with many proofs:
-            # in the background, on the daemon's cores and at its priority
-            # (inherited), so the proving resumes at once.
-            out.write(f"=== {time.strftime('%Y-%m-%d %H:%M:%S')} step explain (daemon, background)\n")
-            out.flush()
-            # `setsid -f` forks it off, so the daemon (about to execv) leaves no zombie.
-            subprocess.call(["setsid", "-f", "zsh", "scripts/daily.sh", "--step", "explain"],
-                            cwd=self.cfg.root, env=env, stdin=subprocess.DEVNULL, stdout=out,
-                            stderr=subprocess.STDOUT)
-            self.log("daemon: step explain started in the background")
+            subprocess.call(["setsid", "-f", "zsh", "-c", job], cwd=self.cfg.root, env=env,
+                            stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT)
+        self.log("daemon: the publish started in its own process (publish, weekly, explain)")
 
 
 def daemon_owns(phase: str, cfg: Config) -> bool:

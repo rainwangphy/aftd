@@ -131,6 +131,19 @@ def main() -> int:
     dm.start_next_day()
     check("and keeps a start already recorded", len(starts()) == 1)
 
+    import subprocess as sp
+    calls, real = [], sp.call
+    sp.call = lambda cmd, **kw: calls.append(cmd) or 0
+    try:
+        dm.log = lambda m: None
+        cfg.log_dir.mkdir(parents=True, exist_ok=True)
+        dm.publish("2026-10-17")
+    finally:
+        sp.call = real
+    check("the publish runs in a process of its own: publish, weekly, explain",
+          len(calls) == 1 and calls[0][:2] == ["setsid", "-f"]
+          and all(f"--step {s}" in calls[0][-1] for s in ("publish", "weekly", "explain")), str(calls))
+
     print("\nALL PASSED" if not FAILS else f"\n{FAILS} FAILURE(S)")
     return 1 if FAILS else 0
 
