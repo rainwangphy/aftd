@@ -1,10 +1,10 @@
 # Open problems
 
-Generated 2026-10-20 20:51 from the knowledge base (`aftd problems export`). 420 entries; the scout has screened 1734 papers and read 176 in full.
+Generated 2026-10-21 20:11 from the knowledge base (`aftd problems export`). 454 entries; the scout has screened 1867 papers and read 193 in full.
 
 *stated*: the source poses it (the quote is checked against the text). *proposed*: raised by the scout from what the source proves. Only a Lean proof settles an entry here.
 
-## Open (242)
+## Open (263)
 
 ### OP-387 · VNP-Completeness of the Vandermonde Permanent
 
@@ -73,6 +73,19 @@ Let V be a finite set of n vertices and d a pseudometric on V. An ordinal profil
 
 *In Lean:* Formalizable in Lean 4 using Mathlib's SimpleGraph and PseudoMetricSpace on Fin n. An ordinal profile is a family of strict linear orders on Fin n \ {v} for each v, and consistency states d(v, u) ≤ d(v, w) whenever u ≻_v w. Spanning trees are defined as acyclic connected subgraphs. Metric distortion is the supremum over consistent metrics d of cost_d(T) / cost_d(MST_d). For small n (n = 4, 5), the optimal distortion of deterministic ordinal algorithms can be decided by finite case analysis or linear programming.
 
+### OP-430 · Deterministic polynomial-time solvability of ARRIVAL
+
+- **topic** algorithms · **origin** stated · **tractability** 1/5 · **interest** 5/5
+- **source** arXiv:2610.28241, Sec. 1, p. 3 — *ARRIVAL in cube-root subexponential time*
+
+Does there exist a deterministic algorithm that solves the ARRIVAL problem on switch digraphs in polynomial time? In ARRIVAL, one is given a directed graph $G = (V, E)$ on $n$ vertices with two designated sink terminals $t, t' \in V$ of out-degree zero, an origin vertex $o \in V$, and for each non-terminal vertex $v \in V \setminus \{t, t'\}$, an ordering of its two outgoing arcs into a first (initially active) arc and a second (initially inactive) arc, such that every vertex has a directed path to $\{t, t'\}$. A token starts at $o$ and moves along the active out-arc of its current vertex, upon which the vertex switches its active out-arc. The problem is to decide whether the token reaches $t$ before $t'$.
+
+> This raises the question of whether Arrival can be solved in polynomial time.
+
+*Why:* ARRIVAL is one of the premier problems known to lie in NP ∩ coNP for which no polynomial-time algorithm is known. While this paper improves the upper bound from n^{O(sqrt(n))} to 2^{O(n^{1/3} log^{2/3} n)}, the existence of a deterministic polynomial-time algorithm remains open.
+
+*In Lean:* An instance of ARRIVAL is formalized as a finite switch digraph: a finite vertex set `V` with two distinguished sinks `t, t' : V`, an origin `o : V`, and for each other vertex a pair of outgoing edges ordered by an active bit `V \to Fin 2`. The state consists of the token position and the current edge choices `V \to Fin 2`. The deterministic step function transitions the token along the active arc and toggles the switch. The termination condition (reaching t or t') is well-founded. The problem asks whether the language of ARRIVAL instances reaching t before t' is decidable in deterministic polynomial time (e.g. in `Computability.Language.P`). For any concrete finite graph, the reachability query is computable via `#eval` or `decide`.
+
 ### OP-99 · Polynomial-time (4/3 + ε)-approximation for weighted 3-set packing
 
 - **topic** approximation · **origin** proposed · **tractability** 2/5 · **interest** 4/5
@@ -94,6 +107,19 @@ Let $(V, d)$ be a finite metric space with a designated depot vertex $r \in V$ a
 *Why:* Theorem 1.1 establishes the first single-digit constant-factor approximation algorithm for HetTSP with nonuniform vehicle speeds, achieving a ratio of 6 and improving upon the previous guarantee of 90(1+δ) from 2016. When all vehicle speeds are identical, the classical 1978 tour-splitting method combined with Christofides' algorithm yields an approximation ratio of 5/2. For nonuniform speeds, APX-hardness inherited from metric TSP and makespan scheduling leaves a significant gap between known lower bounds (at least 2 under standard complexity assumptions) and the upper bound of 6. Whether the layered decomposition technique or an alternative relaxation can bridge this gap to achieve an approximation ratio strictly below 6—or match the equal-speed ratio of 5/2—remains open.
 
 *In Lean:* In Lean 4 / Mathlib, this problem can be formalized using standard combinatorial definitions: (1) a finite type `V` with a distance function `d : V → V → ℝ` satisfying metric axioms (or `PseudoMetricSpace V`); (2) a designated depot `r : V` and client subset `V \ {r}`; (3) vehicle speeds `s : Fin k → ℝ_{>0}`; (4) a tour defined as a list of vertices starting and ending at `r`, with length defined by summing consecutive distances; (5) the makespan objective `⨆ i, length (T i) / s i` and optimal makespan `OPT = ⨅ T_feasible, makespan T`. The open question asks whether there exists a polynomial-time computable function (via `Computability` in Mathlib or an explicit algorithmic function on discrete representations) that produces tours with `makespan ≤ ρ * OPT` for some rational constant `ρ < 6`. For small instances (e.g. k=2, |V| ≤ 5), the optimal makespan and feasibility can be computed and verified by exhaustive evaluation (`decide`).
+
+### OP-438 · Approximation ratio strictly greater than 2/3 for residual maximum matching
+
+- **topic** approximation · **origin** stated · **tractability** 2/5 · **interest** 4/5
+- **source** arXiv:2610.27833, Sec. 6 — *A 2/3-Approximation Algorithm for the Residual Maximum Matching Problem in General Graphs*
+
+Let $G = (V, E)$ be a finite simple undirected graph. Let $\nu(G)$ denote the matching number of $G$, and let $\mathcal{M}(G)$ denote the set of all maximum matchings of $G$. The residual maximum matching problem asks to find a maximum matching $M \in \mathcal{M}(G)$ maximizing $\nu(G \setminus M)$, whose optimum is $L(G) = \max_{M \in \mathcal{M}(G)} \nu(G \setminus M)$. Does there exist a polynomial-time algorithm that achieves an approximation ratio strictly greater than $2/3$ for the residual maximum matching problem on general unweighted graphs? That is, does there exist a constant $\alpha > 2/3$ and a polynomial-time algorithm that, given any finite simple graph $G$, outputs a maximum matching $M \in \mathcal{M}(G)$ satisfying $\nu(G \setminus M) \ge \alpha L(G)$?
+
+> Further research may investigate whether stronger local improvement conditions can yield a ratio better than $2/3$ , and how the structural analysis developed here can be extended to the residual maximum matching problem in weighted graphs.
+
+*Why:* The paper proves that any maximum matching satisfying property (S), obtained via single-edge exchanges, guarantees a 2/3-approximation to the residual maximum matching number, and this bound is tight for property (S). The author poses whether stronger local improvement conditions or other polynomial-time methods can achieve an approximation ratio strictly exceeding 2/3.
+
+*In Lean:* In Lean 4 with Mathlib's `SimpleGraph`, a matching is a subgraph satisfying `IsMatching`. For a finite graph `G`, `matchingNum G` is the maximum cardinality of a matching. The residual maximum matching optimum is `L G = ⨆ (M : G.Subgraph) (hM : IsMaximumMatching G M), matchingNum (G \ M)`. The problem asks whether there exists a polynomial-time computable function `f : SimpleGraph (Fin n) → Subgraph` producing a maximum matching `M` such that `3 * matchingNum (G \ M) ≥ (2 + ε) * L G` for some constant `ε > 0`. For small graphs, exhaustively checking all local minima under 2-edge exchanges is decidable.
 
 ### OP-358 · Decidability of Reachability for Symmetric d-Counter Machines with d >= 3
 
@@ -389,6 +415,32 @@ For all positive integers $m, n \ge 1$, does the Young lattice $L(m, n)$ (the po
 
 *In Lean:* The Young lattice $L(m, n)$ can be formalized in Lean 4 as the poset of partitions bounded within an $m \times n$ rectangle ordered by Young diagram inclusion. A fractional symmetric chain decomposition is formalized as a non-negative function $\tau$ from the set of saturated symmetric chains to $\mathbb{Q}_{\ge 0}$ such that for every element $x$, the sum of $\tau(C)$ over chains $C$ containing $x$ equals 1, or equivalently as a feasible multicommodity flow. For any fixed pair $(m, n)$ or small $n$, existence of a fractional SCD is decidable by linear programming feasibility over $\mathbb{Q}$.
 
+### OP-446 · Partitionability of two-dimensional Cohen-Macaulay simplicial complexes
+
+- **topic** combinatorics · **origin** stated · **tractability** 3/5 · **interest** 4/5
+- **source** arXiv:2610.27083, Question 6.2 — *Partitionability is NP-complete*
+
+Let $\Delta$ be a finite, pure 2-dimensional simplicial complex. If $\Delta$ is Cohen-Macaulay (over a field $k$, or over $\mathbb{Z}$), is $\Delta$ necessarily partitionable into boolean intervals $[\phi(\sigma), \sigma]$ indexed by its facets $\sigma$?
+
+> Is every $2$ -dimensional Cohen-Macaulay complex also partitionable?  Of course, a “yes” answer to Question 6.2 would mean that Question 6.1 is only interesting in dimensions $3$ and higher.
+
+*Why:* A non-partitionable Cohen-Macaulay complex was constructed in dimension 3 with 42 tetrahedra (Duval et al. 2016), but no 2-dimensional counterexample is known, and many 2-dimensional CM complexes (such as triangulations of the dunce hat or real projective plane) are known to be partitionable.
+
+*In Lean:* Can be stated purely combinatorially without complexity machinery: a finite pure 2-dimensional simplicial complex $\Delta$ is Cohen-Macaulay over a field $k$ if and only if $\Delta$ is connected, the link of every vertex is connected, and $\tilde{H}_1(\Delta; k) = 0$. Partitionability asserts the existence of a choice function $\phi \colon \mathrm{facets}(\Delta) \to \Delta$ with $\phi(\sigma) \subseteq \sigma$ such that the intervals $[\phi(\sigma), \sigma] = \{ \tau \in \Delta \mid \phi(\sigma) \subseteq \tau \subseteq \sigma \}$ partition the set of all faces of $\Delta$. For a fixed complex, this is an exact cover instance decidable by computation (`decide`).
+
+### OP-449 · Improvement of the Leading Constant in Higher-Dimensional Distinct Subset Sum Bounds
+
+- **topic** combinatorics · **origin** stated · **tractability** 3/5 · **interest** 4/5
+- **source** arXiv:2610.26970, Sec. 5, second paragraph — *Gaussian Lower Bounds for Distinct Subset Sums in Higher Dimensions*
+
+Fix an integer $k \ge 2$, and let $C_k = \sqrt{\frac{2k}{\pi}} \frac{(k+1)^{(k-1)/(2k)}}{\sqrt{\lfloor(k+1)^2/4\rfloor}}$. Does there exist a constant $C > C_k$ such that every admissible sequence $\Sigma = (a_1, \ldots, a_n)$ in $\mathbb{Z}_{\ge 0}^k$ with distinct subset sums satisfies $\max_{1 \le i \le n, 1 \le j \le k} (a_i)_j \ge (C - o(1)) \frac{2^{n/k}}{\sqrt{n}}$ as $n \to \infty$?
+
+> The present argument does not determine whether admissibility constrains $T$ or the subset-sum locations sufficiently to improve the uniform leading constant.
+
+*Why:* Theorem 3.3 shows that C_k is optimal for the quadratic-form family C(A), but whether additional structural constraints on the empirical covariance matrix T of admissible sequences allow an improved uniform leading constant C > C_k remains unsettled.
+
+*In Lean:* State C_k explicitly in terms of Real.sqrt, Real.pi, and Nat.floor. State the theorem that for any C > C_k, there exists an epsilon > 0 such that for all large n, every admissible sequence in (Fin n → Fin k → ℕ) has maximum entry at least (C - epsilon) * 2^(n/k) / Real.sqrt n. Whether this holds or C_k is the optimal uniform constant over all admissible sequences is an open problem.
+
 ### OP-200 · Erdos Matching Conjecture for Uniform Hypergraphs with Small Matching Number
 
 - **topic** combinatorics · **origin** stated · **tractability** 2/5 · **interest** 5/5
@@ -503,6 +555,19 @@ Let $G$ be a finite group. Is it true that $\mathsf{E}(G) = |G| + \mathsf{d}(G)$
 *Why:* This conjecture (Conjecture 1.3 in the paper) posits that the Gao constant equals |G| + d(G) for every finite group. The paper verifies several bounds and corollaries consistent with it, but the general equality remains open.
 
 *In Lean:* Defined over a finite group `G` (`[Group G] [Fintype G]`). A sequence over `G` is a multiset `Multiset G`. A sequence is product-one if some permutation of its elements has product 1 in `G`. The small Davenport constant `d(G)` is the maximal length of a product-one free sequence. The Gao constant `E(G)` is the minimal length such that every sequence has an ordered product-one subsequence of length `|G|`. For any fixed finite group, this is decidable by exhaustive search over multisets of length at most `2 * Fintype.card G`.
+
+### OP-448 · Precise Asymptotic Growth Rate of Coordinate Bounds for Higher-Dimensional Distinct Subset Sums
+
+- **topic** combinatorics · **origin** stated · **tractability** 2/5 · **interest** 5/5
+- **source** arXiv:2610.26970, Sec. 5, first paragraph — *Gaussian Lower Bounds for Distinct Subset Sums in Higher Dimensions*
+
+Fix a dimension $k \ge 1$. For a sequence of $n$ nonnegative integer vectors $\Sigma = (a_1, \ldots, a_n)$ with $a_i \in \mathbb{Z}_{\ge 0}^k$, say that $\Sigma$ is admissible if all $2^n$ subset sums $\sum_{i \in S} a_i$ for $S \subseteq \{1, \ldots, n\}$ are pairwise distinct. Let $M(\Sigma) = \max_{1 \le i \le n, 1 \le j \le k} (a_i)_j$, and define $m_k(n) = \min \{M(\Sigma) : \Sigma \text{ is an admissible sequence of length } n \text{ in } \mathbb{Z}_{\ge 0}^k\}$. Determine the precise asymptotic order of $m_k(n)$ as $n \to \infty$: in particular, is $m_k(n) = \Theta(2^{n/k})$, or is $m_k(n) = o(2^{n/k})$, or is $m_k(n) = \Theta(2^{n/k}/\sqrt{n})$?
+
+> For fixed $k$ , combining Theorem 1.2 with the construction following Definition 1.1 gives, as $n\to\infty$ ,   $\bigl(C_{k}-o(1)\bigr)\frac{2^{n/k}}{\sqrt{n}}\leq m_{k}(n)\leq 2^{\lceil n/k\rceil-1}.$    These bounds do not determine the precise asymptotics of $m_{k}(n)$ .
+
+*Why:* The paper establishes the lower bound (C_k - o(1)) 2^(n/k)/sqrt(n) and notes the simple upper bound 2^(ceil(n/k) - 1). The true asymptotic growth rate of m_k(n) remains open across all dimensions k ≥ 1.
+
+*In Lean:* Define an admissible sequence of length n in (Fin k → ℕ) as an injective map from (Fin n → Bool) to (Fin k → ℕ) via subset sums: s ↦ ∑ i, (if s i then a i else 0). For each admissible sequence, compute M(a) = Finset.univ.sup (fun (i, j) => a i j). The sequence m_k(n) is the infimum of M(a) over admissible sequences. In Lean, the question asks whether there exists a constant c > 0 such that m_k(n) ≥ c * 2^(n / k) for all n, or whether the limit superior / limit inferior ratio is 0. Small instances for (k, n) = (2, 3), (2, 4), (2, 5) can be formulated as finite SAT / integer programming problems decidable by `decide`.
 
 ### OP-129 · Extremal nontrivial intersecting families in (j, p)-norm at n = 2k
 
@@ -1000,6 +1065,50 @@ For each fixed integer $r \ge 3$, what is the asymptotic growth rate of $\lambda
 
 *In Lean:* Requires defining the function $\lambda_r^\star(c) : \mathbb{N}_{\ge 3} \times \mathbb{N}_{\ge 2} \to \mathbb{N}$, and formalizing the limit as $c \to \infty$ using Mathlib's Filter.Tendsto along Filter.atTop in Real.
 
+### OP-426 · Existence of fourth-root Butson Hadamard matrices at all even orders
+
+- **topic** combinatorics · **origin** stated · **tractability** 2/5 · **interest** 4/5
+- **source** arXiv:2610.27175, Sec. 5.3, Problem 8 — *Recent progress in the construction of Hadamard matrices*
+
+Does a Butson Hadamard matrix $\mathrm{BH}(n,4)$ exist at every even positive integer order $n$? That is, for every even $n \ge 2$, does there exist an $n \times n$ matrix $H$ with entries in the fourth roots of unity $\{\pm 1, \pm i\}$ such that $H H^* = n I_n$?
+
+> Does a $\mathrm{BH}(n,4)$ exist at every even order $n$ ? This is a conjecture of Seberry [ 97 , Conjecture 1.4.11] , and it implies the Hadamard conjecture.
+
+*In Lean:* In Mathlib, define Butson Hadamard matrices using `Matrix (Fin n) (Fin n) ℂ` with entries in roots of unity `rootsOfUnity 4 ℂ` satisfying `H * Hᴴ = n • 1`. The existence of a $\mathrm{BH}(n, 4)$ is decidable for small even $n$ by constraint satisfaction or integer linear programming.
+
+### OP-427 · Existence of sixth-root Butson Hadamard matrices at twice-prime orders
+
+- **topic** combinatorics · **origin** stated · **tractability** 2/5 · **interest** 4/5
+- **source** arXiv:2610.27175, Sec. 5.3, Problem 9 — *Recent progress in the construction of Hadamard matrices*
+
+Does a Butson Hadamard matrix $\mathrm{BH}(2p,6)$ exist for every prime number $p$? That is, for every prime $p$, does there exist a $(2p) \times (2p)$ matrix $H$ with entries in the sixth roots of unity such that $H H^* = 2p I_{2p}$?
+
+> Does a $\mathrm{BH}(2p,6)$ exist for every prime $p$ ? This is a conjecture of Szőllősi [ 97 , Conjecture 1.4.47] . According to  [ 25 ] , the undecided even orders below $100$ are  $46$ , $74$ , $86$ and $94$ , all of this form.
+
+*In Lean:* In Mathlib, define Butson Hadamard matrices $\mathrm{BH}(2p, 6)$ as matrices in `Matrix (Fin (2 * p)) (Fin (2 * p)) ℂ` with entries in `rootsOfUnity 6 ℂ` satisfying `H * Hᴴ = (2 * p) • 1`. Small prime cases such as $p = 23, 37, 43, 47$ can be tested computationally.
+
+### OP-428 · Existence of cocyclic Hadamard matrices at all orders divisible by 4
+
+- **topic** combinatorics · **origin** stated · **tractability** 2/5 · **interest** 4/5
+- **source** arXiv:2610.27175, Sec. 5.6, Problem 16 — *Recent progress in the construction of Hadamard matrices*
+
+Does there exist a cocyclic Hadamard matrix of order $4n$ for every positive integer $n$? That is, for every $n \ge 1$, does there exist a finite group $G$ of order $4n$ and a 2-cocycle $\psi : G \times G \to \{\pm 1\}$ such that the matrix $[\psi(g, h)]_{g, h \in G}$ is a Hadamard matrix of order $4n$?
+
+> Is there a cocyclic Hadamard matrix at every order divisible by $4$ ? This is a conjecture of de Launey and Horadam [ 56 ] .
+
+*In Lean:* Define 2-cocycles $\psi : G \times G \to \{\pm 1\}$ on a finite group $G$ of order $4n$ satisfying $\psi(g, h)\psi(gh, k) = \psi(g, hk)\psi(h, k)$, and form the matrix $M_{g,h} = \psi(g, h)$. The condition that $M$ is Hadamard is $M M^{\mathsf{T}} = 4n I_{4n}$. For small values of $n$, this is decidable by enumerating cohomology classes.
+
+### OP-439 · Absolute minimum size of a matroid counterexample to the multiplicative Merino-Welsh inequality
+
+- **topic** combinatorics · **origin** proposed · **tractability** 2/5 · **interest** 4/5
+- **source** arXiv:2610.27706, Theorem 5.9(vi) — *On minimum-size matroid counterexamples to the multiplicative Merino--Welsh inequality*
+
+Let $M$ be a finite loopless and coloopless matroid whose Tutte polynomial $T_M(x,y)$ satisfies $T_M(2,0)T_M(0,2) < T_M(1,1)^2$. What is the minimum possible number of elements $|E(M)|$? In particular, is the minimum size equal to 62 (achieved by the 2-thickening of the uniform matroid $U_{31,21}$), or does there exist a counterexample with $|E(M)| \le 60$?
+
+*Why:* Theorem 5.9 proves that if $M$ is a minimum-size loopless and coloopless matroid counterexample to the multiplicative Merino-Welsh inequality, then its ground set partitions into 2-element parallel or series classes, and its compressed core $N$ satisfies $|E(M)| = 2|E(N)|$. Theorem 4.1 shows that the smallest counterexample among uniform thickenings is $U_{31,21}^{(2)}$ of size 62. Hence either the absolute minimum size is 62, or there exists a counterexample of size at most 60. Determining whether 62 is minimal among all matroids remains open.
+
+*In Lean:* Using Mathlib's matroid framework (`Mathlib.Combinatorics.Matroid`), define the Tutte polynomial evaluation ratio $R(M) = (T_M(2,0) * T_M(0,2)) / (T_M(1,1)^2)$. The question asks whether $\min \{ |E(M)| : M \text{ loopless, coloopless}, R(M) < 1 \} = 62$. By Theorem 5.9, any such minimal counterexample has even size $2k \le 60$ with compressed core of size $k \le 30$.
+
 ### OP-120 · Sublinear Minimum Edge Completion for Consecutive Cycle Sums
 
 - **topic** combinatorics · **origin** stated · **tractability** 2/5 · **interest** 3/5
@@ -1084,6 +1193,17 @@ Let $k \ge 3$ be an integer. Does there exist a real constant $c_k > 1$ such tha
 *Why:* The Erdős-Rado sunflower conjecture is the premier open problem in the area; while the paper proves the Erdős-Szemerédi conjecture, it notes that the Erdős-Rado conjecture remains wide open, with the current record at $O(k \log r)^r$.
 
 *In Lean:* In Lean 4 with Mathlib's `Finset`, using `IsSunflower F C` (which already exists in the KB): state that for any fixed integer $k \ge 3$, there exists a real constant $c > 1$ such that for all integers $r \ge 1$ and every finite family $\mathcal{F}$ of finite sets each of cardinality at most $r$, if $\mathcal{F}$ contains no subfamily of cardinality $k$ that is a sunflower with some core, then $\mathcal{F}.\mathrm{card} \le c^r$.
+
+### OP-425 · Existence of skew Hadamard matrices at all orders divisible by 4
+
+- **topic** combinatorics · **origin** stated · **tractability** 1/5 · **interest** 5/5
+- **source** arXiv:2610.27175, Sec. 5.1, Problem 4 — *Recent progress in the construction of Hadamard matrices*
+
+Does a skew Hadamard matrix exist at every order $4n$ for all positive integers $n$? That is, for every $n \ge 1$, does there exist a matrix $H \in \{\pm 1\}^{4n \times 4n}$ such that $H H^{\mathsf{T}} = 4n I_{4n}$ and $H + H^{\mathsf{T}} = 2 I_{4n}$?
+
+> Paley’s matrices of order $q+1$ with $q\equiv 3\bmod 4$ are skew, and Seberry conjectured that skew Hadamard matrices exist at every order divisible by $4$ ; see [ 61 ] .
+
+*In Lean:* Represent skew Hadamard matrices in Mathlib using `Matrix.IsHadamard (H : Matrix (Fin (4 * n)) (Fin (4 * n)) ℤ)` together with `H + Hᵀ = 2 • 1`. Small orders (e.g. n=1, n=2) are decidable by finite search (`decide`).
 
 ### OP-146 · Asymptotic Deficit of k-Fold Sumsets in Finite Abelian Groups
 
@@ -1347,6 +1467,17 @@ Does there exist a polynomial-time approximation scheme (PTAS) for Nash equilibr
 
 *In Lean:* In Lean, define the two-player normal form game with payoff matrices in `Matrix (Fin m) (Fin n) ℚ` with values in `[0, 1]`. State the existence of a family of algorithms parameterized by rational `ε > 0`, each running in time bounded by a polynomial in the bit size of the input matrices, that outputs an ε-approximate Nash equilibrium in `StdSimplex ℚ (Fin m) × StdSimplex ℚ (Fin n)`.
 
+### OP-437 · Sufficiency of two straight-line cuts for three agents in the plane
+
+- **topic** fair_division · **origin** stated · **tractability** 3/5 · **interest** 4/5
+- **source** arXiv:2610.27956, Conjecture 2 — *Splitting Planar Necklaces with Few Straight Cuts*
+
+Let P ⊂ ℝ² be a finite set of m points in the plane, colored red and blue, such that the number of red points and the number of blue points are both multiples of 3. Do there always exist two straight lines in ℝ² and an allocation of the regions formed by the two lines among 3 agents (where points on lines may be assigned to either adjacent region) such that each agent receives exactly one-third of the red points and one-third of the blue points?
+
+> If $k=3$ , there is always an exact solution consisting of two cuts.
+
+*In Lean:* Two lines in ℝ² define at most 4 convex regions. Allocating these regions among 3 agents means assigning one agent two regions (such as opposite vertical sectors) and the other two agents one region each. In Lean, lines can be represented as two affine linear maps f₁, f₂ : ℝ² → ℝ. A finite point set P = R ∪ B with |R|, |B| ∈ 3ℕ is partitioned into three subsets A₁, A₂, A₃ with |A_i ∩ R| = |R|/3 and |A_i ∩ B| = |B|/3, each subset contained in the closure of its allocated regions. Rational instances for small m can be verified by exhaustive enumeration of the O(m⁴) cell combinatorics.
+
 ### OP-238 · Universal approximation factor for weighted maximin share of chores
 
 - **topic** fair_division · **origin** stated · **tractability** 2/5 · **interest** 5/5
@@ -1357,6 +1488,17 @@ Consider the fair allocation of indivisible chores among agents with arbitrary p
 > Closing the remaining gap is the main open problem, and our analysis indicates where progress might come from.
 
 *In Lean:* In Lean 4, define an instance using a finite type of agents `α` with `[Fintype α]`, a finite type of chores `β` with `[Fintype β]`, positive weights `w : α → ℝ` with `∑ i, w i = 1`, and additive costs `v : α → β → ℝ` with `0 ≤ v i h`. A complete allocation is a function `A : β → α`. Agent `i`'s WMMS is `μ i = w i * ⨅ (P : β → α), ⨆ j, (∑ h, if P h = j then v i h else 0) / w j`. An allocation is α-WMMS if `∀ i, ∑ h, if A h = i then v i h else 0 ≤ α * μ i`. The question asks for the supremum over instances of the minimum α achieved by an allocation, currently known to lie in `[e, 4.124235]`.
+
+### OP-436 · Sufficiency of k - 1 straight-line cuts for planar two-color necklace splitting
+
+- **topic** fair_division · **origin** stated · **tractability** 2/5 · **interest** 5/5
+- **source** arXiv:2610.27956, Sec. 7 — *Splitting Planar Necklaces with Few Straight Cuts*
+
+Let k ≥ 2 be an integer. Let P ⊂ ℝ² be a finite set of m points in the plane with a 2-coloring c : P → {0, 1}. Suppose that the number of points of each color is divisible by k. Do there always exist at most k - 1 straight lines in ℝ² and an assignment of each point of P to one of k agents—with each point in an open cell of the line arrangement assigned to the agent receiving that cell, and each boundary point assigned to an agent receiving an incident cell—such that every agent receives an equal share of points of each color?
+
+> The central open question is the gap between our $k-1$ lower bound and $k+\log_{2}(k+1)-2$ upper bound; we conjecture that $k-1$ cuts suffice in the worst case.
+
+*In Lean:* A line in ℝ² is determined by an affine equation ax + by + c = 0. A set of k - 1 lines partitions ℝ² into open convex cells indexed by signs in {-1, 1}^(k-1). An allocation maps each cell to an agent in {1, ..., k}, with points on boundaries assigned to an adjacent cell. In Lean, this would be formulated with point sets P : Finset (ℝ × ℝ), a coloring c : P → Fin 2, lines given as affine functionals, and an assignment of points to agents satisfying the per-color cardinality constraints. Small finite cases for fixed k and small m can be searched over the finite set of combinatorial arrangements.
 
 ### OP-345 · Equivalence of EF1 guarantees for Round-Robin and recursively balanced sequences
 
@@ -1499,6 +1641,19 @@ There are $n$ agents $N=\{1,\dots,n\}$ and a finite set $M$ of $m$ indivisible g
 *Why:* Exact MMS allocations need not exist for $n\ge 3$, so the right constant is a central question. Lower bounds: $3/4+3/3836$ (arXiv:2307.07304), $10/13$ (arXiv:2510.10423), and $7/9$ with an FPTAS for $7/9-\varepsilon$ (arXiv:2511.13056). Upper bounds: $39/40$ for three agents (arXiv:2104.04977), improved to $20/21$ with four agents and eleven goods, together with an asymptotic bound $1-\Omega((\log n)^{-2})$ (arXiv:2609.15085). The gap $[0.778, 0.952]$ remains wide.
 
 *In Lean:* Agents `Fin n`, goods `Fin m`; valuations `v : Fin n → Fin m → ℝ` with `0 ≤ v i g`; bundle value `∑ g ∈ S, v i g` for `S : Finset (Fin m)`; an allocation is `own : Fin m → Fin n` (complete by construction), bundle `A j = Finset.univ.filter (fun g => own g = j)`. `mms v i = sup over own' : Fin m → Fin n of inf_k ∑ g ∈ bundle own' k, v i g` (a finite max/min, computable with `Finset.sup'`/`Finset.inf'`). `def AlphaMMSExists (α : ℝ) : Prop := ∀ n m (v : Fin n → Fin m → ℝ), (∀ i g, 0 ≤ v i g) → ∃ own, ∀ i, ∑ g ∈ A i, v i g ≥ α * mms v i`. Known: `AlphaMMSExists (7/9)` and `¬ AlphaMMSExists (20/21 + ε)`; open: the threshold. The impossibility side is finite and checkable (a 4-agent, 11-good certificate).
+
+### OP-424 · Deterministic envy-free cake cutting with polynomial Robertson-Webb queries
+
+- **topic** fair_division · **origin** stated · **tractability** 1/5 · **interest** 5/5
+- **source** arXiv:2610.28535, Section 8 — *Exact Envy-Free Cake Cutting with Polynomial Expected Queries*
+
+Let the cake be the interval [0, 1]. Consider n agents where each agent i ∈ {1, ..., n} has a private valuation v_i given by a finite, nonnegative, nonatomic Borel measure on [0, 1] with v_i([0, 1]) = 1 and v_i([a, b]) > 0 whenever a < b. In the Robertson–Webb query model, a protocol interacts with the agents only through Eval queries (asking for v_i([x, y]) for given x ≤ y) and Cut queries (asking for the point y such that v_i([x, y]) = α for given x and α). An allocation is a partition of [0, 1] into n Borel sets X_1, ..., X_n (each a finite union of intervals), where bundle X_i is given to agent i. The allocation is envy-free if v_i(X_i) ≥ v_i(X_j) for all i, j ∈ {1, ..., n}. Does there exist a deterministic protocol that, for every n ≥ 1 and every such valuation profile, finds a complete and exactly envy-free allocation using a number of Robertson–Webb queries bounded by a polynomial in n?
+
+> Two questions remain open: can a deterministic protocol achieve a polynomial query bound for every instance, and can fair coins replace the uniform-real draws with an expected number of bits bounded by a polynomial in the number of agents alone?
+
+*Why:* The paper achieves an expected O(n^30) query bound using a randomised protocol with uniform real draws, leaving open whether a deterministic protocol can achieve any polynomial query bound.
+
+*In Lean:* In Lean 4, formalize the cake as the unit interval Set.Icc (0:ℝ) 1, and agent valuations as finite, nonnegative, nonatomic Borel measures (e.g., using Mathlib's MeasureTheory.Measure with [NoAtoms μ]). The Robertson–Webb query model can be formalized as an interactive decision tree where each node issues either an Eval(i, x, y) or Cut(i, x, α) query, branches on the real-valued response, and leaves specify an allocation of the cake into n finite unions of intervals. Envy-freeness is expressed as ∀ i j : Fin n, μ i (X i) ≥ μ i (X j). The problem asks whether there exists a family of such deterministic query trees with depth bounded by a polynomial in n that outputs an envy-free allocation for every valuation profile.
 
 ### OP-10 · Best universal approximation ratio for maximin share with additive chores
 
@@ -1698,6 +1853,19 @@ Let $s \ge 3$ be an odd integer. Is it true that there exists a constant $C = C(
 *Why:* Theorem 1.1 resolves the problem of finding small subgraphs of minimum degree s for even s >= 4 up to polylogarithmic factors, leaving the odd case open.
 
 *In Lean:* Can be stated in Lean using Mathlib's `SimpleGraph`. For a graph `G : SimpleGraph V` on a finite vertex type `V` with `Fintype.card V = n`, the minimum degree condition is `\forall v, d \le G.degree v`. The statement asks for the existence of an induced subgraph on a vertex subset `U : Finset V` with `U.card \le f(n, d, s)` such that `\forall u \in U, s \le (G.induce (U : Set V)).degree u`. For small fixed parameters such as s = 3, explicit bounds on finite graphs can be tested by exhaustive search or decide.
+
+### OP-443 · Extremal graph minimizing the average order of connected induced subgraphs with prescribed minimum degree
+
+- **topic** graphs · **origin** stated · **tractability** 2/5 · **interest** 5/5
+- **source** arXiv:2610.27553, Sec. 5, Conjecture — *A proof of Vince's conjecture on the average order of connected induced subgraphs*
+
+Let $n, k$ be integers with $k \geq 3$ and $n \geq k+1$. Let $m = n - k - 1$. Define the graph $H_{n,k} = K_k \vee (K_1 \cup K_m)$ and the quantity $\mu_{n,k} = \frac{n}{2} + \frac{2 + (k-1)2^m}{2(2^n - 2^m)}$. For every connected simple graph $G$ of order $n$ with minimum degree $\delta(G) = k$, is it true that the average order of connected induced subgraphs satisfies $A(G) \geq \mu_{n,k}$, with equality if and only if $G \cong H_{n,k}$?
+
+> It remains to consider 2-connected graphs satisfying $3n>4(k+1)$ that admit no such join decomposition. The proof for joins uses the comparison $F(G)\geq F(H_{n,k})$ .
+
+*Why:* The paper settles Vince's conjecture (A(G) > n/2 for delta(G) >= 3) and proves the bound A(G) >= mu_{n,k} for graphs with a cut vertex, join graphs, and graphs with 3n <= 4(k+1). It conjectures that H_{n,k} = K_k \vee (K_1 \cup K_{n-k-1}) uniquely minimizes A(G) among all connected simple graphs of order n with delta(G) = k >= 3.
+
+*In Lean:* In Lean, let `V` be a `Fintype` with `DecidableEq`, and `G : SimpleGraph V` with `DecidableRel G.Adj`. Define `C(G)` as the `Finset (Finset V)` of nonempty subsets `U` such that `G.induce (U : Set V)` is connected (using `SimpleGraph.Connected`). Define `N(G) = (C G).card`, `S(G) = ∑ U ∈ C G, U.card`, and `A(G) : ℚ = S G / N G`. Define the extremal graph `H_{n,k}` as `SimpleGraph.join (⊤ : SimpleGraph (Fin k)) (SimpleGraph.disconnected (⊤ : SimpleGraph (Fin 1)) (⊤ : SimpleGraph (Fin (n - k - 1))))`. The conjecture states that for `k ≥ 3` and `n ≥ k + 1`, if `G` is connected with minimum degree `k`, then `A G ≥ A H_{n,k}`, with equality iff `G ≃g H_{n,k}`. Finite small cases (e.g. n=5, 6, 7) are decidable by exhaustion over all connected graphs.
 
 ### OP-81 · Degree-dependent exploration lower bound under two moves per time step
 
@@ -2135,6 +2303,28 @@ Let $s \ge 5$ be an odd integer and let $\varepsilon > 0$. Do there exist consta
 
 *In Lean:* Stated in Lean using `SimpleGraph V` for `[Fintype V]`. The average degree condition is `(2 * G.edgeFinset.card : Real) / Fintype.card V \ge (Fintype.card V : Real) ^ (1 - 2/s + \varepsilon)`. An s-regular subgraph is a subgraph `H \le G` whose degree function satisfies `\forall v \in V(H), H.degree v = s` and `V(H).card \le t`.
 
+### OP-441 · Dependence on k of the achromatic number of k-th power Paley graphs
+
+- **topic** graphs · **origin** stated · **tractability** 2/5 · **interest** 4/5
+- **source** arXiv:2610.27510, after Theorem 1.1 — *The achromatic number of Paley graphs, Peisert graphs, and related Cayley graphs*
+
+Let $k \geq 3$ be an integer. For a prime power $q$ with $q \equiv 1 \pmod{2k}$, let $G_k(q)$ denote the $k$-th power Paley graph with vertex set $\mathbb{F}_q$, where distinct vertices $x, y$ are adjacent if and only if $x - y$ is a non-zero $k$-th power in $\mathbb{F}_q$. Determine the asymptotic dependence on $k$ of the leading coefficient of $q$ in the achromatic number $\chi_a(G_k(q))$, that is, determine the asymptotic behavior as $k \to \infty$ of $c(k) = \lim_{q \to \infty, q \equiv 1 \pmod{2k}} \frac{\chi_a(G_k(q))}{q}$ (or of the upper and lower limits). Specifically, determine whether $c(k) = \Theta(1/k)$, $c(k) = \Theta(1/\sqrt{k})$, or $c(k) = \Theta(k^{-\alpha})$ for some intermediate exponent $1/2 < \alpha < 1$.
+
+> Theorem 1.1 shows that $\chi_{a}(G_{k}(q))$ is linear in $q$ , but does not determine the dependence on $k$ . The coefficient of $q$ in the lower bound is $\frac{q}{k}$ and in the upper bound it is $\frac{1}{\sqrt{k}}$ . For $k\geq 3$ , finding the correct coefficient of $q$ is an open problem.
+
+*In Lean:* In Lean 4 / Mathlib, k-th power Paley graphs can be formalized over a finite field F = GaloisField p m with q = p^m elements where q ≡ 1 [MOD 2*k], defining adjacency as `x - y ∈ (setOf fun z : F => ∃ w ≠ 0, w^k = z)`. The achromatic number `SimpleGraph.achromaticNumber G` can be defined as the supremum of `Fintype.card α` over proper colorings `c : G.Coloring α` such that every pair of distinct colors is joined by an edge. The question asks for the asymptotic behavior of `chi_a(G_k(q)) / q` as k grows. Small instances for fixed k and q can be evaluated by computational search.
+
+### OP-450 · Characterization of graphs whose every blowup is recolorable
+
+- **topic** graphs · **origin** stated · **tractability** 2/5 · **interest** 4/5
+- **source** arXiv:2610.27527, Sec. 8 — *Frozen colorings and recolorability of blowups*
+
+Give a full structural or forbidden-induced-subgraph characterization of all finite simple graphs $G$ such that every clique blowup $G(w)$ (with positive integer vertex weights $w : V(G) \to \mathbb{N}^+$) is recolorable, meaning that for every weight function $w$ and every integer $k \ge \chi(G(w)) + 1$, the $k$-reconfiguration graph $R_k(G(w))$ of proper $k$-colorings is connected.
+
+> The remaining open problem is to characterize the graphs $G$ for which every blowup of $G$ is recolorable. We believe that this unique structural restriction will lead to the final outcome.
+
+*In Lean:* Represent a finite simple graph $G$ as `SimpleGraph V` with `[Fintype V] [DecidableEq V]`. For a positive integer weighting $w : V \to \mathbb{N}^+$, define the clique blowup $G(w)$ on vertex type `Σ v : V, Fin (w v)` with adjacency $(u, i) \sim (v, j)$ if $(u = v \land i \ne j) \lor G.\text{Adj } u \, v$. Define the reconfiguration graph $R_k(H)$ on `H.Coloring (Fin k)` where two colorings are adjacent if they differ on exactly one vertex. Recolorable means `R_k(H).Connected` for all $k \ge H.\chi + 1$. For any fixed finite graph and small weights, recolorability is decidable by exhaustive search on the state graph.
+
 ### OP-107 · Fractional majority coloring bound of 8/3 for digraphs without terminal directed triangles
 
 - **topic** graphs · **origin** stated · **tractability** 2/5 · **interest** 3/5
@@ -2215,6 +2405,30 @@ For any integers $k \ge 1$ and $m \ge 1$, does there exist an integer $n_0$ such
 *Why:* Proved for k=1 and for k=2 when 2 <= m <= 4 or n is a multiple of 5. Conjectured for all k and m for sufficiently large cycles.
 
 *In Lean:* Stated using `cycleGraph n` from `Mathlib.Combinatorics.SimpleGraph.CycleGraph` and `SimpleGraph.dist`. An `(m,k)`-radio labeling assigns each vertex in `Fin n` an `m`-element subset of `Finset.range (s + 1)`. Decidable for fixed parameters by bounded search.
+
+### OP-423 · Extremal graphs achieving maximum binding number among K_k-free graphs
+
+- **topic** graphs · **origin** proposed · **tractability** 2/5 · **interest** 3/5
+- **source** arXiv:2610.28536, Sec. 1, after Thm 1.3 — *A sharp bound on the binding number of $K_k$-free graphs and the Brandt conjecture*
+
+Let k >= 6 be an integer, and let G be a finite nonempty K_k-free simple graph. If bind(G) = k - 2, must G be isomorphic to a complete (k-1)-partite graph K_{m,m,...,m} with equal part sizes m >= 1?
+
+*Why:* Theorem 1.3 proves that every K_k-free graph has binding number at most k-2 for k >= 6, and notes that complete (k-1)-partite graphs with equal part sizes attain the bound k-2. The paper leaves open whether these are the unique extremal graphs achieving equality.
+
+*In Lean:* State for `G : SimpleGraph V` with `[Fintype V] [DecidableEq V]` and `G.CliqueFree k` with `k ≥ 6`. If `bind(G) = k - 2`, state whether `G` is isomorphic to a complete (k-1)-partite graph whose parts all have equal cardinality. The property of being complete multipartite with equal parts can be defined via an equivalence relation on `V` with `k-1` classes of equal size, with adjacency between all distinct equivalence classes. For small vertex orders, this classification can be tested computationally.
+
+### OP-452 · Characterization of graphs whose vertex-edge domination number is invariant under any single vertex deletion
+
+- **topic** graphs · **origin** stated · **tractability** 2/5 · **interest** 3/5
+- **source** arXiv:2610.26912, Sec. 3 — *Vertex Removal and Vertex-Edge Domination*
+
+Let $G$ be a finite simple graph. A subset $S \subseteq V(G)$ is a vertex-edge dominating set if every edge of $G$ has at least one endpoint in the closed neighborhood $N_G[S] = \bigcup_{v \in S} N_G[v]$. The vertex-edge domination number $\gamma_{ve}(G)$ is the minimum size of a vertex-edge dominating set. Let $V^0(G) = \{v \in V(G) : \gamma_{ve}(G - v) = \gamma_{ve}(G)\}$. Characterize all finite simple graphs $G$ satisfying $V^0(G) = V(G)$, meaning that deleting any vertex leaves the vertex-edge domination number unchanged.
+
+> to characterize graphs satisfying $V^{0}(G)=V(G)$ , and to determine whether the coefficients in the weighted bound of Corollary 2.19 can be improved.
+
+*Why:* The paper poses the problem of characterizing all graphs where every vertex removal preserves the vertex-edge domination number. For cycles, it notes this holds iff n = 0, 3 mod 4, but the general structural classification is left open.
+
+*In Lean:* Defined for `G : SimpleGraph V` on `[Fintype V] [DecidableEq V] [DecidableRel G.Adj]`. A subset `S : Finset V` is a `ve`-dominating set (`IsVeDominating G S : Prop`) if for every edge `e ∈ G.edgeFinset`, there exists `u ∈ e` and `v ∈ S` such that `u = v ∨ G.Adj u v`. The parameter `gammaVe G : ℕ` is the minimum cardinality of such `S`. The condition `V0 G = Finset.univ` asserts that `∀ v : V, gammaVe (G.induce {v}ᶜ) = gammaVe G`. For small graphs (e.g. order up to 8), this condition is decidable by computation with `decide`.
 
 ### OP-109 · Bermond--Thomassen conjecture for disjoint directed cycles
 
@@ -2392,6 +2606,19 @@ Let $g(n)$ denote the maximum ratio of network coding throughput to fractional m
 *Why:* Corollary 1.2 proves that the undirected multiple-unicast coding gap is $\Omega((\log n)^\varepsilon)$ for some constant $\varepsilon > 0$, by combining the 182-vertex counterexample with known graph-product amplification methods. Meanwhile, standard multicommodity flow-cut bounds establish an upper bound of $O(\log n)$. The paper leaves open the exact asymptotic order of the undirected coding gap, and in particular whether it can match the upper bound $\Theta(\log n)$.
 
 *In Lean:* Formalizing this in Lean 4 requires defining the network coding capacity (or linear coding throughput) and fractional multicommodity flow throughput for multiple-unicast instances on `SimpleGraph V`. The asymptotic statement would quantify over sequences of finite graphs with `Fintype.card V = n` and use `Filter.atTop` or `∃ C > 0, ∀ᶠ n in Filter.atTop, ...` for the asymptotic lower bound. Mathlib currently lacks multicommodity flow and network coding primitives, so these definitions must be built from linear algebra and graph theory. Small instances cannot settle the asymptotic growth question directly, but individual finite gap separations provide lower-bound certificates via rational LP solvers.
+
+### OP-432 · MDS length bound for irreducible cyclic codes of prime length
+
+- **topic** information · **origin** stated · **tractability** 2/5 · **interest** 4/5
+- **source** arXiv:2610.28047, Sec. 1.3, after Theorem 1.1 — *Length Bounds for Irreducible Cyclic MDS Codes*
+
+Let F_q be a finite field of order q, and let n be a prime number. Let C be a nontrivial irreducible cyclic [n, k]_q MDS code of dimension k > 30 (that is, 2 <= k <= n - 2, C is an ideal in F_q[X]/(X^n - 1) generated by (X^n - 1)/h(X) with h irreducible of degree k over F_q, and the minimum Hamming distance of C is n - k + 1). Does C satisfy the MDS length bound n <= q + 1 (and n <= q - 1)?
+
+> This structural conclusion is conditional on the cited classification, whereas both length assertions are independent of it. The prime-length problem above dimension thirty remains unresolved by the present arguments.
+
+*Why:* The paper proves the MDS length bound n <= q+1 (and n <= q-1 for k >= 3) for all composite lengths n in arbitrary dimension, and for all lengths when k <= 30. The case where n is prime and k > 30 remains open.
+
+*In Lean:* Represent the code via its trace model C = {(Tr_{F_{q^k}/F_q}(a β^i))_{i=0}^{n-1} : a ∈ F_{q^k}} with β ∈ F_{q^k}^× of order n. The MDS condition translates to every k powers of β being linearly independent over F_q. The property for specific (q,n,k) can be verified by matrix determinant computation in Mathlib or decide on finite fields.
 
 ### OP-233 · Virtual extension complexity of the matching polytope
 
@@ -2629,6 +2856,32 @@ Let N : [0,1] → ℝ be a feedforward ReLU neural network with rational weights
 *Why:* The paper shows that ReLU verification is polynomial-time solvable at width 1, NP-complete at width 3 on the discrete encoding set DD_{1,3}^{(n)}, and NP-complete at width 4 on [0,1]. Width 2 is conjectured NP-hard but remains open in both the discrete and continuous settings.
 
 *In Lean:* A feedforward ReLU network is represented by an alternating composition of affine maps and coordinate-wise ReLU activations x ↦ max(x, 0). The width is the maximum dimension of the hidden layers. The verification problem asks whether {N | ∃ x ∈ [0,1], N(x) = 0} is NP-hard for width-2 networks under polynomial-time many-one reductions from 3-SAT, or alternatively decidable in polynomial time. Mathlib provides real arithmetic, continuous piecewise-affine functions, and basic complexity/computability primitives.
+
+### OP-445 · Complexity of partitionability for Cohen-Macaulay simplicial complexes
+
+- **topic** np_completeness · **origin** stated · **tractability** 2/5 · **interest** 4/5
+- **source** arXiv:2610.27083, Question 6.1 — *Partitionability is NP-complete*
+
+Is the decision problem Partitionability—which asks whether a given finite simplicial complex $\Delta$ (presented by its facets) admits a partitioning of its face poset into boolean intervals $[\phi(\sigma), \sigma]$ indexed by its facets $\sigma$—NP-complete when the input is restricted to Cohen-Macaulay simplicial complexes?
+
+> I do not know if partitionability is NP-complete when restricted to Cohen-Macaulay complexes.
+
+*Why:* The reduction in the paper produces complexes with trivial Euler characteristic but highly nontrivial homology, so they are never Cohen-Macaulay. Whether partitionability remains NP-complete for Cohen-Macaulay complexes is explicitly posed as Question 6.1.
+
+*In Lean:* In Lean 4, a simplicial complex can be represented as an downward-closed family of finite subsets of a vertex type (`AbstractSimplicialComplex` in Mathlib). Cohen-Macaulayness is defined algebraically via vanishing of local cohomology of its Stanley-Reisner ring or topologically via vanishing of reduced homology of vertex links and the complex itself. Partitionability is the existence of a map $\phi \colon \mathrm{facets}(\Delta) \to \Delta$ such that $\phi(\sigma) \subseteq \sigma$ and the boolean intervals $[\phi(\sigma), \sigma]$ partition $\Delta$. NP-completeness is stated via a polynomial-time reduction from an NP-complete problem.
+
+### OP-447 · NP-completeness of partitionability for two-dimensional pseudomanifolds
+
+- **topic** np_completeness · **origin** stated · **tractability** 2/5 · **interest** 4/5
+- **source** arXiv:2610.27083, Sec. 6, after Question 6.2 — *Partitionability is NP-complete*
+
+Is the decision problem Partitionability NP-complete when restricted to pure 2-dimensional pseudomanifolds (finite pure 2-dimensional simplicial complexes in which every edge is contained in at most two triangles)?
+
+> The full conjecture of Kleinschmidt and Onn [ 14 ] , that Partitionability is NP-complete already for $2$ -dimensional pseudomanifolds, also remains open.
+
+*Why:* The original 1995 conjecture asked for NP-completeness on pseudomanifolds. The construction in the paper uses edges belonging to three triangles (for gluing tetrahedral boundaries and in the clause gadget), leaving the pseudomanifold case open.
+
+*In Lean:* A pure 2-dimensional simplicial complex $\Delta$ is a 2-pseudomanifold if every edge is contained in at most two triangles, and its dual graph on triangles is connected. Partitionability asks for a partition into boolean intervals $[\phi(\sigma), \sigma]$ for each triangle $\sigma$. NP-completeness requires exhibiting a polynomial-time reduction from an NP-complete problem to partitionability of 2-pseudomanifolds.
 
 ### OP-183 · Fully Adaptive vs. Partially Adaptive Approximation Ratios under Deferred Commitment
 
@@ -2904,7 +3157,7 @@ Let $K \subseteq [0, 1]^n$ be a non-empty compact convex down-closed set, and le
 
 *In Lean:* Formalizing this in Lean 4 requires defining compact convex down-closed subsets of Euclidean space [0, 1]^n (using Mathlib's `Convex`, `IsCompact`, and order relations), C^1 functions with antitone gradients (DR-submodularity), and L-smoothness (Lipschitz gradients). The achievable ratio is defined with respect to polynomial query complexity in value/gradient and linear maximization oracles. Finite-dimensional approximations and symmetry gaps of explicit instances (such as Aggarwal's three-block partition construction) can be checked computationally or symbolically.
 
-## Formalized (a Lean statement exists, not yet settled) (77)
+## Formalized (a Lean statement exists, not yet settled) (79)
 
 ### OP-100 · Maximal secant variety order testable by linear flattenings in even dimensions
 
@@ -3015,21 +3268,6 @@ Let M = (Q, T) be a symmetric 2-counter machine. For each pair of states q, q' �
 *In Lean:* Define the reachability relation between pairs of counter vectors (u, v) ∈ ℕ^2 × ℕ^2 for fixed control states q, q' of a symmetric 2-counter machine. Define semilinear subsets of ℕ^4 as finite unions of linear sets {b + ∑ k_i p_i}. The question asks whether this relation is always semilinear.
 
 *Nodes:* `op_359_symmetric_two_counter_reachability_semilinear` (statement), `symmetric_two_vass_reachability_semilinear` (partial)
-
-### OP-360 · Expressiveness and Complexity of Single-Counter Update Symmetric Counter Machines
-
-- **topic** automata · **origin** stated · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.23495, Sec. 1, Open questions — *Symmetric two-counter machines*
-
-Consider the syntactic fragment of symmetric d-counter machines (for d ≥ 2) in which all update transitions (q, update(w), q') are single-counter, meaning that w has at most one non-zero coordinate, while zero-test transitions remain unrestricted. Is this single-counter fragment strictly less expressive than unrestricted symmetric d-counter machines in terms of reachability relations, and what is the computational complexity of its reachability problem?
-
-> Symmetric cm s where the only update instructions are increments or decrements of a single counter, constitute a syntactic fragment of our setting. It remains to be established the expressive power of the fragment, and the complexity of its reachability problem.
-
-*Why:* The paper shows that if both zero-tests and updates are restricted to single counters / symmetric, the model degenerates to 1-VASS, but the expressive power and complexity when only update instructions are restricted to single-counter modifications remains open.
-
-*In Lean:* Define a predicate `IsSingleCounterUpdate` on update transitions of a d-counter machine asserting that the displacement vector w has at most one non-zero component. The problem asks whether reachability for machines satisfying this restriction is computationally easier than the general symmetric case, and whether their expressive power is strictly smaller.
-
-*Nodes:* `op_360_single_counter_update_strictly_less_expressive` (statement)
 
 ### OP-211 · Eventual parity of Grundy values for three-legged spiders
 
@@ -3649,6 +3887,19 @@ Let $k \ge 1$ be an integer and let $n = 4k + 1$. A tournament $T$ on $n$ vertic
 
 *Nodes:* `digraph_common_out_count` (definition), `digraph_out_count` (definition), `digraph_arborescence_count_at` (definition), `digraph_arborescence_count` (definition), `regular_tournament_arborescence_max_nearly_doubly_regular` (statement), `regular_tournament_five_nearly_doubly_regular` (partial)
 
+### OP-442 · Achromatic number of cubic Paley graphs
+
+- **topic** graphs · **origin** stated · **tractability** 3/5 · **interest** 4/5
+- **source** arXiv:2610.27510, after Theorem 1.4 — *The achromatic number of Paley graphs, Peisert graphs, and related Cayley graphs*
+
+Let $q$ be a prime power satisfying $q \equiv 1 \pmod 6$, and let $G_3(q)$ denote the cubic Paley graph, whose vertices are the elements of $\mathbb{F}_q$ and where two distinct vertices $x, y \in \mathbb{F}_q$ are adjacent if and only if $x - y \in (\mathbb{F}_q^\times)^3$. Is it true that for all sufficiently large $q$, the achromatic number of $G_3(q)$ equals $\frac{q+2}{3}$?
+
+> In the special case of cubic Paley graphs ( $k=3$ , $t=1$ ), for sufficiently large $q$ the bounds are $\frac{q+2}{3}\leq\chi_{a}(G_{3}(q))\leq\frac{q-1}{2}$ . We conjecture that for large enough $q$ , the lower bound is correct.
+
+*In Lean:* In Lean 4, formalize the cubic Paley graph over `ZMod q` (for prime q) or `GaloisField p m` with `q ≡ 1 [MOD 6]` as a `SimpleGraph` whose edges are pairs with difference in the set of non-zero cubes. Define `SimpleGraph.achromaticNumber` as the maximum cardinality of the color type in an achromatic coloring. The conjecture is expressed as `∃ q₀ : ℕ, ∀ (q : ℕ) [Fact (Nat.Prime q)] (hq6 : q ≡ 1 [MOD 6]) (hq : q ≥ q₀), SimpleGraph.achromaticNumber (cubicPaleyGraph q) = (q + 2) / 3`. For small primes q = 7, 13, 19, the value of the achromatic number is decidable by `decide`.
+
+*Nodes:* `simple_graph_coloring_is_achromatic` (definition), `simple_graph_achromatic_number` (definition), `cubic_paley_graph` (definition), `simple_graph_achromatic_number_le_max_degree_or_half` (partial), `cubic_paley_graph_achromatic_number_eventually_eq` (statement), `cubic_paley_graph_zmod_thirteen_achromatic_number` (partial), `cubic_paley_graph_zmod_nineteen_achromatic_number` (partial), `cubic_paley_graph_zmod_thirty_one_achromatic_number` (partial), `cubic_paley_graph_zmod_prime_achromatic_number_gt` (partial)
+
 ### OP-309 · Rich-neighbor 5-edge-coloring of connected subcubic graphs other than K4
 
 - **topic** graphs · **origin** stated · **tractability** 2/5 · **interest** 5/5
@@ -3676,6 +3927,21 @@ Let $\mathcal{G} = (G_t)_{t \ge 1}$ be a temporal graph on a set $V$ of $n$ vert
 *In Lean:* In Lean 4 / Mathlib, define a predicate `IsPathGraph (G : SimpleGraph V)` specifying that `G` is a connected graph where two vertices have degree 1 and all others have degree 2. Define a path temporal graph as `G : ℕ → SimpleGraph V` where each `G t` satisfies `IsPathGraph (G t)`. Define exploration time as the minimum length of a valid temporal walk visiting all vertices. For small fixed `n`, worst-case exploration time over all sequences of path snapshots can be bounded or analyzed via search.
 
 *Nodes:* `temporal_connected_explore_sq` (partial), `temporal_path_snapshots_explore_n_log_n` (statement)
+
+### OP-444 · Exact minimum average order of connected induced subgraphs for graphs with a cut vertex but no cut edge
+
+- **topic** graphs · **origin** stated · **tractability** 3/5 · **interest** 3/5
+- **source** arXiv:2610.27553, Sec. 5, open question — *A proof of Vince's conjecture on the average order of connected induced subgraphs*
+
+For each integer $n \ge 7$, what is the exact minimum of $A(G)$ among all connected simple graphs $G$ of order $n$ with minimum degree $\delta(G) \ge 3$ that have a cut vertex but no cut edge, and which graphs attain this minimum?
+
+> For each $n\geq 7$ , what is the minimum of $A(G)$ among connected simple graphs of order $n$ with $\delta(G)\geq 3$ that have a cut vertex but no cut edge, and which graphs attain it?
+
+*Why:* Theorem 1.3(i) proves that A(G) >= n/2 + 7/78 for all such graphs, with equality attained only at n = 7 by G_c (two copies of K_4 identified at a vertex). For fixed n > 7, the exact minimum and the extremal graphs remain open.
+
+*In Lean:* Let `V` be a finite type of cardinality `n ≥ 7`. Consider the finite subtype of connected `SimpleGraph V` with minimum degree at least 3 that possess a cut vertex but no cut edge. Define `A(G)` as the ratio `S(G) / N(G)`. Finding the minimum and the attaining graphs for fixed small `n` (e.g. `n = 7, 8, 9`) is decidable by exhaustive search over isomorphism classes of graphs.
+
+*Nodes:* `simple_graph_avg_connected_induced_order` (definition), `simple_graph_clique_four_glued_clique` (definition), `simple_graph_avg_connected_induced_order_clique_four_glued_clique` (partial), `simple_graph_avg_connected_induced_order_min_cut_vertex_no_bridge` (statement), `simple_graph_avg_connected_induced_order_ge_half_add_of_cut_vertex_no_bridge` (partial)
 
 ### OP-160 · Diameter and finiteness of graphs whose powers are all well-covered
 
@@ -3745,6 +4011,21 @@ For any integers $k \ge 1$ and $m \ge 1$, does there exist an integer $n_0$ such
 *In Lean:* Defined via Mathlib's `SimpleGraph.dist` on `pathGraph n`. An `(m,k)`-radio labeling is `f : Fin n → Finset ℕ` with `card = m` such that for all `x y` and `cx ∈ f x`, `cy ∈ f y` with `(x, cx) ≠ (y, cy)`, `|cx - cy| ≥ k + 1 - dist x y`. The span is the minimum `s` such that `⋃ x, f x ⊆ Finset.range (s + 1)`. Small instances for fixed `k, m, n` are decidable by finite search.
 
 *Nodes:* `simple_graph_multi_radio_number_path_eventually` (statement), `simple_graph_multi_radio_number_path_le_eight_mul` (partial), `simple_graph_multi_radio_number_path_three_of_le` (partial), `simple_graph_multi_radio_number_path_three_lt` (partial)
+
+### OP-422 · Binding number bound of 3 for K5-free graphs
+
+- **topic** graphs · **origin** stated · **tractability** 2/5 · **interest** 4/5
+- **source** arXiv:2610.28536, Sec. 1, paragraph before Thm 1.3 — *A sharp bound on the binding number of $K_k$-free graphs and the Brandt conjecture*
+
+Does every finite nonempty K_5-free simple graph G satisfy bind(G) <= 3, where bind(G) is the minimum of |N_G(S)| / |S| over all nonempty subsets S of V(G) whose neighborhood N_G(S) is not the entire vertex set?
+
+> For $k\geq 5$ , this improved general estimate still leaves a gap above $k-2$ .
+
+*Why:* The authors confirm Brandt's conjecture for all clique orders k >= 6, showing bind(G) <= k-2. A 2009 paper showed that the bound fails for k=4 (where binding numbers can exceed 2.18), but for k=5 the bound k-2 = 3 remains unproven; existing methods give an upper bound strictly larger than 3.
+
+*In Lean:* Given `G : SimpleGraph V` on `[Fintype V] [DecidableEq V]`, `G.CliqueFree 5` means there is no 5-clique in `G`. The binding number `bind(G)` is defined as the minimum over nonempty subsets `S : Finset V` with `G.neighborFinset S ≠ Finset.univ` of `(G.neighborFinset S).card / S.card : ℚ`. The conjecture asks whether `bind(G) ≤ 3` for all such non-empty graphs. For small orders n, this property is decidable by exhaustive finite search.
+
+*Nodes:* `simple_graph_binding_number` (definition), `simple_graph_binding_number_le_three_of_clique_free_five` (statement), `simple_graph_binding_number_le_of_clique_free` (partial), `simple_graph_binding_number_complete_four_partite` (partial)
 
 ### OP-334 · Exact edge-connectivity threshold $c(n)$ for positive Lin-Lu-Yau curvature, general $n$
 
@@ -4020,7 +4301,7 @@ A bimatrix game is a pair of matrices $A,B\in[0,1]^{n\times n}$ with rational en
 
 *Note:* arXiv:2610.05317: "In this paper, we resolve this open problem with a deterministic polynomial-time algorithm that improves the approximation guarantee from $1/3+\delta$ to approximately $0.30954+\delta$ ." The paper presents a deterministic polynomial-time algorithm achieving an approximation guarantee of r_* + δ ≈ 0.30954 + δ for bimatrix games with payoffs in [0,1], breaking the 1/3 barrier.
 
-## Settled in Lean (26)
+## Settled in Lean (27)
 
 ### OP-63 · Is the deterministic lower bound for finding minimal elements of a poset tight?
 
@@ -4034,6 +4315,21 @@ Given n elements of an unknown partial order of width at most w, accessible thro
 *Why:* Theorem 16 gives the adversary lower bound (w + 1)n/2 - w and Theorem 11 an algorithm with at most wn queries, so the leading constant is known only up to a factor of about 2.
 
 *Nodes:* `pm_conjecture_false` (negation), `pm_exact_complexity` (partial), `pm_lower_bound` (partial)
+
+### OP-360 · Expressiveness and Complexity of Single-Counter Update Symmetric Counter Machines
+
+- **topic** automata · **origin** stated · **tractability** 3/5 · **interest** 3/5
+- **source** arXiv:2610.23495, Sec. 1, Open questions — *Symmetric two-counter machines*
+
+Consider the syntactic fragment of symmetric d-counter machines (for d ≥ 2) in which all update transitions (q, update(w), q') are single-counter, meaning that w has at most one non-zero coordinate, while zero-test transitions remain unrestricted. Is this single-counter fragment strictly less expressive than unrestricted symmetric d-counter machines in terms of reachability relations, and what is the computational complexity of its reachability problem?
+
+> Symmetric cm s where the only update instructions are increments or decrements of a single counter, constitute a syntactic fragment of our setting. It remains to be established the expressive power of the fragment, and the complexity of its reachability problem.
+
+*Why:* The paper shows that if both zero-tests and updates are restricted to single counters / symmetric, the model degenerates to 1-VASS, but the expressive power and complexity when only update instructions are restricted to single-counter modifications remains open.
+
+*In Lean:* Define a predicate `IsSingleCounterUpdate` on update transitions of a d-counter machine asserting that the displacement vector w has at most one non-zero component. The problem asks whether reachability for machines satisfying this restriction is computationally easier than the general symmetric case, and whether their expressive power is strictly smaller.
+
+*Nodes:* `op_360_single_counter_update_strictly_less_expressive` (statement)
 
 ### OP-121 · Existence of a Complete Cycle Permutation for $n \ge 8$
 
@@ -4362,7 +4658,33 @@ The Plackett–Luce model with weights w_1, ..., w_m draws a ranking of m altern
 
 *Nodes:* `plackett_luce_geometric_entropy_linear` (statement)
 
-## Dropped (73)
+## Dropped (83)
+
+### OP-429 · Exponent barrier for single-middle-window polynomial packings
+
+- **topic** algebraic_complexity · **origin** proposed · **tractability** 2/5 · **interest** 4/5
+- **source** arXiv:2610.28627, after Thm 4.1 — *Matrix Multiplication from Polynomial Packings: A Constructive and Elementary Proof of $\omega\le9/4$*
+
+Let F denote the class of matrix multiplication algorithms constructed via same-left (c+2)-for-c polynomial packings that evaluate c+1 full products and one middle product using c full source products of length b+t with ct >= a+2b-1, combined across 2d variables and symmetrized across the three tensor roles as in the paper's construction. Does there exist any variant or parameter regime of this single-middle-window packing technique that yields an asymptotic matrix multiplication exponent omega < 9/4? That is, is 9/4 an inherent lower barrier for all polynomial packing schemes that extract at most one middle product per gadget?
+
+*Why:* The paper proves constructively that omega <= 9/4 by introducing a (c+2)-for-c polynomial packing that computes c+1 full products and 1 middle product using c full products of length b+t where ct >= a+2b-1. The resulting exponent ratio lim_{c -> infty} (6d log(1+3/c)) / (4d log(1+2/c)) = 18/8 = 9/4 comes directly from the shift condition ct >= 3L - 1 (growth rate 3/c) and the single extra output gain (2/c). The paper leaves open whether 9/4 is an inherent barrier for single-middle-window packings, or whether alternative packings or degenerations can beat 9/4.
+
+*In Lean:* Requires formalizing the framework of polynomial packings (bilinear maps on polynomial coefficient spaces), the shift separation condition, and the asymptotic exponent derived from the resulting block recursion.
+
+*Note:* referee: vetoed (tractability 1) -- The class of 'all single-middle-window packing techniques' is far too open-ended to formalize directly, and Mathlib currently lacks any infrastructure for tensor border rank and matrix multiplication exponents. To be viable in Lean, the question must specify a precise, parameterized family of polynomial packing gadgets and frame the barrier as an explicit optimization bound.
+
+### OP-431 · Deterministic polynomial-time least fixed point for unit-increment maps
+
+- **topic** algorithms · **origin** proposed · **tractability** 2/5 · **interest** 4/5
+- **source** arXiv:2610.28241, after Theorem 1.2 — *ARRIVAL in cube-root subexponential time*
+
+Let $k \ge 1$ and $N \ge 0$ be integers. A map $F: \{0, \ldots, N\}^k \to \{0, \ldots, N\}^k$ has unit increments if for all $\mathbf{x} \in \{0, \ldots, N\}^k$ and each coordinate $i \in \{1, \ldots, k\}$ with $x_i < N$, the difference $F(\mathbf{x} + \mathbf{e}_i) - F(\mathbf{x})$ is either the zero vector $\mathbf{0}$ or a standard basis vector $\mathbf{e}_j$ for some $j \in \{1, \ldots, k\}$. Can the least fixed point $\mathbf{q}^* = \min \{\mathbf{q} \in \{0,\ldots,N\}^k : F(\mathbf{q}) = \mathbf{q}\}$ of any such map given by an evaluation oracle be computed deterministically in total running time (including all arithmetic and internal computation) bounded by $(k \log(N+2))^{\mathcal{O}(1)}$?
+
+*Why:* Theorem 1.2 proves that the query complexity of finding the least fixed point of an oracle map $F: \{0,\ldots,N\}^k \to \{0,\ldots,N\}^k$ with unit increments is $\mathcal{O}(k^3 \log(kN+2))$, which is polynomial in $k$ and $\log N$. However, the computational overhead to find approximate $\ell_1$-centerpoints and perform cuts takes time $(2k \log(N+2))^{\mathcal{O}(k)}$, which is exponential in $k$. Closing this gap to total polynomial time in $k$ and $\log N$ is the primary barrier to obtaining a polynomial-time algorithm for ARRIVAL via the block recursion.
+
+*In Lean:* A map $F : (\text{Fin } k \to \text{Fin } (N+1)) \to (\text{Fin } k \to \text{Fin } (N+1))$ has unit increments if for all $x$ and $i$, $F(x + e_i) - F(x) \in \{0\} \cup \{e_j \mid j \in \text{Fin } k\}$. Monotonicity and existence of the least fixed point follow from finite Tarski iteration. The question asks for an algorithm with oracle access to $F$ returning the least fixed point with total runtime (including internal work) bounded by $(k \log(N+2))^c$ for an absolute constant $c$. Small cases ($k=1, 2$) can be implemented and validated via `decide`.
+
+*Note:* referee: vetoed (tractability 1) -- While closing the exponential overhead in k is a central open algorithmic question that could place ARRIVAL in P, it is an unsolved complexity problem requiring major new algorithmic ideas. Moreover, Mathlib entirely lacks the oracle machine and computational complexity framework required even to formalize the question.
 
 ### OP-286 · Complementation Lower Bound for Binary Two-Way Deterministic Finite Automata
 
@@ -4588,6 +4910,32 @@ Let $H$ be a real Hadamard matrix of order 32 whose dephasing $L$ (the binary ma
 
 *Note:* referee: scored 2.17 -- This is a finite computational check that should be settled by an automated search over the 150 order-32 Hadamard classes of dephased rank 8 rather than posed as an open formalization target. A SAT or ILP solver searching for size-8 tiling complements in F_2^8 will either produce explicit certificates or readily find a counterexample.
 
+### OP-435 · Exact Value of the Frankl-Ota-Tokushige Parameter b(3)
+
+- **topic** combinatorics · **origin** proposed · **tractability** 3/5 · **interest** 3/5
+- **source** arXiv:2610.28029, Sec. 1, after (2) — *Intersecting families with large covering number - On a conjecture of Frankl, Ota, and Tokushige*
+
+For an integer $t \ge 2$, let $b(t)$ denote the minimum over all positive integers $k$, all $k$-uniform intersecting hypergraphs $\mathcal{F}$ with covering number $\tau(\mathcal{F}) = t$, all partitions $\mathcal{F} = \mathcal{F}_1 \cup \dots \cup \mathcal{F}_t$, and all pairwise disjoint non-empty sets $X_1, \dots, X_t$ such that $X_i \subseteq \bigcap \mathcal{F}_i$ ($1 \le i \le t$), of the quantity $\sum_{i=1}^t (k - |X_i|)$. Does $b(3) = 3$?
+
+*Why:* Frankl, Ota, and Tokushige conjectured $b(t) = \binom{t}{2}$ for all $t \ge 2$, which holds for $t=2$ ($b(2) = 1$). While this paper disproves the conjecture for large $t$, it does not resolve the conjecture for small fixed $t$. In particular, for $t=3$, the upper bound is $\binom{3}{2} = 3$ and the lower bound guarantees $b(3) \ge 2$, leaving the exact value of $b(3)$ open.
+
+*In Lean:* Stated in Lean as $b(3) = 3$ using the definition of $b(t)$. The upper bound $b(3) \le 3$ is certified by the tournament construction on 3 vertices with $k = 3$. The question reduces to deciding whether there exists any $k$-uniform intersecting family with $\tau(\mathcal{F}) = 3$ admitting a 3-core partition with degree sum $\sum_{i=1}^3 (k - |X_i|) \le 2$. Since at most one core can have $k - |X_i| = 0$, the only candidate deficiency sequence is $(0, 1, 1)$, making this a finite combinatorial property testable by SAT or constraint solvers.
+
+*Note:* referee: vetoed (significance 1, novelty 1, depth 1) -- The value b(3) = 3 is not open: any configuration with sum of deficiencies <= 2 forces two parts of deficiency 1 and one of deficiency 0 (an edge), which forces every edge in the hypergraph to share a single vertex, implying tau(F) = 1. Thus b(3) >= 3, matching the known upper bound.
+
+### OP-440 · Simultaneous presence of series and parallel pairs in minimum matroid counterexamples
+
+- **topic** combinatorics · **origin** proposed · **tractability** 3/5 · **interest** 3/5
+- **source** arXiv:2610.27706, Theorem 5.9(ii) — *On minimum-size matroid counterexamples to the multiplicative Merino--Welsh inequality*
+
+Let $M$ be a minimum-size loopless and coloopless matroid counterexample to the multiplicative Merino-Welsh inequality $T_M(2,0)T_M(0,2) \ge T_M(1,1)^2$. Can $M$ simultaneously contain at least one two-element parallel class (a 2-element circuit) and at least one two-element series class (a 2-element cocircuit)?
+
+*Why:* Theorem 5.9(ii) proves that every element of a minimum-size loopless and coloopless counterexample $M$ belongs to either a two-element parallel class or a two-element series class, partitioning $E(M)$. In the known counterexample $U_{31,21}^{(2)}$, every element belongs to a parallel pair and no series pairs exist. The paper leaves open whether every minimum-size counterexample must be pure (consisting exclusively of parallel pairs, or dually of series pairs), or whether mixed counterexamples with both parallel pairs and series pairs can achieve minimum size.
+
+*In Lean:* Using `Mathlib.Combinatorics.Matroid`, define the collection of 2-circuits and 2-cocircuits of a matroid $M$. For a counterexample $M$ minimizing $|E(M)|$, state whether there exist two elements $e_1, e_2 \in E(M)$ such that $e_1$ belongs to a 2-circuit and $e_2$ belongs to a 2-cocircuit.
+
+*Note:* referee: scored 2.77 -- This is a sharp qualitative question that would complete the structural characterization in Theorem 5.9, though pursuing it in Lean 4 is held back by the absence of matroid Tutte polynomial and series-parallel reduction infrastructure in Mathlib.
+
 ### OP-246 · Exact covering threshold for short restricted sumsets in finite abelian groups
 
 - **topic** combinatorics · **origin** proposed · **tractability** 2/5 · **interest** 4/5
@@ -4708,6 +5056,19 @@ Let S = {-1, 0, 1}. For a positive integer n and a prefix tuple α = (α_1, ...,
 *In Lean:* In Lean 4, `#prefix(α)` can be defined as the cardinality `Finset.card` of the filter of `Equiv.Perm (Fin n)` extending `α` and avoiding S. This is computable for every n and α, and decidable by exhaustive evaluation on `Finset.univ` for small n. The computational complexity question concerns whether this function belongs to FP or is #P-hard under Turing reductions, which could be framed via reduction from counting matchings in bipartite graphs of maximum degree 3.
 
 *Note:* referee: vetoed (novelty 1, tractability 1) -- The reader's rationale is flawed: the forbidden bipartite graph has bandwidth at most 3, so every vertex-deleted subgraph retains treewidth at most 4, meaning the rook polynomial and #prefix(α) are computable in polynomial time via standard transfer matrices / DP. Moreover, formalizing complexity dichotomies involving #P-hardness and Turing reductions is completely out of scope for Mathlib.
+
+### OP-434 · Order of Growth of the Minimization Parameter b(t)
+
+- **topic** combinatorics · **origin** proposed · **tractability** 2/5 · **interest** 4/5
+- **source** arXiv:2610.28029, Theorem 1.1 — *Intersecting families with large covering number - On a conjecture of Frankl, Ota, and Tokushige*
+
+For an integer $t \ge 2$, let $b(t)$ denote the infimum over all positive integers $k$, all $k$-uniform intersecting hypergraphs $\mathcal{F}$ with covering number $\tau(\mathcal{F}) = t$, all partitions of $\mathcal{F}$ into $t$ subfamilies $\mathcal{F}_1, \dots, \mathcal{F}_t$, and all pairwise disjoint non-empty subsets $X_1, \dots, X_t$ satisfying $X_i \subseteq \bigcap \mathcal{F}_i$ ($1 \le i \le t$), of the quantity $\sum_{i=1}^t (k - |X_i|)$. Does there exist a real constant $C > 0$ such that $b(t) \le C t^{3/2}$ for all $t \ge 2$?
+
+*Why:* Theorem 1.1 establishes $(2/3^{3/4})t^{3/2} - O(t) \le b(t) \le 2\sqrt{2}t^{3/2}\sqrt{\log t} + O(t^{3/2})$, disproving the Frankl--Ota--Tokushige conjecture that $b(t) = \binom{t}{2}$. The paper leaves open whether the $\sqrt{\log t}$ factor in the upper bound is an artifact of the random block construction or whether $b(t) = \Theta(t^{3/2})$.
+
+*In Lean:* Can be formalized in Lean using Mathlib's `Finset` and `Combinatorics.SetFamily.Intersecting`. The covering number $\tau(\mathcal{F})$ is the minimum cardinality of a set intersecting every edge of $\mathcal{F}$. The minimization parameter $b(t)$ is defined as the infimum of $\sum_{i=1}^t (k - |X_i|)$ over all tuples $(k, \mathcal{F}, (\mathcal{F}_i)_{i=1}^t, (X_i)_{i=1}^t)$ satisfying the uniformity, intersection, partition, and core conditions. The question is stated as $\exists C > 0, \forall t \ge 2, b(t) \le C \cdot t^{3/2}$.
+
+*Note:* referee: vetoed (tractability 1) -- A natural and important open problem arising from the gap in Theorem 1.1, but closing the sqrt(log t) factor requires an unsolved breakthrough in extremal hypergraph constructions, making it currently intractable for formalization.
 
 ### OP-227 · Two-way communication lower bound for the coin problem in the low-error regime
 
@@ -4956,6 +5317,19 @@ Let $n \ge 2$ be an even integer. A tournament $T$ on $n$ vertices is near-regul
 
 *Note:* referee: scored 2.00 -- This is a naive extrapolation to even orders that can be tested directly on small instances: there are only 56 tournaments of order 6, where non-near-regular structures (such as a tournament with a sink vertex attached to a regular tournament of order 5, yielding 275 arborescences) compete closely with or can beat near-regular candidates. Check the 56 tournaments at n = 6 before formulating this as an open problem.
 
+### OP-451 · Recolorability of all blowups for fractionally co-strongly perfect graphs
+
+- **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 4/5
+- **source** arXiv:2610.27527, after Thm 1.7 — *Frozen colorings and recolorability of blowups*
+
+Let $G$ be a finite simple graph. Suppose that $G$ is fractionally co-strongly perfect, meaning that for every nonempty induced subgraph $H$ of $G$, there exists a vertex weighting $y : V(H) \to \mathbb{R}_{\ge 0}$ such that $\sum_{v \in I} y(v) = 1$ for every maximal independent set $I$ of $H$. Is every clique blowup $G(w)$ of $G$ (where each vertex $v \in V(G)$ is replaced by a clique of size $w(v) \ge 1$) recolorable, i.e., is the $k$-reconfiguration graph $R_k(G(w))$ connected for all $k \ge \chi(G(w)) + 1$?
+
+*Why:* Theorem 1.7 proves that if every blowup of a finite simple graph $G$ is recolorable, then $G$ must be fractionally co-strongly perfect. Proposition 7.1 shows that fractional co-strong perfection is equivalent to the nonexistence of any induced subgraph with a blowup admitting a frozen coloring with more colors than its chromatic number. The paper leaves open whether fractional co-strong perfection is also sufficient for all blowups to be recolorable.
+
+*In Lean:* In Mathlib, maximal independent sets in `SimpleGraph V` can be defined via `IsAntichain G.Adj s` and maximality under set inclusion. A saturating vertex weighting of an induced subgraph $H \subseteq G$ is a function $y : V(H) \to \mathbb{R}_{\ge 0}$ such that for every maximal independent set $I$ of $H$, $\sum_{v \in I} y(v) = 1$. The property of being fractionally co-strongly perfect requires every nonempty induced subgraph to admit such a weighting. The question asks whether this property implies that every blowup $G(w)$ has $R_k(G(w))$ connected for all $k \ge \chi(G(w)) + 1$.
+
+*Note:* referee: vetoed (tractability 1) -- A natural converse to Theorem 1.7 asking whether fractional co-strong perfection characterizes recolorability of all blowups. However, resolving this is an open mathematical problem with a massive theory deficit in Mathlib (no reconfiguration or blowup machinery), and candidate counterexamples among small blowups of C_5 should first be explored computationally.
+
 ### OP-170 · Improved edge coverage ratio of four perfect matchings in bridgeless claw-free cubic graphs
 
 - **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 3/5
@@ -5073,6 +5447,32 @@ Let $a \ge b \ge 1$ and $n_1 \ge \cdots \ge n_q \ge 1$ be positive integers. Is 
 
 *Note:* referee: vetoed (significance 1, depth 1) -- The conjecture fails on small instances: for $a=b=1, q=1, n_1=2$, the 4-cycle $C_4$ satisfies $C_4 \to (2K_2, K_{1,2})$ with $e(C_4) = 4 = \hat{r}(2K_2, K_{1,2})$, and for $a=2, b=1, q=1, n_1=2$, the 5-cycle $C_5$ satisfies $C_5 \to (K_{1,2} \sqcup K_2, K_{1,2})$ with $e(C_5) = 5 = \hat{r}(K_{1,2} \sqcup K_2, K_{1,2})$; neither is a disjoint union of stars.
 
+### OP-453 · Sharp lower bound on the number of vertex-removal invariant vertices in trees
+
+- **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 3/5
+- **source** arXiv:2610.26912, after Thm. 2.21 — *Vertex Removal and Vertex-Edge Domination*
+
+Let $T$ be a tree on $n \ge 3$ vertices, and let $V^0(T) = \{v \in V(T) : \gamma_{ve}(T - v) = \gamma_{ve}(T)\}$, where $\gamma_{ve}(G)$ is the minimum cardinality of a vertex-edge dominating set of $G$. What is the sharp lower bound on $|V^0(T)|$ as a function of $n$? In particular, does there exist an infinite sequence of trees $T_n$ with $|V(T_n)| \to \infty$ such that $|V^0(T_n)| = 1$, or does $\min \{|V^0(T)| : T \text{ is a tree of order } n\} \to \infty$ as $n \to \infty$?
+
+*Why:* Theorem 2.21 proves that every tree T of order at least 3 has V^0(T) nonempty, i.e., |V^0(T)| >= 1. The paper does not address whether |V^0(T)| can equal 1 for arbitrarily large trees, or whether the minimum cardinality of V^0(T) grows as a function of the order n.
+
+*In Lean:* For `(T : SimpleGraph V) [Fintype V] [DecidableEq V] [DecidableRel T.Adj] (hT : T.IsTree) (hn : Fintype.card V = n)`, define `V0 T : Finset V` as the finset of vertices `v` satisfying `gammaVe (T.induce {v}ᶜ) = gammaVe T`. The minimum of `(V0 T).card` over all trees of size `n` can be computed for small `n` (e.g. `n ≤ 10`) via exhaustive generation and `decide`.
+
+*Note:* referee: scored 2.60 -- Small instances refute the $|V^0(T)| = 1$ branch: all trees on $3 \le n \le 6$ vertices satisfy $|V^0(T)| \ge 2$, and any support vertex with at least two leaves forces all those leaves into $V^0$. The question should ask whether $\min \{|V^0(T)| : |V(T)| = n\}$ is bounded by a constant (such as 2) or tends to infinity with $n$.
+
+### OP-454 · Characterization of extremal graphs achieving equality in the vertex-edge domination deletion bound
+
+- **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 3/5
+- **source** arXiv:2610.26912, after Cor. 2.19 — *Vertex Removal and Vertex-Edge Domination*
+
+Let $G$ be a finite simple graph. Let $V^0(G) = \{v \in V(G) : \gamma_{ve}(G-v) = \gamma_{ve}(G)\}$ and $V^+(G) = \{v \in V(G) : \gamma_{ve}(G-v) > \gamma_{ve}(G)\}$, where $\gamma_{ve}$ denotes the vertex-edge domination number. For all graphs with $V_{\mathrm{fix}}^0(G) = \emptyset$ (in particular, all forests), Corollary 2.19 yields $|V^0(G)| \ge 2|V^+(G)|$. Characterize the finite connected graphs $G$ satisfying $V^+(G) \neq \emptyset$ and $|V^0(G)| = 2|V^+(G)|$.
+
+*Why:* Corollary 2.19 establishes |V^0(G)| >= 3|V_fix^0(G)| + 2|V^+(G)| for all graphs, which implies |V^0(G)| >= 2|V^+(G)| whenever V_fix^0(G) is empty (such as for all forests, by Corollary 2.23). The paper questions whether these coefficients can be improved; characterizing the graphs achieving equality |V^0(G)| = 2|V^+(G)| with V^+(G) nonempty determines whether the factor 2 is optimal and what structural properties extremal graphs must satisfy.
+
+*In Lean:* Using `gammaVe` on `SimpleGraph V` with `[Fintype V]`, define `V0 G` as vertices `v` with `gammaVe (G.induce {v}ᶜ) = gammaVe G`, and `VPlus G` as vertices `v` with `gammaVe (G.induce {v}ᶜ) > gammaVe G`. Extremal graphs achieving `(V0 G).card = 2 * (VPlus G).card` with `(VPlus G).card > 0` can be searched and verified computationally on small orders.
+
+*Note:* referee: scored 2.17 -- Characterizing extremal graphs presupposes equality is achievable, but the paper already questions whether the coefficient 2 can be improved, and for $\gamma_{ve}(G) = 1$ no graph achieves equality with $V^+ \neq \emptyset$. The question should first ask whether $|V^0(G)| = 2|V^+(G)|$ is achievable at all with $V^+ \neq \emptyset$, rather than seeking a full characterization.
+
 ### OP-167 · Symmetry of tournament minimum rank under dijoins
 
 - **topic** graphs · **origin** proposed · **tractability** 2/5 · **interest** 4/5
@@ -5189,6 +5589,32 @@ Does every 4-edge-connected finite multigraph admit a nowhere-zero 3-flow, that 
 *In Lean:* Define 4-edge-connected multigraphs G = (V, E). A nowhere-zero 3-flow is an orientation together with an assignment f : E -> {1, 2} satisfying Kirchhoff's current law at every vertex. Stating the conjecture in Lean requires multigraphs, edge cuts, and flow conservation. Finite instances are decidable by search.
 
 *Note:* referee: vetoed (novelty 1, tractability 1) -- This is Tutte's celebrated 3-flow conjecture (1972), one of the most famous open problems in graph theory. As a well-known open conjecture rather than a new question, it has no novelty as a research pitch and is far beyond reach for formalization.
+
+### OP-433 · MDS length bound for general cyclic codes of composite length
+
+- **topic** information · **origin** proposed · **tractability** 2/5 · **interest** 3/5
+- **source** arXiv:2610.28047, Sec. 7.4, Example 7.7 — *Length Bounds for Irreducible Cyclic MDS Codes*
+
+Let F_q be a finite field of order q, and let n be a composite integer. Let C be a linear [n, k]_q cyclic code over F_q with 2 <= k <= n - 2 (not necessarily irreducible). If C is maximum distance separable (MDS), that is, the minimum Hamming distance of C is n - k + 1, does n <= q + 1 hold?
+
+*Why:* Theorem 7.5 establishes the MDS length bound for all composite lengths under the assumption that the check polynomial is irreducible. In Example 7.7 the author highlights that the proof does not extend to reducible cyclic codes. Investigating whether the composite-length bound holds without the irreducibility assumption is the natural next step.
+
+*In Lean:* A cyclic code of length n over F_q is an ideal in F_q[X]/(X^n - 1). The MDS property asserts that the minimum Hamming distance equals n - k + 1. Mathlib defines polynomials, ideals, and quotient rings; finite instances are decidable by enumeration.
+
+*Note:* referee: vetoed (tractability 1) -- Removing the irreducibility hypothesis recovers the classical cyclic MDS conjecture for composite lengths, where the paper's trace-evaluation methods break down as noted in Example 7.7. This is a formidable open problem in algebraic coding theory and is currently intractable for formalization given Mathlib's lack of cyclic code infrastructure.
+
+### OP-421 · Linear MDS conjecture for non-prime fields of odd characteristic
+
+- **topic** information · **origin** proposed · **tractability** 1/5 · **interest** 5/5
+- **source** arXiv:2610.28208, Section 1, after Theorem 1.1 — *On the MDS conjecture in even characteristic*
+
+Let p > 2 be an odd prime number, h ≥ 2 an integer, and let q = p^h. Let C be a linear [n, k] code over the finite field F_q of dimension k, with 2 ≤ k ≤ n - 2 (that is, C is a k-dimensional linear subspace of F_q^n). Suppose that C is maximum distance separable (MDS), meaning that every non-zero codeword in C has Hamming weight at least n - k + 1, or equivalently every k columns of a generator matrix of C are linearly independent. Is it true that n ≤ q + 1?
+
+*Why:* The linear MDS conjecture asserts that every nontrivial linear [n, k] MDS code over a finite field F_q satisfies n ≤ q + 1, with the only exceptions being k ∈ {3, q - 1} in even characteristic where n ≤ q + 2. Ball (2012) resolved the conjecture for all prime fields (q = p). Theorem 1.1 of this paper resolves the conjecture for all even prime powers (q = 2^e). This leaves the linear MDS conjecture open precisely for proper extension fields of odd characteristic: q = p^h with p > 2 prime and h ≥ 2.
+
+*In Lean:* In Lean 4, a linear code is formalized as a submodule/subspace of `Fin n → F` for a finite field `F` (such as `GaloisField p h`). Hamming weight is `hammingNorm` from `Mathlib.InformationTheory.Hamming`. The MDS condition is that every non-zero codeword `v ∈ C` satisfies `hammingNorm v ≥ n - k + 1`. The conjecture is a universal statement over primes `p > 2`, integers `h ≥ 2`, code lengths `n`, dimensions `k`, and subspaces `C`. For fixed small parameters (e.g. q = 9), the nonexistence of [11, k] MDS codes is a finite search over generator matrices up to monomial equivalence and can be checked by computation.
+
+*Note:* referee: vetoed (novelty 1, tractability 1) -- This is the remaining open case of Segre's linear MDS conjecture (1955). While of the highest mathematical significance, posing it has zero novelty and it is an internationally famous open problem that is completely intractable as a target for automated or casual formal proof.
 
 ### OP-196 · Smoothness conjecture on the integer decomposition property in dimension four
 
