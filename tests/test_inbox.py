@@ -47,24 +47,37 @@ def main() -> int:
     inbox.add("state", "OP-8", why="two tries", priority=4)
     inbox.add("review_post", "a-post", why="new result", urgent=True)
     order = [(x.kind, x.ref) for x in inbox.items()]
-    check("urgent first, then by kind, then by priority",
-          order == [("review_post", "a-post"), ("state", "OP-7"), ("state", "OP-8"),
-                    ("prove", "some_lemma"), ("pose", "pose")], str(order))
+    check("urgent first", order[0] == ("review_post", "a-post"), str(order))
+
+    from aftd.kb.open_problems import OpenProblems
+    ops = OpenProblems(store)
+    big = ops.add(title="Big", statement="s " * 20, origin="stated", topic="graphs",
+                  tractability=5, interest=5)
+    small = ops.add(title="Small", statement="s " * 20, origin="stated", topic="graphs",
+                    tractability=1, interest=2)
+    inbox.add("state", small.ref, why="x")
+    inbox.add("state", big.ref, why="x")
+    order = [x.ref for x in inbox.items() if not x.urgent]
+    check("then by worth, whatever the kind: a promising entry first, a side lemma "
+          "and a long shot after the day's questions",
+          order.index(big.ref) < order.index("pose") < order.index("some_lemma")
+          < order.index(small.ref), str(order))
+    for ref in (big.ref, small.ref):
+        inbox.close(inbox.pending("state", ref), "done", "test")
 
     print("2. taking and closing")
     first = inbox.next(by="Claude Code")
     check("next takes the urgent one", first.ref == "a-post" and first.status == "taken")
-    check("a taken item is not taken twice", inbox.next(by="x").ref == "OP-7")
+    second = inbox.next(by="x")
+    check("a taken item is not taken twice", second.ref != "a-post" and second.status == "taken")
     check("only urgent: none left", inbox.next(by="x", urgent_only=True) is None)
     inbox.close(first, "done", "approved")
     check("closed with its note", inbox.get(first.id).status == "done"
           and inbox.pending("review_post", "a-post") is None)
-    stale = inbox.get("IN-%d" % inbox.pending("state", "OP-7").id)
-    store.conn.execute("UPDATE inbox SET taken_at=? WHERE id=?", (time.time() - 7 * 3600, stale.id))
+    store.conn.execute("UPDATE inbox SET taken_at=? WHERE id=?", (time.time() - 7 * 3600, second.id))
     store.conn.commit()
     check("a lease run out makes the item open again",
-          inbox.pending("state", "OP-7") is not None
-          and next(x for x in inbox.items() if x.ref == "OP-7").status == "open")
+          next(x for x in inbox.items() if x.id == second.id).status == "open")
 
     print("3. when a session is due")
     noon = time.mktime(time.strptime("2026-10-21 12:00", "%Y-%m-%d %H:%M"))
@@ -80,6 +93,12 @@ def main() -> int:
     cfg.claude_code = False
     check("without Claude Code never", ib.session_due(inbox, cfg, noon) == "")
     cfg.claude_code = True
+    cfg.cc_parallel = 2
+    check("a second session while more items wait than sessions run",
+          "1 session(s) running" in ib.session_due(inbox, cfg, noon, busy=1))
+    check("never more than cc_parallel", ib.session_due(inbox, cfg, noon, busy=2) == "")
+    check("at night a second only for a second urgent item",
+          ib.session_due(inbox, cfg, night, busy=1) == "")
 
     print("4. the agents hand up a proof")
     from aftd.orchestrator import Orchestrator

@@ -250,10 +250,11 @@ class Config:
     daily_formalize_min_tractability: int = 3  # skip entries rated harder than this
     # Claude Code works its inbox (aftd/kb/inbox.py, scripts/inbox_cc.sh) in
     # these hours, local time ("always" for all day), in sessions of at most
-    # `cc_session_minutes`; an urgent item (a blog post to review) starts a
-    # session at any hour.
+    # `cc_session_minutes`, up to `cc_parallel` at once; an urgent item (a
+    # blog post to review) starts a session at any hour.
     cc_hours: str = "11:30-19:30"
     cc_session_minutes: int = 180
+    cc_parallel: int = 2  # sessions at once; each takes items one by one
     # The daemon (aftd/daemon.py): the agents proving all day.
     daemon_cost_usd: float = 20.0  # spending cap per day (up to the publish)
     daemon_cores: int = 16  # the least busy cores it runs on, Lean included

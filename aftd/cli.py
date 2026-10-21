@@ -1661,7 +1661,7 @@ def cmd_inbox(args, cfg: Config) -> int:
         return 0
     if args.action == "due":
         from .kb.inbox import session_due
-        why = session_due(inbox, cfg)
+        why = session_due(inbox, cfg, busy=args.busy)
         _p(why or "no session due")
         return 0 if why else 1
     if args.action == "next":
@@ -2377,6 +2377,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("ident", nargs="?", default="", help="IN-n (show, done, return)")
     p.add_argument("--note", default="", help="done: what was done; return: why")
     p.add_argument("--urgent", action="store_true", help="next: only an urgent item")
+    p.add_argument("--busy", type=int, default=0, help="due: sessions already running")
     p.add_argument("--by", default="Claude Code", help="next: who takes it")
     p.add_argument("-v", "--verbose", action="store_true")
     p.set_defaults(fn=cmd_inbox)

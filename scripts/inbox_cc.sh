@@ -3,10 +3,10 @@
 # the blog posts to review, the day's research threads and questions. From
 # cron every 10 minutes: it drafts the blog posts due (`aftd blog draft`, each
 # an urgent item), then starts a session when one is due (`aftd inbox due`: an
-# urgent item at any hour, any item in `cc_hours`), at most one at a time and
-# for at most `cc_session_minutes`. The session takes items one by one
+# urgent item at any hour, any item in `cc_hours`), up to `cc_parallel` at once and
+# for at most `cc_session_minutes`. A session takes items one by one
 # (scripts/claude_inbox.md); what it approved for the blog goes on the site at
-# once. Its output goes to logs/inbox-cc-<day>.log.
+# once. Their output goes to logs/inbox-cc-<day>.log.
 #
 # Run it from a checkout used for nothing else: Claude Code edits and commits
 # the code there, on master.
@@ -21,11 +21,23 @@ export AFTD_DAY="$(date +%Y-%m-%d)"
 # The publication commits and pushes; a session's merge must not run beside it.
 pgrep -f "daily.sh --step (publish|weekly|explain)" >/dev/null && exit 0
 [[ -n "$(find logs/.inbox-cc.limited -mmin -60 2>/dev/null)" ]] && exit 0
-exec 9>logs/.inbox-cc.lock
-flock -n 9 || exit 0
+# Up to `cc_parallel` sessions at once, each holding a slot's lock; `aftd
+# inbox next` hands each item to one of them only.
+PARALLEL="$("$AFTD_PYTHON" -c "from aftd.config import Config; print(Config.load().cc_parallel)" 2>/dev/null)"
+BUSY=0; SLOT=""
+for k in $(seq 1 ${PARALLEL:-1}); do
+  exec {fd}>"logs/.inbox-cc.$k.lock"
+  if flock -n $fd; then
+    if [[ -z "$SLOT" ]]; then SLOT=$k; else exec {fd}>&-; fi
+  else
+    BUSY=$((BUSY + 1)); exec {fd}>&-
+  fi
+done
+[[ -n "$SLOT" ]] || exit 0
 LOG="logs/inbox-cc-$AFTD_DAY.log"
-"$AFTD_PYTHON" -m aftd blog draft >> "$LOG" 2>&1
-WHY="$("$AFTD_PYTHON" -m aftd inbox due 2>/dev/null)" || exit 0
+# Drafting takes a while: one at a time, whatever the sessions do.
+( flock -n 8 && "$AFTD_PYTHON" -m aftd blog draft ) 8>logs/.blog-draft.lock >> "$LOG" 2>&1
+WHY="$("$AFTD_PYTHON" -m aftd inbox due --busy $BUSY 2>/dev/null)" || exit 0
 CLAUDE="${AFTD_CLAUDE:-$(command -v claude)}"
 [[ -x "$CLAUDE" ]] || exit 0
 MINUTES="$("$AFTD_PYTHON" -c "from aftd.config import Config; print(Config.load().cc_session_minutes)" 2>/dev/null)"
@@ -36,10 +48,11 @@ N="$(print -r -- "$CORES" | tr ',' '\n' | grep -c .)"
 (( N > 0 )) && export LEAN_NUM_THREADS="$N"
 PIN=()
 [[ -n "$CORES" ]] && command -v taskset >/dev/null && PIN=(taskset -c "$CORES" nice -n 19)
-touch logs/.inbox-cc.start
+touch "logs/.inbox-cc.$SLOT.start"
 {
-  print "=== $(date '+%Y-%m-%d %H:%M:%S') Claude Code session: $WHY"
-  "$AFTD_PYTHON" -m aftd.gitsync
+  print "=== $(date '+%Y-%m-%d %H:%M:%S') Claude Code session $SLOT: $WHY"
+  # Merge what was pushed elsewhere, only when no other session is at work here.
+  (( BUSY == 0 )) && "$AFTD_PYTHON" -m aftd.gitsync
   "${PIN[@]}" timeout --kill-after=5m "$(( ${MINUTES:-180} + 15 ))m" \
     "$CLAUDE" -p "$(cat scripts/claude_inbox.md)" \
     --model "${AFTD_CLAUDE_MODEL:-opus}" \
@@ -50,7 +63,7 @@ touch logs/.inbox-cc.start
     touch logs/.inbox-cc.limited
     print "=== Claude Code's usage limit: no session for an hour"
   fi
-  if [[ -n "$(find platform/web/blog -name '*.json' -newer logs/.inbox-cc.start 2>/dev/null)" ]]; then
+  if [[ -n "$(find platform/web/blog -name '*.json' -newer "logs/.inbox-cc.$SLOT.start" 2>/dev/null)" ]]; then
     "$AFTD_PYTHON" -m aftd blog publish
     print "=== $(date '+%Y-%m-%d %H:%M:%S') blog publish exited $?"
   fi

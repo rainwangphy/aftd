@@ -15,8 +15,8 @@ and the day's research -- a session on a research thread, posing questions.
 
 ## The loop
 
-1. `$AFTD_PYTHON -m aftd inbox next` takes the first item -- urgent ones first
-   -- and prints it with what the agents tried and which file has the rules
+1. `$AFTD_PYTHON -m aftd inbox next` takes the first item -- urgent ones
+   first, then the one worth most -- and prints it with what the agents tried and which file has the rules
    for its kind. "nothing waiting": the session is over.
 2. Do that one item, by the rules of its file (below). Read the part of the
    record you need (`aftd show NAME`, `aftd memory show NAME --trail`, the
@@ -28,6 +28,10 @@ and the day's research -- a session on a research thread, posing questions.
 4. Back to 1. Stop taking items when `date +%s` is past `$AFTD_SESSION_END`
    minus 20 minutes; an item you took and did not close comes back by itself
    after six hours, so close what you can before you stop.
+
+Other sessions may be working the inbox beside you, in the same checkout:
+work only on the items `next` gave you, and when you fix code, commit only the
+files you changed.
 
 Spend your time where the agents failed. Return an item rather than sink the
 session into it: when a statement is false, say so and refute it; when it is

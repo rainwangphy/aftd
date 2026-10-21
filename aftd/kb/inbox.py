@@ -50,9 +50,8 @@ CREATE TABLE IF NOT EXISTS inbox (
 CREATE INDEX IF NOT EXISTS idx_inbox_status ON inbox(status, kind);
 """
 
-# What comes up, in the order it is worked (after urgency): a post's review
-# holds back the news; a statement and a proof hold back the agents; questions
-# and the day's research wait for nobody.
+# What comes up. Items are worked urgent first (a post's review: the news
+# waits for it), then by what each is worth (`worth`), whatever its kind.
 KINDS = ("review_post", "state", "prove", "review_question", "thread", "pose")
 LEASE_HOURS = 6.0
 
@@ -142,15 +141,18 @@ class Inbox:
 
     def items(self, status: str | tuple[str, ...] = ("open", "taken")) -> list[Item]:
         """Waiting items, in the order they are worked: urgent first, then by
-        kind (KINDS), priority, age. A lease run out counts as open again."""
+        what each is worth (`worth`, set as `priority`), then the oldest. A
+        lease run out counts as open again."""
         self.release_stale()
         sts = (status,) if isinstance(status, str) else status
         rows = self.conn.execute(
             f"SELECT * FROM inbox WHERE status IN ({','.join('?' * len(sts))})", sts).fetchall()
         items = [self._row(r) for r in rows]
-        order = {k: i for i, k in enumerate(KINDS)}
-        return sorted(items, key=lambda x: (-x.urgent, order.get(x.kind, 99), -x.priority,
-                                            x.created_at))
+        if any(x.status == "open" for x in items):
+            ctx = _WorthContext(self.store)
+            for x in items:
+                x.priority = worth(self.store, x, ctx)
+        return sorted(items, key=lambda x: (-x.urgent, -x.priority, x.created_at))
 
     def release_stale(self) -> None:
         with self.store.tx() as c:
@@ -185,6 +187,62 @@ class Inbox:
         record_handed_up(self.store, item_kind=it.kind, ref=it.ref,
                          outcome="resolved" if status == "done" else "open",
                          note=f"{status}: {note}", agent=it.taken_by or "Claude Code", item=it.id)
+
+
+class _WorthContext:
+    """What `worth` needs about the open-problem list, read once per listing."""
+
+    def __init__(self, store):
+        from .open_problems import OpenProblems
+        from .research import problem_links
+
+        problems = OpenProblems(store)
+        self.links = problem_links(problems)
+        self.interest = {p.ref: p.interest for p in problems.all()}
+
+
+# The day's questions, on the scale of `priority.VALUE`: about a partial result.
+POSE_WORTH = 1.5
+
+
+def worth(store, it: Item, ctx: _WorthContext | None = None) -> float:
+    """What doing the item is worth, on one scale for every kind -- that of
+    `priority.goal_value`, a list entry's main statement 3 at interest 3:
+
+    - prove: the statement's own value (`goal_value`);
+    - state: the entry's (an open problem's statement, a paper result's
+      `paper_result` value) by its interest, times its tractability / 3;
+    - thread: its goal's value -- a thread is worked toward a list entry;
+    - review_question: a list entry's value times the Referee's score / 5;
+    - pose: POSE_WORTH.
+    A review of a post is urgent and comes first anyway."""
+    from .priority import VALUE, goal_value
+
+    ctx = ctx or _WorthContext(store)
+    if it.kind == "prove":
+        n = store.by_name(it.ref)
+        return goal_value(n, ctx.links, ctx.interest) if n else VALUE["other"]
+    if it.kind == "state":
+        if it.ref.startswith("PR-"):
+            from .paper_results import PaperResults
+            r = PaperResults(store).get(it.ref)
+            return VALUE["paper_result"] * (r.interest / 3) * (r.tractability / 3) if r else 1.0
+        from .open_problems import OpenProblems
+        p = OpenProblems(store).get(it.ref)
+        return VALUE["statement"] * (p.interest / 3) * (p.tractability / 3) if p else 1.0
+    if it.kind == "thread":
+        from .threads import Threads
+        t = Threads(store).get(it.ref)
+        n = store.by_name(t.goal) if t is not None else None
+        return goal_value(n, ctx.links, ctx.interest) if n else VALUE["statement"]
+    if it.kind == "review_question":
+        from .candidates import Candidates
+        c = Candidates(store).get(it.ref)
+        score = float(((c.meta.get("review") or {}).get("score") or 3) if c else 3)
+        return VALUE["statement"] * score / 5
+    if it.kind == "pose":
+        return POSE_WORTH
+    return 0.0
 
 
 def resolution(store, kind: str, ref: str) -> str:
@@ -227,14 +285,20 @@ def in_hours(spec: str, now: float | None = None) -> bool:
     return a <= cur < b if a <= b else (cur >= a or cur < b)
 
 
-def session_due(inbox: Inbox, cfg, now: float | None = None) -> str:
-    """Why a Claude Code session should start now, or "": an urgent item at
-    any hour, any item in `cfg.cc_hours`."""
-    items = [it for it in inbox.items("open") if not resolution(inbox.store, it.kind, it.ref)]
-    if not cfg.claude_code or not items:
+def session_due(inbox: Inbox, cfg, now: float | None = None, busy: int = 0) -> str:
+    """Why one more Claude Code session should start now, with `busy`
+    sessions running, or "": up to `cfg.cc_parallel` at once, one more while
+    there are more items waiting than sessions -- urgent items at any hour,
+    any item in `cfg.cc_hours`."""
+    if not cfg.claude_code or busy >= cfg.cc_parallel:
         return ""
-    if any(it.urgent for it in items):
-        return f"{sum(it.urgent for it in items)} urgent item(s)"
-    if in_hours(cfg.cc_hours, now):
-        return f"{len(items)} item(s) waiting, in Claude Code's hours ({cfg.cc_hours})"
-    return ""
+    items = [it for it in inbox.items("open") if not resolution(inbox.store, it.kind, it.ref)]
+    urgent = [it for it in items if it.urgent]
+    if not in_hours(cfg.cc_hours, now):
+        items = urgent
+    if len(items) <= busy:
+        return ""
+    if urgent:
+        return f"{len(urgent)} urgent item(s), {busy} session(s) running"
+    return (f"{len(items)} item(s) waiting, {busy} session(s) running, in Claude Code's "
+            f"hours ({cfg.cc_hours})")
