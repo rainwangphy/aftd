@@ -190,12 +190,6 @@ def main() -> int:
           and "settled elsewhere" in [x for x in inbox.items(("done",))
                                       if x.ref == "proved_meanwhile"][0].note)
 
-    print("8. the Referee may hand a question up")
-    from aftd.agents.referee import Review
-
-    check("its why is kept with the review", Review(name="q", escalate="needs a topologist")
-          .to_meta().get("escalate") == "needs a topologist")
-
     print("\nALL PASSED" if not FAILS else f"\n{FAILS} FAILURE(S)")
     return 1 if FAILS else 0
 

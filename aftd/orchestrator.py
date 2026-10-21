@@ -570,8 +570,9 @@ class Orchestrator:
             **blurb,
         )
         refs = (run.result or {}).get("candidates") or []
-        # The Referee's approval is the review: an approved question is adopted
-        # at once, unless the Referee handed it up to Claude Code's inbox.
+        # What the Referee refused never got here. What it approved goes up to
+        # Claude Code's inbox, which adopts or drops it; without Claude Code the
+        # Referee's approval adopts it.
         if refs:
             from .kb.inbox import Inbox
             cands = Candidates(self.store)
@@ -579,11 +580,13 @@ class Orchestrator:
                 c = cands.get(ref)
                 if c is None or c.status != "pending":
                     continue
-                up = (c.meta.get("review") or {}).get("escalate", "")
-                if up and self.cfg.claude_code:
-                    Inbox(self.store).add("review_question", c.ref, title=c.name, why=up,
-                                          from_agent="referee")
-                    self.log(f"  {ref}: handed up to Claude Code -- {up[:120]}")
+                if self.cfg.claude_code:
+                    review = c.meta.get("review") or {}
+                    Inbox(self.store).add(
+                        "review_question", c.ref, title=c.name, from_agent="referee",
+                        why=f"approved by the Referee (score {review.get('score', '?')}): "
+                            f"{review.get('comment', '')}"[:600])
+                    self.log(f"  {ref}: approved by the Referee; to Claude Code's inbox")
                 else:
                     self.log(f"  {ref} adopted as {cands.adopt(c, by='the referee').ref}")
         self.store.log(

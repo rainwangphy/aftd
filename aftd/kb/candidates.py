@@ -3,8 +3,9 @@
 The agents' Proposer thinks about what the knowledge base holds and pitches
 research questions; the Referee scores them, and the ones it approves land
 here, in English, with the pitch's axis, delta, evidence and review. They are
-not open problems yet: Claude Code reviews them in its posing pass (`aftd
-candidates`), and a question it adopts becomes an entry of the open-problem
+not open problems yet: each is an item of Claude Code's inbox (inbox.py),
+which adopts or drops it (`aftd candidates`); what the Referee refuses never
+gets here. A question it adopts becomes an entry of the open-problem
 list -- stated in Lean by whoever picks it from the queue, like any other
 entry. Without Claude Code in the loop (`claude_code: false`) the Referee's
 approval is the review, and an approved question is adopted at once.

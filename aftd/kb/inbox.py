@@ -1,12 +1,14 @@
 """Claude Code's inbox: the one way work goes up from the cheap agents.
 
-The agents do every task of the pipeline first -- stating, proving, reviewing
+The agents do every task of the pipeline first -- stating, proving, judging
 the questions they raise. A task too hard for them, or one they failed by the
 rules (two stating tries, a split that still fails), they hand up here with
-what they tried and why. Two kinds come here by design: a blog post's review,
-since an approved post is what makes a result research-level (urgent: the
-news waits for it), and the day's research -- a session on each active
-research thread, and posing questions -- which code adds once a day.
+what they tried and why. Some kinds come here by design: a question the
+Referee approved (what it refuses is dropped; what it approves Claude Code
+adopts or drops), a blog post's review, since an approved post is what makes
+a result research-level (urgent: the news waits for it), and the day's
+research -- a session on each active research thread, and posing questions
+-- which code adds once a day.
 
 Claude Code does nothing else: it takes the next item (`aftd inbox next`),
 does it, and closes it as done or returns it with why. It need not empty the
