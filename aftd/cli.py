@@ -1665,7 +1665,9 @@ def cmd_inbox(args, cfg: Config) -> int:
         _p(why or "no session due")
         return 0 if why else 1
     if args.action == "next":
-        it = inbox.next(by=args.by, urgent_only=args.urgent)
+        # Out of Claude Code's hours a session is for the urgent items only.
+        from .kb.inbox import in_hours
+        it = inbox.next(by=args.by, urgent_only=args.urgent or not in_hours(cfg.cc_hours))
         if it is None:
             _p("nothing waiting" + (" that is urgent" if args.urgent else ""))
             return 1
