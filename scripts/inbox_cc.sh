@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Claude Code works its inbox (aftd/kb/inbox.py): what the agents handed up,
 # the blog posts to review, the day's research threads and questions. From
-# cron every 10 minutes: it drafts the blog posts due (`aftd blog draft`, each
+# cron every hour, at half past (so the first is at 11:30): it drafts the blog posts due (`aftd blog draft`, each
 # an urgent item), then starts a session when one is due (`aftd inbox due`: an
 # urgent item at any hour, any item in `cc_hours`), up to `cc_parallel` at once and
 # for at most `cc_session_minutes`. A session takes items one by one
