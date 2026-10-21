@@ -114,6 +114,27 @@ def _one_line(text: str, n: int = 160) -> str:
     return text if len(text) <= n else text[: n - 1] + "…"
 
 
+# What was handed up to Claude Code (inbox.py) and what came of it, as
+# attempts of kind `handed_up`: "open" when handed up, "open" again when
+# Claude Code returns it unresolved, "resolved" when it is done. So memory
+# holds everything still waiting, however long the inbox grows.
+HANDED_UP = "handed_up"
+
+
+def record_handed_up(store: Store, *, item_kind: str, ref: str, outcome: str, note: str,
+                     tried: str = "", agent: str = "", item: int = 0) -> None:
+    """One line of the record above, written by the inbox itself."""
+    node = store.by_name(ref) if item_kind == "prove" else None
+    with store.tx() as c:
+        c.execute(
+            "INSERT INTO attempts (ts, node_id, name, agent, kind, outcome, approach,"
+            " error_excerpt, meta) VALUES (?,?,?,?,?,?,?,?,?)",
+            (time.time(), node.id if node else None, ref, agent, HANDED_UP, outcome,
+             (note or "").strip()[:4000], (tried or "").strip()[:2000],
+             json.dumps({"item_kind": item_kind, "item": item,
+                         **({"topic": node.topic} if node else {})})))
+
+
 class Memory:
     def __init__(self, cfg, store: Store):
         self.cfg = cfg
@@ -712,12 +733,45 @@ class Memory:
         if rows:
             parts.append("## Statements with a verdict\n" + self.search_text(
                 query, topic=topic, verdict=verdict, limit=limit))
+        if not verdict and query and (opened := self.open_items(query)):
+            parts.append("## Open: handed up to Claude Code, not resolved\n" + "\n".join(
+                f"- [{d['meta'].get('item_kind', '?')}] {d['name']}: {_one_line(d['approach'], 240)}"
+                for d in opened[:limit]))
         if not verdict:
             atts = self.search_attempts(query, topic=topic, limit=limit)
             if atts:
                 parts.append("## Attempts and experiments (newest first)\n"
                              + "\n".join(self.attempt_line(a) for a in atts))
         return "\n\n".join(parts) or f"Nothing in memory matches {query!r}."
+
+    def open_items(self, query: str = "") -> list[dict[str, Any]]:
+        """Everything handed up and not resolved: the last `handed_up` record
+        of each thing says "open", and the facts agree -- a statement still
+        unproved, an entry still without one. Newest first."""
+        last: dict[tuple[str, str], dict[str, Any]] = {}
+        for r in self.conn.execute(f"SELECT * FROM attempts WHERE kind='{HANDED_UP}' ORDER BY id"):
+            d = dict(r)
+            d["meta"] = json.loads(d["meta"] or "{}")
+            last[(d["meta"].get("item_kind", ""), d["name"])] = d
+        out = []
+        for (kind, ref), d in last.items():
+            if d["outcome"] != "open":
+                continue
+            if kind == "prove" and (n := self.store.by_name(ref)) is not None and n.status == "proved":
+                continue
+            if query and query.lower() not in json.dumps(d, default=str).lower():
+                continue
+            out.append(d)
+        return sorted(out, key=lambda d: -d["ts"])
+
+    def open_text(self, query: str = "", limit: int = 30) -> str:
+        rows = self.open_items(query)
+        lines = [f"- {time.strftime('%Y-%m-%d', time.localtime(d['ts']))} "
+                 f"[{d['meta'].get('item_kind', '?')}] {d['name']}: {_one_line(d['approach'], 240)}"
+                 + (f" (tried: {_one_line(d['error_excerpt'], 200)})" if d["error_excerpt"] else "")
+                 for d in rows[:limit]]
+        return (f"{len(rows)} open item(s), handed up and not resolved:\n" + "\n".join(lines)
+                if rows else "Nothing open.")
 
     def stats(self) -> dict[str, Any]:
         verdicts = {r["verdict"]: r["c"] for r in self.conn.execute(

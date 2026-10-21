@@ -11,7 +11,10 @@ research thread, and posing questions -- which code adds once a day.
 Claude Code does nothing else: it takes the next item (`aftd inbox next`),
 does it, and closes it as done or returns it with why. It need not empty the
 inbox: an item waits, in the knowledge base (backed up with it), until it is
-closed, and one taken and not closed comes back after `LEASE_HOURS`. Without
+closed, and one taken and not closed comes back after `LEASE_HOURS`. Memory
+records each step (kb/memory.py `record_handed_up`): what is handed up is
+open there until it is done -- returned unresolved, it stays open, with why --
+so `aftd memory open` lists everything still waiting. Without
 Claude Code (`claude_code: false`) nothing is handed up: each caller keeps
 its old fallback.
 """
@@ -22,6 +25,8 @@ import json
 import time
 from dataclasses import dataclass, field
 from typing import Any
+
+from .memory import record_handed_up
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS inbox (
@@ -131,6 +136,8 @@ class Inbox:
                  int(urgent), priority, time.time(), json.dumps(meta or {}))).lastrowid
         self.store.log("inbox", "handed_up", None, item=iid, kind=kind, ref=ref,
                        from_agent=from_agent, why=why[:300])
+        record_handed_up(self.store, item_kind=kind, ref=ref, outcome="open", note=why,
+                         tried=tried, agent=from_agent, item=iid)
         return self.get(iid)  # type: ignore[return-value]
 
     def items(self, status: str | tuple[str, ...] = ("open", "taken")) -> list[Item]:
@@ -170,6 +177,10 @@ class Inbox:
                       (status, note.strip(), time.time(), it.id))
         self.store.log("inbox", status, None, item=it.id, kind=it.kind, ref=it.ref,
                        note=note[:300])
+        # Returned is not resolved: memory keeps it open, with why.
+        record_handed_up(self.store, item_kind=it.kind, ref=it.ref,
+                         outcome="resolved" if status == "done" else "open",
+                         note=f"{status}: {note}", agent=it.taken_by or "Claude Code", item=it.id)
 
 
 def in_hours(spec: str, now: float | None = None) -> bool:

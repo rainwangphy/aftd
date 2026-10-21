@@ -129,7 +129,23 @@ def main() -> int:
                                                  urgent=False, by="x", verbose=False), cfg)
     check("a review is not returned: it ends in a decision", rc == 1)
 
-    print("6. the Referee may hand a question up")
+    print("6. memory keeps what is open")
+    from aftd.kb.memory import Memory
+
+    mem = Memory(cfg, store)
+    opened = {d["name"] for d in mem.open_items()}
+    check("everything handed up and not done is open in memory",
+          {"OP-7", "OP-8", "pose", "b-post", "hard_one"} <= opened
+          and "a-post" not in opened, str(opened))
+    check("returned unresolved, it stays open, with why",
+          any(d["name"] == "hard_one" and "false for n = 4" in d["approach"]
+              for d in mem.open_items()))
+    store.update(n.id, status="proved")
+    check("a statement proved since is not open", "hard_one" not in
+          {d["name"] for d in mem.open_items()})
+    check("memory search shows what is open", "Open: handed up" in mem.search_all("OP-7"))
+
+    print("7. the Referee may hand a question up")
     from aftd.agents.referee import Review
 
     check("its why is kept with the review", Review(name="q", escalate="needs a topologist")

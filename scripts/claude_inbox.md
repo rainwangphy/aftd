@@ -31,8 +31,10 @@ and the day's research -- a session on a research thread, posing questions.
 
 Spend your time where the agents failed. Return an item rather than sink the
 session into it: when a statement is false, say so and refute it; when it is
-true but out of reach for you too, return it with what you learned, so memory
-keeps it.
+true but out of reach for you too, return it with what you learned. You need
+not empty the inbox. Memory keeps every item handed up as open until it is
+done -- one you return stays open there, with your note -- and `aftd memory
+open` lists them all.
 
 ## The rules for each kind
 

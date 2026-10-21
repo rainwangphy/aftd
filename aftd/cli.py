@@ -1176,6 +1176,7 @@ def cmd_memory(args, cfg: Config) -> int:
     """The long-term memory: everything tried, not only what succeeded.
 
     search   statements with a verdict, then attempts and experiments
+    open     everything handed up to Claude Code and not resolved (inbox.py)
     show     one statement (node name or fingerprint): its verdict and every
              attempt, with the raw tool-call trail of each (`--trail`)
     unblock  let a refused statement be tried again (give the reason)
@@ -1189,6 +1190,9 @@ def cmd_memory(args, cfg: Config) -> int:
     act = args.action
     if act == "search":
         _p(mem.search_all(args.query, topic=args.topic, verdict=args.verdict, limit=args.limit))
+        return 0
+    if act == "open":
+        _p(mem.open_text(args.query or "", limit=args.limit))
         return 0
     if act == "stats":
         st = mem.stats()
@@ -2343,7 +2347,7 @@ def build_parser() -> argparse.ArgumentParser:
         description=cmd_memory.__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    p.add_argument("action", choices=["search", "show", "unblock", "backfill", "stats"])
+    p.add_argument("action", choices=["search", "show", "open", "unblock", "backfill", "stats"])
     p.add_argument("query", nargs="?", default="", help="search text, or a node name / fingerprint")
     p.add_argument("--topic")
     p.add_argument("--verdict")
