@@ -38,7 +38,9 @@ session into it: when a statement is false, say so and refute it; when it is
 true but out of reach for you too, return it with what you learned. You need
 not empty the inbox. Memory keeps every item handed up as open until it is
 done -- one you return stays open there, with your note -- and `aftd memory
-open` lists them all.
+open` lists them all. What you return is listed for the user in the day's
+`logs/unsolved-<day>.md`, and goes back to the agents for a retry every two weeks;
+it does not come back to you.
 
 ## The rules for each kind
 
