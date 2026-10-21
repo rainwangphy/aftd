@@ -287,16 +287,19 @@ def in_hours(spec: str, now: float | None = None) -> bool:
 
 def session_due(inbox: Inbox, cfg, now: float | None = None, busy: int = 0) -> str:
     """Why one more Claude Code session should start now, with `busy`
-    sessions running, or "": up to `cfg.cc_parallel` at once, one more while
-    there are more items waiting than sessions -- urgent items at any hour,
-    any item in `cfg.cc_hours`."""
+    sessions running, or "": the first for any item waiting (in `cfg.cc_hours`;
+    an urgent one at any hour), another only for a backlog --
+    `cfg.cc_parallel_backlog` items waiting per session running -- or for
+    more urgent items than sessions running, up to `cfg.cc_parallel`."""
     if not cfg.claude_code or busy >= cfg.cc_parallel:
         return ""
     items = [it for it in inbox.items("open") if not resolution(inbox.store, it.kind, it.ref)]
     urgent = [it for it in items if it.urgent]
     if not in_hours(cfg.cc_hours, now):
         items = urgent
-    if len(items) <= busy:
+    if not items:
+        return ""
+    if busy and len(urgent) <= busy and len(items) < busy * cfg.cc_parallel_backlog:
         return ""
     if urgent:
         return f"{len(urgent)} urgent item(s), {busy} session(s) running"

@@ -254,7 +254,8 @@ class Config:
     # blog post to review) starts a session at any hour.
     cc_hours: str = "11:30-19:30"
     cc_session_minutes: int = 180
-    cc_parallel: int = 2  # sessions at once; each takes items one by one
+    cc_parallel: int = 2  # sessions at most at once; each takes items one by one
+    cc_parallel_backlog: int = 10  # items waiting per running session before another starts
     # The daemon (aftd/daemon.py): the agents proving all day.
     daemon_cost_usd: float = 20.0  # spending cap per day (up to the publish)
     daemon_cores: int = 16  # the least busy cores it runs on, Lean included

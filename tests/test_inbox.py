@@ -93,9 +93,16 @@ def main() -> int:
     cfg.claude_code = False
     check("without Claude Code never", ib.session_due(inbox, cfg, noon) == "")
     cfg.claude_code = True
-    cfg.cc_parallel = 2
-    check("a second session while more items wait than sessions run",
+    cfg.cc_parallel, cfg.cc_parallel_backlog = 2, 10
+    for it in inbox.items():
+        if it.urgent:
+            inbox.close(it, "done", "test")
+    check("no second session for a short inbox", ib.session_due(inbox, cfg, noon, busy=1) == "")
+    for i in range(10):
+        inbox.add("prove", f"backlog_{i}", why="x")
+    check("a second session for a backlog",
           "1 session(s) running" in ib.session_due(inbox, cfg, noon, busy=1))
+    inbox.add("review_post", "b-post", why="new result", urgent=True)
     check("never more than cc_parallel", ib.session_due(inbox, cfg, noon, busy=2) == "")
     check("at night a second only for a second urgent item",
           ib.session_due(inbox, cfg, night, busy=1) == "")
