@@ -354,6 +354,10 @@ class Orchestrator:
             self.run_manager_decompose(fresh, run.result)
             return "decomposed"
 
+        if kind == "escalate":
+            self._hand_up_proof(fresh, run.result.get("why", ""), run.result.get("tried", ""))
+            return "escalated"
+
         if kind == "problem":
             if run.result.get("refuted_by"):
                 self.log(f"  {node.name}: REFUTED in Lean by {run.result['refuted_by']}")
@@ -443,10 +447,34 @@ class Orchestrator:
             },
         )
 
+    def _hand_up_proof(self, node: Node, why: str, tried: str = "") -> bool:
+        """Hand a statement the agents cannot prove up to Claude Code's inbox
+        (aftd/kb/inbox.py): their Prover leaves it alone while it waits. Once:
+        one Claude Code returned is retired or parked as before. Without Claude
+        Code, nothing is handed up."""
+        if not self.cfg.claude_code or node.meta.get("handed_up"):
+            return False
+        from .kb.inbox import Inbox
+        if not tried:
+            past = self.kb.memory.attempts(node_id=node.id, kinds=("prove", "decompose"))[-4:]
+            tried = "; ".join(f"{a['kind']} -> {a['outcome']}: {(a['approach'] or '')[:200]}"
+                              for a in past)
+        Inbox(self.store).add("prove", node.name, title=node.informal[:200], why=why,
+                              tried=tried, from_agent="prover",
+                              priority=float(node.meta.get("value") or 0))
+        meta = dict((self.store.get(node.id) or node).meta, assigned_prover="claude",
+                    handed_up=time.time())
+        self.store.update(node.id, status="stated", meta=meta)
+        self.log(f"  {node.name}: handed up to Claude Code -- {why[:120]}")
+        return True
+
     def run_manager_decompose(self, node: Node, escalation: dict | None) -> None:
         splits = int(node.meta.get("decompositions", 0))
         budget = int(node.meta.get("max_decompositions", self.cfg.max_decompositions))
         if splits >= budget or node.depth >= self.cfg.max_depth:
+            if self._hand_up_proof(node, f"still unproved after {splits} decompositions at "
+                                   f"depth {node.depth}"):
+                return
             retired = self.kb.reject(
                 node,
                 f"retired after {splits} decompositions at depth "
@@ -542,11 +570,21 @@ class Orchestrator:
             **blurb,
         )
         refs = (run.result or {}).get("candidates") or []
-        if refs and not self.cfg.claude_code:
+        # The Referee's approval is the review: an approved question is adopted
+        # at once, unless the Referee handed it up to Claude Code's inbox.
+        if refs:
+            from .kb.inbox import Inbox
             cands = Candidates(self.store)
             for ref in refs:
                 c = cands.get(ref)
-                if c is not None and c.status == "pending":
+                if c is None or c.status != "pending":
+                    continue
+                up = (c.meta.get("review") or {}).get("escalate", "")
+                if up and self.cfg.claude_code:
+                    Inbox(self.store).add("review_question", c.ref, title=c.name, why=up,
+                                          from_agent="referee")
+                    self.log(f"  {ref}: handed up to Claude Code -- {up[:120]}")
+                else:
                     self.log(f"  {ref} adopted as {cands.adopt(c, by='the referee').ref}")
         self.store.log(
             "proposer",

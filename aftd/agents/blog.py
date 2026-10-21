@@ -651,5 +651,12 @@ def draft_all(cfg: Config, store: Store, llm, *, days: int | None = None, log=pr
                 log(f"blog: {post.slug} approved on its checks")
             except ValueError as e:
                 log(f"blog: {post.slug} not approved: {e}")
+        if cfg.claude_code:
+            # Urgent: the result is research-level only once its post is approved.
+            from ..kb.inbox import Inbox
+            Inbox(store).add("review_post", post.slug, title=post.title, urgent=True,
+                             why="a new research-level result's post, to approve or drop",
+                             tried="" if post.ok else "unresolved: " + "; ".join(post.issues)[:600],
+                             from_agent="blog writer")
         posts.append(post)
     return posts

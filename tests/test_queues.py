@@ -66,35 +66,16 @@ def main() -> int:
           store.conn.execute("SELECT count(*) FROM events WHERE kind='handback'").fetchone()[0] == 1)
     check("and twice is a no-op", queues.rebalance(store, cfg, DAY) == [])
 
-    # ---------------------------------------------------------- keep quota
-    quota, kept, proved = queues.keep_quota(store, cfg, DAY)
-    check("the quota is never below claude_keep_min", quota == cfg.claude_keep_min, str((quota, kept, proved)))
-    for i in range(10):
-        theorem(store, f"proved_from_queue_{i}", status="proved", age_days=3, assigned_prover="claude")
-        n = store.by_name(f"proved_from_queue_{i}")
-        store.conn.execute("UPDATE nodes SET updated_at=? WHERE id=?", (time.time() - 86400, n.id))
-    store.conn.commit()
-    quota, _, proved = queues.keep_quota(store, cfg, DAY)
-    check("it follows what Claude Code proved from its queue (10 in 7 days -> 3)",
-          proved == 10 and quota == max(cfg.claude_keep_min, 2), str((quota, proved)))
-
-    out = io.StringIO()
-    assigned = []
-    with redirect_stdout(out):
-        for i in range(quota + 2):
-            meta: dict = {}
-            _assign_prover(meta, {"prover": "claude"}, f"q{i}", store, cfg, DAY)
-            assigned.append(meta["assigned_prover"])
-            theorem(store, f"q{i}", **meta)
-        meta = {}
-        _assign_prover(meta, {"prover": "claude", "thread": "RT-1"}, "for_thread", store, cfg, DAY)
-        meta2: dict = {}
-        _assign_prover(meta2, {"prover": "claude", "proof": ":= trivial"}, "proved_now", store, cfg, DAY)
-    check("beyond the quota a statement goes to the agents",
-          assigned == ["claude"] * quota + ["agents"] * 2, str(assigned))
-    check("and the operator is told", "keep quota" in out.getvalue())
-    check("a thread's statement is not counted", meta.get("assigned_prover") == "claude")
-    check("nor a proved one", meta2.get("assigned_prover") == "claude" and "kept_on" not in meta2)
+    # ------------------------------------------- kept: an item of the inbox
+    from aftd.kb.inbox import Inbox
+    meta: dict = {}
+    _assign_prover(meta, {"prover": "claude", "informal": "Kept."}, "kept_now", store, cfg, DAY)
+    meta2: dict = {}
+    _assign_prover(meta2, {"prover": "claude", "proof": ":= trivial"}, "proved_now", store, cfg, DAY)
+    inbox = Inbox(store)
+    check("a statement Claude Code keeps is an item of its inbox",
+          meta["assigned_prover"] == "claude" and inbox.pending("prove", "kept_now") is not None
+          and inbox.pending("prove", "proved_now") is None)
 
     # --------------------------------------------------------- the section
     ops.add(title="Old entry", statement="s " * 20, origin="stated", topic="graph_theory")
@@ -112,7 +93,7 @@ def main() -> int:
     check("the agents' prove queue may grow: no alert", not any(grows in a for a in alerts), str(alerts))
     check("a phase that never ran is an alert", any("agents prove" in a and "ever" in a for a in alerts))
     check("the hand-back phase ran today", not any("hand-backs" in a for a in alerts), str(alerts))
-    check("the quota is in the section", "keep quota today" in text)
+    check("the inbox is in the section", "Claude Code's inbox: 1 item(s)" in text, text)
     last = store.conn.execute("SELECT payload FROM events WHERE kind='queues' ORDER BY ts DESC").fetchone()[0]
     check("today's sizes are recorded", json.loads(last)["day"] == DAY)
     check("history keeps one snapshot per earlier day",

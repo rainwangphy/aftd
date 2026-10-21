@@ -1,0 +1,205 @@
+"""Claude Code's inbox: the one way work goes up from the cheap agents.
+
+The agents do every task of the pipeline first -- stating, proving, reviewing
+the questions they raise. A task too hard for them, or one they failed by the
+rules (two stating tries, a split that still fails), they hand up here with
+what they tried and why. Two kinds come here by design: a blog post's review,
+since an approved post is what makes a result research-level (urgent: the
+news waits for it), and the day's research -- a session on each active
+research thread, and posing questions -- which code adds once a day.
+
+Claude Code does nothing else: it takes the next item (`aftd inbox next`),
+does it, and closes it as done or returns it with why. An item it took and
+did not close comes back after `LEASE_HOURS`, and one that waited
+`cfg.claude_keep_days` for it goes back to the agents, so nothing waits
+forever. Without Claude Code (`claude_code: false`) nothing is handed up:
+each caller keeps its old fallback.
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from dataclasses import dataclass, field
+from typing import Any
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS inbox (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind        TEXT NOT NULL,              -- see KINDS
+    ref         TEXT NOT NULL,              -- the entry, node, candidate, post or thread
+    title       TEXT NOT NULL DEFAULT '',
+    why         TEXT NOT NULL DEFAULT '',   -- why it came up
+    tried       TEXT NOT NULL DEFAULT '',   -- what the agents tried
+    from_agent  TEXT NOT NULL DEFAULT '',
+    urgent      INTEGER NOT NULL DEFAULT 0,
+    priority    REAL NOT NULL DEFAULT 0,
+    status      TEXT NOT NULL DEFAULT 'open',  -- open | taken | done | returned
+    taken_by    TEXT NOT NULL DEFAULT '',
+    taken_at    REAL NOT NULL DEFAULT 0,
+    note        TEXT NOT NULL DEFAULT '',   -- what was done, or why returned
+    created_at  REAL NOT NULL,
+    closed_at   REAL NOT NULL DEFAULT 0,
+    meta        TEXT NOT NULL DEFAULT '{}'
+);
+CREATE INDEX IF NOT EXISTS idx_inbox_status ON inbox(status, kind);
+"""
+
+# What comes up, in the order it is worked (after urgency): a post's review
+# holds back the news; a statement and a proof hold back the agents; questions
+# and the day's research wait for nobody.
+KINDS = ("review_post", "state", "prove", "review_question", "thread", "pose")
+LEASE_HOURS = 6.0
+
+
+@dataclass
+class Item:
+    id: int
+    kind: str
+    ref: str
+    title: str = ""
+    why: str = ""
+    tried: str = ""
+    from_agent: str = ""
+    urgent: int = 0
+    priority: float = 0.0
+    status: str = "open"
+    taken_by: str = ""
+    taken_at: float = 0.0
+    note: str = ""
+    created_at: float = 0.0
+    closed_at: float = 0.0
+    meta: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def tag(self) -> str:
+        return f"IN-{self.id}"
+
+    def one_line(self) -> str:
+        age = (time.time() - self.created_at) / 3600
+        return (f"{self.tag} {'URGENT ' if self.urgent else ''}[{self.kind}] {self.ref}"
+                f"{': ' + self.title[:100] if self.title else ''}  ({age:.0f}h, from {self.from_agent or '?'})")
+
+    def card(self) -> str:
+        lines = [self.one_line()]
+        for k in ("why", "tried", "note"):
+            if getattr(self, k):
+                lines.append(f"  {k}: {getattr(self, k)}")
+        return "\n".join(lines)
+
+
+class Inbox:
+    def __init__(self, store):
+        self.store = store
+        self.conn = store.conn
+        self.conn.executescript(SCHEMA)
+        self.conn.commit()
+
+    def _row(self, row) -> Item:
+        d = dict(row)
+        d["meta"] = json.loads(d["meta"] or "{}")
+        return Item(**d)
+
+    def get(self, ident: int | str) -> Item | None:
+        try:
+            iid = int(str(ident).upper().removeprefix("IN-"))
+        except ValueError:
+            return None
+        row = self.conn.execute("SELECT * FROM inbox WHERE id=?", (iid,)).fetchone()
+        return self._row(row) if row else None
+
+    def pending(self, kind: str, ref: str) -> Item | None:
+        """The item for `ref` still open or being worked, if any."""
+        row = self.conn.execute(
+            "SELECT * FROM inbox WHERE kind=? AND ref=? AND status IN ('open','taken') "
+            "ORDER BY id DESC LIMIT 1", (kind, ref)).fetchone()
+        return self._row(row) if row else None
+
+    def add(self, kind: str, ref: str, *, why: str, title: str = "", tried: str = "",
+            from_agent: str = "", urgent: bool = False, priority: float = 0.0,
+            meta: dict[str, Any] | None = None) -> Item:
+        """Hand `ref` up. Once: an item already waiting for it is returned as is."""
+        assert kind in KINDS, kind
+        old = self.pending(kind, ref)
+        if old is not None:
+            return old
+        with self.store.tx() as c:
+            iid = c.execute(
+                "INSERT INTO inbox (kind,ref,title,why,tried,from_agent,urgent,priority,"
+                "created_at,meta) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                (kind, ref, title.strip(), why.strip(), tried.strip(), from_agent,
+                 int(urgent), priority, time.time(), json.dumps(meta or {}))).lastrowid
+        self.store.log("inbox", "handed_up", None, item=iid, kind=kind, ref=ref,
+                       from_agent=from_agent, why=why[:300])
+        return self.get(iid)  # type: ignore[return-value]
+
+    def items(self, status: str | tuple[str, ...] = ("open", "taken")) -> list[Item]:
+        """Waiting items, in the order they are worked: urgent first, then by
+        kind (KINDS), priority, age. A lease run out counts as open again."""
+        self.release_stale()
+        sts = (status,) if isinstance(status, str) else status
+        rows = self.conn.execute(
+            f"SELECT * FROM inbox WHERE status IN ({','.join('?' * len(sts))})", sts).fetchall()
+        items = [self._row(r) for r in rows]
+        order = {k: i for i, k in enumerate(KINDS)}
+        return sorted(items, key=lambda x: (-x.urgent, order.get(x.kind, 99), -x.priority,
+                                            x.created_at))
+
+    def release_stale(self) -> None:
+        with self.store.tx() as c:
+            c.execute("UPDATE inbox SET status='open', taken_by='' WHERE status='taken' "
+                      "AND taken_at < ?", (time.time() - LEASE_HOURS * 3600,))
+
+    def next(self, by: str, urgent_only: bool = False) -> Item | None:
+        """Take the first open item (`urgent_only`: only an urgent one)."""
+        for it in self.items("open"):
+            if urgent_only and not it.urgent:
+                return None
+            with self.store.tx() as c:
+                took = c.execute("UPDATE inbox SET status='taken', taken_by=?, taken_at=? "
+                                 "WHERE id=? AND status='open'", (by, time.time(), it.id)).rowcount
+            if took:
+                return self.get(it.id)
+        return None
+
+    def close(self, it: Item, status: str, note: str) -> None:
+        """`done`, or `returned` with why: back to the agents or left as it is."""
+        assert status in ("done", "returned"), status
+        with self.store.tx() as c:
+            c.execute("UPDATE inbox SET status=?, note=?, closed_at=? WHERE id=?",
+                      (status, note.strip(), time.time(), it.id))
+        self.store.log("inbox", status, None, item=it.id, kind=it.kind, ref=it.ref,
+                       note=note[:300])
+
+    def expire(self, days: float) -> list[Item]:
+        """Items open for `days` go back, unworked: the caller hands them back."""
+        old = [it for it in self.items("open") if time.time() - it.created_at >= days * 86400
+               and it.kind in ("state", "prove")]
+        for it in old:
+            self.close(it, "returned", f"waited {days:g} days; back to the agents")
+        return old
+
+
+def in_hours(spec: str, now: float | None = None) -> bool:
+    """Whether local time `now` falls in `spec`: "always", or "HH:MM-HH:MM"
+    (past midnight when the end is earlier than the start)."""
+    if spec.strip().lower() == "always":
+        return True
+    lo, hi = (x.strip() for x in spec.split("-"))
+    t = time.localtime(now if now is not None else time.time())
+    cur = t.tm_hour * 60 + t.tm_min
+    a, b = (int(x.split(":")[0]) * 60 + int(x.split(":")[1]) for x in (lo, hi))
+    return a <= cur < b if a <= b else (cur >= a or cur < b)
+
+
+def session_due(inbox: Inbox, cfg, now: float | None = None) -> str:
+    """Why a Claude Code session should start now, or "": an urgent item at
+    any hour, any item in `cfg.cc_hours`."""
+    items = inbox.items("open")
+    if not cfg.claude_code or not items:
+        return ""
+    if any(it.urgent for it in items):
+        return f"{sum(it.urgent for it in items)} urgent item(s)"
+    if in_hours(cfg.cc_hours, now):
+        return f"{len(items)} item(s) waiting, in Claude Code's hours ({cfg.cc_hours})"
+    return ""

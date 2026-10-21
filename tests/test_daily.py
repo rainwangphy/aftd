@@ -51,17 +51,23 @@ def main() -> int:
                     tractability=4, interest=4)
     ops.add(title="Hard", statement="s " * 20, origin="stated", topic="fair_division",
             tractability=1, interest=2)
+    beyond = ops.add(title="Beyond", statement="s " * 20, origin="stated", topic="fair_division",
+                     tractability=4, interest=3)
     day = "2026-10-05"
 
     # --------------------------------------------------------- formalize
     class StubProposer:
         def __init__(self):
             self._declined = ""
+            self._escalated: dict = {}
 
         def formalize(self, p, **kw):
             if p.title == "Vague":
                 self._declined = "the paper never defines the mechanism"
                 return types.SimpleNamespace(ok=True, reason="", result=None, turns=3)
+            if p.title == "Beyond":
+                self._escalated = {"why": "needs a definition of the mechanism", "tried": "two drafts"}
+                return types.SimpleNamespace(ok=True, reason="", result=None, turns=5)
             for name, role, deps in (("good_small_case", "partial", []),
                                      ("good_main", "statement", ["good_small_case"])):
                 n = store.add_node(name=name, kind="theorem", topic=p.topic,
@@ -96,6 +102,17 @@ def main() -> int:
     check("a declined entry is recorded and never retried",
           vague.ref in d.report.declined and ops.get(vague.id).meta.get("unformalizable")
           and vague.id not in {p.id for p in ops.formalize_targets(10)})
+    from aftd.kb.inbox import Inbox
+    inbox = Inbox(store)
+    check("an entry the agents hand up waits in Claude Code's inbox, with why",
+          (it := inbox.pending("state", beyond.ref)) is not None and "definition" in it.why
+          and it.tried == "two drafts", str(inbox.items()))
+    check("and a declined one too, for Claude Code to state or leave",
+          inbox.pending("state", vague.ref) is not None)
+    d.report.formalized.clear()
+    d.formalize()
+    check("the lane does not try an entry handed up again",
+          ops.get(beyond.id).meta.get("formalize_tries") == 1, str(ops.get(beyond.id).meta))
     check("every attempt counts against the entry",
           ops.get(good.id).meta.get("formalize_tries") == 1)
     check("a formalized entry is no longer a target",

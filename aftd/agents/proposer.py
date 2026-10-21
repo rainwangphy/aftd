@@ -271,6 +271,7 @@ class Proposer(Agent):
         self._pitch_only = False
         self._daily = ""
         self._declined = ""
+        self._escalated: dict = {}
         self._topic = ""
         self._experiment_floor = 0  # attempts up to this id were there before the call
         # How many times each name has been round-tripped in this call. The
@@ -308,6 +309,24 @@ class Proposer(Agent):
                     self._decline,
                 )
             )
+            if self.cfg.claude_code:
+                extra.append(
+                    Tool(
+                        "request_escalation",
+                        "End this call without submitting and hand the entry up to Claude "
+                        "Code, a stronger model: it can be stated faithfully, but not by "
+                        "you -- it needs a definition you cannot write faithfully, a "
+                        "setting Mathlib does not have, or a reading of the paper you are "
+                        "not sure of. Say what you tried and where it got stuck. Prefer "
+                        "this to a statement you are not sure is faithful.",
+                        {
+                            "type": "object",
+                            "properties": {"why": _STR, "tried": _STR},
+                            "required": ["why"],
+                        },
+                        self._escalate,
+                    )
+                )
         if self._scoring() and not self._stating():
             extra.append(
                 Tool(
@@ -383,7 +402,8 @@ class Proposer(Agent):
     # their results carries a reminder. The prompt asking for an early pitch
     # was not enough: a cheap model surveyed for 37 of 48 turns.
     _PITCH_EXEMPT = ("pitch_questions", "submit_statements", "record_counterexample",
-                     "report_unformalizable", "experiment", "check_statement")
+                     "report_unformalizable", "request_escalation", "experiment",
+                     "check_statement")
 
     # Tool calls past the pitch point during which survey tools still answer,
     # with the reminder; after that they are closed until the pitch. Reminders
@@ -740,6 +760,12 @@ class Proposer(Agent):
             f"If it is different, say so in `avoids`: name the failed statement and "
             f"what is different now. Otherwise drop it."
         )
+
+    def _escalate(self, a: dict) -> ToolOutcome:
+        self._escalated = {"why": (a.get("why") or "").strip() or "(no reason given)",
+                           "tried": (a.get("tried") or "").strip()}
+        return ToolOutcome("Handed up to Claude Code.", done=True,
+                           result={"escalated": self._escalated})
 
     def _decline(self, a: dict) -> ToolOutcome:
         self._declined = (a.get("reason") or "").strip() or "(no reason given)"
@@ -1492,6 +1518,7 @@ refused. The rest of your turns are for getting the formalization right."""
         self._formalizing = problem
         self._daily = day
         self._declined = ""
+        self._escalated: dict = {}
         self._accepted = []
         quote = f"\nThe paper's words:\n> {problem.quote}\n" if problem.quote else ""
         why = f"\nWhy it is open: {problem.rationale}\n" if problem.rationale else ""
@@ -1564,6 +1591,7 @@ a special case -- call `report_unformalizable` with what is missing.
         self._result = result
         self._daily = day
         self._declined = ""
+        self._escalated: dict = {}
         self._accepted = []
         quote = f"\nThe paper's words:\n> {result.quote}\n" if result.quote else ""
         paper = (

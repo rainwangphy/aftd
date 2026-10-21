@@ -128,6 +128,12 @@ REVIEW_SCHEMA = {
                         "(published, textbook, classical): its citation. Empty otherwise.",
                     },
                     "comment": {"type": "string"},
+                    "escalate": {
+                        "type": "string",
+                        "description": "only when you cannot judge this question yourself "
+                        "-- its field is beyond you, or its evidence needs checking you "
+                        "cannot do: why, for a stronger reviewer. Empty otherwise.",
+                    },
                 },
                 "required": ["name", *DIMENSIONS, "axis_ok", "comment"],
             },
@@ -148,6 +154,8 @@ class Review:
     corollary_of: str = ""
     known_theorem: str = ""
     comment: str = ""
+    # Why a stronger reviewer should judge it (Claude Code's inbox), or "".
+    escalate: str = ""
     # `error`: the Referee could not run; the candidate is unscored.
     error: str = ""
     # Set by `finish` when a dimension is at 1: never kept, whatever the score.
@@ -173,7 +181,8 @@ class Review:
     def to_meta(self) -> dict[str, Any]:
         out: dict[str, Any] = {"score": round(self.score, 3), "scores": dict(self.scores),
                                "comment": self.comment}
-        for k in ("closest_known", "corollary_of", "known_theorem", "axis_better", "error", "veto"):
+        for k in ("closest_known", "corollary_of", "known_theorem", "axis_better", "error", "veto",
+                  "escalate"):
             if getattr(self, k):
                 out[k] = getattr(self, k)
         if not self.axis_ok:
@@ -307,5 +316,6 @@ class Referee:
                 corollary_of=str(r.get("corollary_of") or "").strip(),
                 known_theorem=str(r.get("known_theorem") or "").strip(),
                 comment=str(r.get("comment") or "").strip(),
+                escalate=str(r.get("escalate") or "").strip(),
             ), weights))
         return out

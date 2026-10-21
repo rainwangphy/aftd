@@ -401,37 +401,41 @@ class Daily:
 
     def rebalance(self) -> None:
         """What Claude Code kept and has not proved in `claude_keep_days` goes
-        to the agents' queue (aftd/kb/queues.py)."""
+        to the agents' queue (aftd/kb/queues.py); and the day's research goes
+        to its inbox: a session on each research thread whose turn it is, and
+        posing questions -- one item each, not a second while one waits."""
         from .kb import queues
 
         queues.rebalance(self.store, self.cfg, self.day, log=self.log)
+        if not self.cfg.claude_code:
+            return
+        from .kb.inbox import Inbox
+        from .kb.threads import Threads
+        inbox = Inbox(self.store)
+        for t in Threads(self.store).today(self.cfg.thread_per_day, day=self.day):
+            inbox.add("thread", t.ref, title=t.title or t.goal, from_agent="daily",
+                      why="the thread's session for the day")
+        inbox.add("pose", "pose", title="the day's research questions", from_agent="daily",
+                  why="pose questions from the knowledge base and the day's papers")
 
     def formalize(self) -> None:
         """The queue's next items -- list entries and paper results, most
-        promising first -- in Lean: what Claude Code's stating pass has seen
-        and left (see `StatingPass`); nothing while the pass runs."""
-        from .kb.open_problems import StatingPass
-        stating = StatingPass(self.cfg.db_path.parent / "stating.json")
-        if not self.cfg.claude_code:
-            stating = None  # nobody to wait for
-        elif stating.running():
-            self.log("  formalize: Claude Code is stating; its pick comes first")
-            return
-        cutoff = stating.cutoff() if stating else None
+        promising first -- in Lean. The agents try every one first; what they
+        hand up waits in Claude Code's inbox (aftd/kb/inbox.py), not here."""
+        from .kb.inbox import Inbox
+        inbox = Inbox(self.store)
         floor = self.cfg.daily_formalize_min_tractability
         results = PaperResults(self.store)
         items = [p for p in self.problems.formalize_targets(
-            self.cfg.daily_formalize, min_tractability=floor, found_before=cutoff)]
-        items += [r for r in results.targets(self.cfg.daily_formalize, max_tries=2,
-                                             found_before=cutoff) if r.tractability >= floor]
+            self.cfg.daily_formalize, min_tractability=floor)]
+        items += [r for r in results.targets(self.cfg.daily_formalize, max_tries=2)
+                  if r.tractability >= floor]
+        items = [it for it in items if inbox.pending("state", it.ref) is None]
         items.sort(key=lambda x: (-(x.tractability * x.interest), -x.found_at))
         for it in items[: self.cfg.daily_formalize]:
             why = self.over_budget(self.cfg.daily_formalize_share)
             if why:
                 self.report.stopped = why
-                return
-            if stating and stating.running():
-                self.log("  formalize: Claude Code started stating; the rest waits")
                 return
             if it.ref.startswith("PR-"):
                 self._formalize_result(it, results)
@@ -470,11 +474,18 @@ class Daily:
             self.problems.set_status(p.id, "open", f"not formalizable: {prop._declined}")
             self.report.declined[p.ref] = prop._declined
             self.log(f"  {p.ref}: declined -- {prop._declined[:120]}")
+            self._hand_up_stating(p, f"the agents found it not formalizable: {prop._declined}")
+            return
+        if prop._escalated:
+            self._hand_up_stating(p, prop._escalated["why"], prop._escalated.get("tried", ""))
             return
         linked = [l["node"] for l in (self.problems.get(p.id).links or [])]
         if linked:
             self.report.formalized[p.ref] = linked
         self.log(f"  {p.ref}: {len(linked)} linked statement(s)")
+        if not linked and tries >= 2:
+            self._hand_up_stating(p, f"{tries} tries, no statement survived the checks",
+                                  run.reason or "")
 
     def _formalize_result(self, r, results: PaperResults) -> None:
         r = results.get(r.id) or r
@@ -499,11 +510,28 @@ class Daily:
         if prop._declined:
             results.update_meta(r.id, unformalizable=True, declined_on=self.day)
             self.log(f"  {r.ref}: declined -- {prop._declined[:120]}")
+            self._hand_up_stating(r, f"the agents found it not formalizable: {prop._declined}")
+            return
+        if prop._escalated:
+            self._hand_up_stating(r, prop._escalated["why"], prop._escalated.get("tried", ""))
             return
         node = (results.get(r.id) or r).node
         if node:
             self.report.results_stated[r.ref] = node
         self.log(f"  {r.ref}: " + (f"stated as {node}" if node else "not stated"))
+        if not node and tries >= 2:
+            self._hand_up_stating(r, f"{tries} tries, no statement survived the checks",
+                                  run.reason or "")
+
+    def _hand_up_stating(self, it, why: str, tried: str = "") -> None:
+        """A list entry or paper result the agents could not state goes to Claude
+        Code's inbox; without it, it stays as it is, for a person."""
+        if not self.cfg.claude_code:
+            return
+        from .kb.inbox import Inbox
+        Inbox(self.store).add("state", it.ref, title=it.title, why=why, tried=tried,
+                              from_agent="proposer", priority=it.tractability * it.interest)
+        self.log(f"  {it.ref}: handed up to Claude Code -- {why[:120]}")
 
     def pose_from_kb(self) -> None:
         """New statements and questions from the knowledge base itself, as `aftd

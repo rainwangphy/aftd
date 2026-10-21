@@ -850,23 +850,21 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
 
 
 def _assign_prover(meta: dict, it: dict, name: str, store: Store, cfg: Config, day: str) -> None:
-    """`"prover"` of an item. Claude Code keeps at most its daily quota
-    (aftd/kb/queues.py, keep_quota); beyond it the statement goes to the
-    agents. A research thread's statements and proved items do not count."""
+    """`"prover"` of an item. One Claude Code keeps is an item of its inbox
+    (aftd/kb/inbox.py), back to the agents after `claude_keep_days` unless a
+    research thread holds it."""
     who = it.get("prover")
     if who not in ("agents", "claude"):
         return
     if (who == "claude" and meta.get("assigned_prover") != "claude"
-            and not it.get("thread") and not it.get("proof")):
-        from .kb.queues import keep_quota
+            and not it.get("proof")):
+        from .kb.inbox import Inbox
 
-        quota, kept, _ = keep_quota(store, cfg, day)
-        if kept >= quota:
-            _p(f"  {name}: Claude Code's keep quota for today is used ({kept} of {quota}), "
-               f"so it goes to the agents; give it \"thread\": \"RT-n\" if a research thread needs it")
-            who = "agents"
-        else:
-            meta["kept_on"] = day
+        meta["kept_on"] = day
+        Inbox(store).add("prove", name, title=str(it.get("informal") or "")[:200],
+                         why="kept by Claude Code to prove itself"
+                         + (f" ({it['thread']})" if it.get("thread") else ""),
+                         from_agent="claude")
     meta["assigned_prover"] = who
 
 
@@ -1623,13 +1621,134 @@ def cmd_candidates(args, cfg: Config) -> int:
     if args.action == "adopt":
         p = cands.adopt(c, by="claude", interest=args.interest, tractability=args.tractability)
         _p(f"{c.ref} adopted as {p.ref}: it waits in the stating queue")
+        _close_inbox(cands.store, "review_question", c.ref, f"adopted as {p.ref}")
         return 0
     if not args.why.strip():
         _p("say why with --why")
         return 1
     cands.drop(c, args.why)
     _p(f"{c.ref} dropped")
+    _close_inbox(cands.store, "review_question", c.ref, f"dropped: {args.why}")
     return 0
+
+
+def _close_inbox(store, kind: str, ref: str, note: str) -> None:
+    """A decision taken closes the inbox item that asked for it."""
+    from .kb.inbox import Inbox
+
+    inbox = Inbox(store)
+    if (it := inbox.pending(kind, ref)) is not None:
+        inbox.close(it, "done", note)
+        _p(f"  {it.tag} closed")
+
+
+def cmd_inbox(args, cfg: Config) -> int:
+    """Claude Code's inbox (aftd/kb/inbox.py): what the agents handed up, the
+    blog posts to review and the day's research. `next` takes the first item;
+    close it with `done` or `return` (with why)."""
+    from .kb.inbox import Inbox
+
+    store = Store(cfg.db_path)
+    inbox = Inbox(store)
+    if args.action == "list":
+        items = inbox.items()
+        for it in items:
+            _p(it.card() if args.verbose else it.one_line())
+        _p(f"({len(items)} item(s) waiting)")
+        return 0
+    if args.action == "due":
+        from .kb.inbox import session_due
+        why = session_due(inbox, cfg)
+        _p(why or "no session due")
+        return 0 if why else 1
+    if args.action == "next":
+        it = inbox.next(by=args.by, urgent_only=args.urgent)
+        if it is None:
+            _p("nothing waiting" + (" that is urgent" if args.urgent else ""))
+            return 1
+        _p(it.card())
+        if it.kind == "state":
+            _p(_entry_card(store, it.ref))
+        _p(HOW_TO.get(it.kind, ""))
+        return 0
+    it = inbox.get(args.ident)
+    if it is None:
+        _p(f"no item {args.ident}")
+        return 1
+    if args.action == "show":
+        _p(it.card() + f"\n  status: {it.status}")
+        return 0
+    if it.status not in ("open", "taken"):
+        _p(f"{it.tag} is {it.status} already")
+        return 1
+    note = (args.note or "").strip()
+    if not note:
+        _p("say what was done, or why it goes back, with --note")
+        return 1
+    if args.action == "done":
+        inbox.close(it, "done", note)
+        _p(f"{it.tag} done")
+        return 0
+    # return: back to whoever had it, with why.
+    if it.kind in ("review_post", "review_question"):
+        _p("a review ends in a decision: `aftd blog approve|drop`, `aftd candidates adopt|drop`")
+        return 1
+    if it.kind == "prove" and (n := store.by_name(it.ref)) is not None and n.status != "proved":
+        store.update(n.id, status="stated" if n.status == "stuck" else n.status,
+                     meta=dict(n.meta, assigned_prover="agents", returned=note[:300]))
+    if it.kind == "state":
+        from .kb.open_problems import OpenProblems
+        from .kb.paper_results import PaperResults
+        if it.ref.startswith("PR-"):
+            r = PaperResults(store).get(it.ref)
+            if r is not None:
+                PaperResults(store).update_meta(r.id, unformalizable=True,
+                                                declined_on=f"Claude Code: {note[:200]}")
+        else:
+            p = OpenProblems(store).get(it.ref)
+            if p is not None:
+                OpenProblems(store).update_meta(p.id, unformalizable=True,
+                                                declined_on=f"Claude Code: {note[:200]}")
+    inbox.close(it, "returned", note)
+    _p(f"{it.tag} returned")
+    return 0
+
+
+def _entry_card(store, ref: str) -> str:
+    """A list entry or paper result in full, with its paper in the corpus."""
+    from .kb.open_problems import OpenProblems
+    from .kb.paper_results import PaperResults
+
+    if ref.startswith("PR-"):
+        r = PaperResults(store).get(ref)
+        if r is None:
+            return ""
+        return "\n".join(x for x in (
+            r.one_line(), f"  statement: {r.statement}", r.quote and f"  quote: {r.quote}",
+            r.proof_sketch and f"  sketch: {r.proof_sketch}",
+            r.formalization and f"  formalization: {r.formalization}") if x)
+    p = OpenProblems(store).get(ref)
+    return "" if p is None else f"{p.one_line()}\n  statement: {p.statement}\n  rationale: {p.rationale}"
+
+
+# What to do with an item of each kind; the rules are in the files named.
+HOW_TO = {
+    "review_post": "Review the post: scripts/daily_claude_blog.md. End with `aftd blog approve "
+                   "SLUG` or `aftd blog drop SLUG --why ...` (either closes the item).",
+    "state": "State the entry in Lean: scripts/daily_claude_state.md, for this one entry. "
+             "Then `aftd inbox done IN-n --note ...`, or `return` it with why (it is then "
+             "left for a person).",
+    "prove": "Prove it: scripts/daily_claude_prove.md, for this one statement. Then `aftd "
+             "inbox done IN-n --note ...` (proved, refuted or retired), or `return` it with "
+             "why (back to the agents).",
+    "review_question": "Review the candidate: `aftd candidates list -v`, rules in "
+                       "scripts/daily_claude_pose.md. End with `aftd candidates adopt|drop` "
+                       "(either closes the item).",
+    "thread": "One session on this research thread: scripts/daily_claude_threads.md. Then "
+              "`aftd inbox done IN-n --note ...`.",
+    "pose": "Pose the day's questions: scripts/daily_claude_pose.md. Then `aftd inbox done "
+            "IN-n --note ...`.",
+}
 
 
 def cmd_blog(args, cfg: Config) -> int:
@@ -1689,6 +1808,7 @@ def cmd_blog(args, cfg: Config) -> int:
             return 1
         _p(f"{post.slug} approved{', with its Chinese version' if post.zh else ''}: "
            f"{path.relative_to(cfg.root)}; the next publish shows it")
+        _close_inbox(store, "review_post", post.slug, f"approved by {args.by}")
         return 0
     if not args.why.strip():
         _p("say why with --why")
@@ -1698,6 +1818,7 @@ def cmd_blog(args, cfg: Config) -> int:
     news = unmark_news(cfg.root, post.date, names)
     _p(f"{post.slug} dropped; no longer research-level: {', '.join(names) or 'none'}"
        + ("; the News entry of " + post.date + " says so" if news else ""))
+    _close_inbox(store, "review_post", post.slug, f"dropped: {args.why}")
     return 0
 
 
@@ -2244,6 +2365,16 @@ def build_parser() -> argparse.ArgumentParser:
                    help="set: leave the Lean modules alone (a header change makes "
                    "`lake build` recompile everything that imports them)")
     p.set_defaults(fn=cmd_provenance)
+
+    p = sub.add_parser("inbox", help="Claude Code's inbox: what the agents handed up")
+    p.add_argument("action", nargs="?", default="list",
+                   choices=["list", "next", "show", "done", "return", "due"])
+    p.add_argument("ident", nargs="?", default="", help="IN-n (show, done, return)")
+    p.add_argument("--note", default="", help="done: what was done; return: why")
+    p.add_argument("--urgent", action="store_true", help="next: only an urgent item")
+    p.add_argument("--by", default="Claude Code", help="next: who takes it")
+    p.add_argument("-v", "--verbose", action="store_true")
+    p.set_defaults(fn=cmd_inbox)
 
     p = sub.add_parser("candidates", help="the agents' questions waiting for review")
     p.add_argument("action", nargs="?", default="list", choices=["list", "adopt", "drop"])

@@ -1,0 +1,143 @@
+"""Claude Code's inbox: handing up, the order items are worked in, taking,
+closing, leases, when a session is due, and the agents' hand-ups. No Lean and
+no API key needed.
+
+Run with `python3 tests/test_inbox.py`.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import sys
+import tempfile
+import time
+import types
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from aftd.config import Config  # noqa: E402
+from aftd.kb import Store  # noqa: E402
+from aftd.kb import inbox as ib  # noqa: E402
+
+FAILS = 0
+
+
+def check(label: str, cond: bool, detail: str = "") -> None:
+    global FAILS
+    print(("  PASS  " if cond else "  FAIL  ") + label + (f"   {detail}" if detail and not cond else ""))
+    FAILS += not cond
+
+
+def main() -> int:
+    tmp = Path(tempfile.mkdtemp(prefix="aftd-inbox-"))
+    cfg = Config()
+    cfg.db_path = tmp / "kb.sqlite3"
+    store = Store(cfg.db_path)
+    inbox = ib.Inbox(store)
+
+    print("1. handing up, in order")
+    a = inbox.add("prove", "some_lemma", why="split twice, still stuck", from_agent="prover")
+    check("an item is open, with why", a.status == "open" and a.why == "split twice, still stuck")
+    check("handing the same thing up again is a no-op",
+          inbox.add("prove", "some_lemma", why="again").id == a.id and len(inbox.items()) == 1)
+    inbox.add("pose", "pose", why="the day's questions")
+    inbox.add("state", "OP-7", why="needs a definition", priority=12)
+    inbox.add("state", "OP-8", why="two tries", priority=4)
+    inbox.add("review_post", "a-post", why="new result", urgent=True)
+    order = [(x.kind, x.ref) for x in inbox.items()]
+    check("urgent first, then by kind, then by priority",
+          order == [("review_post", "a-post"), ("state", "OP-7"), ("state", "OP-8"),
+                    ("prove", "some_lemma"), ("pose", "pose")], str(order))
+
+    print("2. taking and closing")
+    first = inbox.next(by="Claude Code")
+    check("next takes the urgent one", first.ref == "a-post" and first.status == "taken")
+    check("a taken item is not taken twice", inbox.next(by="x").ref == "OP-7")
+    check("only urgent: none left", inbox.next(by="x", urgent_only=True) is None)
+    inbox.close(first, "done", "approved")
+    check("closed with its note", inbox.get(first.id).status == "done"
+          and inbox.pending("review_post", "a-post") is None)
+    stale = inbox.get("IN-%d" % inbox.pending("state", "OP-7").id)
+    store.conn.execute("UPDATE inbox SET taken_at=? WHERE id=?", (time.time() - 7 * 3600, stale.id))
+    store.conn.commit()
+    check("a lease run out makes the item open again",
+          inbox.pending("state", "OP-7") is not None
+          and next(x for x in inbox.items() if x.ref == "OP-7").status == "open")
+
+    print("3. when a session is due")
+    noon = time.mktime(time.strptime("2026-10-21 12:00", "%Y-%m-%d %H:%M"))
+    night = time.mktime(time.strptime("2026-10-21 23:00", "%Y-%m-%d %H:%M"))
+    check("in hours", ib.in_hours("11:30-19:30", noon) and not ib.in_hours("11:30-19:30", night))
+    check("past midnight", ib.in_hours("22:00-06:00", night) and not ib.in_hours("22:00-06:00", noon))
+    check("always", ib.in_hours("always", night))
+    cfg.cc_hours = "11:30-19:30"
+    check("items in hours: due", "in Claude Code's hours" in ib.session_due(inbox, cfg, noon))
+    check("out of hours: not due", ib.session_due(inbox, cfg, night) == "")
+    inbox.add("review_post", "b-post", why="new result", urgent=True)
+    check("an urgent item: due at any hour", "urgent" in ib.session_due(inbox, cfg, night))
+    cfg.claude_code = False
+    check("without Claude Code never", ib.session_due(inbox, cfg, noon) == "")
+    cfg.claude_code = True
+
+    print("4. the agents hand up a proof")
+    from aftd.orchestrator import Orchestrator
+
+    n = store.add_node(name="hard_one", kind="theorem", topic="graphs",
+                       statement="theorem hard_one : True", status="stuck")
+    logs: list[str] = []
+    fake = types.SimpleNamespace(cfg=cfg, store=store, log=logs.append,
+                                 kb=types.SimpleNamespace(memory=types.SimpleNamespace(
+                                     attempts=lambda **kw: [{"kind": "prove", "outcome": "failed",
+                                                             "approach": "induction on n"}])))
+    check("handed up", Orchestrator._hand_up_proof(fake, store.get(n.id), "out of reach"))
+    m = store.get(n.id)
+    it = inbox.pending("prove", "hard_one")
+    check("the Prover leaves it alone while it waits",
+          m.meta.get("assigned_prover") == "claude" and m.status == "stated")
+    check("the item says what was tried", it is not None and "induction on n" in it.tried, str(it))
+    check("only once: returned, it is retired as before",
+          not Orchestrator._hand_up_proof(fake, store.get(n.id), "again"))
+    cfg.claude_code = False
+    n2 = store.add_node(name="hard_two", kind="theorem", topic="graphs",
+                        statement="theorem hard_two : True", status="stuck")
+    check("without Claude Code nothing is handed up",
+          not Orchestrator._hand_up_proof(fake, store.get(n2.id), "x"))
+    cfg.claude_code = True
+
+    print("5. Claude Code returns one")
+    from aftd import cli
+
+    cfg.root = tmp
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        rc = cli.cmd_inbox(types.SimpleNamespace(action="return", ident=it.tag, note="",
+                                                 urgent=False, by="x", verbose=False), cfg)
+    check("not without why", rc == 1 and "--note" in out.getvalue())
+    with contextlib.redirect_stdout(io.StringIO()):
+        rc = cli.cmd_inbox(types.SimpleNamespace(action="return", ident=it.tag,
+                                                 note="false for n = 4; refuted",
+                                                 urgent=False, by="x", verbose=False), cfg)
+    m = store.get(n.id)
+    check("a returned statement goes back to the agents",
+          rc == 0 and m.meta.get("assigned_prover") == "agents"
+          and inbox.get(it.id).status == "returned", str(m.meta))
+    post = inbox.pending("review_post", "b-post")
+    with contextlib.redirect_stdout(io.StringIO()):
+        rc = cli.cmd_inbox(types.SimpleNamespace(action="return", ident=post.tag, note="later",
+                                                 urgent=False, by="x", verbose=False), cfg)
+    check("a review is not returned: it ends in a decision", rc == 1)
+
+    print("6. the Referee may hand a question up")
+    from aftd.agents.referee import Review
+
+    check("its why is kept with the review", Review(name="q", escalate="needs a topologist")
+          .to_meta().get("escalate") == "needs a topologist")
+
+    print("\nALL PASSED" if not FAILS else f"\n{FAILS} FAILURE(S)")
+    return 1 if FAILS else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

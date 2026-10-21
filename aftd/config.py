@@ -249,7 +249,12 @@ class Config:
     daily_formalize: int = 4  # list entries the Proposer formalizes per day
     daily_formalize_min_tractability: int = 3  # skip entries rated harder than this
     claude_keep_days: int = 7  # Claude Code's unproved statements go to the agents after this
-    claude_keep_min: int = 3  # the least Claude Code may keep a day (aftd add)
+    # Claude Code works its inbox (aftd/kb/inbox.py, scripts/inbox_cc.sh) in
+    # these hours, local time ("always" for all day), in sessions of at most
+    # `cc_session_minutes`; an urgent item (a blog post to review) starts a
+    # session at any hour.
+    cc_hours: str = "11:30-19:30"
+    cc_session_minutes: int = 180
     # The daemon (aftd/daemon.py): the agents proving all day.
     daemon_cost_usd: float = 20.0  # spending cap per day (up to the publish)
     daemon_cores: int = 16  # the least busy cores it runs on, Lean included

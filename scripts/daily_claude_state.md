@@ -21,13 +21,9 @@ summary; the agents' proving starts when you finish.
 
 ## What to do
 
-First run `$AFTD_PYTHON -m aftd problems stating start`, and when you are done
-with this pass `$AFTD_PYTHON -m aftd problems stating done`. The list is one
-queue with two hands: you pick first, and the daemon's formalize lane (the
-agents' Proposer, a cheaper model) waits while you work, then takes the
-entries you left -- open problems and paper results alike. So pick what needs you -- the hardest, the most
-interesting -- and leave the routine ones. `stating start` names any entry
-the lane is still finishing: leave that one to it.
+The entries come to you one by one, from your inbox (`scripts/claude_inbox.md`):
+the agents' formalize lane (a cheaper model) tries every entry first and
+hands up the ones it could not state, with what it tried.
 
 Read `logs/daily-$AFTD_DAY.md`. It has two lists to work from, each most
 promising first, with the corpus file of each paper (`papers/scout/...`; read
@@ -58,11 +54,8 @@ often finish, and they give later work something to build on.
   - `"claude"` -- needs a real idea, a long argument, a delicate induction,
     or a library lemma that is hard to find. The agents' Prover skips these.
   Prove `claude` ones now if you have time; if not, leave them -- you get
-  them back in your second pass. You keep at most a quota a day (the gaps
-  file's Queues section gives it: about what you have been proving from
-  your queue); beyond it `aftd add` gives the statement to the agents, so
-  keep the ones that most need you. What you kept and have not proved in
-  7 days goes to the agents too, unless a research thread holds it. A proof found is the best outcome of a day;
+  them back as items of your inbox. What you kept and have not proved in
+  7 days goes to the agents, unless a research thread holds it. A proof found is the best outcome of a day;
   a faithful unproved statement is also a real result -- it goes in marked
   unproved.
 - **An entry the scout raised itself** (`proposed`: the paper does not pose

@@ -6,20 +6,17 @@ more, does not fail: the work just stops happening. So once a day the sizes
 are recorded (`events` daily/queues), and the gaps file says which queue grew
 three days running and which phase has not run for three days.
 
-Two rules keep Claude Code's own queue moving:
-
-- what it kept for itself and has not proved in `claude_keep_days` goes back
-  to the agents (unless a research thread holds it): their Prover retries it
-  with memory's record of the earlier attempts, and when its budget is spent
-  the usual decomposition and retire/park path gives it a verdict;
-- it keeps at most a quota a day, about what it has been proving from that
-  queue; beyond the quota a statement goes to the agents (`aftd add`).
+One rule keeps Claude Code's own queue moving: what it kept for itself, or
+the agents handed up to it (aftd/kb/inbox.py), and it has not proved in
+`claude_keep_days` goes back to the agents (unless a research thread holds
+it): their Prover retries it with memory's record of the earlier attempts,
+and when its budget is spent the usual decomposition and retire/park path
+gives it a verdict.
 """
 
 from __future__ import annotations
 
 import json
-import math
 import time
 from typing import Any, Callable
 
@@ -44,7 +41,10 @@ PHASES = {
 
 
 def _kept_since(n: Any) -> float:
-    """When Claude Code kept the node: the day `aftd add` recorded, else its creation."""
+    """When Claude Code kept the node: when the agents handed it up (inbox.py),
+    else the day `aftd add` recorded, else its creation."""
+    if n.meta.get("handed_up"):
+        return float(n.meta["handed_up"])
     day = n.meta.get("kept_on") or ""
     if day:
         try:
@@ -114,22 +114,6 @@ def history(store, day: str) -> list[dict]:
     return [by_day[k] for k in sorted(by_day)]
 
 
-def keep_quota(store, cfg, day: str, now: float | None = None) -> tuple[int, int, int]:
-    """(quota, kept today, proved from the kept queue in the last 7 days).
-
-    The quota is what Claude Code has been proving from its queue a day,
-    rounded up, and never below `claude_keep_min`: keeping more than it
-    proves only makes the queue longer.
-    """
-    now = now or time.time()
-    proved = sum(1 for n in store.nodes(status="proved")
-                 if n.meta.get("assigned_prover") == "claude" and n.updated_at >= now - 7 * DAY
-                 and n.updated_at - n.created_at > 3600)
-    kept_today = sum(1 for n in store.nodes(status=["stated", "stuck", "proved"])
-                     if n.meta.get("kept_on") == day)
-    return max(cfg.claude_keep_min, math.ceil(proved / 7)), kept_today, proved
-
-
 def rebalance(store, cfg, day: str, now: float | None = None,
               log: Callable[[str], None] = lambda m: None) -> list[str]:
     """Hand back to the agents what Claude Code kept `claude_keep_days` ago
@@ -143,6 +127,10 @@ def rebalance(store, cfg, day: str, now: float | None = None,
             continue
         meta = dict(n.meta, assigned_prover="agents", handed_back=day)
         store.update(n.id, meta=meta)
+        from .inbox import Inbox
+        inbox = Inbox(store)
+        if (it := inbox.pending("prove", n.name)) is not None:
+            inbox.close(it, "returned", f"waited {cfg.claude_keep_days} days; back to the agents")
         store.log("daily", "handback", n.id, name=n.name, day=day,
                   kept_days=round((now - _kept_since(n)) / DAY, 1))
         out.append(n.name)
@@ -171,10 +159,14 @@ def section(store, problems, cfg, day: str, now: float | None = None,
                 a < b for a, b in zip(sizes, sizes[1:])):
             alerts.append(f"queue '{name}' grew {GROWING_DAYS} days running "
                           f"({' -> '.join(str(s) for s in sizes)}): nothing takes from it fast enough")
-    quota, kept_today, proved = keep_quota(store, cfg, day, now)
-    lines += ["", f"Claude Code's keep quota today: {quota} (kept so far: {kept_today}; "
-              f"proved from its queue in the last 7 days: {proved}). Beyond it `aftd add` "
-              f"gives a statement to the agents; a thread's statements do not count.", ""]
+    from .inbox import Inbox
+    waiting = Inbox(store).items()
+    kinds = {}
+    for it in waiting:
+        kinds[it.kind] = kinds.get(it.kind, 0) + 1
+    lines += ["", f"Claude Code's inbox: {len(waiting)} item(s) waiting"
+              + (" (" + ", ".join(f"{k} {v}" for k, v in kinds.items()) + ")" if kinds else "")
+              + "; `aftd inbox` lists them.", ""]
     lines += ["Phases, last run:", ""]
     for name, ts in phases(store).items():
         ago = None if ts is None else (now - ts) / DAY

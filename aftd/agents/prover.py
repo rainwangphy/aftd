@@ -215,6 +215,20 @@ class Prover(Agent):
                 },
                 self._problem,
             ),
+            *([Tool(
+                "request_escalation",
+                "Hand the statement up to Claude Code, a stronger model: it is true "
+                "as far as you can tell, but it needs an idea you do not have, and "
+                "you cannot name the lemmas that would split it (if you can, use "
+                "request_decomposition). Say what you tried and where each try "
+                "got stuck.",
+                {
+                    "type": "object",
+                    "properties": {"why": _STR, "tried": _STR},
+                    "required": ["why", "tried"],
+                },
+                self._escalate,
+            )] if self.cfg.claude_code else []),
         ]
 
     # ----------------------------------------------------------------- tools
@@ -268,6 +282,11 @@ class Prover(Agent):
                 "blocked_on": a.get("blocked_on", ""),
             },
         )
+
+    def _escalate(self, a: dict) -> ToolOutcome:
+        return ToolOutcome("Handed up to Claude Code.", done=True,
+                           result={"kind": "escalate", "why": (a.get("why") or "").strip(),
+                                   "tried": (a.get("tried") or "").strip()})
 
     def _problem(self, a: dict) -> ToolOutcome:
         assert self.node is not None
