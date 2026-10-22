@@ -228,9 +228,7 @@ def snapshot(cfg: Config, now: float | None = None) -> dict:
                 state, doing = "working", "Keeping the clock"
         # ... and its last line before the release: what it was doing as the day began.
         prior = _points(before, start - 86400, cfg.daemon_publish)
-        points = [x for x in prior if x[0] >= start]
-        if not points and prior and not _points(path, start, cfg.daemon_publish):
-            points = prior[-1:]
+        points = [x for x in prior if x[0] < start][-1:] + [x for x in prior if x[0] >= start]
         track = _track(points + _points(path, start, cfg.daemon_publish), start, now, d.running())
         lanes.append({"id": d.lane, "name": name, "role": role, "state": state,
                       "doing": doing, "last": round(when) if when else None, "track": track})
