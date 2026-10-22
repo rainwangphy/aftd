@@ -157,6 +157,18 @@ class OpenProblem:
     def ref(self) -> str:
         return f"OP-{self.id}"
 
+    def cite(self) -> str:
+        """Where the entry comes from, as prompts and reports should put it. A
+        proposed entry's `location` is the result it builds on, not where the
+        paper asks it: "arXiv:2610.15860, after Theorem 1" was read as the paper
+        raising OP-203, and a stated node and a blog draft said so."""
+        if self.origin != "proposed":
+            return ", ".join(x for x in (self.source, self.location) if x)
+        on = re.sub(r"^(after|following)\s+", "", self.location.strip(), flags=re.I)
+        base = ", ".join(x for x in (self.source, on) if x)
+        return f"proposed here, building on {base}; the paper does not ask it" if base \
+            else "proposed here"
+
     def one_line(self) -> str:
         return (
             f"{self.ref} [{self.topic or '?'}] {self.title} "
@@ -476,7 +488,7 @@ class OpenProblems:
                     f"- **topic** {p.topic or '?'} · **origin** {p.origin} · "
                     f"**tractability** {p.tractability}/5 · **interest** {p.interest}/5"
                 )
-                src = ", ".join(x for x in (p.source, p.location) if x)
+                src = p.cite()
                 if src:
                     title = f" — *{p.source_title}*" if p.source_title else ""
                     lines.append(f"- **source** {src}{title}")

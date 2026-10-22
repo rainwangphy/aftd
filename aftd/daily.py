@@ -913,7 +913,7 @@ class Daily:
         for p in waiting:
             paper = self._paper_path(p.source) if p.source else ""
             lines += [f"- {p.ref} [{p.topic}, tractability {p.tractability}, interest "
-                      f"{p.interest}, {p.origin}] {p.title} -- {p.source} {p.location}"
+                      f"{p.interest}, {p.origin}] {p.title} -- {p.cite()}"
                       + (f" (corpus: papers/{paper})" if paper else "")]
             rv = p.meta.get("referee") or {}
             if rv.get("comment"):
@@ -937,7 +937,7 @@ class Daily:
             why = "declared unformalizable: " + p.status_note if p.meta.get("unformalizable") else (
                 f"{p.meta.get('formalize_tries')} attempt(s), no statement survived")
             linked = ", ".join(f"`{l['node']}` ({l['role']})" for l in p.links) or "none"
-            lines += [f"### {p.ref} · {p.title}", f"- {why}", f"- source: {p.source} {p.location}",
+            lines += [f"### {p.ref} · {p.title}", f"- {why}", f"- source: {p.cite()}",
                       f"- linked nodes: {linked}", "", p.statement, ""]
             if p.formalization:
                 lines += [f"In Lean (reading note): {p.formalization}", ""]

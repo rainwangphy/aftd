@@ -137,7 +137,8 @@ class Story:
             out += [f"### The open-problem entry: {p.ref}, {p.title}", ""]
             src = p.source + (f" — {self.titles.get(p.source.removeprefix('arXiv:'), '')}"
                               if p.source.startswith("arXiv:") else "")
-            out += [f"Source: {src}" + (f" ({p.location})" if p.location else ""),
+            out += [f"Source: {src}" + (f" ({p.cite().removeprefix(p.source + ', ')})"
+                                        if p.location else ""),
                     f"Question: {p.statement}"]
             if p.quote:
                 out.append(f"The paper's words: {p.quote}")

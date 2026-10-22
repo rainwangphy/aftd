@@ -536,7 +536,7 @@ class Orchestrator:
         items.sort(key=lambda p: (-(p.tractability * p.interest), -p.found_at))
         lines = []
         for p in items[: self.cfg.open_problems_in_prompt]:
-            src = ", ".join(x for x in (p.source, p.location) if x)
+            src = p.cite()
             lines.append(
                 f"- {p.ref} ({p.origin}; tractability {p.tractability}/5, "
                 f"interest {p.interest}/5; {src})\n"

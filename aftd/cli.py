@@ -1161,7 +1161,7 @@ def cmd_problems(args, cfg: Config) -> int:
         _p(f"  origin   {p.origin}, found by {p.found_by} "
            f"{time.strftime('%Y-%m-%d', time.localtime(p.found_at))}")
         _p(f"  topic    {p.topic}   tractability {p.tractability}/5   interest {p.interest}/5")
-        _p(f"  source   {p.source} {p.location}  {p.source_title}")
+        _p(f"  source   {p.cite()}  {p.source_title}")
         _p(f"\n{p.statement}\n")
         for label, val in (("quote", p.quote), ("why", p.rationale),
                            ("in Lean", p.formalization), ("note", p.status_note)):

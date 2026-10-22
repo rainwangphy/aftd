@@ -269,6 +269,7 @@ def snapshot(cfg: Config, funding_path: Path, traces: dict | None = None) -> dic
                 "source": p.source,
                 "source_title": p.source_title,
                 "location": p.location,
+                "origin": p.origin,
                 "rationale": p.rationale,
                 "links": [l for l in p.links if l.get("node") in shown],
                 "added": round(p.found_at),
