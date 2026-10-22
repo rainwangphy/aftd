@@ -1103,6 +1103,9 @@ class Daily:
             p = self.problems.get(ref)
             if p and p.source and p.source not in sources:
                 sources.append(p.source)
+        # Then the day's papers: the links were only the stated entries'
+        # sources, one on 2026-10-22, when sixteen papers had been read.
+        sources += [f"arXiv:{aid}" for aid, _ in r.papers if f"arXiv:{aid}" not in sources]
         n_new = len([x for x in self.todays() if x.kind == "theorem"])
         # Research-level results first; the rest of what Lean accepted after them.
         links = problem_links(self.problems)
@@ -1183,7 +1186,7 @@ class Daily:
             "declarations": list(r.proved),
             "links": [
                 {"label": s, "href": f"https://arxiv.org/abs/{s.removeprefix('arXiv:')}"}
-                for s in sources[:8]
+                for s in sources[:12]
             ] + [{"label": "Open problems", "href": "problems/"}],
         }
 
