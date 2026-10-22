@@ -216,7 +216,7 @@ class KnowledgeBase:
         out = []
         for n in self.store.proved_in_order():
             path = self.env.node_path(n.name)
-            deps = [d.name for d in self.store.direct_deps(n.id)]
+            deps = self._module_deps(n)
             try:
                 if code(path.read_text()) != code(self.env.node_text(n, deps)):
                     break
@@ -880,6 +880,17 @@ class KnowledgeBase:
             "named.\n" + (errors or output)[-3000:]
         )
 
+    def _module_deps(self, node: Node) -> list[str]:
+        """The dependencies `node`'s module imports: those that have a module.
+
+        A decomposition leaves edges to lemmas it asked for, and a proof found
+        without one of them must not import it: an unproved node is not built,
+        so the import alone fails `lake build`. What a proof actually uses was
+        added as an edge, and it is proved -- or queued in the same batch.
+        """
+        return [d.name for d in self.store.direct_deps(node.id)
+                if d.status == "proved" or self.queued(d.id)]
+
     def _offline_gate(self, node: Node) -> str | None:
         """Write `node`'s module and build it offline; the failure report, or None.
 
@@ -888,7 +899,7 @@ class KnowledgeBase:
         None. The root import list is left alone, since only proved nodes are in
         it.
         """
-        deps = [d.name for d in self.store.direct_deps(node.id)]
+        deps = self._module_deps(node)
         try:
             self.env.write_node_file(node, deps)
             offline = self.offline_check(node)
@@ -917,7 +928,7 @@ class KnowledgeBase:
             else:
                 failed(offline)
             return offline
-        deps = [d.name for d in self.store.direct_deps(node.id)]
+        deps = self._module_deps(node)
         try:
             self.env.write_node_file(node, deps)
         except Exception as e:
@@ -1089,7 +1100,7 @@ class KnowledgeBase:
 
     def materialise(self, node: Node) -> None:
         """Write the node's Lean module and refresh the project root import list."""
-        deps = [d.name for d in self.store.direct_deps(node.id)]
+        deps = self._module_deps(node)
         # `Node.source()` is the one composition -- helpers included -- so the
         # module on disk, the REPL replay, and what Lean actually verified all
         # agree. They used to be assembled three different ways.

@@ -80,6 +80,22 @@ def main() -> int:
     check("that node is proved", store.get(b.id).status == "proved")
     check("its module stays", "builds_offline" in env.files)
 
+    # A decomposition leaves an edge to a lemma it asked for; a proof found
+    # without it must not import that lemma's module, which is not built.
+    written: dict[str, list[str]] = {}
+    real_write = env.write_node_file
+    env.write_node_file = lambda node, deps: (written.__setitem__(node.name, list(deps)),
+                                              real_write(node, deps))
+    lemma = add("asked_for_lemma")
+    whole = add("proved_without_lemma")
+    store.add_edge(lemma.id, whole.id)
+    store.add_edge(b.id, whole.id)
+    check("a proof that skips an unproved lemma is accepted",
+          kb.accept_proof(whole, ":= trivial", check=verified) is True)
+    check("its module imports the proved dependency, not the unproved one",
+          written.get("proved_without_lemma") == ["builds_offline"])
+    env.write_node_file = real_write
+
     # While `lake build` runs, the store must not call the node proved: anyone
     # reading it then (a publish, another session) would take an unchecked proof.
     seen: list[str] = []
