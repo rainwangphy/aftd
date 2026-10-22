@@ -23,14 +23,10 @@ from .config import Config
 
 # The lanes, in the order the page shows them, with what each is for.
 ROLES = {
-    "scheduler": ("Scheduler", "Keeps the clock and runs no model: starts the readings, "
-                  "the frontier agent's sessions and the daily release."),
-    "gemini": ("Proving lane", "Proves the statements waiting in the prove queue, most "
-               "valuable first, all day; splits what fails into lemmas."),
-    "formalize": ("Formalizing lane", "States the open problems and results of new papers "
-                  "in Lean, behind the faithfulness and Lean checks."),
-    "deepseek": ("Off-peak lane", "Proves like the proving lane, at night and in other "
-                 "off-peak hours, when its provider is cheaper."),
+    "scheduler": ("Scheduler", "Keeps the clock, no model: readings, sessions, release."),
+    "gemini": ("Proving", "Proves the most valuable ready statement; splits failures."),
+    "formalize": ("Formalizing", "States new papers' problems and results in Lean."),
+    "deepseek": ("Off-peak proving", "Proves in the provider's cheaper hours."),
 }
 
 _TIME = re.compile(r"^(\d\d:\d\d:\d\d) (.*)$")
@@ -61,27 +57,27 @@ def describe(text: str) -> tuple[str, str]:
     """A log line as (state, plain words), without any declaration's name."""
     t = text
     if "peak hours" in t and "idle" in t:
-        return "waiting", "Waiting for the provider's off-peak hours."
+        return "waiting", "Waiting for off-peak hours"
     if "cost cap" in t or "budget" in t and "idle" in t:
-        return "waiting", "Today's budget is spent; it resumes after the release."
+        return "waiting", "Budget spent until the release"
     if "nothing to prove" in t or "nothing ready" in t:
-        return "waiting", "Nothing ready to prove; it checks again shortly."
+        return "waiting", "Nothing ready to prove"
     m = re.search(r"prover -> \S+\s+\(attempt (\d+), topic ([\w-]+)", t)
     if m:
-        return "working", f"Proving a statement in {m.group(2).replace('_', ' ')}."
+        return "working", f"Proving: {m.group(2).replace('_', ' ')}"
     if "proposer -> formalize PR-" in t:
-        return "working", "Stating a result from a recent paper in Lean."
+        return "working", "Stating a paper's result"
     if "proposer -> formalize" in t:
-        return "working", "Stating an open problem from a recent paper in Lean."
+        return "working", "Stating a paper's open problem"
     if "manager" in t or "decompos" in t:
-        return "working", "Splitting a hard statement into lemmas."
+        return "working", "Splitting a hard statement"
     if t.startswith("repl:") or "warming" in t or "Mathlib" in t:
-        return "working", "Starting Lean."
+        return "working", "Starting Lean"
     if "PROVED" in t:
-        return "working", "Just proved a statement; taking the next."
+        return "working", "Proved one; taking the next"
     if "scheduler:" in t:
-        return "working", "Keeping the clock."
-    return "working", "Working."
+        return "working", "Keeping the clock"
+    return "working", "Working"
 
 
 def _points(path: Path, start: float, pub: str) -> list[tuple[float, str]]:
@@ -212,11 +208,11 @@ def snapshot(cfg: Config, now: float | None = None) -> dict:
         name, role = ROLES.get(d.lane, (d.lane, ""))
         when, text = _last_line(cfg.log_dir / f"daemon{d.sfx}-{day}.log")
         if not d.running():
-            state, doing = "stopped", "Not running; it is restarted within five minutes."
+            state, doing = "stopped", "Not running; restarts within 5 min"
         else:
             state, doing = describe(text)
             if d.lane == "scheduler":
-                state, doing = "working", "Keeping the clock."
+                state, doing = "working", "Keeping the clock"
         track = _track(_points(cfg.log_dir / f"daemon{d.sfx}-{day}.log", start,
                                cfg.daemon_publish), start, now, d.running())
         lanes.append({"id": d.lane, "name": name, "role": role, "state": state,
@@ -231,17 +227,15 @@ def snapshot(cfg: Config, now: float | None = None) -> dict:
     inbox = Inbox(store)
     waiting = len(inbox.items())
     if sessions:
-        cc_state, cc_doing = "working", (f"{sessions} session(s) working the inbox, "
-                                         "most valuable item first.")
+        cc_state, cc_doing = "working", f"{sessions} session(s) on its inbox"
     elif not cfg.claude_code:
-        cc_state, cc_doing = "off", "Switched off; the cheap lanes do everything."
+        cc_state, cc_doing = "off", "Switched off"
     elif in_hours(cfg.cc_hours, now):
-        cc_state, cc_doing = "waiting", "In its hours; a session starts when enough is waiting."
+        cc_state, cc_doing = "waiting", "In its hours; waiting for work"
     else:
-        cc_state, cc_doing = "off", f"Outside its hours ({cfg.cc_hours}); only an urgent review starts a session."
+        cc_state, cc_doing = "off", f"Off until {cfg.cc_hours.partition('-')[0]}"
     lanes.append({"id": "frontier", "name": "Frontier agent",
-                  "role": "Claude, run from Claude Code: works only what the lanes hand up as "
-                          "too hard, the reviews and the day's research questions.",
+                  "role": "Claude: what the lanes hand up, reviews, new questions.",
                   "state": cc_state, "doing": cc_doing, "last": None,
                   "track": _frontier_track(cfg, start, now)})
 

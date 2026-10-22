@@ -188,7 +188,7 @@ def main() -> int:
     from aftd.status import describe
     check("the page names no declaration",
           describe("  prover -> secret_lemma_name  (attempt 1, topic graphs, depth 0)")
-          == ("working", "Proving a statement in graphs.")
+          == ("working", "Proving: graphs")
           and "secret" not in describe("  secret_lemma_name: prover escalated -> manager decompose")[1])
     check("peak hours: waiting", describe("daemon: DeepSeek peak hours; idle until 2026-10-22 12:00")[0]
           == "waiting")
