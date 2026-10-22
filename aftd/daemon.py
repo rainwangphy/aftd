@@ -143,6 +143,10 @@ def due_jobs(cfg: Config, done: dict, now: float | None = None) -> list[tuple[st
            for at in cfg.read_at if hm >= at and done.get(f"read {at}") != date]
     if t.tm_min >= 30 and done.get("inbox") != hour:
         out.append(("inbox", hour, "scripts/inbox_cc.sh", "the blog drafts and Claude Code's inbox"))
+    if cfg.status_minutes > 0:
+        slot = f"{hour}:{t.tm_min // cfg.status_minutes}"
+        if done.get("status") != slot:
+            out.append(("status", slot, "scripts/status_push.sh", "the status page"))
     return out
 
 
@@ -610,11 +614,12 @@ class Daemon:
 
         env = self._job_env(day)
 
-        def spawn(script: str, what: str) -> None:
+        def spawn(script: str, what: str, quiet: bool = False) -> None:
             with open(cfg.log_dir / "daily.cron.log", "a") as out:
                 subprocess.call(["setsid", "-f", "zsh", script], cwd=cfg.root, env=env,
                                 stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT)
-            log(f"scheduler: {what} started ({script})")
+            if not quiet:  # the status page, every few minutes, is not news
+                log(f"scheduler: {what} started ({script})")
 
         if done.get("items") != day:
             from .daily import day_items
@@ -627,7 +632,7 @@ class Daemon:
         while not stop["why"] and not self.off_path.exists() and time.time() < due:
             for key, value, script, what in due_jobs(cfg, done):
                 mark(key, value)
-                spawn(script, what)
+                spawn(script, what, quiet=key == "status")
             time.sleep(max(0.0, min(30.0, due - time.time())))
         if stop["why"] or self.off_path.exists():
             log(f"daemon: stopped ({stop['why'] or 'stop requested'})")

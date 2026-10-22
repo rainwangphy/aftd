@@ -168,6 +168,7 @@ def main() -> int:
 
     at = lambda hm: dt.datetime(2026, 10, 22, *map(int, hm.split(":"))).timestamp()  # noqa: E731
     cfg.read_at = ["10:30", "12:30"]
+    cfg.status_minutes = 0
     check("nothing due at 10:00", due_jobs(cfg, {}, at("10:00")) == [])
     jobs = due_jobs(cfg, {}, at("10:35"))
     check("the 10:30 reading and the hour's inbox at 10:35",
@@ -178,6 +179,20 @@ def main() -> int:
           due_jobs(cfg, done, at("11:20")) == [] and [j[0] for j in due_jobs(cfg, done, at("11:31"))] == ["inbox"])
     check("the second reading at 12:30",
           "read 12:30" in [j[0] for j in due_jobs(cfg, done, at("12:40"))])
+    cfg.status_minutes = 10
+    st = [j for j in due_jobs(cfg, {}, at("12:41")) if j[0] == "status"]
+    check("the status page every ten minutes", len(st) == 1 and st[0][2] == "scripts/status_push.sh")
+    check("once per slot", not [j for j in due_jobs(cfg, {"status": st[0][1]}, at("12:49"))
+                                if j[0] == "status"]
+          and [j for j in due_jobs(cfg, {"status": st[0][1]}, at("12:50")) if j[0] == "status"])
+    from aftd.status import describe
+    check("the page names no declaration",
+          describe("  prover -> secret_lemma_name  (attempt 1, topic graphs, depth 0)")
+          == ("working", "Proving a statement in graphs.")
+          and "secret" not in describe("  secret_lemma_name: prover escalated -> manager decompose")[1])
+    check("peak hours: waiting", describe("daemon: DeepSeek peak hours; idle until 2026-10-22 12:00")[0]
+          == "waiting")
+
 
     print("\nALL PASSED" if not FAILS else f"\n{FAILS} FAILURE(S)")
     return 1 if FAILS else 0

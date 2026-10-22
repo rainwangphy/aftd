@@ -260,6 +260,9 @@ class Config:
     # What the agents gave up on (a parked open problem, an entry no statement
     # survived for), Claude Code too when it was handed up, goes back to the
     # agents every `retry_days`, `retry_per_day` a day, most valuable first.
+    # The site's status page: the scheduler lane pushes what the lanes are
+    # doing every `status_minutes` (scripts/status_push.sh); 0 for never.
+    status_minutes: int = 10
     retry_days: int = 14
     retry_per_day: int = 3
     # The daemon (aftd/daemon.py): the agents proving all day.

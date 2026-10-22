@@ -507,6 +507,22 @@ def cmd_scout(args, cfg: Config) -> int:
     return 0
 
 
+def cmd_live(args, cfg: Config) -> int:
+    """The status page's data (aftd/status.py): no names, no costs."""
+    from .status import snapshot
+
+    text = json.dumps(snapshot(cfg), indent=1, ensure_ascii=False)
+    if args.out:
+        out = Path(args.out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        tmp = out.with_suffix(".tmp")
+        tmp.write_text(text + "\n")
+        tmp.replace(out)
+    else:
+        print(text)
+    return 0
+
+
 def cmd_daemon(args, cfg: Config) -> int:
     """The agents proving all day (aftd/daemon.py)."""
     import time as _t
@@ -2214,6 +2230,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--arxiv", nargs="+", help="read these papers, skip the feeds")
     p.add_argument("--dry-run", action="store_true", help="list unread papers only")
     p.set_defaults(fn=cmd_scout)
+
+    p = sub.add_parser("live", help="what the agent is doing now, as JSON for the status page")
+    p.add_argument("--out", default="", help="write here (default: print)")
+    p.set_defaults(fn=cmd_live)
 
     p = sub.add_parser(
         "daemon",
