@@ -188,8 +188,9 @@ class Inbox:
         return None
 
     def close(self, it: Item, status: str, note: str) -> None:
-        """`done`, or `returned` with why: back to the agents or left as it is."""
-        assert status in ("done", "returned"), status
+        """`done`, `returned` with why (back to the agents or left as it is),
+        or `threaded`: worked from here on in the research thread the note names."""
+        assert status in ("done", "returned", "threaded"), status
         with self.store.tx() as c:
             c.execute("UPDATE inbox SET status=?, note=?, closed_at=? WHERE id=?",
                       (status, note.strip(), time.time(), it.id))
@@ -199,6 +200,18 @@ class Inbox:
         record_handed_up(self.store, item_kind=it.kind, ref=it.ref,
                          outcome="resolved" if status == "done" else "open",
                          note=f"{status}: {note}", agent=it.taken_by or "Claude Code", item=it.id)
+
+    def reopen(self, it: Item, note: str) -> None:
+        """Back in the queue: one taken and not worked, or one returned that
+        was never worked. The note joins what was tried, for whoever takes it next."""
+        tried = "; ".join(x for x in (it.tried, note.strip()) if x)
+        with self.store.tx() as c:
+            c.execute("UPDATE inbox SET status='open', taken_by='', taken_at=0, closed_at=0, "
+                      "note='', tried=? WHERE id=?", (tried, it.id))
+        self.store.log("inbox", "reopened", None, item=it.id, kind=it.kind, ref=it.ref,
+                       note=note[:300])
+        record_handed_up(self.store, item_kind=it.kind, ref=it.ref, outcome="open",
+                         note=f"reopened: {note}", agent="Claude Code", item=it.id)
 
 
 class _WorthContext:

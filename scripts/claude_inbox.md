@@ -24,10 +24,12 @@ and the day's research -- a session on a research thread, posing questions.
 3. Close it: `aftd inbox done IN-n --note "<what you did>"`, or `aftd inbox
    return IN-n --note "<why>"` -- a statement goes back to the agents, an entry
    is left for a person. A review is closed by its decision (`aftd blog
-   approve|drop`, `aftd candidates adopt|drop`).
+   approve|drop`, `aftd candidates adopt|drop`). A step of a research thread
+   you work there instead: `aftd inbox thread IN-n --note "RT-n: <how>"`.
 4. Back to 1. Stop taking items when `date +%s` is past `$AFTD_SESSION_END`
-   minus 20 minutes; an item you took and did not close comes back by itself
-   after six hours, so close what you can before you stop.
+   minus 20 minutes. One you took and did not get to work on, put back for
+   the next session: `aftd inbox release IN-n --note "<route, if you saw one>"`.
+   Do not return it: what is returned goes to the agents, never back to you.
 
 Other sessions may be working the inbox beside you, in the same checkout:
 work only on the items `next` gave you, and when you fix code, commit only the
@@ -35,7 +37,9 @@ files you changed.
 
 Spend your time where the agents failed. Return an item rather than sink the
 session into it: when a statement is false, say so and refute it; when it is
-true but out of reach for you too, return it with what you learned. You need
+true but out of reach for you too, return it with what you learned. Return
+only what you worked on: a published result you only outlined is released,
+not returned. You need
 not empty the inbox. Memory keeps every item handed up as open until it is
 done -- one you return stays open there, with your note -- and `aftd memory
 open` lists them all. What you return is listed for the user in the day's

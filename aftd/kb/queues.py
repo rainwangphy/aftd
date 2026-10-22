@@ -33,7 +33,7 @@ PHASES = {
     "memory recall before a retry": "SELECT max(ts) FROM events WHERE agent='recall' AND kind='prefetch'",
     "research-thread sessions": "SELECT max(ts) FROM thread_log WHERE kind='session'",
     "verdicts in memory": "SELECT max(updated_at) FROM statement_memory WHERE verdict IS NOT NULL AND verdict != ''",
-    "Claude Code closes inbox items": "SELECT max(ts) FROM events WHERE agent='inbox' AND kind IN ('done','returned')",
+    "Claude Code closes inbox items": "SELECT max(ts) FROM events WHERE agent='inbox' AND kind IN ('done','returned','threaded')",
 }
 
 

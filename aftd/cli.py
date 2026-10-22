@@ -1666,7 +1666,8 @@ def _close_inbox(store, kind: str, ref: str, note: str) -> None:
 def cmd_inbox(args, cfg: Config) -> int:
     """Claude Code's inbox (aftd/kb/inbox.py): what the agents handed up, the
     blog posts to review and the day's research. `next` takes the first item;
-    close it with `done` or `return` (with why)."""
+    close it with `done`, `return` (with why) or `thread` (worked on in RT-n);
+    `release` puts back one taken and not worked, `reopen` one returned unworked."""
     from .kb.inbox import Inbox
 
     store = Store(cfg.db_path)
@@ -1701,13 +1702,34 @@ def cmd_inbox(args, cfg: Config) -> int:
     if args.action == "show":
         _p(it.card() + f"\n  status: {it.status}")
         return 0
+    note = (args.note or "").strip()
+    if args.action in ("release", "reopen"):
+        # Not worked: back in the queue for the next session, not to the agents.
+        if it.status != ("taken" if args.action == "release" else "returned"):
+            _p(f"{it.tag} is {it.status}: `{args.action}` is for one "
+               + ("taken" if args.action == "release" else "returned"))
+            return 1
+        if it.kind == "prove" and (n := store.by_name(it.ref)) is not None and n.status != "proved":
+            store.update(n.id, meta={k: v for k, v in dict(n.meta, assigned_prover="claude").items()
+                                     if k != "returned"})
+        inbox.reopen(it, f"Claude Code (not worked): {note}" if note else "")
+        _p(f"{it.tag} open again")
+        return 0
     if it.status not in ("open", "taken"):
         _p(f"{it.tag} is {it.status} already")
         return 1
-    note = (args.note or "").strip()
     if not note:
         _p("say what was done, or why it goes back, with --note")
         return 1
+    if args.action == "thread":
+        # Worked in a research thread from here on: not settled, not returned.
+        import re
+        if not re.search(r"\bRT-\d+\b", note):
+            _p("name the thread (RT-n) in --note")
+            return 1
+        inbox.close(it, "threaded", note)
+        _p(f"{it.tag} goes on in its thread")
+        return 0
     if args.action == "done":
         # Done means settled. A statement still unproved -- parked or kept as
         # out of reach -- is returned, so memory keeps it open and the day's
@@ -2405,9 +2427,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("inbox", help="Claude Code's inbox: what the agents handed up")
     p.add_argument("action", nargs="?", default="list",
-                   choices=["list", "next", "show", "done", "return", "due"])
-    p.add_argument("ident", nargs="?", default="", help="IN-n (show, done, return)")
-    p.add_argument("--note", default="", help="done: what was done; return: why")
+                   choices=["list", "next", "show", "done", "return", "thread", "release",
+                            "reopen", "due"])
+    p.add_argument("ident", nargs="?", default="",
+                   help="IN-n (show, done, return, thread, release, reopen)")
+    p.add_argument("--note", default="",
+                   help="done: what was done; return: why; thread: the RT-n it goes on in; "
+                        "release, reopen: what the next session should know")
     p.add_argument("--urgent", action="store_true", help="next: only an urgent item")
     p.add_argument("--busy", type=int, default=0, help="due: sessions already running")
     p.add_argument("--by", default="Claude Code", help="next: who takes it")

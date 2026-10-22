@@ -159,6 +159,32 @@ def main() -> int:
                                                  urgent=False, by="x", verbose=False), cfg)
     check("a review is not returned: it ends in a decision", rc == 1)
 
+    def run(action, ident, note=""):
+        with contextlib.redirect_stdout(io.StringIO()):
+            return cli.cmd_inbox(types.SimpleNamespace(action=action, ident=ident, note=note,
+                                                       urgent=False, by="x", verbose=False), cfg)
+    check("reopen is only for one returned", run("reopen", post.tag) == 1)
+    rc = run("reopen", it.tag, "outline: count both cuts")
+    m, again = store.get(n.id), inbox.get(it.id)
+    check("a returned item reopened waits for Claude Code again, with the note",
+          rc == 0 and again.status == "open" and again.closed_at == 0
+          and "outline: count both cuts" in again.tried
+          and m.meta.get("assigned_prover") == "claude" and "returned" not in m.meta,
+          f"{again} {m.meta}")
+    took = inbox.next(by="Claude Code")
+    rc = run("release", took.tag, "no time left")
+    check("one taken and not worked is released", rc == 0
+          and inbox.get(took.id).status == "open" and "no time left" in inbox.get(took.id).tried)
+    check("release is only for one taken", run("release", took.tag) == 1)
+    th = inbox.add("prove", "thread_step", why="x")
+    check("thread names its RT-n", run("thread", th.tag, "in the thread") == 1)
+    rc = run("thread", th.tag, "worked in RT-3")
+    check("an item worked in a thread is threaded, not returned",
+          rc == 0 and inbox.get(th.id).status == "threaded"
+          and not inbox.returned("prove", "thread_step"))
+    it = inbox.get(it.id)
+    run("return", it.tag, "false for n = 4; refuted")
+
     unproved = inbox.add("prove", "still_open_one", why="x")
     store.add_node(name="still_open_one", kind="theorem", topic="graphs",
                    statement="theorem still_open_one : True", status="stuck")
