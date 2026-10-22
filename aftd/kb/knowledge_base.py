@@ -797,6 +797,7 @@ class KnowledgeBase:
                 elapsed=check.elapsed,
                 axioms=check.axioms,
             )
+            self._drop_unused_lemmas(node)
             proved = self.store.get(node.id) or node
             for fp in {proved.meta.get("fingerprint"), proved.meta.get("retry_of")} - {None, ""}:
                 if self.memory.get(fp) is not None:
@@ -817,6 +818,28 @@ class KnowledgeBase:
             # Out of the provers' queue until its batch is built.
             self.store.update(node.id, status="proposed")
         return True
+
+    def _drop_unused_lemmas(self, node: Node) -> None:
+        """The lemmas `node` was split into that its module does not import:
+        proved without them (Claude Code did so with
+        subgroup_rigidity_order_of_mds), the edge says a verified declaration
+        rests on an unproved one, and the site refuses that."""
+        try:
+            text = self.env.node_path(node.name).read_text()
+        except (AttributeError, OSError):
+            return
+        imported = set(re.findall(r"^import (\S+)", text, re.M))
+        rows = self.store.conn.execute(
+            "SELECT e.src, n.name FROM edges e JOIN nodes n ON n.id=e.src "
+            "WHERE e.dst=? AND e.kind='lemma_of' AND n.status<>'proved'", (node.id,)).fetchall()
+        stale = [(src, name) for src, name in rows if self.env.node_module(name) not in imported]
+        if not stale:
+            return
+        with self.store.tx() as c:
+            c.executemany("DELETE FROM edges WHERE src=? AND dst=?",
+                          [(src, node.id) for src, _ in stale])
+        self.log(f"kb: {node.name} was proved without {', '.join(n for _, n in stale)}; "
+                 "dropped the lemma edge(s)")
 
     def _disproved(self, refutation: Node) -> None:
         """`refutation` proves another node's negation: that node is false, in Lean."""

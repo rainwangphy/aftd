@@ -237,7 +237,8 @@ def snapshot(cfg: Config, now: float | None = None) -> dict:
     conn = store.conn
     row = conn.execute("SELECT payload FROM events WHERE agent='daily' AND kind='daily_start'"
                        " ORDER BY id DESC LIMIT 1").fetchone()
-    t0 = json.loads(row[0]).get("t0", now - 86400) if row else now - 86400
+    start_ev = json.loads(row[0]) if row else {}
+    t0 = start_ev.get("t0", now - 86400)
     sessions = _pgrep("^[^ ]*claude -p You are Claude Code in the AFTD")  # not its `timeout` wrapper
     inbox = Inbox(store)
     waiting = len(inbox.items())
@@ -263,7 +264,11 @@ def snapshot(cfg: Config, now: float | None = None) -> dict:
             return 0
 
     today = {
-        "proved": q("SELECT COUNT(*) FROM nodes WHERE status='proved' AND updated_at >= ?", t0),
+        # By the order of proof, not the last update: the release's explanations
+        # touch the day before's theorems after 20:00.
+        "proved": (q("SELECT COUNT(*) FROM nodes WHERE status='proved' AND proved_seq > ?",
+                     start_ev["seq0"]) if "seq0" in start_ev else
+                   q("SELECT COUNT(*) FROM nodes WHERE status='proved' AND updated_at >= ?", t0)),
         "stated": q("SELECT COUNT(*) FROM nodes WHERE created_at >= ?", t0),
         "problems": q("SELECT COUNT(*) FROM open_problems WHERE found_at >= ?", t0),
         "results": q("SELECT COUNT(*) FROM paper_results WHERE found_at >= ?", t0),
