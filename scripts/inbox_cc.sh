@@ -30,7 +30,7 @@ BUSY=0; SLOT=""
 for k in $(seq 1 ${PARALLEL:-1}); do
   exec {fd}>"logs/.inbox-cc.$k.lock"
   if flock -n $fd; then
-    if [[ -z "$SLOT" ]]; then SLOT=$k; else exec {fd}>&-; fi
+    if [[ -z "$SLOT" ]]; then SLOT=$k; SLOTFD=$fd; else exec {fd}>&-; fi
   else
     BUSY=$((BUSY + 1)); exec {fd}>&-
   fi
@@ -50,6 +50,7 @@ N="$(print -r -- "$CORES" | tr ',' '\n' | grep -c .)"
 (( N > 0 )) && export LEAN_NUM_THREADS="$N"
 PIN=()
 [[ -n "$CORES" ]] && command -v taskset >/dev/null && PIN=(taskset -c "$CORES" nice -n 19)
+START=$(date +%s)
 touch "logs/.inbox-cc.$SLOT.start"
 {
   print "=== $(date '+%Y-%m-%d %H:%M:%S') Claude Code session $SLOT: $WHY"
@@ -70,3 +71,11 @@ touch "logs/.inbox-cc.$SLOT.start"
     print "=== $(date '+%Y-%m-%d %H:%M:%S') blog publish exited $?"
   fi
 } >> "$LOG" 2>&1
+# Work still waiting starts the next session now, not at the next half hour
+# (on 22 October a session ended 38 s after the check and the inbox waited an
+# hour). Only after a session that worked a while, so one that fails at once
+# cannot loop; the checks above decide again whether one is due.
+if (( $(date +%s) - START >= 600 )); then
+  exec {SLOTFD}>&-
+  exec "${0:A}"
+fi
