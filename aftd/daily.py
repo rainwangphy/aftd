@@ -1113,12 +1113,54 @@ class Daily:
                      if n.name not in r.proved
                      and float(n.meta.get("blog_approved") or 0) >= self.t0]
         research = [(x, why) for x, why in research if why]
+        # The rest by what it is, so a day without a research-level result
+        # still says what moved: open-problem entries first, then the
+        # threads, the papers' theorems, the questions posed here; the
+        # helper lemmas only as a count, and a statement of ours shown false
+        # as a correction, not a result.
+        shown = {x for x, _ in research}
+        groups: dict[str, list[str]] = {k: [] for k in (
+            "problem", "thread", "formalized", "proved", "corrected", "lemma")}
+        for x in r.proved:
+            n = by_name.get(x)
+            if x in shown or n is None:
+                continue
+            prov = n.meta.get("provenance") or ""
+            if x.startswith("not_") and n.informal.startswith("The statement `"):
+                groups["corrected"].append(x)
+            elif x in links:
+                groups["problem"].append(x)
+            elif n.meta.get("thread"):
+                groups["thread"].append(x)
+            elif prov == "lemma":
+                groups["lemma"].append(x)
+            elif prov in ("literature", "erratum"):
+                groups["formalized"].append(x)
+            else:
+                groups["proved"].append(x)
+
+        def on_problem(x: str) -> str:
+            ref, _title, role = links[x]
+            return {"statement": f"Answers {ref}", "negation": f"Refutes {ref}"}.get(
+                role, f"Partial result on {ref}")
+
+        body = [f"Research-level. {line(x)} — {why}" for x, why in research[:12]]
+        body += [f"{on_problem(x)}. {line(x)}" for x in groups["problem"][:8]]
+        body += [f"Thread {by_name[x].meta['thread']}. {line(x)}" for x in groups["thread"][:6]]
+        body += [f"{proved_label(by_name.get(x))}. {line(x)}" for x in groups["formalized"][:8]]
+        body += [f"Proved. {line(x)}" for x in groups["proved"][:6]]
+        body += [f"Corrected. {line(x)}" for x in groups["corrected"][:4]]
+        body += [f"Open. {line(x)}" for x in r.open[:6]]
+
         if research:
             head = (f"Research-level results today: {len(research)}. "
                     + "; ".join(why for _, why in research[:6])
                     + ("; …" if len(research) > 6 else "") + ".")
         else:
             head = "No research-level result today; the day's work is listed below."
+            digest = self.digest(groups, links, by_name)
+            if digest:
+                head = "No research-level result today. " + digest
         paras = [head,
             f"The Proposer read {len(r.papers)} new paper(s) and listed "
             f"{len(r.problems_added)} open problem(s); {len(r.formalized)} list entries "
@@ -1126,15 +1168,12 @@ class Daily:
             f"papers prove ({r.by_whom(r.results_stated)}); the Proposer posed {r.posed_from_kb} more "
             f"from what the knowledgebase already holds ({n_new} new theorem "
             f"statement(s) in all, each checked against its English in both "
-            f"directions). The Prover proved {len(r.proved)} theorem(s); "
+            f"directions). The Prover proved {len(r.proved)} theorem(s), "
+            f"{len(groups['lemma'])} of them helper lemmas, which are not listed below; "
             f"{len(r.open)} of today's statements are not yet proved and stay in "
             f"the knowledgebase, marked as such."
         ]
-        paras += [f"Research-level. {line(x)} — {why}" for x, why in research[:12]]
-        shown = {x for x, _ in research}
-        rest = [x for x in r.proved if x not in shown]
-        paras += [f"{proved_label(by_name.get(x))}. {line(x)}" for x in rest[:12]]
-        paras += [f"Open. {line(x)}" for x in r.open[:12]]
+        paras += body
         return {
             "date": self.day,
             "kind": "daily",
@@ -1147,6 +1186,65 @@ class Daily:
                 for s in sources[:8]
             ] + [{"label": "Open problems", "href": "problems/"}],
         }
+
+    def digest(self, groups: dict[str, list[str]], links: dict, by_name: dict) -> str:
+        """The day in a few checked sentences (agents/digest.py), or "": the
+        material is gathered here, the model writes the prose. A failure
+        costs the paragraph, never the entry."""
+        if not self.cfg.daily_digest or self.over_budget():
+            return ""
+        r = self.report
+        names: set[str] = set()
+        arxiv = {aid for aid, _ in r.papers}
+
+        def item(x: str) -> str:
+            n = by_name[x]
+            names.add(x)
+            src = " ".join(str(n.meta.get("source") or "").split())[:200]
+            arxiv.update(re.findall(r"(?<![\d.])(\d{4}\.\d{4,5})(?![\d])", src))
+            return f"- `{x}`: {' '.join(n.informal.split())[:400]}" + (f" (source: {src})" if src else "")
+
+        out = [f"## The day: {self.day}", "", "### Papers read today"]
+        out += [f"- arXiv:{aid} {title}" for aid, title in r.papers[:25]] or ["- none"]
+        out += ["", f"### Open-problem entries listed today: {len(r.problems_added)}"
+                + (", the first 20" if len(r.problems_added) > 20 else "")]
+        for ref in r.problems_added[:20]:
+            p = self.problems.get(ref)
+            if p is not None:
+                arxiv.update(re.findall(r"\d{4}\.\d{4,5}", p.source))
+                who = ("posed by the paper" if p.origin == "stated"
+                       else "a question proposed here; the paper does not ask it")
+                out.append(f"- {p.ref} ({who}; {p.cite()}): {p.title}")
+        heads = {"problem": "Results on open-problem entries",
+                 "thread": "Steps of research threads",
+                 "formalized": "Published theorems formalized",
+                 "proved": "Other questions proved here",
+                 "corrected": "Statements of ours shown false (corrections, not results)"}
+        for k, title in heads.items():
+            if groups[k]:
+                out += ["", f"### {title}"]
+                for x in groups[k][:12]:
+                    extra = ""
+                    if k == "problem":
+                        ref, ptitle, role = links[x]
+                        extra = f" [{role} of {ref}: {ptitle}]"
+                    elif k == "thread":
+                        extra = f" [thread {by_name[x].meta['thread']}]"
+                    out.append(item(x) + extra)
+        out += ["", f"{len(groups['lemma'])} helper lemmas were proved besides; "
+                f"{len(r.open)} of today's statements are still open."]
+        if r.open:
+            out += ["", "### Still open"] + [item(x) for x in r.open[:6] if x in by_name]
+        try:
+            from .agents.digest import DigestWriter
+            from .llm import make_llm
+            llm = getattr(getattr(self, "orch", None), "llm", None) or make_llm(
+                self.cfg, log=self.log)
+            return DigestWriter(self.cfg, llm, self.store, log=self.log).write(
+                "\n".join(out), names, arxiv)
+        except Exception as e:
+            self.log(f"daily: digest failed: {type(e).__name__}: {e}")
+            return ""
 
     def write_blog(self) -> None:
         """The research blog's drafts (agents/blog.py), after the explanations

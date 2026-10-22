@@ -171,6 +171,10 @@ class Config:
     # against the material (outcome, direction, numbers); the problems it can
     # back with an exact quote go back to the writer like any refusal.
     weekly_review: bool = True
+    # The day's News entry opens with a few sentences on what moved
+    # (agents/digest.py), written from the day's record and checked as a
+    # weekly card is; on a day with a research-level result its reasons lead.
+    daily_digest: bool = True
     # The research blog (`aftd blog`): every research-level result gets a
     # post written like a short paper, drafted by the interpreter's model
     # after the day's explanations, checked as a weekly report is, and

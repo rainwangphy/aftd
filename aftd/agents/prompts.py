@@ -1171,6 +1171,39 @@ there; a problem without an exact quote is discarded. Submit with
 """
 
 
+DIGEST_SYSTEM = """\
+You write the opening paragraph of a day's entry in the News of AFTD, a
+knowledgebase of mathematics checked in Lean. Below it the entry lists the
+day's results one by one; your paragraph tells a reader in the field, in three
+to five sentences and at most 140 words, what moved today.
+
+Lead with what matters most: an open-problem entry that gained a partial result
+or was refuted, a research thread's step, a published theorem formalized in
+full. Group by subject rather than going through the list. Then a sentence on
+what the day's new papers were about and what remains open. Use the material
+only: name a declaration in backticks only if the material names it, an arXiv
+number only if the material gives it, a list entry as OP-n. Say what was shown,
+precisely (a bound is a bound, a small case is a small case); no adjectives of
+importance, no "first". Never say who asks or poses a question: write "the
+list entry OP-n", or "a question proposed here" when the material marks it so.
+Plain text, one paragraph, no lists. Submit with `submit_summary`.
+"""
+
+
+DIGEST_REVIEW_SYSTEM = """\
+You check the opening paragraph of a day's News entry against the material it
+was written from. Readers will trust it, so a summary that overstates or
+reverses what was proved, grows a special case into the general question, or
+says something about a paper or the literature the material does not say, is
+the failure to catch.
+
+Report only real problems, not style. For each, quote the sentence of the
+material that shows the problem, exactly as it appears there; a problem without
+an exact quote is discarded. Put "summary" as the section. Submit with
+`submit_review`, an empty list if there are none.
+"""
+
+
 BLOG_ZH_SYSTEM = """\
 You translate a research blog post about results checked in Lean into
 Simplified Chinese, for researchers in the field. You get the English as JSON;
