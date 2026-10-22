@@ -193,6 +193,17 @@ def main() -> int:
     check("peak hours: waiting", describe("daemon: DeepSeek peak hours; idle until 2026-10-22 12:00")[0]
           == "waiting")
 
+    from aftd.status import _points
+    import tempfile as _tf
+    log = Path(_tf.mkdtemp()) / "daemon-formalize-2026-10-22.log"
+    log.write_text("20:05:00 a\n23:59:00 b\n00:10:00 c\n19:54:49 d\n20:10:00 e\n")
+    start = time.mktime(time.strptime("2026-10-21 20:00:00", "%Y-%m-%d %H:%M:%S"))
+    pts = _points(log, start, "20:00")
+    day = lambda t: time.strftime("%m-%d %H:%M", time.localtime(t))
+    check("a lane busy past the release is dated that evening, not the evening before",
+          [day(t) for t, _ in pts] == ["10-21 20:05", "10-21 23:59", "10-22 00:10",
+                                       "10-22 19:54", "10-22 20:10"], str([day(t) for t, _ in pts]))
+
 
     print("\nALL PASSED" if not FAILS else f"\n{FAILS} FAILURE(S)")
     return 1 if FAILS else 0

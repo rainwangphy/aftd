@@ -82,24 +82,31 @@ def describe(text: str) -> tuple[str, str]:
 
 def _points(path: Path, start: float, pub: str) -> list[tuple[float, str]]:
     """A lane's log as (time, text). A day's file runs from the day before's
-    release time (`pub`) to its own: a line at or after `pub` is of the day
-    before."""
+    release time (`pub`) to its own: the first line is of the day before if it
+    is at or after `pub`, and each time the clock goes back the date moves on.
+    So a lane busy past the release, still writing to its old file, is dated
+    right: 19:54 then 20:10 is the same evening, not the evening before."""
     try:
         lines = path.read_text(errors="replace").splitlines()
     except OSError:
         return []
-    d0 = time.strftime("%Y-%m-%d", time.localtime(start))
-    d1 = time.strftime("%Y-%m-%d", time.localtime(start + 86400))
-    out = []
+    out, date, last = [], None, ""
     for line in lines:
         m = _TIME.match(line)
-        if m:
-            date = d0 if m.group(1)[:5] >= pub else d1
-            try:
-                out.append((time.mktime(time.strptime(f"{date} {m.group(1)}", "%Y-%m-%d %H:%M:%S")),
-                            m.group(2).strip()))
-            except ValueError:
-                pass
+        if not m:
+            continue
+        hms = m.group(1)
+        if date is None:
+            date = start if hms[:5] >= pub else start + 86400
+        elif hms < last:
+            date += 86400
+        last = hms
+        try:
+            out.append((time.mktime(time.strptime(
+                f"{time.strftime('%Y-%m-%d', time.localtime(date))} {hms}", "%Y-%m-%d %H:%M:%S")),
+                m.group(2).strip()))
+        except ValueError:
+            pass
     return out
 
 
@@ -206,15 +213,25 @@ def snapshot(cfg: Config, now: float | None = None) -> dict:
     lanes = []
     for d in Daemon(cfg, log=lambda m: None).lanes():
         name, role = ROLES.get(d.lane, (d.lane, ""))
-        when, text = _last_line(cfg.log_dir / f"daemon{d.sfx}-{day}.log")
+        # A lane still at work at the release writes to the day before's file
+        # until it starts afresh: read that file's part past the release too.
+        path = cfg.log_dir / f"daemon{d.sfx}-{day}.log"
+        before = cfg.log_dir / f"daemon{d.sfx}-{window_day(start - 60, cfg.daemon_publish)}.log"
+        when, text = _last_line(path)
+        if not text:
+            when, text = _last_line(before)
         if not d.running():
             state, doing = "stopped", "Not running; restarts within 5 min"
         else:
             state, doing = describe(text)
             if d.lane == "scheduler":
                 state, doing = "working", "Keeping the clock"
-        track = _track(_points(cfg.log_dir / f"daemon{d.sfx}-{day}.log", start,
-                               cfg.daemon_publish), start, now, d.running())
+        # ... and its last line before the release: what it was doing as the day began.
+        prior = _points(before, start - 86400, cfg.daemon_publish)
+        points = [x for x in prior if x[0] >= start]
+        if not points and prior and not _points(path, start, cfg.daemon_publish):
+            points = prior[-1:]
+        track = _track(points + _points(path, start, cfg.daemon_publish), start, now, d.running())
         lanes.append({"id": d.lane, "name": name, "role": role, "state": state,
                       "doing": doing, "last": round(when) if when else None, "track": track})
 
