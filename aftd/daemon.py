@@ -58,6 +58,7 @@ from pathlib import Path
 from typing import Callable
 
 from .config import Config
+from .lean.repl import REPL_REL as REPL_BIN
 
 ENV = "AFTD_DAEMON"  # set in the daemon and the steps it runs
 
@@ -220,6 +221,45 @@ def who_signalled(log_dir: Path, lane: str, signum: int) -> None:
     threading.Thread(target=snap, daemon=True).start()
 
 
+def kill_orphan_repls(root: Path, min_age_s: int = 60) -> list[int]:
+    """Kill Lean REPLs (`repl` and its `lake env` wrapper) under the AFTD
+    checkouts next to `root` whose owner is gone. `ReplSession.stop` kills
+    them, but a process killed outright (a CC session timed out, an `aftd`
+    command SIGKILLed) never runs it, and the REPL lives on under init holding
+    ~10-20 GB with nobody reading it. Only this user's REPLs: a manual
+    `lake build` or another project's Lean is never touched."""
+    procs, me = _procs(), os.getuid()
+    base = str(Path(root).resolve().parent) + "/"
+
+    def is_repl(pid: int) -> bool:
+        argv = procs[pid][3].split()
+        return bool(argv) and (argv[0].endswith(str(REPL_BIN)) or (
+            argv[0].endswith("lake") and argv[1:3] == ["env", str(REPL_BIN)]))
+
+    def cwd(pid: int) -> str:
+        try:
+            return os.readlink(f"/proc/{pid}/cwd") + "/"
+        except OSError:
+            return ""
+
+    orphans = []
+    for pid, (ppid, uid, age, _) in procs.items():
+        if uid != me or age < min_age_s or not is_repl(pid) or not cwd(pid).startswith(base):
+            continue
+        # The first ancestor that is not part of the REPL itself: an owner,
+        # or init (or a user-level subreaper) once the owner has died.
+        while ppid in procs and is_repl(ppid):
+            ppid = procs[ppid][0]
+        if ppid <= 1 or ppid not in procs or "systemd --user" in procs[ppid][3]:
+            orphans.append(pid)
+    for pid in orphans:
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except OSError:
+            pass
+    return orphans
+
+
 def _note_control(log_dir: Path, what: str) -> None:
     """`aftd daemon stop|start`: who ran it, from where."""
     procs = _procs()
@@ -306,7 +346,10 @@ class Daemon:
                 "scheduler": 0.0}.get(self.lane, self.cfg.daemon_cost_usd)
 
     def ensure(self) -> str:
-        return "; ".join(f"{d.lane}: {d.ensure_one()}" for d in self.lanes())
+        out = "; ".join(f"{d.lane}: {d.ensure_one()}" for d in self.lanes())
+        if killed := kill_orphan_repls(self.cfg.root):
+            out += f"; killed {len(killed)} orphaned Lean REPL process(es): {killed}"
+        return out
 
     def ensure_one(self) -> str:
         if self.off_path.exists():
