@@ -118,7 +118,7 @@ def snapshot(cfg: Config, now: float | None = None) -> dict:
     row = conn.execute("SELECT payload FROM events WHERE agent='daily' AND kind='daily_start'"
                        " ORDER BY id DESC LIMIT 1").fetchone()
     t0 = json.loads(row[0]).get("t0", now - 86400) if row else now - 86400
-    sessions = _pgrep("claude -p You are Claude Code in the AFTD")
+    sessions = _pgrep("^[^ ]*claude -p You are Claude Code in the AFTD")  # not its `timeout` wrapper
     inbox = Inbox(store)
     waiting = len(inbox.items())
     if sessions:
