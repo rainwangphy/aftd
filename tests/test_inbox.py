@@ -159,6 +159,17 @@ def main() -> int:
                                                  urgent=False, by="x", verbose=False), cfg)
     check("a review is not returned: it ends in a decision", rc == 1)
 
+    unproved = inbox.add("prove", "still_open_one", why="x")
+    store.add_node(name="still_open_one", kind="theorem", topic="graphs",
+                   statement="theorem still_open_one : True", status="stuck")
+    with contextlib.redirect_stdout(io.StringIO()):
+        rc = cli.cmd_inbox(types.SimpleNamespace(action="done", ident=unproved.tag,
+                                                 note="parked: out of reach", urgent=False,
+                                                 by="x", verbose=False), cfg)
+    check("an unproved statement is not done: it is returned", rc == 1
+          and inbox.get(unproved.id).status == "open")
+    inbox.close(inbox.get(unproved.id), "done", "cleared for this test")
+
     print("6. memory keeps what is open")
     from aftd.kb.memory import Memory
 

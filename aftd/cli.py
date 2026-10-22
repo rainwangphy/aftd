@@ -1693,6 +1693,14 @@ def cmd_inbox(args, cfg: Config) -> int:
         _p("say what was done, or why it goes back, with --note")
         return 1
     if args.action == "done":
+        # Done means settled. A statement still unproved -- parked or kept as
+        # out of reach -- is returned, so memory keeps it open and the day's
+        # list shows it.
+        if it.kind == "prove" and (n := store.by_name(it.ref)) is not None \
+                and n.status not in ("proved", "rejected"):
+            _p(f"{it.ref} is {n.status}, not proved: `aftd inbox return {it.tag} --note ...` "
+               "with what you learned")
+            return 1
         inbox.close(it, "done", note)
         _p(f"{it.tag} done")
         return 0
