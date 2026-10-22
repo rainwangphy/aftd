@@ -18,8 +18,10 @@ mkdir -p logs
 export PATH="$HOME/.elan/bin:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 export AFTD_PYTHON="${AFTD_PYTHON:-python3}"
 export AFTD_DAY="$(date +%Y-%m-%d)"
-# The publication commits and pushes; a session's merge must not run beside it.
-pgrep -f "daily.sh --step (publish|weekly|explain)" >/dev/null && exit 0
+# The release commits and pushes; a session's merge must not run beside it.
+# Anchored: a process that only mentions the step (a shell waiting on it,
+# say) held every session off on 22 October.
+pgrep -f "^zsh scripts/daily\.sh --step (publish|weekly|explain)" >/dev/null && exit 0
 [[ -n "$(find logs/.inbox-cc.limited -mmin -60 2>/dev/null)" ]] && exit 0
 # Up to `cc_parallel` sessions at once, each holding a slot's lock; `aftd
 # inbox next` hands each item to one of them only.
