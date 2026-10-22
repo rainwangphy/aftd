@@ -1,6 +1,6 @@
 # Open problems
 
-Generated 2026-10-22 20:00 from the knowledge base (`aftd problems export`). 488 entries; the scout has screened 1993 papers and read 209 in full.
+Generated 2026-10-22 20:53 from the knowledge base (`aftd problems export`). 488 entries; the scout has screened 1993 papers and read 209 in full.
 
 *stated*: the source poses it (the quote is checked against the text). *proposed*: raised by the scout from what the source proves. Only a Lean proof settles an entry here.
 
@@ -89,7 +89,7 @@ Does there exist a deterministic algorithm that solves the ARRIVAL problem on sw
 ### OP-99 · Polynomial-time (4/3 + ε)-approximation for weighted 3-set packing
 
 - **topic** approximation · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.10036, after Thm 1.1 — *Breaking the $\sqrt{3}$ Barrier for Maximum Weighted $3$-Set Packing*
+- **source** proposed here, building on arXiv:2610.10036, Thm 1.1; the paper does not ask it — *Breaking the $\sqrt{3}$ Barrier for Maximum Weighted $3$-Set Packing*
 
 Let an instance of Maximum Weighted $3$-Set Packing consist of a finite ground set $U$, a family $\mathcal{S}$ of subsets of $U$ with $|S| \le 3$ for each $S \in \mathcal{S}$, and a weight function $w : \mathcal{S} \to \mathbb{Q}_{>0}$. A packing is a collection $A \subseteq \mathcal{S}$ of pairwise disjoint sets, and an optimum packing $O$ maximizes $\sum_{S \in O} w(S)$. Does there exist, for every fixed $\varepsilon > 0$, a deterministic polynomial-time algorithm that computes a packing $A$ satisfying $\sum_{S \in O} w(S) \le (4/3 + \varepsilon) \sum_{S \in A} w(S)$?
 
@@ -100,7 +100,7 @@ Let an instance of Maximum Weighted $3$-Set Packing consist of a finite ground s
 ### OP-154 · Approximation ratio strictly below 6 for metric heterogeneous TSP
 
 - **topic** approximation · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.12195, after Theorem 1.1 — *Improved Approximations for Vehicle Routing with Nonuniform Speeds*
+- **source** proposed here, building on arXiv:2610.12195, Theorem 1.1; the paper does not ask it — *Improved Approximations for Vehicle Routing with Nonuniform Speeds*
 
 Let $(V, d)$ be a finite metric space with a designated depot vertex $r \in V$ and client set $V^\circ = V \setminus \{r\}$. Given $k \in \mathbb{N}_{\ge 1}$ vehicles with positive speeds $s_1, \dots, s_k \in \mathbb{Q}_{>0}$, a feasible solution to the heterogeneous traveling salesman problem (HetTSP) is a tuple of $k$ closed walks $(T_1, \dots, T_k)$ each starting and ending at $r$ (possibly empty) such that every client $v \in V^\circ$ is visited by at least one tour $T_i$. The makespan of the solution is $\max_{1 \le i \le k} \ell(T_i) / s_i$, where $\ell(T_i) = \sum_{j=1}^m d(u_{j-1}, u_j)$ for a walk $T_i = (u_0, u_1, \dots, u_m)$ with $u_0 = u_m = r$. Let $\mathrm{OPT}_{\mathrm{HetTSP}}$ denote the infimum makespan over all feasible solutions. Does there exist a polynomial-time algorithm for HetTSP that, on every finite metric instance, outputs a feasible solution with makespan at most $\rho \cdot \mathrm{OPT}_{\mathrm{HetTSP}}$ for a constant factor $\rho < 6$?
 
@@ -160,7 +160,7 @@ Can the universal conversion constant 5 be strictly reduced? That is, does there
 ### OP-133 · Expressiveness of Unambiguous Cactus Automata
 
 - **topic** automata · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.11717, after Thm 1.1, Sec. 4 — *Every Regular Language Has a Bipartite Cactus Automaton*
+- **source** proposed here, building on arXiv:2610.11717, Thm 1.1, Sec. 4; the paper does not ask it — *Every Regular Language Has a Bipartite Cactus Automaton*
 
 Does every regular language admit an unambiguous finite automaton (an ε-free NFA in which every accepted word has a unique accepting run) whose transition graph is a bipartite cactus? If not, which subclass of regular languages is characterized by unambiguous bipartite cactus NFAs?
 
@@ -171,7 +171,7 @@ Does every regular language admit an unambiguous finite automaton (an ε-free NF
 ### OP-136 · Polynomial versus Polylogarithmic Word Separation by Permutation Automata
 
 - **topic** automata · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.11098, Section 1 — *An Improved Lower Bound for Separating Words by Permutation Automata*
+- **source** proposed here, building on arXiv:2610.11098, Section 1; the paper does not ask it — *An Improved Lower Bound for Separating Words by Permutation Automata*
 
 Let \operatorname{Sepp}(n) denote the maximum over all pairs of distinct binary words u, v \in \{0, 1\}^* of length at most n of the minimum number of states in a deterministic finite automaton whose input letters act as permutations on the state set that separates u and v. Does there exist a constant \varepsilon > 0 such that \operatorname{Sepp}(n) = \Omega(n^\varepsilon) as n \to \infty, or is \operatorname{Sepp}(n) = (\log n)^{O(1)}?
 
@@ -182,7 +182,7 @@ Let \operatorname{Sepp}(n) denote the maximum over all pairs of distinct binary 
 ### OP-137 · Positive Binary Symmetric Group Identities of Maximum Element Order Scale
 
 - **topic** automata · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.11098, Section 5.1 — *An Improved Lower Bound for Separating Words by Permutation Automata*
+- **source** proposed here, building on arXiv:2610.11098, Section 5.1; the paper does not ask it — *An Improved Lower Bound for Separating Words by Permutation Automata*
 
 For each integer k \ge 1, let \mathfrak{S}_k be the symmetric group on k elements, and let \ell_{+,2}(k) be the minimum common length of a pair of distinct words u, v \in \{0, 1\}^* such that u(\sigma_0, \sigma_1) = v(\sigma_0, \sigma_1) for every pair of permutations \sigma_0, \sigma_1 \in \mathfrak{S}_k. Does there exist a constant C > 0 such that \log \ell_{+,2}(k) \le C \sqrt{k \log k} for all sufficiently large k?
 
@@ -245,7 +245,7 @@ In the Game of Arrows on finite trees (normal-play impartial game where players 
 ### OP-163 · Polynomial Transient Bound for the Rational Hunger Game
 
 - **topic** combinatorial_games · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.08949, after Thm 3.8 — *Primitive periods in greedy chip-firing games*
+- **source** proposed here, building on arXiv:2610.08949, Thm 3.8; the paper does not ask it — *Primitive periods in greedy chip-firing games*
 
 Let $(V, P, F)$ be an irreducible rational hunger game on $n$ states with stationary distribution $\pi$ and minimal period $T$ such that $T\pi$ is integral. For an initial hunger vector $h \in \mathbb{Q}^n$ with $\sum_{i=1}^n h_i = 0$, let $\tau(h) = \min \{t \ge 0 : F^t(h) \in B\}$ denote the transient time to reach the recurrent basin $B$. Is $\tau(h)$ bounded by a polynomial in $n$, $T$, $\|h\|_\infty$, and the least common denominator of the entries of $P$?
 
@@ -609,7 +609,7 @@ Let $H$ be a finite connected bipartite simple graph that satisfies the Sidorenk
 ### OP-129 · Extremal nontrivial intersecting families in (j, p)-norm at n = 2k
 
 - **topic** combinatorics · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.12433, after Theorem 5 — *The Hilton-Milner theorem in the $\ell_2$-norm*
+- **source** proposed here, building on arXiv:2610.12433, Theorem 5; the paper does not ask it — *The Hilton-Milner theorem in the $\ell_2$-norm*
 
 Let $k \\ge 4$ and $1 \\le j \\le k-1$ be integers, and let $p > 1$ be a real number. For $n = 2k$, what is the maximum value of $\\sum_{J \\in \\binom{[2k]}{j}} d_{\\mathcal{F}}(J)^p$ among all nontrivial intersecting families $\\mathcal{F} \\subset \\binom{[2k]}{k}$, and is the unique maximizer isomorphic to $\\binom{[2k-1]}{k}$?
 
@@ -620,7 +620,7 @@ Let $k \\ge 4$ and $1 \\le j \\le k-1$ be integers, and let $p > 1$ be a real nu
 ### OP-150 · Elimination of Epsilon Loss in Forbidden Trace Turán Bounds
 
 - **topic** combinatorics · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.08151, Sec. 3, Theorem 1 — *Polynomial-in-$r$ bounds for forbidden traces of uniform hypergraphs*
+- **source** proposed here, building on arXiv:2610.08151, Sec. 3, Theorem 1; the paper does not ask it — *Polynomial-in-$r$ bounds for forbidden traces of uniform hypergraphs*
 
 Let $H$ be a fixed hypergraph on $h \ge 1$ vertices, and let $\alpha \ge 0$. Suppose that for every fixed integer $j \ge 1$, there exists a constant $D_j > 0$ such that every trace-$H$-free $j$-uniform hypergraph on $s$ vertices has at most $D_j s^\alpha$ edges. Does there exist a constant $C_{H,\alpha} > 0$ such that for all integers $m \ge r \ge 2$, every trace-$H$-free $r$-uniform hypergraph on $m$ vertices has at most $C_{H,\alpha} r^{h-1-\alpha} m^\alpha$ edges (that is, with no $r^\varepsilon$ overhead)?
 
@@ -631,7 +631,7 @@ Let $H$ be a fixed hypergraph on $h \ge 1$ vertices, and let $\alpha \ge 0$. Sup
 ### OP-179 · Additive Basis Bound for C_p + C_np Sufficient for the Zero-Sum Conjecture
 
 - **topic** combinatorics · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.13103, Sec. 5, after Conjecture — *Additive bases and the zero-sum invariant $\mathsf{N}(G)$ for groups $C_p\oplus C_{np}$*
+- **source** proposed here, building on arXiv:2610.13103, Sec. 5, after Conjecture; the paper does not ask it — *Additive bases and the zero-sum invariant $\mathsf{N}(G)$ for groups $C_p\oplus C_{np}$*
 
 Let $p \geq 3$ be a prime and $n \geq 2$ an integer such that the smallest prime divisor of $np$ is $p$ and $p \nmid n$. Let $G = (\mathbb{Z}/p\mathbb{Z}) \oplus (\mathbb{Z}/np\mathbb{Z})$. A sequence (multiset) $S$ over $G$ is called regular if for every proper subgroup $H < G$, the number of terms of $S$ belonging to $H$ is at most $|H| - 1$. The sequence $S$ is an additive basis if every element of $G$ is a sum of a nonempty subsequence of $S$. Let $c_0(G)$ be the minimal integer $l$ such that every regular sequence $S$ over $G$ of length $|S| \geq l$ is an additive basis of $G$. Is $c_0(G) \leq \lceil(4np - 2)/3\rceil$?
 
@@ -642,7 +642,7 @@ Let $p \geq 3$ be a prime and $n \geq 2$ an integer such that the smallest prime
 ### OP-314 · Cancellation of higher right-associated exponentiation towers for finite posets
 
 - **topic** combinatorics · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.20802, Sec. 5, table row on iterated exponentiation — *Two Short Proofs of the $A^A$ Theorem*
+- **source** proposed here, building on arXiv:2610.20802, Sec. 5, table row on iterated exponentiation; the paper does not ask it — *Two Short Proofs of the $A^A$ Theorem*
 
 For a finite nonempty partially ordered set X, define the sequence of posets inductively by T_1(X) = X and T_{k+1}(X) = X^{T_k(X)} for all integers k ≥ 1, where X^Y denotes the set of order-preserving maps from Y to X ordered pointwise. For each fixed integer k ≥ 3, if A and B are finite nonempty partially ordered sets such that T_k(A) ≅ T_k(B) as partially ordered sets, does it follow that A ≅ B?
 
@@ -677,7 +677,7 @@ For positive integers $k \le n$, an operator-norm bounded family of linear maps 
 ### OP-112 · Asymptotic Edge Density of 3-Uniform Hypergraphs with Bipartite Links Exceeding 0.251
 
 - **topic** combinatorics · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.11642, after Theorem 1.2 — *A counterexample to the Erdős--Sós bipartite-link conjecture*
+- **source** proposed here, building on arXiv:2610.11642, Theorem 1.2; the paper does not ask it — *A counterexample to the Erdős--Sós bipartite-link conjecture*
 
 Let π be the supremum of all α ≥ 0 such that for every ε > 0 and all sufficiently large integers n, there exists a 3-uniform hypergraph H on n vertices whose vertex link graphs are all bipartite and whose number of hyperedges satisfies |H| ≥ (α - ε) * (n choose 3). Is π ≥ 0.251?
 
@@ -688,7 +688,7 @@ Let π be the supremum of all α ≥ 0 such that for every ε > 0 and all suffic
 ### OP-128 · Exact Hilton-Milner bound in (j, p)-norm for k ≥ 4 and n > 2k
 
 - **topic** combinatorics · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.12433, after Theorem 6 — *The Hilton-Milner theorem in the $\ell_2$-norm*
+- **source** proposed here, building on arXiv:2610.12433, Theorem 6; the paper does not ask it — *The Hilton-Milner theorem in the $\ell_2$-norm*
 
 Let $k \\ge 4$ and $1 \\le j \\le k-1$ be integers, and let $p > 1$ be a real number. For every integer $n > 2k$ and every nontrivial intersecting family $\\mathcal{F} \\subset \\binom{[n]}{k}$, does the inequality $\\sum_{J \\in \\binom{[n]}{j}} d_{\\mathcal{F}}(J)^p \\le \\sum_{J \\in \\binom{[n]}{j}} d_{\\mathcal{H}(n,k)}(J)^p$ hold, with equality if and only if $\\mathcal{F} \\cong \\mathcal{H}(n,k)$? Here $\\mathcal{H}(n,k) = \\{F \\in \\binom{[n]}{k} : 1 \\in F, \\, F \\cap [2, k+1] \\neq \\emptyset\\} \\cup \\{[2, k+1]\\}$.
 
@@ -712,7 +712,7 @@ Let $\phi \colon \Sigma^* \to \Sigma^*$ be a non-erasing uniform morphism over a
 ### OP-139 · Eventual constancy of the count of minimum string attractors for uniform binary morphisms
 
 - **topic** combinatorics · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.10950, Sec. 9.1 — *Smallest String Attractors and Minimal Coverage Certificates of Thue--Morse Words*
+- **source** proposed here, building on arXiv:2610.10950, Sec. 9.1; the paper does not ask it — *Smallest String Attractors and Minimal Coverage Certificates of Thue--Morse Words*
 
 Let $\phi \colon \{0,1\}^* \to \{0,1\}^*$ be a non-trivial uniform morphism, and let $w_n = \phi^n(0)$ for $n \ge 1$. Suppose that the minimum string attractor size $\gamma(w_n)$ is eventually constant, i.e., there exist $\gamma_0 \in \mathbb{N}$ and $n_0 \in \mathbb{N}$ such that $\gamma(w_n) = \gamma_0$ for all $n \ge n_0$. Does the number of smallest string attractors $|\mathcal{A}(w_n)| = |\{\Gamma \subseteq [1, |w_n|] : |\Gamma| = \gamma_0 \text{ and } \Gamma \text{ is an attractor of } w_n\}|$ eventually stabilize to a constant value for all sufficiently large $n$?
 
@@ -723,7 +723,7 @@ Let $\phi \colon \{0,1\}^* \to \{0,1\}^*$ be a non-trivial uniform morphism, and
 ### OP-147 · Tight Hole Number Exponent in Random Cayley Sum Graphs
 
 - **topic** combinatorics · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.08629, after Theorem 1.5 — *Random Cayley sum hypergraphs and $k$-fold sumsets*
+- **source** proposed here, building on arXiv:2610.08629, Theorem 1.5; the paper does not ask it — *Random Cayley sum hypergraphs and $k$-fold sumsets*
 
 Let $\Gamma$ be a finite abelian group of order $n$, let $k \ge 2$ be an integer, and let $p \in (0, 1/2]$. For a $p$-random subset $S \subseteq \Gamma$, let $\alpha_k(\mathrm{Cay}_k^+(\Gamma; S))$ be the $k$-partite hole number of the Cayley sum $k$-hypergraph, defined as the maximum integer $m$ such that there exist subsets $U_1, \dots, U_k \subseteq \Gamma$ each of size $m$ with $(U_1 + \dots + U_k) \cap S = \emptyset$. In particular for $k = 2$, is the bound $\alpha_2(\mathrm{Cay}_2^+(\Gamma; S)) \le \widetilde{O}(p^{-3/2})$ tight, or does there exist an upper bound $\alpha_2(\mathrm{Cay}_2^+(\Gamma; S)) \le \widetilde{O}(p^{-c})$ with high probability for some exponent $c < 3/2$ (such as $c = 1$)?
 
@@ -747,7 +747,7 @@ For each integer $r \ge 3$, let $\operatorname{ex}_r(m, \operatorname{Tr}(C_4))$
 ### OP-155 · Anti-Ramsey Numbers of Spanning Forests of 4-Vertex Paths
 
 - **topic** combinatorics · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.11441, after Theorem 3.3 — *Spanning Even Linear Forests with Isolated Edges Share the Anti-Ramsey Numbers of Perfect Matchings*
+- **source** proposed here, building on arXiv:2610.11441, Theorem 3.3; the paper does not ask it — *Spanning Even Linear Forests with Isolated Edges Share the Anti-Ramsey Numbers of Perfect Matchings*
 
 Let $k \ge 2$ be an integer, and let $n = 4k$. Let $F = k P_4$ be the spanning linear forest on $n$ vertices consisting of $k$ vertex-disjoint paths on 4 vertices (and hence having no isolated edges $P_2$). What is the exact value of the anti-Ramsey number $\mathrm{AR}(4k, k P_4)$? In particular, is $\mathrm{AR}(4k, k P_4) = \binom{4k-2}{2} + 1$, or is it strictly larger? For the base case $k = 2$ on $n = 8$ vertices, what is $\mathrm{AR}(8, 2 P_4)$? (The general coloring with a monochromatic 2-star shows $\mathrm{AR}(8, 2P_4) \ge \binom{6}{2} + 1 = 16 > 14 = \mathrm{AR}(8, 4 P_2)$.)
 
@@ -1138,7 +1138,7 @@ Does there exist a cocyclic Hadamard matrix of order $4n$ for every positive int
 ### OP-439 · Absolute minimum size of a matroid counterexample to the multiplicative Merino-Welsh inequality
 
 - **topic** combinatorics · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.27706, Theorem 5.9(vi) — *On minimum-size matroid counterexamples to the multiplicative Merino--Welsh inequality*
+- **source** proposed here, building on arXiv:2610.27706, Theorem 5.9(vi); the paper does not ask it — *On minimum-size matroid counterexamples to the multiplicative Merino--Welsh inequality*
 
 Let $M$ be a finite loopless and coloopless matroid whose Tutte polynomial $T_M(x,y)$ satisfies $T_M(2,0)T_M(0,2) < T_M(1,1)^2$. What is the minimum possible number of elements $|E(M)|$? In particular, is the minimum size equal to 62 (achieved by the 2-thickening of the uniform matroid $U_{31,21}$), or does there exist a counterexample with $|E(M)| \le 60$?
 
@@ -1199,7 +1199,7 @@ Let $n \in \mathbb{N}$ with $n \ge 3$. Let $C_n$ denote the standard cycle graph
 ### OP-122 · Asymptotic Density of Missing Consecutive Cycle Sums
 
 - **topic** combinatorics · **origin** proposed · **tractability** 2/5 · **interest** 3/5
-- **source** arXiv:2610.08889, Sec. 3, before Lemma 2 — *Consecutive Cycle Sums*
+- **source** proposed here, building on arXiv:2610.08889, Sec. 3, before Lemma 2; the paper does not ask it — *Consecutive Cycle Sums*
 
 Let $C_n$ be the cycle graph with vertices labeled $1, \ldots, n$ in consecutive clockwise order, and let $T_n = n(n+1)/2$. An arc sum is the sum of vertex labels on a contiguous path in $C_n$. Let $\mathcal{M}_n = \{1, \ldots, T_n\} \setminus \{A^* : A \text{ is an arc of } C_n\}$ be the set of missing sums on the $n$-cycle. Does the asymptotic density of missing sums $\lim_{n \to \infty} \frac{|\mathcal{M}_n|}{T_n}$ exist, and if so, what is its value?
 
@@ -1210,7 +1210,7 @@ Let $C_n$ be the cycle graph with vertices labeled $1, \ldots, n$ in consecutive
 ### OP-143 · Leading asymptotic constant for minimal sets with no unique sums
 
 - **topic** combinatorics · **origin** proposed · **tractability** 2/5 · **interest** 3/5
-- **source** arXiv:2610.09349, after Theorem 1.2 — *A near-quadratic lower bound for sets with no unique sums*
+- **source** proposed here, building on arXiv:2610.09349, Theorem 1.2; the paper does not ask it — *A near-quadratic lower bound for sets with no unique sums*
 
 Let $m(p)$ denote the minimum size of a subset $A \subseteq \mathbb{F}_p$ with $|A| \ge 2$ such that every element of $A + A$ has at least two representations as an unordered pair of elements of $A$. Does the limit $\lim_{p \to \infty} \frac{m(p)}{(\log p)^2}$ exist along the primes, and if so, is it equal to $\frac{1}{2 (\log 3)^2}$?
 
@@ -1454,7 +1454,7 @@ For integers $d \ge 1$ and $m \ge 1$, let $B_{m,d} = \llbracket-m,m\rrbracket^d 
 ### OP-152 · Polynomial upper bound for square-difference-free sets
 
 - **topic** elementary_number_theory · **origin** proposed · **tractability** 1/5 · **interest** 5/5
-- **source** arXiv:2610.07765, Theorem 1.3 — *A new bound for the Furstenberg--Sárközy theorem using the van der Corput property*
+- **source** proposed here, building on arXiv:2610.07765, Theorem 1.3; the paper does not ask it — *A new bound for the Furstenberg--Sárközy theorem using the van der Corput property*
 
 Does there exist an absolute constant $\epsilon > 0$ and a constant $C > 0$ such that for every positive integer $N$, every subset $A \subseteq \{1, \dots, N\}$ satisfying $(A - A) \cap \{n^2 : n \in \mathbb{N}_{\ge 1}\} = \emptyset$ has cardinality $|A| \le C N^{1 - \epsilon}$?
 
@@ -1511,7 +1511,7 @@ Let A, B ∈ [0, 1]^{m × n} be rational payoff matrices for a two-player normal
 ### OP-92 · Linear Dimension Dependence of Fictitious Play Convergence Rates Without Ties
 
 - **topic** equilibria · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.08768, after Remark 1.4 — *Arbitrarily Slow Polynomial Convergence of Fictitious Play*
+- **source** proposed here, building on arXiv:2610.08768, Remark 1.4; the paper does not ask it — *Arbitrarily Slow Polynomial Convergence of Fictitious Play*
 
 Let n ≥ 2 be an integer. For an n x n payoff matrix A of a two-player zero-sum game, consider simultaneous fictitious play where after an initial move, every subsequent best response for each player is unique. Does there exist a constant c > 0 such that for arbitrarily large n, there exists an n x n matrix A and an initial action with unique subsequent best responses along the trajectory such that the duality gap satisfies Gap_A(x_t/t, y_t/t) = Ω(t^{-c/n}) as t → ∞?
 
@@ -1557,7 +1557,7 @@ A parity game is a finite directed graph $G=(V,E)$ where every vertex has at lea
 ### OP-77 · Existence of a Polynomial-Time Approximation Scheme for Bimatrix Games
 
 - **topic** equilibria · **origin** proposed · **tractability** 1/5 · **interest** 5/5
-- **source** arXiv:2610.05317, Sec. 1, paragraph 2 — *A Simple Algorithm Breaking the 1/3 Barrier for Approximate Nash Equilibria in Bimatrix Games*
+- **source** proposed here, building on arXiv:2610.05317, Sec. 1, paragraph 2; the paper does not ask it — *A Simple Algorithm Breaking the 1/3 Barrier for Approximate Nash Equilibria in Bimatrix Games*
 
 Does there exist a polynomial-time approximation scheme (PTAS) for Nash equilibria in bimatrix games? That is, for every fixed rational constant ε > 0, does there exist an algorithm that, given any two-player game with payoff matrices A, B ∈ [0, 1]^{m × n} with rational entries, computes an ε-approximate Nash equilibrium (x, y) ∈ Δ_m × Δ_n in time polynomial in the encoding size of (A, B)?
 
@@ -1916,7 +1916,7 @@ Let D be a finite simple digraph without loops. Let alpha_2(D) be the maximum si
 ### OP-118 · Exact value of the maximum oriented diameter for graphs of diameter d
 
 - **topic** graphs · **origin** proposed · **tractability** 2/5 · **interest** 5/5
-- **source** arXiv:2610.09648, after Theorem 1.1 — *An asymptotically tight bound on oriented diameter*
+- **source** proposed here, building on arXiv:2610.09648, Theorem 1.1; the paper does not ask it — *An asymptotically tight bound on oriented diameter*
 
 For each integer d >= 2, let f(d) denote the smallest integer such that every finite connected bridgeless simple graph of diameter d admits a strong orientation of directed diameter at most f(d). Is f(d) = ceil(d^2 / 2) + d for all integers d >= 2?
 
@@ -2014,7 +2014,7 @@ Consider temporal graph exploration in the two-moves-per-step model: at each tim
 ### OP-108 · Universal upper bound of 3 for fractional majority coloring of tournaments
 
 - **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.11997, Sec. 7, after paragraph 2 — *Fractional majority coloring of digraphs: bounds and inapproximability*
+- **source** proposed here, building on arXiv:2610.11997, Sec. 7, after paragraph 2; the paper does not ask it — *Fractional majority coloring of digraphs: bounds and inapproximability*
 
 Let $T = (V, E)$ be a finite tournament, meaning a finite loopless directed graph such that for every pair of distinct vertices $u, v \in V$, exactly one of $(u, v) \in E$ or $(v, u) \in E$ holds. Does every finite tournament $T$ satisfy $\chi^*_{\mathrm{maj}}(T) \le 3$?
 
@@ -2025,7 +2025,7 @@ Let $T = (V, E)$ be a finite tournament, meaning a finite loopless directed grap
 ### OP-116 · Finiteness of vertex-critical (2P3, K3)-free graphs
 
 - **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.10737, Sec. 4, after Open Problem 4.2 — *Obstructions to $k$-colouring $H$-free graphs*
+- **source** proposed here, building on arXiv:2610.10737, Sec. 4, after Open Problem 4.2; the paper does not ask it — *Obstructions to $k$-colouring $H$-free graphs*
 
 For every integer $k \ge 1$, are there only finitely many non-isomorphic $k$-vertex-critical $(2P_3, K_3)$-free graphs? That is, for each $k \ge 1$, does there exist an upper bound $N(k)$ such that every $k$-vertex-critical graph containing neither an induced $2P_3$ nor an induced triangle $K_3$ has at most $N(k)$ vertices?
 
@@ -2036,7 +2036,7 @@ For every integer $k \ge 1$, are there only finitely many non-isomorphic $k$-ver
 ### OP-131 · Additive Turán remainder threshold for cycle-maximality in 3-chromatic graphs
 
 - **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.12109, after Proposition B.2 — *Sharp linear Turán remainders for cycle and edge extremality*
+- **source** proposed here, building on arXiv:2610.12109, Proposition B.2; the paper does not ask it — *Sharp linear Turán remainders for cycle and edge extremality*
 
 Let $H$ be a fixed graph with chromatic number $\chi(H) = 3$. Suppose that for all sufficiently large $n$, the extremal number satisfies $\operatorname{ex}(n, H) \le t_2(n) + 1$, where $t_2(n) = \lfloor n^2/4 \rfloor$. Must every cycle-maximal $H$-free graph on $n$ vertices be edge-extremal for all sufficiently large $n$, that is, $\operatorname{CEX}(n, H) \subseteq \operatorname{EX}(n, H)$? More generally, what is the maximum integer $c \in \{0, 1, 2, 3\}$ such that $\operatorname{ex}(n, H) \le t_2(n) + c$ implies $\operatorname{CEX}(n, H) \subseteq \operatorname{EX}(n, H)$ for all large $n$?
 
@@ -2047,7 +2047,7 @@ Let $H$ be a fixed graph with chromatic number $\chi(H) = 3$. Suppose that for a
 ### OP-161 · Classification of planar graphs whose powers are all well-covered
 
 - **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.09300, after Theorem 1.4 — *On graphs whose powers are well-covered*
+- **source** proposed here, building on arXiv:2610.09300, Theorem 1.4; the paper does not ask it — *On graphs whose powers are well-covered*
 
 Let $G$ be a finite connected simple planar graph with at least two vertices. Characterize all such graphs $G$ with the property that for every integer $d \geq 1$, the power graph $G^d$ is well-covered. In particular, is every such planar graph either a complete graph ($K_3$ or $K_4$), or an induced cycle $C_5$, or a clique blow-up thereof?
 
@@ -2058,7 +2058,7 @@ Let $G$ be a finite connected simple planar graph with at least two vertices. Ch
 ### OP-173 · KNRS homomorphism density conjecture for distance-hereditary graphs
 
 - **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.13820, after Theorem 1.2 — *Counting cographs in locally dense graphs*
+- **source** proposed here, building on arXiv:2610.13820, Theorem 1.2; the paper does not ask it — *Counting cographs in locally dense graphs*
 
 Let $F$ be a finite distance-hereditary graph (a connected graph in which every induced path between any two vertices is a shortest path, or equivalently any graph generated from a single vertex by repeatedly adding pendant vertices, true twins, or false twins). Is $F$ a KNRS graph? That is, for every $d \in (0, 1]$ and every $\varepsilon > 0$, does there exist $\rho > 0$ such that every sufficiently large $(\rho, d)$-dense graph $G$ satisfies $q(F, G) \ge d^{e(F)} - \varepsilon$?
 
@@ -2170,7 +2170,7 @@ Does every finite simple loopless directed graph $D$ with minimum out-degree at 
 ### OP-111 · Additive constant gap for disjoint directed cycles
 
 - **topic** graphs · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.11517, after Thm 1.2 — *An asymptotic bound for the Bermond--Thomassen Conjecture*
+- **source** proposed here, building on arXiv:2610.11517, Thm 1.2; the paper does not ask it — *An asymptotic bound for the Bermond--Thomassen Conjecture*
 
 Does there exist an absolute integer constant $C$ such that for every positive integer $k$, every finite simple loopless directed graph $D$ with minimum out-degree at least $2k + C$ contains $k$ pairwise vertex-disjoint directed cycles?
 
@@ -2229,7 +2229,7 @@ Let $G$ be a finite connected graph. A configuration $c: V(G) \to \mathbb{N}$ is
 ### OP-151 · Tightness of the n^2 edge bound for simple solid bricks of order 2n
 
 - **topic** graphs · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.07733, after Theorem 1.2 — *The maximum size of simple solid matching covered graphs*
+- **source** proposed here, building on arXiv:2610.07733, Theorem 1.2; the paper does not ask it — *The maximum size of simple solid matching covered graphs*
 
 Let $n \\ge 4$ be an integer. A connected graph $G$ is matching covered if every edge belongs to a perfect matching. A matching covered graph is a brick if it is nonbipartite and has no nontrivial tight cuts (equivalently, 3-connected and bicritical). A brick is solid if it has no two vertex-disjoint odd cycles $C_1, C_2$ such that $G - (V(C_1) \\cup V(C_2))$ has a perfect matching. Does there exist, for every integer $n \\ge 4$ (or for any integer $n \\ge 4$), a simple solid brick of order $2n$ with exactly $n^2$ edges? What is the maximum number of edges in a simple solid brick of order $2n$, and what are the extremal graphs?
 
@@ -2323,7 +2323,7 @@ Let $s \ge 2$ and let $p = (p_1, \ldots, p_s)$ be non-negative integers. For a f
 ### OP-214 · Sharp exponential lower bound base for Delta-list coloring
 
 - **topic** graphs · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.14374, Sec. 1, after Thm 2 and Sec. 3.2 — *Greedy Coloring and Simple Exponential Strengthenings of Brooks-Type Theorems*
+- **source** proposed here, building on arXiv:2610.14374, Sec. 1, after Thm 2 and Sec. 3.2; the paper does not ask it — *Greedy Coloring and Simple Exponential Strengthenings of Brooks-Type Theorems*
 
 Let $G$ be a connected simple graph with maximum degree $\Delta \ge 3$ that is not a complete graph. For any list assignment $L : V(G) \to 2^{\mathbb{N}}$ such that $|L(v)| \ge \Delta$ for all $v \in V(G)$, does $G$ admit at least $\Delta^{\frac{|V(G)|(\Delta-2)}{2(\Delta-1)}}$ proper list colorings $\phi$ (i.e. proper colorings with $\phi(v) \in L(v)$ for all $v$)?
 
@@ -2382,7 +2382,7 @@ Let $G$ be a finite simple claw-free perfect graph (that is, $G$ contains no ind
 ### OP-293 · Existence of a (5:2)-coloring in every 4-regular graph
 
 - **topic** graphs · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.19450, after Theorem 1.3 — *Every cubic graph has four total dominating sets covering each vertex at most twice*
+- **source** proposed here, building on arXiv:2610.19450, Theorem 1.3; the paper does not ask it — *Every cubic graph has four total dominating sets covering each vertex at most twice*
 
 Let G be a finite simple 4-regular graph. Does G always admit a (5:2)-coloring, that is, a map c from the vertex set V(G) to the 2-subsets of {1, 2, 3, 4, 5} such that for every vertex v of G, the union of the color sets of the neighbors of v equals {1, 2, 3, 4, 5}, or equivalently, five total dominating sets of G such that every vertex belongs to at most two of them?
 
@@ -2500,7 +2500,7 @@ Let $D = (V, E)$ be a finite loopless directed graph. A strongly connected compo
 ### OP-117 · Elementary bound on the order of vertex-critical (P4 + P1)-free graphs
 
 - **topic** graphs · **origin** proposed · **tractability** 2/5 · **interest** 3/5
-- **source** arXiv:2610.10737, Sec. 3, after Claim 3.6 — *Obstructions to $k$-colouring $H$-free graphs*
+- **source** proposed here, building on arXiv:2610.10737, Sec. 3, after Claim 3.6; the paper does not ask it — *Obstructions to $k$-colouring $H$-free graphs*
 
 Does there exist an absolute constant $C > 0$ such that for every integer $k \ge 5$, every $k$-vertex-critical $(P_4 + P_1)$-free graph has at most $2^{C k}$ vertices?
 
@@ -2511,7 +2511,7 @@ Does there exist an absolute constant $C > 0$ such that for every integer $k \ge
 ### OP-124 · Minimum order of regular triangle-distinct graphs
 
 - **topic** graphs · **origin** proposed · **tractability** 2/5 · **interest** 3/5
-- **source** arXiv:2610.08478, Theorem 1.2 — *Regular $K_3$-Irregular Graphs of Every Regularity at Least Nine*
+- **source** proposed here, building on arXiv:2610.08478, Theorem 1.2; the paper does not ask it — *Regular $K_3$-Irregular Graphs of Every Regularity at Least Nine*
 
 For an integer $k \ge 15$, does there exist a finite simple $2k$-regular triangle-distinct graph on strictly fewer than $4k + 2$ vertices? More generally, for each $r \ge 9$, what is the minimum order $N(r)$ of an $r$-regular triangle-distinct graph?
 
@@ -2570,7 +2570,7 @@ For any integers $k \ge 1$ and $m \ge 1$, does there exist an integer $n_0$ such
 ### OP-423 · Extremal graphs achieving maximum binding number among K_k-free graphs
 
 - **topic** graphs · **origin** proposed · **tractability** 2/5 · **interest** 3/5
-- **source** arXiv:2610.28536, Sec. 1, after Thm 1.3 — *A sharp bound on the binding number of $K_k$-free graphs and the Brandt conjecture*
+- **source** proposed here, building on arXiv:2610.28536, Sec. 1, after Thm 1.3; the paper does not ask it — *A sharp bound on the binding number of $K_k$-free graphs and the Brandt conjecture*
 
 Let k >= 6 be an integer, and let G be a finite nonempty K_k-free simple graph. If bind(G) = k - 2, must G be isomorphic to a complete (k-1)-partite graph K_{m,m,...,m} with equal part sizes m >= 1?
 
@@ -2760,7 +2760,7 @@ Let $n \ge 1$, $\rho \in (0, 1)$, and let $f: \{-1, 1\}^n \to \{-1, 1\}$ be an a
 ### OP-91 · Logarithmic Undirected Multiple-Unicast Coding Gap
 
 - **topic** information · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.10108, after Cor. 1.2 — *The Multiple Unicast Conjecture is False*
+- **source** proposed here, building on arXiv:2610.10108, Cor. 1.2; the paper does not ask it — *The Multiple Unicast Conjecture is False*
 
 Let $g(n)$ denote the maximum ratio of network coding throughput to fractional multicommodity flow throughput among all undirected multiple-unicast instances on $n$-vertex graphs. Is $g(n) = \Theta(\log n)$? Specifically, does there exist an absolute constant $C > 0$ such that $g(n) \ge C \log n$ for all sufficiently large $n$?
 
@@ -2962,7 +2962,7 @@ Given a stable-marriage instance with $n$ men and $n$ women having complete stri
 ### OP-157 · Polynomial convergence rate for public project redistribution without bounded precision
 
 - **topic** mechanism_design · **origin** proposed · **tractability** 2/5 · **interest** 5/5
-- **source** arXiv:2610.10995, after Thm 1.4 — *Asymptotically Optimal Public Project Redistribution without Bounded Precision: A Complex-Analytic Proof*
+- **source** proposed here, building on arXiv:2610.10995, Thm 1.4; the paper does not ask it — *Asymptotically Optimal Public Project Redistribution without Bounded Precision: A Complex-Analytic Proof*
 
 For each integer $n \ge 3$, let $\alpha_n^*$ denote the supremum of the worst-case efficiency ratio $\alpha(M)$ over all deterministic, anonymous, strategy-proof, and ex-post weakly budget-balanced mechanisms $M$ for the public project problem with $n$ agents having arbitrary real valuations in $[0, 1]$. Does there exist a constant $c > 0$ such that $1 - \alpha_n^* = O(n^{-c})$ as $n \to \infty$? If not, what is the optimal convergence rate of $1 - \alpha_n^*$ (for instance, is it $\Theta(1/\log n)$ or $\Theta(1/\log\log n)$)?
 
@@ -3174,7 +3174,7 @@ Developing this extensive computability and complexity-theoretic framework for o
 ### OP-184 · Tight Adaptivity Gap for Partially Adaptive Policies in Pandora's Problem with Deadlines
 
 - **topic** online_algorithms · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.13775, Sec. 4 and Sec. 5 — *A $1/2$-Approximation for Pandora's Problem with Deadlines*
+- **source** proposed here, building on arXiv:2610.13775, Sec. 4 and Sec. 5; the paper does not ask it — *A $1/2$-Approximation for Pandora's Problem with Deadlines*
 
 What is the tight worst-case approximation ratio $\sup \{ \alpha \in [0, 1] : \forall \mathcal{I}, \, \mathrm{OPT}_{\mathrm{PA}}(\mathcal{I}) \ge \alpha \, \mathrm{OPT}_{\mathrm{FA}}(\mathcal{I}) \}$ of partially adaptive policies against the fully adaptive optimum in Pandora's problem with deadlines under deferred-until-stopping commitment? In particular, is this ratio strictly greater than $1/2$?
 
@@ -3421,7 +3421,7 @@ A Condorcet domain on the alternative set $[n]=\{1,\dots,n\}$ is a set $D$ of li
 ### OP-96 · Polynomial-Time (8/17)-Approximation for Submodular Maximization under a Matroid Constraint
 
 - **topic** submodular · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.07387, after Theorem 1.1 — *Stronger Hardness for Submodular Maximization Subject to a Matroid Constraint*
+- **source** proposed here, building on arXiv:2610.07387, Theorem 1.1; the paper does not ask it — *Stronger Hardness for Submodular Maximization Subject to a Matroid Constraint*
 
 Let α* be the supremum of approximation ratios α ∈ [0, 1] for which there exists a randomized polynomial-time algorithm in the value-oracle model that, given an independence oracle for a matroid M = (N, ℐ) and a value oracle for an arbitrary non-negative submodular function f : 2^N → ℝ_{≥ 0}, outputs an independent set S ∈ ℐ such that 𝔼[f(S)] ≥ α · max_{T ∈ ℐ} f(T). Is α* = 8/17? Equivalently, does there exist, for every ε > 0, a polynomial-time value-oracle algorithm achieving an (8/17 - ε)-approximation for non-negative submodular maximization subject to a matroid constraint?
 
@@ -3475,7 +3475,7 @@ Does there exist an algorithm for 3x3 matrix multiplication with integer constan
 ### OP-2 · Tensor rank of 3x3 matrix multiplication over F2
 
 - **topic** algebraic_complexity · **origin** proposed · **tractability** 2/5 · **interest** 5/5
-- **source** arXiv:2610.01639, Sec. 7, Table 1 (row 0) — *Lower Bound of 22 for 3x3 Matrix Multiplication over the Integers*
+- **source** proposed here, building on arXiv:2610.01639, Sec. 7, Table 1 (row 0); the paper does not ask it — *Lower Bound of 22 for 3x3 Matrix Multiplication over the Integers*
 
 Is the tensor rank of 3x3 matrix multiplication over the finite field F2 equal to 22 or 23? That is, does there exist a set of 22 triad products whose F2-linear combinations compute the product of two arbitrary 3x3 matrices over F2, or is the rank at least 23?
 
@@ -3488,7 +3488,7 @@ Is the tensor rank of 3x3 matrix multiplication over the finite field F2 equal t
 ### OP-105 · Exponent of log n in the Query Complexity of Tarski Fixed Points on the Grid
 
 - **topic** algorithms · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.07055, after Theorem 2 and Theorem 3 (Abstract and Sec. 1) — *Tarski Fixed Points in Quasi-FPT Queries*
+- **source** proposed here, building on arXiv:2610.07055, Theorem 2 and Theorem 3 (Abstract and Sec. 1); the paper does not ask it — *Tarski Fixed Points in Quasi-FPT Queries*
 
 Let $[n]^k$ denote the grid $\{1, \dots, n\}^k$ with the standard componentwise partial order. Let $\operatorname{Tarski}(n, k)$ denote the deterministic query complexity of finding a fixed point of an unknown monotone function $f: [n]^k \to [n]^k$ accessed via an evaluation oracle. Does there exist a constant $c < 1$ and a function $f: \mathbb{N} \to \mathbb{N}$ such that for all $k \ge 3$ and all $n \ge 2$, $\operatorname{Tarski}(n, k) \le f(k) (\log n)^{c \lceil \log_2 k \rceil}$? In particular, for dimension $k = 5$, is $\operatorname{Tarski}(n, 5) = O(\log^2 n)$?
 
@@ -3529,7 +3529,7 @@ Let L be a regular language over a finite alphabet Σ, and let n be the state co
 ### OP-148 · Optimal Asymptotic Base Constant for Ambiguity of Finitely Ambiguous NFAs
 
 - **topic** automata · **origin** proposed · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2610.08525, Sec. 5, after Theorem 14 — *Stronger bounds on the degree of ambiguity of finite automata*
+- **source** proposed here, building on arXiv:2610.08525, Sec. 5, after Theorem 14; the paper does not ask it — *Stronger bounds on the degree of ambiguity of finite automata*
 
 Let M(n) denote the maximum degree of ambiguity (the maximum number of accepting runs on any word) over all trim finitely ambiguous nondeterministic finite automata with n states. What is the value of the asymptotic base constant c = lim_{n -> infty} M(n)^{1/n}? In particular, is c = 1 + Real.sqrt 2, or does there exist an infinite family of finitely ambiguous NFAs with base constant strictly greater than 1 + Real.sqrt 2?
 
@@ -3598,7 +3598,7 @@ Let $M$ be a finite matroid. Recall that $M$ is strongly base-orderable if for e
 ### OP-205 · Equivalence covering number of cycle powers for power-of-two bandwidth and even order not divisible by the bandwidth
 
 - **topic** combinatorics · **origin** proposed · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2610.15635, after Theorem 1.3 — *Covering powers of cycles with equivalence subgraphs*
+- **source** proposed here, building on arXiv:2610.15635, Theorem 1.3; the paper does not ask it — *Covering powers of cycles with equivalence subgraphs*
 
 Let $k \ge 1$ be an integer such that $k+1 = 2^m$ for some positive integer $m$. Let $n \ge \max\{2k+2, k^2(k+2)\}$ be an even integer such that $k+1$ does not divide $n$. For the cycle graph $C_n$ on $n$ vertices, let $C_n^k$ denote its $k$th power, where two distinct vertices are adjacent if and only if their shortest-path distance along $C_n$ is at most $k$. An equivalence subgraph of $C_n^k$ is a disjoint union of cliques, and $\operatorname{eq}(C_n^k)$ denotes the minimum number of equivalence subgraphs needed to cover all edges of $C_n^k$. Determine the exact value of $\operatorname{eq}(C_n^k)$ in this case; specifically, does $\operatorname{eq}(C_n^k) = 1 + \lceil\log_2(k+1)\rceil$ or does $\operatorname{eq}(C_n^k) = 2 + \lceil\log_2(k+1)\rceil$? In particular, for $k = 3$ (where $k+1 = 4$) and even $n \ge 45$ not divisible by $4$, is $\operatorname{eq}(C_n^3)$ equal to $3$ or $4$?
 
@@ -3624,7 +3624,7 @@ Let $K_n$ denote the complete graph on $n$ vertices, and let $\mathrm{gl}(K_n)$ 
 ### OP-258 · Coincidence of Triangle-Forcing Density Sequences and Decay-Ramsey Sequences
 
 - **topic** combinatorics · **origin** proposed · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2610.20577, after Theorem 1.3 — *Decay-Ramsey Sequences*
+- **source** proposed here, building on arXiv:2610.20577, Theorem 1.3; the paper does not ask it — *Decay-Ramsey Sequences*
 
 Let $\mathcal{A}$ be the class of non-increasing sequences $\mathbf{a} = (a_i)_{i \ge 1}$ of positive real numbers with $\sum_{i=1}^\infty a_i > 1$. For an integer $k \ge 2$, write $\mathbf{a} \to K_k$ if for all sufficiently large $n$, every edge-colouring $c: E(K_n) \to \mathbb{N}$ with $|c^{-1}(i)| \le a_i \binom{n}{2}$ for all $i \ge 1$ contains a monochromatic $K_k$. Is it true that for every $\mathbf{a} \in \mathcal{A}$, if $\mathbf{a} \to K_3$, then $\mathbf{a} \to K_k$ for all $k \ge 3$? Equivalently, does there exist a sequence $\mathbf{a} \in \mathcal{A}$ such that $\mathbf{a} \to K_3$ but $\mathbf{a} \not\to K_4$?
 
@@ -3734,7 +3734,7 @@ Is every finite ordered set of height 1 and cardinality at least 4 reconstructib
 ### OP-333 · Complete cycle permutations for every $n$
 
 - **topic** combinatorics · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.08889, follow-up to OP-121 (Sec. 1, after Theorem 1)
+- **source** proposed here, building on arXiv:2610.08889, follow-up to OP-121 (Sec. 1, after Theorem 1); the paper does not ask it
 
 For an integer $n \ge 1$, arrange a permutation $\sigma(1), \ldots, \sigma(n)$ of $\{1, \ldots, n\}$ cyclically around the $n$-cycle. An arc is a nonempty contiguous segment of the cycle (the whole cycle included); its sum is the sum of its labels. Call $\sigma$ complete if every integer $k \in \{1, \ldots, n(n+1)/2\}$ is the sum of some arc. Is there a complete permutation for every $n \ge 1$?
 
@@ -3747,7 +3747,7 @@ For an integer $n \ge 1$, arrange a permutation $\sigma(1), \ldots, \sigma(n)$ o
 ### OP-153 · Sub-exponential difference bounds for general quadratic intersective polynomials
 
 - **topic** elementary_number_theory · **origin** proposed · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2610.07765, Sec. 1, after line 248 — *A new bound for the Furstenberg--Sárközy theorem using the van der Corput property*
+- **source** proposed here, building on arXiv:2610.07765, Sec. 1, after line 248; the paper does not ask it — *A new bound for the Furstenberg--Sárközy theorem using the van der Corput property*
 
 Let $h \in \mathbb{Z}[X]$ be an intersective polynomial of degree 2, meaning that for every positive integer $m$, there exists $n \in \mathbb{Z}$ such that $h(n) \equiv 0 \pmod m$. Do there exist constants $c > 0$ and $C > 0$ depending only on $h$ such that for all integers $N \ge 3$, every subset $A \subseteq \{1, \dots, N\}$ satisfying $(A - A) \cap \{h(n) : n \in \mathbb{N}_{\ge 1}\} \subseteq \{0\}$ satisfies $|A| \le C N \exp(-c \sqrt{\log N \log \log N})$?
 
@@ -3840,7 +3840,7 @@ Let $G=(V,E)$ be a finite simple unweighted graph and $k\ge 3$. In the unweighte
 ### OP-86 · Maximum Degree Threshold for Coalitional Stability of Optimal Colorings
 
 - **topic** equilibria · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.04948, after Cor. 9 — *Social Optimality Does Not Imply Coalitional Stability in Unweighted Max-k-Cut Games*
+- **source** proposed here, building on arXiv:2610.04948, Cor. 9; the paper does not ask it — *Social Optimality Does Not Imply Coalitional Stability in Unweighted Max-k-Cut Games*
 
 For an integer $k \ge 3$, let $\Delta^*(k)$ denote the largest integer $D$ such that for every finite simple unweighted graph $G = (V, E)$ with maximum degree $\Delta(G) \le D$, every cut-maximizing coloring $\sigma: V \to \{1, \dots, k\}$ in the unweighted Max-$k$-Cut game is a strong equilibrium. It is known that $\Delta^*(k) \ge 2k - 1$ (which gives $\Delta^*(3) \ge 5$). What is the exact value of $\Delta^*(k)$ for each $k \ge 3$, and in particular, what is the exact value of $\Delta^*(3)$?
 
@@ -3924,7 +3924,7 @@ In the orientation model, items (goods) are edges of a multigraph whose vertices
 ### OP-340 · Polynomial bound on convergence of iterated Round Robin under item-preserving swaps
 
 - **topic** fair_division · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.23040, after Theorem 3.13 — *On the Convergence of Iterated Round Robin*
+- **source** proposed here, building on arXiv:2610.23040, Theorem 3.13; the paper does not ask it — *On the Convergence of Iterated Round Robin*
 
 Let n >= 3 be a fixed number of agents, and let m items be allocated via the Round Robin sequence pi = (1, 2, ..., n, 1, 2, ...). Agents have additive valuations consistent with strict linear preference rankings over items. In iterated Round Robin starting from truthful preferences, at each step an agent performs a strictly profitable item-preserving swap (exchanging two items in their reported ranking such that an item initially allocated to the agent is demoted yet remains allocated to that agent after the swap). Is the maximum number of manipulations in any such execution bounded by a polynomial in m, or can it be superpolynomial in m?
 
@@ -3991,7 +3991,7 @@ Inverse power problem: given a target distribution m over players and quota q, c
 ### OP-123 · Existence of an 8-regular triangle-distinct graph
 
 - **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2610.08478, Section 1, paragraph 2 — *Regular $K_3$-Irregular Graphs of Every Regularity at Least Nine*
+- **source** proposed here, building on arXiv:2610.08478, Section 1, paragraph 2; the paper does not ask it — *Regular $K_3$-Irregular Graphs of Every Regularity at Least Nine*
 
 Does there exist a finite simple 8-regular triangle-distinct graph? That is, does there exist a finite simple graph $G = (V, E)$ such that every vertex $v \in V$ has degree $\deg_G(v) = 8$, and the triangle-degrees $\operatorname{td}_G(v) = |\{ \{u, w\} \subseteq V \setminus \{v\} : \{u, v\}, \{w, v\}, \{u, w\} \in E \}|$ are pairwise distinct for all $v \in V$?
 
@@ -4287,7 +4287,7 @@ Does every finite nonempty K_5-free simple graph G satisfy bind(G) <= 3, where b
 ### OP-334 · Exact edge-connectivity threshold $c(n)$ for positive Lin-Lu-Yau curvature, general $n$
 
 - **topic** graphs · **origin** proposed · **tractability** 2/5 · **interest** 3/5
-- **source** arXiv:2610.10559, follow-up to OP-165 (after Theorem 1.4)
+- **source** proposed here, building on arXiv:2610.10559, follow-up to OP-165 (after Theorem 1.4); the paper does not ask it
 
 For each integer $n \ge 3$, let $c(n)$ be the smallest integer $k$ such that every connected simple graph $G$ on $n$ vertices with edge-connectivity $\kappa'(G) \ge k$ has $\kappa_{LLY}(x, y) > 0$ on every edge $xy$. The paper gives $c(n) \le \lceil 2n/3 - 1 \rceil$ for all $n$, with equality when $2n/3$ is an even integer $\ge 6$; but $c(3) = 0$ and $c(5) = 2$ lie below that bound. Determine $c(n)$ for the remaining $n$. In particular, is $c(n) = \lceil 2n/3 - 1 \rceil$ for all sufficiently large $n$?
 
@@ -4313,7 +4313,7 @@ For every finite simple graph $G = (V, E)$, does the minimum cardinality $\tau(G
 ### OP-90 · Undirected Multiple-Unicast Coding Advantage over the Binary Field
 
 - **topic** information · **origin** proposed · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2610.10108, after Sec. 4 — *The Multiple Unicast Conjecture is False*
+- **source** proposed here, building on arXiv:2610.10108, Sec. 4; the paper does not ask it — *The Multiple Unicast Conjecture is False*
 
 Does there exist an undirected graph $G = (V, E)$ with edge capacities $c \colon E \to \mathbb{R}_{>0}$ and source-sink pairs $(s_1, t_1), \ldots, (s_k, t_k)$ such that the throughput achievable by deterministic linear network coding over the binary field $\mathbb{F}_2$ strictly exceeds the maximum common rate supported by fractional multicommodity flow?
 
@@ -4481,7 +4481,7 @@ For an integer n ≥ 5, let f_n : (ZMod 2)^n → ZMod 2 be the cubic form f_n(x_
 ### OP-3 · T-count of parallel CCZ gates in general Clifford+T with Hadamards
 
 - **topic** quantum · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.01024, Abstract (line 11 / 45) — *Exact $T$-counts of Toffoli layers from an isotropy bound*
+- **source** proposed here, building on arXiv:2610.01024, Abstract (line 11 / 45); the paper does not ask it — *Exact $T$-counts of Toffoli layers from an isotropy bound*
 
 Let m ≥ 2 be an integer, and let U_m = ⨂_{j=1}^m CCZ_{3j-2, 3j-1, 3j} be the unitary operator on 3m qubits that acts as the three-qubit Controlled-Controlled-Z gate CCZ = diag(1, 1, 1, 1, 1, 1, 1, -1) on each disjoint triplet of qubits (3j-2, 3j-1, 3j). In a general Clifford+T quantum circuit with an arbitrary number a ≥ 0 of clean ancilla qubits (initialized and returned to |0⟩), where gates may be arbitrary single-qubit Hadamards H, phase gates S = diag(1, i), CNOT gates, and T = diag(1, e^{iπ/4}) gates: can U_m be implemented using strictly fewer than 6m + 1 gates of type T?
 
@@ -4520,7 +4520,7 @@ Let $N$ be a finite nonempty set of $n$ voters and $C$ a finite set of candidate
 ### OP-97 · Existence of a Strongly Symmetric Matroid Instance with Symmetry Gap Strictly Below 8/17
 
 - **topic** submodular · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.07387, after Corollary 3.4 and Appendix A — *Stronger Hardness for Submodular Maximization Subject to a Matroid Constraint*
+- **source** proposed here, building on arXiv:2610.07387, Corollary 3.4 and Appendix A; the paper does not ask it — *Stronger Hardness for Submodular Maximization Subject to a Matroid Constraint*
 
 Consider the symmetry gap framework for submodular maximization: let N be a finite set, ℱ ⊆ 2^N be the collection of independent sets of a matroid on N, and f : 2^N → ℝ_{≥ 0} be a non-negative submodular function. Suppose the problem max {f(S) : S ∈ ℱ} is strongly symmetric with respect to a permutation group 𝒢 on N, meaning f(σ(S)) = f(S) for all S ⊆ N and σ ∈ 𝒢, and S ∈ ℱ ⇔ S' ∈ ℱ whenever 𝔼_{σ ∈ 𝒢}[1_{σ(S)}] = 𝔼_{σ ∈ 𝒢}[1_{σ(S')}]. The symmetry gap of the instance is defined as γ = max_{x ∈ P(ℱ)} F(x̄) / max_{x ∈ P(ℱ)} F(x), where P(ℱ) is the convex hull of indicator vectors of sets in ℱ, F is the multilinear extension of f, and x̄ = 𝔼_{σ ∈ 𝒢}[σ(x)]. Does there exist such an instance (f, ℱ, 𝒢), where ℱ is a matroid constraint (or a simplified partition matroid constraint), with symmetry gap γ < 8/17?
 
@@ -4604,7 +4604,7 @@ Consider the syntactic fragment of symmetric d-counter machines (for d ≥ 2) in
 ### OP-121 · Existence of a Complete Cycle Permutation for $n \ge 8$
 
 - **topic** combinatorics · **origin** proposed · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2610.08889, Sec. 1, after Theorem 1 — *Consecutive Cycle Sums*
+- **source** proposed here, building on arXiv:2610.08889, Sec. 1, after Theorem 1; the paper does not ask it — *Consecutive Cycle Sums*
 
 Let $n \ge 8$ be an integer. Let $\sigma$ be a permutation of $\{1, \ldots, n\}$. Arrange the labels $\sigma(1), \ldots, \sigma(n)$ cyclically around the $n$-cycle $C_n$. An arc is a nonempty proper contiguous subsegment along the cycle, or the entire cycle. The sum of an arc is the sum of the labels of its vertices. We say that the permutation $\sigma$ is complete if every integer $k \in \{1, \ldots, n(n+1)/2\}$ can be represented as the sum of some arc along the cycle. Does there exist any integer $n \ge 8$ and any permutation $\sigma$ of $\{1, \ldots, n\}$ such that the cycle labeled by $\sigma$ is complete?
 
@@ -4617,7 +4617,7 @@ Let $n \ge 8$ be an integer. Let $\sigma$ be a permutation of $\{1, \ldots, n\}$
 ### OP-203 · Permutation property of greedy difference sequences with arbitrary initial terms
 
 - **topic** combinatorics · **origin** proposed · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2610.15860, after Theorem 1 — *A note on the Slater$\unicode{x2013}$V\'elez permutation*
+- **source** proposed here, building on arXiv:2610.15860, Theorem 1; the paper does not ask it — *A note on the Slater$\unicode{x2013}$V\'elez permutation*
 
 Let $a_1, a_2$ be distinct positive integers. Define a sequence $(a_n)_{n \ge 1}$ of positive integers recursively: for each $n \ge 2$, let $a_{n+1}$ be the least positive integer not in $\{a_1, \dots, a_n\}$ such that $|a_{n+1} - a_n| \notin \{|a_k - a_{k-1}| : 2 \le k \le n\}$. Is $(a_n)_{n \ge 1}$ a permutation of the positive integers for every choice of distinct initial terms $a_1, a_2$?
 
@@ -4760,7 +4760,7 @@ For a simple game on n players and a player i, the swing table entry T(i, k) is 
 ### OP-164 · Edge-connectivity lower bound via distance-d Lin-Lu-Yau curvature
 
 - **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2610.10559, after Theorem 1.2 — *Edge-Connectivity versus Lin--Lu--Yau Curvature*
+- **source** proposed here, building on arXiv:2610.10559, Theorem 1.2; the paper does not ask it — *Edge-Connectivity versus Lin--Lu--Yau Curvature*
 
 Let d >= 3 be an integer. For every connected graph G with diameter diam(G) >= d, minimum degree delta(G), edge-connectivity kappa'(G), and distance-d Lin--Lu--Yau curvature kappa_LLY^(d)(G) = inf { kappa_LLY(x, y) : x, y in V(G), dist(x, y) = d }, does the inequality kappa'(G) >= (d / 2) * delta(G) * kappa_LLY^(d)(G) hold?
 
@@ -4786,7 +4786,7 @@ For integers $k, m \ge 3$ and $l \ge 1$, let $\mathrm{KP}(k, m, l)$ denote the k
 ### OP-135 · Sharpness of the (5n-1)/6 local average dominating set bound for n at least 4
 
 - **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.11446, Theorem 3.8 — *On the local average order of dominating sets*
+- **source** proposed here, building on arXiv:2610.11446, Theorem 3.8; the paper does not ask it — *On the local average order of dominating sets*
 
 Let $G$ be a finite simple graph of order $n \ge 4$ without isolated vertices, and let $v \in V(G)$. Theorem 3.8 proves that the local average order of dominating sets containing $v$, $avd_v(G)$, satisfies $avd_v(G) \le \frac{5n-1}{6}$. Is this upper bound sharp for any $n \ge 4$, i.e., does there exist a graph $G$ of order $n \ge 4$ without isolated vertices and a vertex $v \in V(G)$ such that $avd_v(G) = \frac{5n-1}{6}$? If not, what is the exact maximum value of $avd_v(G)$ over all graphs of order $n$ without isolated vertices and all $v \in V(G)$?
 
@@ -4799,7 +4799,7 @@ Let $G$ be a finite simple graph of order $n \ge 4$ without isolated vertices, a
 ### OP-165 · Exact edge-connectivity threshold for positive Lin-Lu-Yau curvature
 
 - **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.10559, after Theorem 1.4 — *Edge-Connectivity versus Lin--Lu--Yau Curvature*
+- **source** proposed here, building on arXiv:2610.10559, Theorem 1.4; the paper does not ask it — *Edge-Connectivity versus Lin--Lu--Yau Curvature*
 
 For each integer n >= 3, let c(n) be the smallest integer k such that every connected simple graph G on n vertices with edge-connectivity kappa'(G) >= k satisfies kappa_LLY(x, y) > 0 for all edges xy in E(G). Is c(n) = ceil(2 * n / 3 - 1) for all n >= 3?
 
@@ -4814,7 +4814,7 @@ For each integer n >= 3, let c(n) be the smallest integer k such that every conn
 ### OP-332 · Subadditivity of Mutual f-Information for Power Divergences
 
 - **topic** information · **origin** proposed · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2610.21231, after Theorem 1 — *On the Subadditivity of Mutual f-Information*
+- **source** proposed here, building on arXiv:2610.21231, Theorem 1; the paper does not ask it — *On the Subadditivity of Mutual f-Information*
 
 For \beta \in (0, 1), let f_\beta: [0, \infty) \to \mathbb{R} be the power divergence generator f_\beta(x) = \frac{x^\beta - \beta x + (\beta - 1)}{\beta(\beta - 1)}. For any finite discrete random variables X, Y, Z satisfying the Markov chain relation Y \to X \to Z (i.e., p_{XYZ}(x,y,z) = p_X(x) p_{Y|X}(y|x) p_{Z|X}(z|x)), does the subadditivity inequality \widetilde{I}_{f_\beta}(X; YZ) \le \widetilde{I}_{f_\beta}(X; Y) + \widetilde{I}_{f_\beta}(X; Z) hold for all such distributions, or does there exist a finite alphabet counterexample? In particular, does subadditivity hold for the Hellinger case \beta = 1/2?
 
@@ -4946,7 +4946,7 @@ The Plackett–Luce model with weights w_1, ..., w_m draws a ranking of m altern
 ### OP-429 · Exponent barrier for single-middle-window polynomial packings
 
 - **topic** algebraic_complexity · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.28627, after Thm 4.1 — *Matrix Multiplication from Polynomial Packings: A Constructive and Elementary Proof of $\omega\le9/4$*
+- **source** proposed here, building on arXiv:2610.28627, Thm 4.1; the paper does not ask it — *Matrix Multiplication from Polynomial Packings: A Constructive and Elementary Proof of $\omega\le9/4$*
 
 Let F denote the class of matrix multiplication algorithms constructed via same-left (c+2)-for-c polynomial packings that evaluate c+1 full products and one middle product using c full source products of length b+t with ct >= a+2b-1, combined across 2d variables and symmetrized across the three tensor roles as in the paper's construction. Does there exist any variant or parameter regime of this single-middle-window packing technique that yields an asymptotic matrix multiplication exponent omega < 9/4? That is, is 9/4 an inherent lower barrier for all polynomial packing schemes that extract at most one middle product per gadget?
 
@@ -4959,7 +4959,7 @@ Let F denote the class of matrix multiplication algorithms constructed via same-
 ### OP-431 · Deterministic polynomial-time least fixed point for unit-increment maps
 
 - **topic** algorithms · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.28241, after Theorem 1.2 — *ARRIVAL in cube-root subexponential time*
+- **source** proposed here, building on arXiv:2610.28241, Theorem 1.2; the paper does not ask it — *ARRIVAL in cube-root subexponential time*
 
 Let $k \ge 1$ and $N \ge 0$ be integers. A map $F: \{0, \ldots, N\}^k \to \{0, \ldots, N\}^k$ has unit increments if for all $\mathbf{x} \in \{0, \ldots, N\}^k$ and each coordinate $i \in \{1, \ldots, k\}$ with $x_i < N$, the difference $F(\mathbf{x} + \mathbf{e}_i) - F(\mathbf{x})$ is either the zero vector $\mathbf{0}$ or a standard basis vector $\mathbf{e}_j$ for some $j \in \{1, \ldots, k\}$. Can the least fixed point $\mathbf{q}^* = \min \{\mathbf{q} \in \{0,\ldots,N\}^k : F(\mathbf{q}) = \mathbf{q}\}$ of any such map given by an evaluation oracle be computed deterministically in total running time (including all arithmetic and internal computation) bounded by $(k \log(N+2))^{\mathcal{O}(1)}$?
 
@@ -4972,7 +4972,7 @@ Let $k \ge 1$ and $N \ge 0$ be integers. A map $F: \{0, \ldots, N\}^k \to \{0, \
 ### OP-286 · Complementation Lower Bound for Binary Two-Way Deterministic Finite Automata
 
 - **topic** automata · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.18897, after Thm 2.1 — *A Factor-Two Lower Bound for Complementing Two-Way Deterministic Finite Automata*
+- **source** proposed here, building on arXiv:2610.18897, Thm 2.1; the paper does not ask it — *A Factor-Two Lower Bound for Complementing Two-Way Deterministic Finite Automata*
 
 Does there exist a sequence of regular languages $(K_n)_{n \ge 1}$ over a binary alphabet $\Sigma = \{0, 1\}$ such that each $K_n$ is recognized by an $n$-state 2DFA, but the complement language $\overline{K_n} = \{0, 1\}^* \setminus K_n$ has two-way deterministic state complexity $\operatorname{sc}(\overline{K_n}) \ge 2n - O(1)$ (or $\limsup_{n \to \infty} \frac{\operatorname{sc}(\overline{K_n})}{n} = 2$)?
 
@@ -4985,7 +4985,7 @@ Does there exist a sequence of regular languages $(K_n)_{n \ge 1}$ over a binary
 ### OP-232 · Optimal Fourier entropy-influence constant for linear threshold functions
 
 - **topic** circuits · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.16069, after Theorem A — *Fourier entropy of threshold functions and their compositions*
+- **source** proposed here, building on arXiv:2610.16069, Theorem A; the paper does not ask it — *Fourier entropy of threshold functions and their compositions*
 
 Let $\mathcal{F}_{\mathrm{LTF}}$ be the collection of all non-constant linear threshold functions $f: \{-1,1\}^n \to \{-1,1\}$ for all $n \ge 1$. Define the optimal linear threshold Fourier entropy-influence constant
 $$C_{\mathrm{LTF}} = \sup_{f \in \mathcal{F}_{\mathrm{LTF}}} \frac{\mathsf{H}(f)}{\mathsf{I}(f)},$$
@@ -5000,7 +5000,7 @@ where $\mathsf{H}(f) = \sum_{S \subseteq [n]} \widehat{f}(S)^2 \log_2(1 / \wideh
 ### OP-279 · Degree lower bound for unrestricted torus polynomial approximations of Majority
 
 - **topic** circuits · **origin** proposed · **tractability** 1/5 · **interest** 5/5
-- **source** arXiv:2610.19174, Sec. 1, after line 162 — *Majority and Torus Polynomials: Bounded-Lift Lower Bounds and Explicit Constructions*
+- **source** proposed here, building on arXiv:2610.19174, Sec. 1, after line 162; the paper does not ask it — *Majority and Torus Polynomials: Bounded-Lift Lower Bounds and Explicit Constructions*
 
 Let $M_n : \{0,1\}^n \to \{0,1\}$ be the weak Majority function $M_n(x) = \mathbf{1}[\sum_{i=1}^n x_i \ge n/2]$. Does there exist an absolute constant $c > 0$ such that for all sufficiently large $n$, every real polynomial $P$ satisfying $\max_{x \in \{0,1\}^n} \min_{z \in \mathbb{Z}} \left| P(x) - \frac{M_n(x)}{2} - z \right| \le \frac{1}{20n}$ has degree $\deg(P) \ge c \sqrt{n / \log n}$?
 
@@ -5013,7 +5013,7 @@ Let $M_n : \{0,1\}^n \to \{0,1\}$ be the weak Majority function $M_n(x) = \mathb
 ### OP-319 · Winning Condition for the Unbiased Claw Game on Subcubic Graphs
 
 - **topic** combinatorial_games · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.21878, after Sec. 6, paragraph 1 — *A Linear-Time Algorithm for the Unbiased Claw Game on Graphs with Maximum Degree 4*
+- **source** proposed here, building on arXiv:2610.21878, Sec. 6, paragraph 1; the paper does not ask it — *A Linear-Time Algorithm for the Unbiased Claw Game on Graphs with Maximum Degree 4*
 
 Let $G$ be a finite connected graph with maximum degree $\Delta(G) = 3$ such that the claw hypergraph $\mathcal{H}(G)$ is connected. Does Maker have a winning strategy in the unbiased claw Maker-Breaker game on $G$ if and only if $G$ contains a cycle of length at most 4 whose vertices all have degree 3?
 
@@ -5026,7 +5026,7 @@ Let $G$ be a finite connected graph with maximum degree $\Delta(G) = 3$ such tha
 ### OP-181 · Game Chromatic Number of Complete Multipartite Graphs with Pairs
 
 - **topic** combinatorial_games · **origin** proposed · **tractability** 2/5 · **interest** 3/5
-- **source** arXiv:2610.12508, Section 5, paragraph 2 — *The Game Chromatic Number of Complete Multipartite Graphs with Singletons and Large Parts*
+- **source** proposed here, building on arXiv:2610.12508, Section 5, paragraph 2; the paper does not ask it — *The Game Chromatic Number of Complete Multipartite Graphs with Singletons and Large Parts*
 
 Let A, B, D be non-negative integers with A + B + D ≥ 1, and let r₁ ≥ r₂ ≥ ... ≥ r_D ≥ 4 be integers. Let K_{1^A, 2^B, r₁, ..., r_D} denote the complete multipartite graph with A singleton parts, B parts of size 2, and D parts of sizes r₁, ..., r_D. What is an exact formula for the game chromatic number χ_g(K_{1^A, 2^B, r₁, ..., r_D}) in terms of A, B, D and the sequence (r₁, ..., r_D)?
 
@@ -5039,7 +5039,7 @@ Let A, B, D be non-negative integers with A + B + D ≥ 1, and let r₁ ≥ r₂
 ### OP-390 · Intersection-Union Product Bound for 2-Intersecting 2-Union Families on Five Elements
 
 - **topic** combinatorics · **origin** proposed · **tractability** 5/5 · **interest** 3/5
-- **source** arXiv:2610.25049, after Theorem 1.3 — *Proving the optimality of the product construction for the intersection--union problem*
+- **source** proposed here, building on arXiv:2610.25049, Theorem 1.3; the paper does not ask it — *Proving the optimality of the product construction for the intersection--union problem*
 
 Let $n = 5$ and $p = q = 2$. A family of subsets $\mathcal{F} \subseteq 2^{[5]}$ is 2-intersecting if $|F \cap F'| \ge 2$ for all $F, F' \in \mathcal{F}$, and 2-union if $|F \cup F'| \le 3$ for all $F, F' \in \mathcal{F}$. Does the maximum cardinality of such a family equal 2 (or equivalently, does $w(5,2,2) = 1/16$ hold, matching the product bound $\max_{n_1+n_2=5} w(n_1,2)w(n_2,2) = w(2,2)w(2,2) = (1/4)(1/4) = 1/16$)?
 
@@ -5052,7 +5052,7 @@ Let $n = 5$ and $p = q = 2$. A family of subsets $\mathcal{F} \subseteq 2^{[5]}$
 ### OP-185 · Uniform threshold for codegree-constrained Turán number of F_5 near n/3
 
 - **topic** combinatorics · **origin** proposed · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2610.12905, after Theorem 1.1 — *Codegree-Constrained Tur\'an Problems for $F_5$ and Its Blow-ups*
+- **source** proposed here, building on arXiv:2610.12905, Theorem 1.1; the paper does not ask it — *Codegree-Constrained Tur\'an Problems for $F_5$ and Its Blow-ups*
 
 Does there exist an absolute threshold n₀ ∈ ℕ such that for all integers n ≥ n₀ and all integers m satisfying ⌈n/3⌉ ≤ m ≤ n - 2, the maximum number of edges in an F₅-free 3-uniform hypergraph H on n vertices with maximum pair codegree Δ₂(H) ≥ m is exactly m ⌈(n - m)/2⌉ ⌊(n - m)/2⌋, with the complete tripartite hypergraph K³_{m, ⌈(n - m)/2⌉, ⌊(n - m)/2⌋} as the unique extremal configuration?
 
@@ -5065,7 +5065,7 @@ Does there exist an absolute threshold n₀ ∈ ℕ such that for all integers n
 ### OP-256 · Complete mappings stabilizing Sylow 2-subgroups in finite simple symplectic groups
 
 - **topic** combinatorics · **origin** proposed · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2610.17631, Sec. 7, after Thm 1.3 — *Complete mappings stabilizing Sylow $2$-subgroups in central quotients of special linear groups*
+- **source** proposed here, building on arXiv:2610.17631, Sec. 7, after Thm 1.3; the paper does not ask it — *Complete mappings stabilizing Sylow $2$-subgroups in central quotients of special linear groups*
 
 Let n ≥ 2 be an integer and q a prime power such that (n, q) ≠ (2,2). Does the finite simple projective symplectic group PSp_{2n}(q) admit a complete mapping θ : PSp_{2n}(q) → PSp_{2n}(q) that stabilizes a Sylow 2-subgroup P of PSp_{2n}(q) (that is, θ(P) = P)?
 
@@ -5078,7 +5078,7 @@ Let n ≥ 2 be an integer and q a prime power such that (n, q) ≠ (2,2). Does t
 ### OP-308 · Exact Threshold for Two-Cover-Free Families
 
 - **topic** combinatorics · **origin** proposed · **tractability** 4/5 · **interest** 3/5
-- **source** arXiv:2610.22021, after Thm 1.2 — *The asymptotic Erd{\H{o}}s--Frankl--F\"uredi cover-free conjecture*
+- **source** proposed here, building on arXiv:2610.22021, Thm 1.2; the paper does not ask it — *The asymptotic Erd{\H{o}}s--Frankl--F\"uredi cover-free conjecture*
 
 Let $T(2)$ be the minimum number of elements $n$ such that there exists a 2-cover-free family of subsets of an $n$-element set with at least $n+1$ members. Is $T(2) = 9$, or equivalently, does every 2-cover-free family on an 8-element set contain at most 8 members?
 
@@ -5091,7 +5091,7 @@ Let $T(2)$ be the minimum number of elements $n$ such that there exists a 2-cove
 ### OP-403 · Exact Gao Constant for the Alternating Group of Degree Five
 
 - **topic** combinatorics · **origin** proposed · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2610.26122, after Theorem 1.4 — *The Erd\H{o}s--Ginzburg--Ziv theorem for finite groups*
+- **source** proposed here, building on arXiv:2610.26122, Theorem 1.4; the paper does not ask it — *The Erd\H{o}s--Ginzburg--Ziv theorem for finite groups*
 
 What is the exact value of the Gao constant $\mathsf{E}(A_5)$ of the alternating group $A_5$? In particular, is $\mathsf{E}(A_5) = |A_5| + \mathsf{d}(A_5) = 68$?
 
@@ -5104,7 +5104,7 @@ What is the exact value of the Gao constant $\mathsf{E}(A_5)$ of the alternating
 ### OP-356 · Optimal Discrepancy of Simplices in Dimension d >= 3
 
 - **topic** combinatorics · **origin** proposed · **tractability** 2/5 · **interest** 5/5
-- **source** arXiv:2610.00375, after Thm 1.1 — *Optimal discrepancy for triangles*
+- **source** proposed here, building on arXiv:2610.00375, Thm 1.1; the paper does not ask it — *Optimal discrepancy for triangles*
 
 For each integer $d \ge 3$, does there exist a constant $C_d > 0$ such that for every integer $n \ge 1$ and every finite subset $X \subset \mathbb{R}^d$ of cardinality $n$, there exists a coloring $\chi : X \to \{-1, 1\}$ such that for every simplex $S \subset \mathbb{R}^d$ (the convex hull of $d+1$ points in $\mathbb{R}^d$),
 $$ \left| \sum_{x \in X \cap S} \chi(x) \right| \le C_d \, n^{\frac{1}{2} - \frac{1}{2d}} ? $$
@@ -5118,7 +5118,7 @@ $$ \left| \sum_{x \in X \cap S} \chi(x) \right| \le C_d \, n^{\frac{1}{2} - \fra
 ### OP-461 · Exact supremum of 4-partition diameter ratio in dimension 3
 
 - **topic** combinatorics · **origin** proposed · **tractability** 2/5 · **interest** 5/5
-- **source** arXiv:2610.28828, after Thm 2 — *A counterexample to Gale's conjecture in $\mathbb{R}^3$*
+- **source** proposed here, building on arXiv:2610.28828, Thm 2; the paper does not ask it — *A counterexample to Gale's conjecture in $\mathbb{R}^3$*
 
 For any bounded set A ⊂ ℝ³ of positive diameter, let β₄(A) = inf { max_{1 ≤ i ≤ 4} diam(A_i) / diam(A) : A₁ ∪ A₂ ∪ A₃ ∪ A₄ ⊇ A }, and define β_{3,4} = sup { β₄(A) : A ⊂ ℝ³, 0 < diam(A) < ∞ }. Determine the exact value of β_{3,4}, which is known to satisfy 0.88928 < β_{3,4} ≤ 0.9654.
 
@@ -5131,7 +5131,7 @@ For any bounded set A ⊂ ℝ³ of positive diameter, let β₄(A) = inf { max_{
 ### OP-204 · Asymptotic density of ascent vertices in the greedy difference permutation
 
 - **topic** combinatorics · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.15860, after Lemma 1 — *A note on the Slater$\unicode{x2013}$V\'elez permutation*
+- **source** proposed here, building on arXiv:2610.15860, Lemma 1; the paper does not ask it — *A note on the Slater$\unicode{x2013}$V\'elez permutation*
 
 Let $(a_n)_{n \ge 1}$ be the permutation of the positive integers $\mathbb{N}$ defined by $a_1 = 1$, $a_2 = 2$, and for $n \ge 2$, $a_{n+1}$ is the least unused positive integer such that $|a_{n+1} - a_n| \notin \{|a_k - a_{k-1}| : 2 \le k \le n\}$. For each $v \in \mathbb{N}$, let $s(v)$ denote the term immediately following $v$ in $(a_n)_{n \ge 1}$, and let $A(X) = \#\{v \in \mathbb{N} : v \le X \text{ and } s(v) > v\}$. Does the limit $\lim_{X \to \infty} \frac{A(X)}{X}$ exist, and if so, is it equal to $1/2$?
 
@@ -5144,7 +5144,7 @@ Let $(a_n)_{n \ge 1}$ be the permutation of the positive integers $\mathbb{N}$ d
 ### OP-206 · Sharp logarithmic upper bound for the equivalence covering number of cycle powers on the full order range
 
 - **topic** combinatorics · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.15635, after Theorem 1.4 — *Covering powers of cycles with equivalence subgraphs*
+- **source** proposed here, building on arXiv:2610.15635, Theorem 1.4; the paper does not ask it — *Covering powers of cycles with equivalence subgraphs*
 
 Let $k \ge 1$ and $n \ge 2k + 2$ be integers. Let $C_n^k$ denote the $k$th power of the $n$-vertex cycle graph $C_n$, and let $\operatorname{eq}(C_n^k)$ be its equivalence covering number (the minimum number of equivalence subgraphs of $C_n^k$ whose edge sets cover all edges of $C_n^k$). Is it true that $\operatorname{eq}(C_n^k) \le 2 + \lceil\log_2(k+1)\rceil$ for all $k \ge 1$ and all $n \ge 2k + 2$?
 
@@ -5157,7 +5157,7 @@ Let $k \ge 1$ and $n \ge 2k + 2$ be integers. Let $C_n^k$ denote the $k$th power
 ### OP-222 · Tight maximum length of improving flip sequences in (2,2,2)-MCA
 
 - **topic** combinatorics · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.16898, after Theorem 2 — *Exponential Local Search in Bounded-Occurrence MAX-CSP*
+- **source** proposed here, building on arXiv:2610.16898, Theorem 2; the paper does not ask it — *Exponential Local Search in Bounded-Occurrence MAX-CSP*
 
 For each positive integer n, let L(n) denote the maximum length of a strictly improving sequence of single-variable flips in a (2,2,2)-MCA instance on n Boolean variables with arbitrary real constraint weights. Theorem 2 establishes L(n) <= 3n^2 + 4n. Does there exist an infinite family of instances with strictly improving flip sequences of length Omega(n^2), and what is the exact value or asymptotic limit of L(n) / n^2 as n -> infty?
 
@@ -5170,7 +5170,7 @@ For each positive integer n, let L(n) denote the maximum length of a strictly im
 ### OP-247 · Three-fold restricted sumset covering threshold in elementary 2-groups
 
 - **topic** combinatorics · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.14496, after Theorem 2.10 — *When Do Restricted Sumsets Cover a Finite Abelian Group?*
+- **source** proposed here, building on arXiv:2610.14496, Theorem 2.10; the paper does not ask it — *When Do Restricted Sumsets Cover a Finite Abelian Group?*
 
 For the elementary abelian 2-group $G = (\mathbb{Z}/2\mathbb{Z})^r$ with $r \ge 4$, is it true that every subset $A \subseteq G$ of cardinality $|A| \ge 2^{r-1} + 2$ satisfies $\Sigma_3(A) = G$?
 
@@ -5183,7 +5183,7 @@ For the elementary abelian 2-group $G = (\mathbb{Z}/2\mathbb{Z})^r$ with $r \ge 
 ### OP-277 · Threshold order for partial Latin square avoidance by a principal isotope
 
 - **topic** combinatorics · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.20008, after Theorem 1, Sec. 4 — *Avoiding a partial Latin square with an isotope of a given Latin square*
+- **source** proposed here, building on arXiv:2610.20008, Theorem 1, Sec. 4; the paper does not ask it — *Avoiding a partial Latin square with an isotope of a given Latin square*
 
 What is the minimum integer $n_0$ such that for all integers $n \ge n_0$, every partial Latin square $P$ of order $n$ can be avoided by some principal isotope of any given Latin square $L$ of order $n$? Specifically, does every partial Latin square of order 4 admit an avoiding principal isotope of every Latin square of order 4 (that is, is $n_0 = 4$)?
 
@@ -5196,7 +5196,7 @@ What is the minimum integer $n_0$ such that for all integers $n \ge n_0$, every 
 ### OP-399 · Translational tiling of canonical column sets for order-32 Hadamard matrices of binary rank 8
 
 - **topic** combinatorics · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.24022, after Remark 7.2 — *Fuglede's conjecture holds in $\mathbb{F}_2^7$*
+- **source** proposed here, building on arXiv:2610.24022, Remark 7.2; the paper does not ask it — *Fuglede's conjecture holds in $\mathbb{F}_2^7$*
 
 Let $H$ be a real Hadamard matrix of order 32 whose dephasing $L$ (the binary matrix defined by $(-1)^{L_{ij}} = H_{ij} H_{i0} H_{0j} H_{00}$) has binary rank $r = 8$ over $\mathbb{F}_2$. Let $C$ be an $8 \times 32$ binary matrix whose rows form a basis of the row space of $L$. Do the 32 columns of $C$ (viewed as a subset $E_C \subseteq \mathbb{F}_2^8$) tile $\mathbb{F}_2^8$ by translations, for both $H$ and its transpose $H^\mathsf{T}$?
 
@@ -5209,7 +5209,7 @@ Let $H$ be a real Hadamard matrix of order 32 whose dephasing $L$ (the binary ma
 ### OP-435 · Exact Value of the Frankl-Ota-Tokushige Parameter b(3)
 
 - **topic** combinatorics · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.28029, Sec. 1, after (2) — *Intersecting families with large covering number - On a conjecture of Frankl, Ota, and Tokushige*
+- **source** proposed here, building on arXiv:2610.28029, Sec. 1, after (2); the paper does not ask it — *Intersecting families with large covering number - On a conjecture of Frankl, Ota, and Tokushige*
 
 For an integer $t \ge 2$, let $b(t)$ denote the minimum over all positive integers $k$, all $k$-uniform intersecting hypergraphs $\mathcal{F}$ with covering number $\tau(\mathcal{F}) = t$, all partitions $\mathcal{F} = \mathcal{F}_1 \cup \dots \cup \mathcal{F}_t$, and all pairwise disjoint non-empty sets $X_1, \dots, X_t$ such that $X_i \subseteq \bigcap \mathcal{F}_i$ ($1 \le i \le t$), of the quantity $\sum_{i=1}^t (k - |X_i|)$. Does $b(3) = 3$?
 
@@ -5222,7 +5222,7 @@ For an integer $t \ge 2$, let $b(t)$ denote the minimum over all positive intege
 ### OP-440 · Simultaneous presence of series and parallel pairs in minimum matroid counterexamples
 
 - **topic** combinatorics · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.27706, Theorem 5.9(ii) — *On minimum-size matroid counterexamples to the multiplicative Merino--Welsh inequality*
+- **source** proposed here, building on arXiv:2610.27706, Theorem 5.9(ii); the paper does not ask it — *On minimum-size matroid counterexamples to the multiplicative Merino--Welsh inequality*
 
 Let $M$ be a minimum-size loopless and coloopless matroid counterexample to the multiplicative Merino-Welsh inequality $T_M(2,0)T_M(0,2) \ge T_M(1,1)^2$. Can $M$ simultaneously contain at least one two-element parallel class (a 2-element circuit) and at least one two-element series class (a 2-element cocircuit)?
 
@@ -5235,7 +5235,7 @@ Let $M$ be a minimum-size loopless and coloopless matroid counterexample to the 
 ### OP-246 · Exact covering threshold for short restricted sumsets in finite abelian groups
 
 - **topic** combinatorics · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.14496, after Theorem 1.4 — *When Do Restricted Sumsets Cover a Finite Abelian Group?*
+- **source** proposed here, building on arXiv:2610.14496, Theorem 1.4; the paper does not ask it — *When Do Restricted Sumsets Cover a Finite Abelian Group?*
 
 Let $k \ge 3$ be an integer. Does there exist a constant $C_k$ depending only on $k$ such that for every finite abelian group $G$ of order $N$ whose least prime divisor $p$ satisfies $p \ge (k+3)/2$, every subset $A \subseteq G$ of cardinality $|A| \ge \alpha_k(N)N + C_k$ satisfies $\Sigma_k(A) = G$, where $\alpha_k(N) = \max_{d \mid N, d > 1} \frac{\lceil (d-1)/k \rceil}{d}$?
 
@@ -5248,7 +5248,7 @@ Let $k \ge 3$ be an integer. Does there exist a constant $C_k$ depending only on
 ### OP-249 · Existence of Fractional Exponents with Denominator Greater than 2 for Forbidden Configurations
 
 - **topic** combinatorics · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.13987, after Theorem 4 — *Forbidding $r$-extension of $C_4$ -- a counterexample of the Anstee-Sali conjecture*
+- **source** proposed here, building on arXiv:2610.13987, Theorem 4; the paper does not ask it — *Forbidding $r$-extension of $C_4$ -- a counterexample of the Anstee-Sali conjecture*
 
 Let $\mathcal{E}$ be the set of real numbers $\alpha \ge 0$ for which there exists a $(0,1)$-matrix $F$ such that $\mathrm{forb}(n, F) = \Theta(n^\alpha)$ as $n \to \infty$.
 Theorem 4 shows that all half-integers $r - 1/2$ for $r \ge 4$ belong to $\mathcal{E}$.
@@ -5264,7 +5264,7 @@ Specifically, does there exist a $(0,1)$-matrix $F$ such that $\mathrm{forb}(n, 
 ### OP-266 · Existence of non-cyclic Latin squares achieving the minimum critical set bound
 
 - **topic** combinatorics · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.18199, after Theorem B — *A counting proof for the smallest critical set in a Latin square*
+- **source** proposed here, building on arXiv:2610.18199, Theorem B; the paper does not ask it — *A counting proof for the smallest critical set in a Latin square*
 
 Let n >= 4 be an integer. For a Latin square L of order n, let scs(L) denote the minimum cardinality of a critical set in L. Does there exist a Latin square L of order n that is not isotopic to the cyclic Latin square B_n (defined by B_n(r,c) = (r + c) mod n) such that scs(L) = floor(n^2 / 4)?
 
@@ -5277,7 +5277,7 @@ Let n >= 4 be an integer. For a Latin square L of order n, let scs(L) denote the
 ### OP-269 · Exact Turán number of linear stars in 4-uniform hypergraphs for odd degree
 
 - **topic** combinatorics · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.15447, after Theorem 1.2 — *Tur\'an Numbers of Linear Stars and Expanded Trees*
+- **source** proposed here, building on arXiv:2610.15447, Theorem 1.2; the paper does not ask it — *Tur\'an Numbers of Linear Stars and Expanded Trees*
 
 Let k >= 3 be an odd integer. Let L_k^4 denote the 4-uniform linear star with k edges, consisting of k subsets of size 4 that pairwise intersect in a unique common center vertex (having 3k+1 vertices in total). Is it true that for all sufficiently large n, the exact Turán number is ex_4(n, L_k^4) = |L_2(n, 4, k, 1)|? Furthermore, is the unique extremal 4-uniform hypergraph on n vertices up to isomorphism given by the construction L_2(n, 4, k, 1)?
 
@@ -5290,7 +5290,7 @@ Let k >= 3 be an odd integer. Let L_k^4 denote the 4-uniform linear star with k 
 ### OP-313 · Self-exponentiation poset cancellation for connected infinite posets of finite height
 
 - **topic** combinatorics · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.20802, after Thm 1.1 — *Two Short Proofs of the $A^A$ Theorem*
+- **source** proposed here, building on arXiv:2610.20802, Thm 1.1; the paper does not ask it — *Two Short Proofs of the $A^A$ Theorem*
 
 Let A and B be connected partially ordered sets of finite height h ≥ 1, meaning that every chain in A and every chain in B has at most h + 1 elements. Let A^A and B^B denote the partially ordered sets of order-preserving maps from A to A and from B to B, respectively, ordered pointwise (f ≤ g if and only if f(x) ≤ g(x) for all x). If A^A ≅ B^B as partially ordered sets, does it follow that A ≅ B?
 
@@ -5303,7 +5303,7 @@ Let A and B be connected partially ordered sets of finite height h ≥ 1, meanin
 ### OP-357 · Optimal Discrepancy Dependence on Number of Vertices for Planar Convex Polygons
 
 - **topic** combinatorics · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.00375, after Thm 5.1 — *Optimal discrepancy for triangles*
+- **source** proposed here, building on arXiv:2610.00375, Thm 5.1; the paper does not ask it — *Optimal discrepancy for triangles*
 
 Does there exist an absolute constant $C > 0$ such that for all integers $n \ge 1$ and all finite subsets $X \subset \mathbb{R}^2$ with $|X| = n$, there exists a coloring $\chi : X \to \{-1, 1\}$ such that for every integer $k \ge 3$ and every convex $k$-gon $P \subset \mathbb{R}^2$ (the convex hull of at most $k$ points),
 $$ \left| \sum_{x \in X \cap P} \chi(x) \right| \le C \sqrt{k} \, n^{1/4} ? $$
@@ -5317,7 +5317,7 @@ $$ \left| \sum_{x \in X \cap P} \chi(x) \right| \le C \sqrt{k} \, n^{1/4} ? $$
 ### OP-374 · Attainment of the quadratic cover-free threshold at composite plus one: T(5) = 36
 
 - **topic** combinatorics · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.24442, after Corollary 1.2 — *A proof of the strong Erd\H{o}s--Frankl--F\"uredi cover-free conjecture*
+- **source** proposed here, building on arXiv:2610.24442, Corollary 1.2; the paper does not ask it — *A proof of the strong Erd\H{o}s--Frankl--F\"uredi cover-free conjecture*
 
 Let an r-cover-free family on a finite set X be a collection F of nonempty subsets of X such that no member A ∈ F is a subset of the union of any at most r other members in F \ {A}. Let T(r) be the minimum integer n ≥ 1 such that there exists an r-cover-free family of subsets of an n-element set with strictly more than n members. Is T(5) = 36, or equivalently, does there exist a 5-cover-free family of nonempty subsets of a 36-element set containing at least 37 members?
 
@@ -5330,7 +5330,7 @@ Let an r-cover-free family on a finite set X be a collection F of nonempty subse
 ### OP-378 · Existence of undecorated polycubes in three dimensions with arbitrarily large finite Heesch number
 
 - **topic** combinatorics · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.24281, Sec. 5, paragraph 1 — *The Heesch number in $\mathbb{E}^3$ is unbounded*
+- **source** proposed here, building on arXiv:2610.24281, Sec. 5, paragraph 1; the paper does not ask it — *The Heesch number in $\mathbb{E}^3$ is unbounded*
 
 For every positive integer h, does there exist an undecorated polycube K in ℝ³ (a connected finite union of closed unit cubes v + [0,1]³ with v in ℤ³) whose Heesch number under full Euclidean isometries (translations, rotations, and reflections) is finite and at least h?
 
@@ -5343,7 +5343,7 @@ For every positive integer h, does there exist an undecorated polycube K in ℝ�
 ### OP-401 · Complexity of prefix counting for three forbidden offsets
 
 - **topic** combinatorics · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.23958, after Remark 6.5 — *Unranking $S$-avoiding permutations with two forbidden offsets*
+- **source** proposed here, building on arXiv:2610.23958, Remark 6.5; the paper does not ask it — *Unranking $S$-avoiding permutations with two forbidden offsets*
 
 Let S = {-1, 0, 1}. For a positive integer n and a prefix tuple α = (α_1, ..., α_ℓ) of distinct elements of {1, ..., n} with 0 ≤ ℓ ≤ n satisfying α_i - i - s ≢ 0 (mod n) for all 1 ≤ i ≤ ℓ and all s ∈ S, let #prefix(α) denote the number of permutations π of {1, ..., n} extending α (i.e. π(i) = α_i for all 1 ≤ i ≤ ℓ) that are S-avoiding: π(i) - i - s ≢ 0 (mod n) for all i ∈ {1, ..., n} and all s ∈ S. Is there an algorithm computing #prefix(α) in time polynomial in n, or is the problem #P-hard under polynomial-time Turing reductions?
 
@@ -5356,7 +5356,7 @@ Let S = {-1, 0, 1}. For a positive integer n and a prefix tuple α = (α_1, ...,
 ### OP-434 · Order of Growth of the Minimization Parameter b(t)
 
 - **topic** combinatorics · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.28029, Theorem 1.1 — *Intersecting families with large covering number - On a conjecture of Frankl, Ota, and Tokushige*
+- **source** proposed here, building on arXiv:2610.28029, Theorem 1.1; the paper does not ask it — *Intersecting families with large covering number - On a conjecture of Frankl, Ota, and Tokushige*
 
 For an integer $t \ge 2$, let $b(t)$ denote the infimum over all positive integers $k$, all $k$-uniform intersecting hypergraphs $\mathcal{F}$ with covering number $\tau(\mathcal{F}) = t$, all partitions of $\mathcal{F}$ into $t$ subfamilies $\mathcal{F}_1, \dots, \mathcal{F}_t$, and all pairwise disjoint non-empty subsets $X_1, \dots, X_t$ satisfying $X_i \subseteq \bigcap \mathcal{F}_i$ ($1 \le i \le t$), of the quantity $\sum_{i=1}^t (k - |X_i|)$. Does there exist a real constant $C > 0$ such that $b(t) \le C t^{3/2}$ for all $t \ge 2$?
 
@@ -5369,7 +5369,7 @@ For an integer $t \ge 2$, let $b(t)$ denote the infimum over all positive intege
 ### OP-472 · Commonality of Higher Apices of Sidorenko Graphs with Edge-Vertex Deficit One
 
 - **topic** combinatorics · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.29469, Remark 3.4 — *An entropy proof of the commonality of apices of trees*
+- **source** proposed here, building on arXiv:2610.29469, Remark 3.4; the paper does not ask it — *An entropy proof of the commonality of apices of trees*
 
 Let $H$ be a finite simple graph (possibly disconnected and containing cycles) with the Sidorenko property, such that $e(H) = v(H) - 1$. For an integer $k \ge 6$, let $H^{+k}$ denote the $k$-apex of $H$, obtained by adding $k$ pairwise non-adjacent vertices each adjacent to every vertex of $H$. Is $H^{+k}$ common, i.e., does $t(H^{+k}, W) + t(H^{+k}, 1-W) \ge 2^{1-e(H^{+k})}$ hold for every graphon $W$?
 
@@ -5382,7 +5382,7 @@ Let $H$ be a finite simple graph (possibly disconnected and containing cycles) w
 ### OP-479 · Linear Bound on Minor-Minimal Matroids Containing a 4-Connected Set
 
 - **topic** combinatorics · **origin** proposed · **tractability** 2/5 · **interest** 3/5
-- **source** arXiv:2610.29979, after Thm 1.3 — *On $k$-connected Sets in Matroids*
+- **source** proposed here, building on arXiv:2610.29979, Thm 1.3; the paper does not ask it — *On $k$-connected Sets in Matroids*
 
 Does there exist an absolute constant $C > 0$ such that for every finite matroid $M$ and every $4$-connected set $Z \subseteq E(M)$ with $|Z| \ge 4$, if $M$ is minor-minimal with respect to having $Z$ as a $4$-connected set (that is, for every element $x \in E(M) \setminus Z$, the set $Z$ is not $4$-connected in $M \setminus x$ and not $4$-connected in $M / x$), then $|E(M)| \le C |Z|$?
 
@@ -5395,7 +5395,7 @@ Does there exist an absolute constant $C > 0$ such that for every finite matroid
 ### OP-227 · Two-way communication lower bound for the coin problem in the low-error regime
 
 - **topic** communication · **origin** proposed · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2610.16830, after Theorem 1.2 — *The Communication Complexity of the Coin Problem*
+- **source** proposed here, building on arXiv:2610.16830, Theorem 1.2; the paper does not ask it — *The Communication Complexity of the Coin Problem*
 
 Does every randomized two-player communication protocol (with an arbitrary number of communication rounds) that solves the coin problem on at most $n$ coins with success probability at least $1 - \delta$ require $\Omega(\log(1/\delta))$ bits of communication, for error parameter $\delta \in [n^{-0.1}, 1/4)$?
 
@@ -5408,7 +5408,7 @@ Does every randomized two-player communication protocol (with an arbitrary numbe
 ### OP-228 · Optimal round dependence for the multi-round coin problem
 
 - **topic** communication · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.16830, after Theorem 1.4 — *The Communication Complexity of the Coin Problem*
+- **source** proposed here, building on arXiv:2610.16830, Theorem 1.4; the paper does not ask it — *The Communication Complexity of the Coin Problem*
 
 For an integer $r \ge 2$, what is the optimal dependence on $r$ in the randomized $r$-round communication complexity of solving the two-player coin problem on $n$ coins with error probability at most $1/100$, closing the factor $r^3 \log r$ gap between the upper bound $O((\log\log n)^{1/r} \cdot r \log r)$ and lower bound $\Omega((\log\log n)^{1/r}/r^2)$?
 
@@ -5421,7 +5421,7 @@ For an integer $r \ge 2$, what is the optimal dependence on $r$ in the randomize
 ### OP-355 · Communication Complexity Gap for Symmetric Boolean Functions in Multiparty PSM
 
 - **topic** communication · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.21216, Section 1.1, Theorems 2 and 3 — *On the Complexity of Symmetric Boolean Functions in Multiparty Private Simultaneous Messages*
+- **source** proposed here, building on arXiv:2610.21216, Section 1.1, Theorems 2 and 3; the paper does not ask it — *On the Complexity of Symmetric Boolean Functions in Multiparty Private Simultaneous Messages*
 
 Let f : {0, 1}^n → {0, 1} be a symmetric Boolean function (depending only on the Hamming weight of the input). In the multiparty Private Simultaneous Messages model where each of n parties holds one input bit, does every symmetric Boolean function admit a perfectly correct, perfectly private PSM protocol with total communication complexity O(n log^k n) for some constant k, or does there exist an infinite family of symmetric Boolean functions requiring communication complexity Ω(n^c) for some c > 1?
 
@@ -5434,7 +5434,7 @@ Let f : {0, 1}^n → {0, 1} be a symmetric Boolean function (depending only on t
 ### OP-220 · Maximum Nonlinearity of 10-variable Balanced Boolean Functions
 
 - **topic** cryptography · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.17897, Sec. 4, after Open problem 4 — *The Maximum Nonlinearity of 8-variable Balanced Boolean Functions is 116*
+- **source** proposed here, building on arXiv:2610.17897, Sec. 4, after Open problem 4; the paper does not ask it — *The Maximum Nonlinearity of 8-variable Balanced Boolean Functions is 116*
 
 Is the maximum nonlinearity $NLB_{10}$ of balanced Boolean functions in 10 variables equal to 492? Equivalently, does every balanced function $f : \mathbb{F}_2^{10} \to \mathbb{F}_2$ satisfy $nl(f) \le 492$, and does there exist a balanced function achieving 492?
 
@@ -5447,7 +5447,7 @@ Is the maximum nonlinearity $NLB_{10}$ of balanced Boolean functions in 10 varia
 ### OP-264 · Dominance of Nonnegative Bases Over Mixed Bases in the Postage Stamp Problem
 
 - **topic** elementary_number_theory · **origin** proposed · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2610.19470, after Theorem 3.1 — *Positivity and negativity for $h$-bases for $n$*
+- **source** proposed here, building on arXiv:2610.19470, Theorem 3.1; the paper does not ask it — *Positivity and negativity for $h$-bases for $n$*
 
 Let $h \ge 1$ and $k \ge 3$ be positive integers. Is it true that $n^\flat_h(k) \le n_h(k)$? That is, for every set $A \subset \mathbb{Z}$ of cardinality $k+1$ containing at least one negative integer, does there exist a set $B \subset \mathbb{N}_0$ of cardinality $k+1$ such that $n_h(B) \ge n_h(A)$?
 
@@ -5460,7 +5460,7 @@ Let $h \ge 1$ and $k \ge 3$ be positive integers. Is it true that $n^\flat_h(k) 
 ### OP-330 · Exact Generalized Erdős–Ginzburg–Ziv Constant of Rank-Three Abelian Groups for Non-Prime-Powers
 
 - **topic** elementary_number_theory · **origin** proposed · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2610.21577, after Theorem 1.4 — *Generalized Erd\H{o}s--Ginzburg--Ziv Constants for finite abelian groups of rank three*
+- **source** proposed here, building on arXiv:2610.21577, Theorem 1.4; the paper does not ask it — *Generalized Erd\H{o}s--Ginzburg--Ziv Constants for finite abelian groups of rank three*
 
 Let $n \ge 1$ and $k \ge 3$ be positive integers. Is the generalized Erdős–Ginzburg–Ziv constant of $C_n^3 = (\mathbb{Z}/n\mathbb{Z})^3$ exactly given by $s_{kn}(C_n^3) = (k + 3)n - 3$? In particular, does the equality hold for the first non-prime-power $n = 6$ and $k = 3$?
 
@@ -5473,7 +5473,7 @@ Let $n \ge 1$ and $k \ge 3$ be positive integers. Is the generalized Erdős–Gi
 ### OP-260 · Exact Value of Fixed-Length Zero-Sum Constant in Rank Two
 
 - **topic** elementary_number_theory · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.19965, after Remark 1.1 — *Proofs and disproofs of some conjectures on zero-sum problems of new types*
+- **source** proposed here, building on arXiv:2610.19965, Remark 1.1; the paper does not ask it — *Proofs and disproofs of some conjectures on zero-sum problems of new types*
 
 For integers $r \ge 1$ and $n \ge 2$, let $s_r(n)$ be the least integer $N$ such that every sequence $(\mathbf{a}_1, \dots, \mathbf{a}_N)$ in $\mathbb{Z}^r$ with $\mathbf{a}_i \not\equiv \mathbf{0} \pmod n$ for all $i$ contains a subsequence of exactly $n$ terms whose sum is $\mathbf{0} \pmod n$ but not $\mathbf{0} \pmod{n^2}$. For $n \ge 4$, what is the exact value of $s_2(n)$, and in particular, does $s_2(n) = 6n - 5$ hold for all $n \ge 4$?
 
@@ -5486,7 +5486,7 @@ For integers $r \ge 1$ and $n \ge 2$, let $s_r(n)$ be the least integer $N$ such
 ### OP-349 · Minimality of g-adic Bases with Finite Partition Blocks for g Greater Than h
 
 - **topic** elementary_number_theory · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.23152, after Theorem 1.1 — *Minimal asymptotic \(g\)-adic bases from arbitrary partitions*
+- **source** proposed here, building on arXiv:2610.23152, Theorem 1.1; the paper does not ask it — *Minimal asymptotic \(g\)-adic bases from arbitrary partitions*
 
 Let $g > h \geq 2$ be integers. For a nonempty subset $W \subseteq \mathbb{N}$, define $A_g(W) = \{\sum_{f \in F} a_f g^f : F \subseteq W \text{ finite nonempty}, 1 \leq a_f \leq g - 1\}$. Let $\mathbb{N} = W_1 \sqcup \cdots \sqcup W_h$ be a partition into nonempty subsets such that at least one part $W_i$ is finite. Can $A = \bigcup_{i=1}^h A_g(W_i)$ be a minimal asymptotic basis of order $h$ (that is, an asymptotic basis of order $h$ such that for every $a \in A$, the set $hA \setminus h(A \setminus \{a\})$ is infinite)?
 
@@ -5499,7 +5499,7 @@ Let $g > h \geq 2$ be integers. For a nonempty subset $W \subseteq \mathbb{N}$, 
 ### OP-272 · Lower Bound of Order N^{N-1} log log N for Pythagorean-Leg-Free Subsets of Prime Boxes
 
 - **topic** elementary_number_theory · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.20311, after Thm 1.1 and Remark 7.1 — *Quantitative lower bound for Pythagorean pairs in boxes of prime powers*
+- **source** proposed here, building on arXiv:2610.20311, Thm 1.1 and Remark 7.1; the paper does not ask it — *Quantitative lower bound for Pythagorean pairs in boxes of prime powers*
 
 For each positive integer N, let p_i be the i-th prime, and let Phi_N = {prod_{i=1}^N p_i^{a_i} : a_i in {0, 1, ..., N-1}}. Let f(N) denote the maximum size of a subset A of Phi_N containing no distinct u, v such that u^2 + v^2 = w^2 for some positive integer w. Does there exist an absolute constant c > 0 such that f(N) >= c N^{N-1} log log N for all sufficiently large N?
 
@@ -5512,7 +5512,7 @@ For each positive integer N, let p_i be the i-th prime, and let Phi_N = {prod_{i
 ### OP-273 · Power-Type Upper Bound for Pythagorean-Leg-Free Subsets of Prime Boxes
 
 - **topic** elementary_number_theory · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.20311, after Thm 1.1 — *Quantitative lower bound for Pythagorean pairs in boxes of prime powers*
+- **source** proposed here, building on arXiv:2610.20311, Thm 1.1; the paper does not ask it — *Quantitative lower bound for Pythagorean pairs in boxes of prime powers*
 
 For each positive integer N, let Phi_N = {prod_{i=1}^N p_i^{a_i} : a_i in {0, 1, ..., N-1}}, and let f(N) be the maximum cardinality of a subset of Phi_N containing no two distinct legs of an integral right triangle. Does there exist an absolute constant ε > 0 such that f(N) <= N^{N - ε} for all sufficiently large N?
 
@@ -5525,7 +5525,7 @@ For each positive integer N, let Phi_N = {prod_{i=1}^N p_i^{a_i} : a_i in {0, 1,
 ### OP-281 · Uniform Boundedness of Mondrian Defect Across All Large Canvas Sizes
 
 - **topic** elementary_number_theory · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.19193, after Theorem 1.1 — *A Bounded-Defect Construction for the Mondrian Art Problem*
+- **source** proposed here, building on arXiv:2610.19193, Theorem 1.1; the paper does not ask it — *A Bounded-Defect Construction for the Mondrian Art Problem*
 
 Does there exist an absolute integer constant C and an integer threshold N₀ such that for every integer n ≥ N₀, the minimum defect M(n) in the Mondrian art problem satisfies M(n) ≤ C (that is, is limsup_{n → ∞} M(n) < ∞)?
 
@@ -5538,7 +5538,7 @@ Does there exist an absolute integer constant C and an integer threshold N₀ su
 ### OP-336 · Lonely Runner Conjecture for Seven Speeds
 
 - **topic** elementary_number_theory · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.23790, after Theorem 1.1 — *Near optimal gap in the Lonely Runner Conjecture*
+- **source** proposed here, building on arXiv:2610.23790, Theorem 1.1; the paper does not ask it — *Near optimal gap in the Lonely Runner Conjecture*
 
 Let $V \subset \mathbb{N}$ be any set of $7$ distinct positive integers. Does there exist $t \in \mathbb{R}/\mathbb{Z}$ such that $\|v t\| \ge 1/8$ for all $v \in V$, where $\|x\| = \mathrm{dist}(x, \mathbb{Z})$?
 
@@ -5551,7 +5551,7 @@ Let $V \subset \mathbb{N}$ be any set of $7$ distinct positive integers. Does th
 ### OP-241 · Ex-ante envy-free and ex-post EFX lotteries for four or more lexicographic agents
 
 - **topic** fair_division · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.14994, Sec. 4.4 and Sec. 5.2 (after Theorem 4.4 and Theorem 5.2) — *Best-of-Both-Worlds Fair Division via Subsidies*
+- **source** proposed here, building on arXiv:2610.14994, Sec. 4.4 and Sec. 5.2 (after Theorem 4.4 and Theorem 5.2); the paper does not ask it — *Best-of-Both-Worlds Fair Division via Subsidies*
 
 Let $N$ be a set of $n \ge 4$ agents and $M$ a finite set of indivisible goods. Suppose each agent $i \in N$ has a lexicographic valuation $v_i: 2^M \to \mathbb{R}_{\ge 0}$, meaning $v_i$ is additive and there is a strict ranking $g_{i,1} \succ_i \dots \succ_i g_{i,m}$ of $M$ such that $v_i(g_{i,r}) > \sum_{s > r} v_i(g_{i,s})$ for each $r \in [m]$. Does there always exist a lottery $q$ over complete allocations $A = (A_1, \dots, A_n)$ of $M$ such that $q$ is ex-ante envy-free ($\mathbb{E}_{A \sim q}[v_i(A_i)] \ge \mathbb{E}_{A \sim q}[v_i(A_j)]$ for all $i, j \in N$) and ex-post EFX (for every allocation $A$ with $q_A > 0$, for all $i, j \in N$, and for all $g \in A_j$, $v_i(A_i) \ge v_i(A_j \setminus \{g\})$)?
 
@@ -5564,7 +5564,7 @@ Let $N$ be a set of $n \ge 4$ agents and $M$ a finite set of indivisible goods. 
 ### OP-242 · Ex-ante envy-free and ex-post EFX lotteries for three additive agents
 
 - **topic** fair_division · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.14994, Sec. 4.4, before Theorem 4.4 — *Best-of-Both-Worlds Fair Division via Subsidies*
+- **source** proposed here, building on arXiv:2610.14994, Sec. 4.4, before Theorem 4.4; the paper does not ask it — *Best-of-Both-Worlds Fair Division via Subsidies*
 
 Let $N = \{1, 2, 3\}$ be a set of three agents and $M$ a finite set of indivisible goods. Suppose each agent $i \in N$ has an additive valuation $v_i: 2^M \to \mathbb{R}_{\ge 0}$ defined by $v_i(S) = \sum_{g \in S} v_i(g)$ with $v_i(g) \ge 0$ for all $g \in M$. Does there always exist a lottery $q$ over complete allocations $A = (A_1, A_2, A_3)$ of $M$ such that $q$ is ex-ante envy-free ($\mathbb{E}_{A \sim q}[v_i(A_i)] \ge \mathbb{E}_{A \sim q}[v_i(A_j)]$ for all $i, j \in \{1, 2, 3\}$) and ex-post EFX (for every allocation $A$ with $q_A > 0$, and for all $i, j \in \{1, 2, 3\}$ and every $g \in A_j$, $v_i(A_i) \ge v_i(A_j \setminus \{g\})$)?
 
@@ -5577,7 +5577,7 @@ Let $N = \{1, 2, 3\}$ be a set of three agents and $M$ a finite set of indivisib
 ### OP-458 · Pareto optimal EFX allocations for three agents with positive additive valuations
 
 - **topic** fair_division · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.29201, Sec. 1.1, under 'Fairness and efficiency' — *Pareto Inefficiency of EFX*
+- **source** proposed here, building on arXiv:2610.29201, Sec. 1.1, under 'Fairness and efficiency'; the paper does not ask it — *Pareto Inefficiency of EFX*
 
 Let $N = \{1, 2, 3\}$ be a set of three agents and $M$ a finite set of indivisible goods. Suppose each agent $i \in N$ has a strictly positive additive valuation $v_i: 2^M \to \mathbb{R}_{>0}$ defined by $v_i(S) = \sum_{g \in S} v_i(g)$ with $v_i(g) > 0$ for all $g \in M$. Does there always exist an allocation $A = (A_1, A_2, A_3)$ partitioning $M$ that is simultaneously EFX ($v_i(A_i) \ge v_i(A_j \setminus \{g\})$ for all $i \neq j$ and all $g \in A_j$) and Pareto optimal (no partition $B$ satisfies $v_i(B_i) \ge v_i(A_i)$ for all $i$ with at least one strict inequality)?
 
@@ -5590,7 +5590,7 @@ Let $N = \{1, 2, 3\}$ be a set of three agents and $M$ a finite set of indivisib
 ### OP-459 · Existence of Pareto optimal 2/3-EFX allocations for positive additive goods
 
 - **topic** fair_division · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.29201, Theorem 2 — *Pareto Inefficiency of EFX*
+- **source** proposed here, building on arXiv:2610.29201, Theorem 2; the paper does not ask it — *Pareto Inefficiency of EFX*
 
 Let $N$ be a finite set of agents and $M$ a finite set of indivisible goods, and suppose each agent $i \in N$ has a strictly positive additive valuation $v_i: 2^M \to \mathbb{R}_{>0}$ with $v_i(g) > 0$ for all $g \in M$. Does there always exist an allocation $A = (A_1, \dots, A_n)$ partitioning $M$ that is both $2/3$-EFX (satisfying $v_i(A_i) \ge \frac{2}{3} v_i(A_j \setminus \{g\})$ for all $i \neq j$ and all $g \in A_j$) and Pareto optimal?
 
@@ -5603,7 +5603,7 @@ Let $N$ be a finite set of agents and $M$ a finite set of indivisible goods, and
 ### OP-262 · Internal partition existence for sufficiently large 7-regular graphs
 
 - **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2610.19014, after Thm 1.2 — *Internal partitions of $5$-regular and $8$-regular graphs*
+- **source** proposed here, building on arXiv:2610.19014, Thm 1.2; the paper does not ask it — *Internal partitions of $5$-regular and $8$-regular graphs*
 
 Does there exist an integer $n_0$ such that every 7-regular simple undirected graph on at least $n_0$ vertices admits an internal partition into two nonempty sets $A$ and $B$ such that every vertex in $A$ has at least 4 neighbors in $A$ and every vertex in $B$ has at least 4 neighbors in $B$?
 
@@ -5616,7 +5616,7 @@ Does there exist an integer $n_0$ such that every 7-regular simple undirected gr
 ### OP-312 · Existence of a planar hypohamiltonian graph of order 35
 
 - **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2610.21210, after Theorem 1.2 — *Local modifications in planar hypohamiltonian graphs*
+- **source** proposed here, building on arXiv:2610.21210, Theorem 1.2; the paper does not ask it — *Local modifications in planar hypohamiltonian graphs*
 
 Does there exist a planar hypohamiltonian graph of order 35? That is, does there exist a planar simple undirected graph G = (V, E) with |V| = 35 such that G has no Hamiltonian cycle, but for every vertex v in V, the vertex-deleted subgraph G - v has a Hamiltonian cycle?
 
@@ -5629,7 +5629,7 @@ Does there exist a planar hypohamiltonian graph of order 35? That is, does there
 ### OP-321 · Sharp additive bound for directed cuts with minimum outdegree at least 3 for all sizes
 
 - **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2610.21381, after Theorem 1.1 — *Optimally large cuts in both directions*
+- **source** proposed here, building on arXiv:2610.21381, Theorem 1.1; the paper does not ask it — *Optimally large cuts in both directions*
 
 Let $d \ge 3$ be an integer. Does every finite directed graph $G$ with $m$ edges and minimum outdegree at least $d$ admit a vertex bipartition $V(G) = A \mathbin{\dot{\cup}} B$ such that $\min\{e_G(A,B), e_G(B,A)\} \ge \left\lceil \frac{d-1}{2(2d-1)}m + \frac{d^2}{2(2d-1)} \right\rceil$?
 
@@ -5642,7 +5642,7 @@ Let $d \ge 3$ be an integer. Does every finite directed graph $G$ with $m$ edges
 ### OP-352 · Minimum order of a planar graph requiring four colours for closed-neighbourhood conflict-free colouring
 
 - **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2610.22559, Section 3, after Theorem 9 — *Four colours are needed for closed-neighbourhood conflict-free colouring of all planar graphs*
+- **source** proposed here, building on arXiv:2610.22559, Section 3, after Theorem 9; the paper does not ask it — *Four colours are needed for closed-neighbourhood conflict-free colouring of all planar graphs*
 
 What is the minimum number of vertices $n$ of a planar graph $G$ such that $\chi_{\mathrm{iCFc}}(G) = 4$ (that is, $G$ admits no conflict-free vertex colouring with respect to closed neighbourhoods using at most 3 colours)? In particular, does there exist any planar graph $G$ with $|V(G)| \le 24$ satisfying $\chi_{\mathrm{iCFc}}(G) = 4$?
 
@@ -5655,7 +5655,7 @@ What is the minimum number of vertices $n$ of a planar graph $G$ such that $\chi
 ### OP-405 · Near-regularity of arborescence-maximizing tournaments of even order
 
 - **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2610.25886, after Theorem 1.2 — *Extremal arborescences in graph orientations*
+- **source** proposed here, building on arXiv:2610.25886, Theorem 1.2; the paper does not ask it — *Extremal arborescences in graph orientations*
 
 Let $n \ge 2$ be an even integer. A tournament $T$ on $n$ vertices is near-regular if every vertex has outdegree either $n/2 - 1$ or $n/2$. Does every tournament $T$ of order $n$ that maximizes the total number of arborescences $\tau(T)$ among all tournaments on $n$ vertices have near-regular outdegrees?
 
@@ -5668,7 +5668,7 @@ Let $n \ge 2$ be an even integer. A tournament $T$ on $n$ vertices is near-regul
 ### OP-451 · Recolorability of all blowups for fractionally co-strongly perfect graphs
 
 - **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2610.27527, after Thm 1.7 — *Frozen colorings and recolorability of blowups*
+- **source** proposed here, building on arXiv:2610.27527, Thm 1.7; the paper does not ask it — *Frozen colorings and recolorability of blowups*
 
 Let $G$ be a finite simple graph. Suppose that $G$ is fractionally co-strongly perfect, meaning that for every nonempty induced subgraph $H$ of $G$, there exists a vertex weighting $y : V(H) \to \mathbb{R}_{\ge 0}$ such that $\sum_{v \in I} y(v) = 1$ for every maximal independent set $I$ of $H$. Is every clique blowup $G(w)$ of $G$ (where each vertex $v \in V(G)$ is replaced by a clique of size $w(v) \ge 1$) recolorable, i.e., is the $k$-reconfiguration graph $R_k(G(w))$ connected for all $k \ge \chi(G(w)) + 1$?
 
@@ -5681,7 +5681,7 @@ Let $G$ be a finite simple graph. Suppose that $G$ is fractionally co-strongly p
 ### OP-481 · Three-colour bipartite Ramsey number of the four-cycle C4
 
 - **topic** graphs · **origin** proposed · **tractability** 4/5 · **interest** 3/5
-- **source** arXiv:2610.29813, after Prop 1.2 — *The three-colour bipartite Ramsey number of sufficiently long even cycles*
+- **source** proposed here, building on arXiv:2610.29813, Prop 1.2; the paper does not ask it — *The three-colour bipartite Ramsey number of sufficiently long even cycles*
 
 Does every 3-edge-colouring of the complete bipartite graph K_{6,6} contain a monochromatic 4-cycle C_4, so that br_3(C_4) = 6?
 
@@ -5694,7 +5694,7 @@ Does every 3-edge-colouring of the complete bipartite graph K_{6,6} contain a mo
 ### OP-485 · Tight asymptotic order of the domination number of k-token graphs of complete bipartite graphs
 
 - **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2610.28936, after Theorem 1.2 — *The domination number of the $k$-token graph of the complete bipartite graph $K_{m,n}$*
+- **source** proposed here, building on arXiv:2610.28936, Theorem 1.2; the paper does not ask it — *The domination number of the $k$-token graph of the complete bipartite graph $K_{m,n}$*
 
 Let k >= 3 and m >= k be fixed integers. For n >= m, let K_{m,n} be the complete bipartite graph with parts A and B of sizes m and n, and let F_k(K_{m,n}) be its k-token graph (vertex set consisting of all k-element subsets of A ∪ B, adjacent when their symmetric difference is an edge of K_{m,n}). Is the domination number gamma(F_k(K_{m,n})) of order Theta(n^(k-1)) as n -> infty? That is, do there exist positive constants c_1, c_2 > 0 depending only on m and k such that c_1 * n^(k-1) <= gamma(F_k(K_{m,n})) <= c_2 * n^(k-1) for all n >= m?
 
@@ -5707,7 +5707,7 @@ Let k >= 3 and m >= k be fixed integers. For n >= m, let K_{m,n} be the complete
 ### OP-170 · Improved edge coverage ratio of four perfect matchings in bridgeless claw-free cubic graphs
 
 - **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.01137, after Theorem 1.6 — *Covering Bridgeless Claw-Free Cubic Graphs with Perfect Matchings*
+- **source** proposed here, building on arXiv:2610.01137, Theorem 1.6; the paper does not ask it — *Covering Bridgeless Claw-Free Cubic Graphs with Perfect Matchings*
 
 Does there exist a real constant $c > \frac{299}{315}$ such that every finite connected bridgeless claw-free cubic graph $G$ admits four perfect matchings whose union contains at least $c |E(G)|$ edges?
 
@@ -5720,7 +5720,7 @@ Does there exist a real constant $c > \frac{299}{315}$ such that every finite co
 ### OP-177 · Bounded fault-tolerant metric dimension for maximal outerplanar graphs of fixed metric dimension
 
 - **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.13374, after Theorem 2 — *On the fault-tolerant metric dimension of maximal outerplanar graphs*
+- **source** proposed here, building on arXiv:2610.13374, Theorem 2; the paper does not ask it — *On the fault-tolerant metric dimension of maximal outerplanar graphs*
 
 Let $G = (V, E)$ be a maximal outerplanar graph. Let $\beta(G)$ denote the metric dimension of $G$ (the minimum cardinality of a resolving set of $G$) and $\beta'(G)$ denote the fault-tolerant metric dimension of $G$ (the minimum cardinality of a fault-tolerant resolving set of $G$). For each integer $k \ge 3$, does there exist a constant $C(k)$, depending only on $k$, such that every maximal outerplanar graph $G$ with $\beta(G) = k$ satisfies $\beta'(G) \le C(k)$?
 
@@ -5733,7 +5733,7 @@ Let $G = (V, E)$ be a maximal outerplanar graph. Let $\beta(G)$ denote the metri
 ### OP-190 · Optimality of the 7-color bound for 2-frugal coloring of maximum degree 4 planar graphs
 
 - **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.12640, after Theorem 1.3 — *Frugal coloring in planar graphs with maximum degree 4 and 5*
+- **source** proposed here, building on arXiv:2610.12640, Theorem 1.3; the paper does not ask it — *Frugal coloring in planar graphs with maximum degree 4 and 5*
 
 Does there exist a finite simple planar graph $G$ with maximum degree at most 4 that requires 7 colors for every $2$-frugal proper vertex coloring (that is, such that $\chi_2^f(G) = 7$), or is the maximum value of $\chi_2^f(G)$ over all planar graphs with $\Delta(G) \le 4$ at most 6?
 
@@ -5746,7 +5746,7 @@ Does there exist a finite simple planar graph $G$ with maximum degree at most 4 
 ### OP-194 · Chromatic lower bound for G-stable Kneser graphs of paths and cycles
 
 - **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.17884, after Theorem 1.5 — *The chromatic number of $G$-stable Kneser graphs*
+- **source** proposed here, building on arXiv:2610.17884, Theorem 1.5; the paper does not ask it — *The chromatic number of $G$-stable Kneser graphs*
 
 Let $k \ge 2$, and let $G$ be a graph on $n \ge 2k$ vertices whose connected components are $c$ paths and cycles. Does the chromatic number of the $G$-stable Kneser graph satisfy $\chi(\operatorname{KG}(G, k)) \ge n - 2k + 3 - c$? In particular, if $G$ is a disjoint union of $p$ paths, does $\chi(\operatorname{KG}(G, k)) \ge n - 2k + 3 - p$?
 
@@ -5759,7 +5759,7 @@ Let $k \ge 2$, and let $G$ be a graph on $n \ge 2k$ vertices whose connected com
 ### OP-251 · Exact order of (r, z, 4)-mixed cages in the subcritical degree regime
 
 - **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.14110, Section 6, after Theorem 6.3 — *New mixed cages, bounds and computational results*
+- **source** proposed here, building on arXiv:2610.14110, Section 6, after Theorem 6.3; the paper does not ask it — *New mixed cages, bounds and computational results*
 
 Let $r \geq 1$ and $z \geq 2$ be integers with $(r,z) \neq (1,2)$ such that $r < 2z - 2$. What is the exact value of the minimum order $n(r,z,4)$ of an $(r,z,4)$-mixed cage? In particular, for which pairs $(r,z)$ does $n(r,z,4)$ attain the upper bound $2r+4z$, and does $n(r,z,4)$ attain the lower bound $3r+2z+2$ for any $r \geq 2$?
 
@@ -5772,7 +5772,7 @@ Let $r \geq 1$ and $z \geq 2$ be integers with $(r,z) \neq (1,2)$ such that $r <
 ### OP-299 · Uniqueness of Manhattan spectral distance minimizer for complete multipartite graphs
 
 - **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.18636, Remark 16 — *Two conjectures on the cospectrality of complete tripartite graphs are false*
+- **source** proposed here, building on arXiv:2610.18636, Remark 16; the paper does not ask it — *Two conjectures on the cospectrality of complete tripartite graphs are false*
 
 Let $n \ge 3$ be an integer. Let $\mathcal{M}_{3n}$ denote the family of graphs of order $3n$ of the form $t K_1 \cup K_{n_1, \ldots, n_k}$ with $t \ge 0$, $k \ge 1$, $n_i \ge 1$, and $t + \sum_{i=1}^k n_i = 3n$. For any two graphs $G_1, G_2$ of order $3n$ with sorted adjacency eigenvalues $\lambda_1 \ge \cdots \ge \lambda_{3n}$, let $\sigma(G_1, G_2) = \sum_{i=1}^{3n} |\lambda_i(G_1) - \lambda_i(G_2)|$. Is it true that for all $n \ge 3$, the minimum of $\sigma(K_{n,n,n}, H)$ over all graphs $H \in \mathcal{M}_{3n} \setminus \{K_{n,n,n}\}$ is attained uniquely at $H \cong K_{n-1,n,n+1}$?
 
@@ -5785,7 +5785,7 @@ Let $n \ge 3$ be an integer. Let $\mathcal{M}_{3n}$ denote the family of graphs 
 ### OP-327 · Elphick-Wocjan conjecture for graphs with two positive eigenvalues and zero nullity
 
 - **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.21388, Sec. 3, after Example 3.8 — *Stronger Spectral Bound for Clique Number*
+- **source** proposed here, building on arXiv:2610.21388, Sec. 3, after Example 3.8; the paper does not ask it — *Stronger Spectral Bound for Clique Number*
 
 Let $t$ be an integer with $5 \le t \le 12$ and let $n_1, \dots, n_t$ be positive integers. Let $G = B_t(n_1, \dots, n_t)$ be the generalized lexicographic product of the graph $G_t$ (as defined in Definition 2.1) with cliques $K_{n_1}, \dots, K_{n_t}$, having $n = \sum_{i=1}^t n_i$ vertices. Let $s^+(G) = \sum_{\lambda_i > 0} \lambda_i^2$ be the sum of squares of the positive adjacency eigenvalues of $G$. Does the Elphick-Wocjan inequality $\sqrt{s^+(G)} \le n(1 - 1/\omega(G))$ hold for every such graph $G$?
 
@@ -5798,7 +5798,7 @@ Let $t$ be an integer with $5 \le t \le 12$ and let $n_1, \dots, n_t$ be positiv
 ### OP-353 · Minimum order of a plane triangulation requiring four colours for closed-neighbourhood conflict-free colouring
 
 - **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.22559, Section 4.1, after Theorem 17 — *Four colours are needed for closed-neighbourhood conflict-free colouring of all planar graphs*
+- **source** proposed here, building on arXiv:2610.22559, Section 4.1, after Theorem 17; the paper does not ask it — *Four colours are needed for closed-neighbourhood conflict-free colouring of all planar graphs*
 
 What is the minimum number of vertices of a plane triangulation $T$ such that $\chi_{\mathrm{iCFc}}(T) = 4$? In particular, does there exist a plane triangulation on fewer than 80 vertices with $\chi_{\mathrm{iCFc}}(T) = 4$?
 
@@ -5811,7 +5811,7 @@ What is the minimum number of vertices of a plane triangulation $T$ such that $\
 ### OP-383 · Extremal graphs for two-component star forest size Ramsey numbers
 
 - **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.25958, after Thm 1.2 — *Size Ramsey numbers of star forests with two components on one side*
+- **source** proposed here, building on arXiv:2610.25958, Thm 1.2; the paper does not ask it — *Size Ramsey numbers of star forests with two components on one side*
 
 Let $a \ge b \ge 1$ and $n_1 \ge \cdots \ge n_q \ge 1$ be positive integers. Is it true that every graph $G$ satisfying $G \to (K_{1,a} \sqcup K_{1,b}, \bigsqcup_{i=1}^q K_{1,n_i})$ with edge count $e(G) = \hat{r}(K_{1,a} \sqcup K_{1,b}, \bigsqcup_{i=1}^q K_{1,n_i})$ is isomorphic to a disjoint union of stars?
 
@@ -5824,7 +5824,7 @@ Let $a \ge b \ge 1$ and $n_1 \ge \cdots \ge n_q \ge 1$ be positive integers. Is 
 ### OP-453 · Sharp lower bound on the number of vertex-removal invariant vertices in trees
 
 - **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.26912, after Thm. 2.21 — *Vertex Removal and Vertex-Edge Domination*
+- **source** proposed here, building on arXiv:2610.26912, Thm. 2.21; the paper does not ask it — *Vertex Removal and Vertex-Edge Domination*
 
 Let $T$ be a tree on $n \ge 3$ vertices, and let $V^0(T) = \{v \in V(T) : \gamma_{ve}(T - v) = \gamma_{ve}(T)\}$, where $\gamma_{ve}(G)$ is the minimum cardinality of a vertex-edge dominating set of $G$. What is the sharp lower bound on $|V^0(T)|$ as a function of $n$? In particular, does there exist an infinite sequence of trees $T_n$ with $|V(T_n)| \to \infty$ such that $|V^0(T_n)| = 1$, or does $\min \{|V^0(T)| : T \text{ is a tree of order } n\} \to \infty$ as $n \to \infty$?
 
@@ -5837,7 +5837,7 @@ Let $T$ be a tree on $n \ge 3$ vertices, and let $V^0(T) = \{v \in V(T) : \gamma
 ### OP-454 · Characterization of extremal graphs achieving equality in the vertex-edge domination deletion bound
 
 - **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.26912, after Cor. 2.19 — *Vertex Removal and Vertex-Edge Domination*
+- **source** proposed here, building on arXiv:2610.26912, Cor. 2.19; the paper does not ask it — *Vertex Removal and Vertex-Edge Domination*
 
 Let $G$ be a finite simple graph. Let $V^0(G) = \{v \in V(G) : \gamma_{ve}(G-v) = \gamma_{ve}(G)\}$ and $V^+(G) = \{v \in V(G) : \gamma_{ve}(G-v) > \gamma_{ve}(G)\}$, where $\gamma_{ve}$ denotes the vertex-edge domination number. For all graphs with $V_{\mathrm{fix}}^0(G) = \emptyset$ (in particular, all forests), Corollary 2.19 yields $|V^0(G)| \ge 2|V^+(G)|$. Characterize the finite connected graphs $G$ satisfying $V^+(G) \neq \emptyset$ and $|V^0(G)| = 2|V^+(G)|$.
 
@@ -5850,7 +5850,7 @@ Let $G$ be a finite simple graph. Let $V^0(G) = \{v \in V(G) : \gamma_{ve}(G-v) 
 ### OP-167 · Symmetry of tournament minimum rank under dijoins
 
 - **topic** graphs · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.13798, after Conjecture 4.1 — *On the failure of additivity of inversion numbers for dijoins*
+- **source** proposed here, building on arXiv:2610.13798, Conjecture 4.1; the paper does not ask it — *On the failure of additivity of inversion numbers for dijoins*
 
 Let $D$ be a finite tournament on vertex set $\{v_1, \dots, v_n\}$. A symmetric matrix $M \in \mathbb{F}_2^{n \times n}$ is called a decycling matrix for $D$ if reversing the orientation of all directed edges $v_i v_j$ for which $M_{ij} = 1$ yields an acyclic tournament. The tournament minimum rank $\operatorname{tmr}(D)$ is the minimum of $\operatorname{rank}_{\mathbb{F}_2}(M)$ over all decycling matrices $M$ for $D$. For any two finite tournaments $D_1$ and $D_2$, does the equality $\operatorname{tmr}(D_1 \to D_2) = \operatorname{tmr}(D_2 \to D_1)$ hold?
 
@@ -5863,7 +5863,7 @@ Let $D$ be a finite tournament on vertex set $\{v_1, \dots, v_n\}$. A symmetric 
 ### OP-186 · Shortness exponent of r-connected simplicial d-polytopes in dimension at least five
 
 - **topic** graphs · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.12836, after Cor. 1.10 — *Connectivity, toughness, and hamiltonicity of simplicial polytopes*
+- **source** proposed here, building on arXiv:2610.12836, Cor. 1.10; the paper does not ask it — *Connectivity, toughness, and hamiltonicity of simplicial polytopes*
 
 Let $d \ge 5$ and $r \ge d$ be integers, and let $\mathcal{S}_{d,r}$ denote the family of 1-skeleta (graphs) of simplicial $d$-polytopes having vertex connectivity exactly $r$. Is the Grünbaum--Walther shortness exponent $\sigma(\mathcal{S}_{d,r}) := \liminf_{G \in \mathcal{S}_{d,r}, |V(G)| \to \infty} \frac{\log c(G)}{\log |V(G)|}$ strictly less than $1/2$, where $c(G)$ denotes the circumference (length of a longest cycle) of $G$? In particular, can it achieve the Moon--Moser value $\log_d 2$?
 
@@ -5876,7 +5876,7 @@ Let $d \ge 5$ and $r \ge d$ be integers, and let $\mathcal{S}_{d,r}$ denote the 
 ### OP-208 · Tuza's conjecture for dense graphs with linear edge deficiency at parameter c = 2
 
 - **topic** graphs · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.15539, after Theorem 1.3 — *Tuza's Conjecture under an Edge-Count Condition*
+- **source** proposed here, building on arXiv:2610.15539, Theorem 1.3; the paper does not ask it — *Tuza's Conjecture under an Edge-Count Condition*
 
 Does there exist an integer $n_0$ such that every finite simple graph $G$ on $n \ge n_0$ vertices with at least $n^2/4 - 2n$ edges satisfies $\tau(G) \le 2\nu(G)$, where $\nu(G)$ is the maximum size of a triangle packing and $\tau(G)$ is the minimum size of a triangle cover?
 
@@ -5889,7 +5889,7 @@ Does there exist an integer $n_0$ such that every finite simple graph $G$ on $n 
 ### OP-298 · Cospectrality minimizer of complete tripartite graphs K_{n,n,n}
 
 - **topic** graphs · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.18636, Sec. 5 — *Two conjectures on the cospectrality of complete tripartite graphs are false*
+- **source** proposed here, building on arXiv:2610.18636, Sec. 5; the paper does not ask it — *Two conjectures on the cospectrality of complete tripartite graphs are false*
 
 Let $n \ge 4$ be an integer, and let $\mathcal{G}_{3n}$ denote the set of all simple undirected graphs on $3n$ vertices up to isomorphism. Let $H_n = (n-1)K_1 \nabla (K_1 \cup K_{n,n})$ be the graph on $3n$ vertices obtained from the complete tripartite graph $K_{n-1, n, n}$ with parts of size $n-1, n, n$ by adding a single vertex adjacent to all $n-1$ vertices of the first part. Is $H_n$ the unique spectrally nearest graph to $K_{n,n,n}$ in $\mathcal{G}_{3n}$ with respect to both the Manhattan spectral distance $\sigma(G_1, G_2) = \sum_{i=1}^{3n} |\lambda_i(G_1) - \lambda_i(G_2)|$ and the squared Euclidean spectral distance $\sigma^{(2)}(G_1, G_2) = \sum_{i=1}^{3n} (\lambda_i(G_1) - \lambda_i(G_2))^2$? That is, does the cospectrality of $K_{n,n,n}$ satisfy $\mathrm{cs}(K_{n,n,n}) = \sigma(K_{n,n,n}, H_n)$ and $\mathrm{cs}^{(2)}(K_{n,n,n}) = \sigma^{(2)}(K_{n,n,n}, H_n)$ for all $n \ge 4$, with $H_n$ as the unique minimizer?
 
@@ -5902,7 +5902,7 @@ Let $n \ge 4$ be an integer, and let $\mathcal{G}_{3n}$ denote the set of all si
 ### OP-368 · Multiplicative Merino-Welsh inequality for planar graphs
 
 - **topic** graphs · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.25817, after Thm 1.1 — *The multiplicative Merino--Welsh inequality for chordal graphs*
+- **source** proposed here, building on arXiv:2610.25817, Thm 1.1; the paper does not ask it — *The multiplicative Merino--Welsh inequality for chordal graphs*
 
 Let $G$ be a finite connected bridgeless planar graph. Let $\tau(G)$ denote the number of spanning trees of $G$, $\alpha(G)$ the number of acyclic orientations of $G$, and $\alpha^*(G)$ the number of totally cyclic orientations of $G$. Does the multiplicative Merino-Welsh inequality $\alpha(G)\alpha^*(G) \ge \tau(G)^2$ hold for all such graphs $G$?
 
@@ -5915,7 +5915,7 @@ Let $G$ be a finite connected bridgeless planar graph. Let $\tau(G)$ denote the 
 ### OP-375 · Eventual stabilization of the zero forcing number of generalized Petersen graphs at 2k + 2
 
 - **topic** graphs · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.24059, after Theorem 1.1 — *Sharp zero forcing numbers for the generalized Petersen graphs $P(n,3)$ and $P(n,4)$*
+- **source** proposed here, building on arXiv:2610.24059, Theorem 1.1; the paper does not ask it — *Sharp zero forcing numbers for the generalized Petersen graphs $P(n,3)$ and $P(n,4)$*
 
 Let $k \ge 5$ be an integer. For an integer $n > 2k$, let $P(n,k)$ denote the generalized Petersen graph with vertex set $\{u_i, v_i : i \in \mathbb{Z}/n\mathbb{Z}\}$ and edges $u_i u_{i+1}$, $u_i v_i$, and $v_i v_{i+k}$ for all $i \in \mathbb{Z}/n\mathbb{Z}$. Let $Z(G)$ denote the zero forcing number of a graph $G$. Does there exist an integer $N(k)$ such that for every $n \ge N(k)$, $Z(P(n,k)) = 2k + 2$?
 
@@ -5928,7 +5928,7 @@ Let $k \ge 5$ be an integer. For an integer $n > 2k$, let $P(n,k)$ denote the ge
 ### OP-460 · Reduction of Small Quasi-Kernel Conjecture to Large Quasi-Kernel Conjecture
 
 - **topic** graphs · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.29659, Sec. 1, after Conjecture 2; Sec. 4, Theorem 2 — *Small and Large Quasi-Kernels in General Digraphs*
+- **source** proposed here, building on arXiv:2610.29659, Sec. 1, after Conjecture 2; Sec. 4, Theorem 2; the paper does not ask it — *Small and Large Quasi-Kernels in General Digraphs*
 
 Does the large quasi-kernel hypothesis imply the small quasi-kernel conjecture? Specifically, if every finite digraph on n vertices contains a quasi-kernel Q such that |N^+[Q]| >= n/2, does it follow that every source-free finite digraph on n vertices contains a quasi-kernel of size at most n/2?
 
@@ -5941,7 +5941,7 @@ Does the large quasi-kernel hypothesis imply the small quasi-kernel conjecture? 
 ### OP-480 · Three-colour bipartite Ramsey number of even cycles for all n >= 2
 
 - **topic** graphs · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.29813, after Thm 1.1 — *The three-colour bipartite Ramsey number of sufficiently long even cycles*
+- **source** proposed here, building on arXiv:2610.29813, Thm 1.1; the paper does not ask it — *The three-colour bipartite Ramsey number of sufficiently long even cycles*
 
 Does the equality br_3(C_{2n}) = 3n hold for every integer n >= 2, where br_3(C_{2n}) is the minimum integer N such that every 3-edge-colouring of the complete bipartite graph K_{N,N} contains a monochromatic cycle C_{2n}?
 
@@ -5954,7 +5954,7 @@ Does the equality br_3(C_{2n}) = 3n hold for every integer n >= 2, where br_3(C_
 ### OP-168 · Failure of additivity of inversion numbers for all pairs of size at least 3
 
 - **topic** graphs · **origin** proposed · **tractability** 2/5 · **interest** 3/5
-- **source** arXiv:2610.13798, after Theorem 1.4 — *On the failure of additivity of inversion numbers for dijoins*
+- **source** proposed here, building on arXiv:2610.13798, Theorem 1.4; the paper does not ask it — *On the failure of additivity of inversion numbers for dijoins*
 
 For every pair of integers $\ell, r \ge 3$, do there exist finite tournaments $D_1$ and $D_2$ such that $\operatorname{inv}(D_1) = \ell$, $\operatorname{inv}(D_2) = r$, and $\operatorname{inv}(D_1 \to D_2) < \operatorname{inv}(D_1) + \operatorname{inv}(D_2)$?
 
@@ -5967,7 +5967,7 @@ For every pair of integers $\ell, r \ge 3$, do there exist finite tournaments $D
 ### OP-230 · Upper bound on the rich-neighbor chromatic index of connected loopless multigraphs
 
 - **topic** graphs · **origin** proposed · **tractability** 2/5 · **interest** 3/5
-- **source** arXiv:2610.16446, Sec. 5, after Conjecture 13 — *The rich-neighbor chromatic index is linear in the maximum degree*
+- **source** proposed here, building on arXiv:2610.16446, Sec. 5, after Conjecture 13; the paper does not ask it — *The rich-neighbor chromatic index is linear in the maximum degree*
 
 Let $G$ be a connected loopless multigraph with maximum degree $\Delta = \Delta(G) \ge 2$. Is the rich-neighbor chromatic index bounded by $\chi_{\mathrm{rn}}'(G) \le 2\Delta$? Furthermore, if $G$ is not isomorphic to $C_4$, $C_7$, $K_4$, $K_{2,2,2}$, or $K_6$, does $G$ satisfy $\chi_{\mathrm{rn}}'(G) \le 2\Delta - 1$?
 
@@ -5980,7 +5980,7 @@ Let $G$ be a connected loopless multigraph with maximum degree $\Delta = \Delta(
 ### OP-381 · Nowhere-zero 3-flows for all 4-edge-connected graphs
 
 - **topic** graphs · **origin** proposed · **tractability** 1/5 · **interest** 5/5
-- **source** arXiv:2610.07034, Sec. 5.2, Proposition 5.2 — *Graphic additive bases and graph flows*
+- **source** proposed here, building on arXiv:2610.07034, Sec. 5.2, Proposition 5.2; the paper does not ask it — *Graphic additive bases and graph flows*
 
 Does every 4-edge-connected finite multigraph admit a nowhere-zero 3-flow, that is, can the hypothesis forbidding bonds of size 6, 7, and 8 in Proposition 5.2 be completely removed?
 
@@ -5993,7 +5993,7 @@ Does every 4-edge-connected finite multigraph admit a nowhere-zero 3-flow, that 
 ### OP-456 · Occurrence of target weights in sums of nine or more degree-7 coordinate monomials
 
 - **topic** information · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.29807, Section 4.3, after Proposition 4.14 — *Some Results on the Weight Spectrum of Binary Reed-Muller Codes $RM(m-7,m)$*
+- **source** proposed here, building on arXiv:2610.29807, Section 4.3, after Proposition 4.14; the paper does not ask it — *Some Results on the Weight Spectrum of Binary Reed-Muller Codes $RM(m-7,m)$*
 
 For any subset I of {1, ..., 14} of cardinality 7, let m_I = prod_{i in I} x_i denote the corresponding squarefree coordinate monomial of degree 7 in 14 variables over F_2. Does there exist an integer s >= 9 and a collection of s distinct 7-element subsets I_1, ..., I_s of {1, ..., 14} such that the Boolean function f = sum_{r=1}^s m_{I_r} has Hamming weight in {322, 326, 330, 334}? In particular, can any of these target weights be attained with s = 9?
 
@@ -6006,7 +6006,7 @@ For any subset I of {1, ..., 14} of cardinality 7, let m_I = prod_{i in I} x_i d
 ### OP-468 · Maximum length bound for cyclic MDS codes of prime length
 
 - **topic** information · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.29810, after Lemma 4.4 — *On the maximum length of cyclic MDS codes*
+- **source** proposed here, building on arXiv:2610.29810, Lemma 4.4; the paper does not ask it — *On the maximum length of cyclic MDS codes*
 
 Let $\ell \ge 11$ be an odd prime number and let $\mathbb{F}_q$ be a finite field of order $q$ with $\gcd(\ell, q) = 1$. Let $\mathcal{C} \subseteq \mathbb{F}_q^\ell$ be a nontrivial cyclic code of dimension $k$ (with $2 \le k \le \ell - 2$) that is maximum distance separable (MDS), having minimum Hamming distance $\ell - k + 1$. Is it necessarily true that $\ell \le q + 1$?
 
@@ -6019,7 +6019,7 @@ Let $\ell \ge 11$ be an odd prime number and let $\mathbb{F}_q$ be a finite fiel
 ### OP-433 · MDS length bound for general cyclic codes of composite length
 
 - **topic** information · **origin** proposed · **tractability** 2/5 · **interest** 3/5
-- **source** arXiv:2610.28047, Sec. 7.4, Example 7.7 — *Length Bounds for Irreducible Cyclic MDS Codes*
+- **source** proposed here, building on arXiv:2610.28047, Sec. 7.4, Example 7.7; the paper does not ask it — *Length Bounds for Irreducible Cyclic MDS Codes*
 
 Let F_q be a finite field of order q, and let n be a composite integer. Let C be a linear [n, k]_q cyclic code over F_q with 2 <= k <= n - 2 (not necessarily irreducible). If C is maximum distance separable (MDS), that is, the minimum Hamming distance of C is n - k + 1, does n <= q + 1 hold?
 
@@ -6032,7 +6032,7 @@ Let F_q be a finite field of order q, and let n be a composite integer. Let C be
 ### OP-421 · Linear MDS conjecture for non-prime fields of odd characteristic
 
 - **topic** information · **origin** proposed · **tractability** 1/5 · **interest** 5/5
-- **source** arXiv:2610.28208, Section 1, after Theorem 1.1 — *On the MDS conjecture in even characteristic*
+- **source** proposed here, building on arXiv:2610.28208, Section 1, after Theorem 1.1; the paper does not ask it — *On the MDS conjecture in even characteristic*
 
 Let p > 2 be an odd prime number, h ≥ 2 an integer, and let q = p^h. Let C be a linear [n, k] code over the finite field F_q of dimension k, with 2 ≤ k ≤ n - 2 (that is, C is a k-dimensional linear subspace of F_q^n). Suppose that C is maximum distance separable (MDS), meaning that every non-zero codeword in C has Hamming weight at least n - k + 1, or equivalently every k columns of a generator matrix of C are linearly independent. Is it true that n ≤ q + 1?
 
@@ -6045,7 +6045,7 @@ Let p > 2 be an odd prime number, h ≥ 2 an integer, and let q = p^h. Let C be 
 ### OP-196 · Smoothness conjecture on the integer decomposition property in dimension four
 
 - **topic** integer_programming · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.17270, after Theorem 1 — *Integer decomposition property of three-dimensional smooth polytopes: a shorter proof*
+- **source** proposed here, building on arXiv:2610.17270, Theorem 1; the paper does not ask it — *Integer decomposition property of three-dimensional smooth polytopes: a shorter proof*
 
 Let P ⊂ ℝ^4 be a four-dimensional smooth lattice polytope, meaning that P is the convex hull of a finite subset of ℤ^4 and for every vertex v of P, the direction cone cone(P ∩ ℤ^4 - v) is generated by a ℤ-basis of ℤ^4. Does P have the integer decomposition property, that is, for every integer k ≥ 2 and every rational point x ∈ P ∩ (1/k)ℤ^4, do there exist lattice points x_1, ..., x_k ∈ P ∩ ℤ^4 such that x_1 + ... + x_k = kx?
 
@@ -6058,7 +6058,7 @@ Let P ⊂ ℝ^4 be a four-dimensional smooth lattice polytope, meaning that P is
 ### OP-234 · Maximum virtual extension complexity of 3-dimensional polytopes
 
 - **topic** integer_programming · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.15909, after Theorem 1.3 — *Two Linear Programs are Better than One*
+- **source** proposed here, building on arXiv:2610.15909, Theorem 1.3; the paper does not ask it — *Two Linear Programs are Better than One*
 
 For each integer n ≥ 4, let Polytopes3(n) denote the family of all 3-dimensional convex polytopes in ℝ^3 with n vertices. What is the asymptotic order of magnitude of the maximum virtual extension complexity max_{P ∈ Polytopes3(n)} vxc(P) as n → ∞? In particular, does it grow as Θ(n^{1/2}), Θ(n^{2/3}), or Θ(n^c) for some exponent c ∈ [1/3, 1]?
 
@@ -6071,7 +6071,7 @@ For each integer n ≥ 4, let Polytopes3(n) denote the family of all 3-dimension
 ### OP-325 · Polylogarithmic sample complexity for list-replicable learning
 
 - **topic** learning · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.20657, Sec. 1, after Theorem 1.1 — *A polylogarithmic bound for list replicability*
+- **source** proposed here, building on arXiv:2610.20657, Sec. 1, after Theorem 1.1; the paper does not ask it — *A polylogarithmic bound for list replicability*
 
 Does there exist an absolute constant $c > 0$ such that for every finite domain $X$ of size $N \ge 2$, every concept class $\mathcal{C} \subseteq \{-1, 1\}^X$ of size $M \ge 2$, and all $\varepsilon, \delta \in (0, 1/2)$, there is a randomized learning algorithm $A$ that draws $m \le (\log M \log N / (\varepsilon \delta))^c$ independent samples from an arbitrary realizable distribution $\mu$ on $X \times \{-1, 1\}$, and with probability at least $1 - \delta$ outputs a hypothesis $h : X \to \{-1, 1\}$ belonging to a deterministic list $S_\mu \subseteq \{-1, 1\}^X$ (depending only on $\mu$) of cardinality $|S_\mu| \le (\log M \log N)^c$, such that $\loss_\mu(h') \le \varepsilon$ for all $h' \in S_\mu$?
 
@@ -6084,7 +6084,7 @@ Does there exist an absolute constant $c > 0$ such that for every finite domain 
 ### OP-202 · Maximal Tail Probability for Independent Non-Identical Nonnegative Random Variables
 
 - **topic** measure_probability · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.16203, Section 1.1, after Hoeffding-Shrikhande and Samuels discussion — *A Proof of the Erd\H{o}s Matching Conjecture for Large Matchings via Sharp Tail Probability for Sums of i.i.d. Nonnegative Random Variables*
+- **source** proposed here, building on arXiv:2610.16203, Section 1.1, after Hoeffding-Shrikhande and Samuels discussion; the paper does not ask it — *A Proof of the Erd\H{o}s Matching Conjecture for Large Matchings via Sharp Tail Probability for Sums of i.i.d. Nonnegative Random Variables*
 
 Let k >= 3 be an integer, and let x_1, ..., x_k in (0, 1) be real numbers with sum less than 1. Let P(x_1, ..., x_k) denote the class of tuples of independent nonnegative random variables (X_1, ..., X_k) on a probability space with E[X_i] <= x_i for each i in {1, ..., k}. What is the supremum of P(X_1 + ... + X_k >= 1) over P(x_1, ..., x_k), and is it always attained by two-point distributions supported on {0, a_i}?
 
@@ -6097,7 +6097,7 @@ Let k >= 3 be an integer, and let x_1, ..., x_k in (0, 1) be real numbers with s
 ### OP-371 · Approximation ratio of separate selling and bundling for regular distributions
 
 - **topic** mechanism_design · **origin** proposed · **tractability** 3/5 · **interest** 3/5
-- **source** arXiv:2610.24973, after Thm 1.1 — *Improved Approximation and Tight Competition for Simple Auctions*
+- **source** proposed here, building on arXiv:2610.24973, Thm 1.1; the paper does not ask it — *Improved Approximation and Tight Competition for Simple Auctions*
 
 Let $D = \prod_{j=1}^m F_j$ be a product distribution on $\mathbb{R}_{\ge 0}^m$ where every marginal distribution $F_j$ is regular (meaning its revenue curve $q \mapsto q v_{F_j}(q)$ is concave on $(0, 1)$). Is the worst-case ratio $\sup_{D \text{ regular}} \frac{\mathrm{REV}(D)}{\max\{\mathrm{SREV}(D), \mathrm{BREV}(D)\}}$ strictly strictly less than $2$, or does there exist a sequence of regular product distributions for which the ratio approaches $2$?
 
@@ -6110,7 +6110,7 @@ Let $D = \prod_{j=1}^m F_j$ be a product distribution on $\mathbb{R}_{\ge 0}^m$ 
 ### OP-237 · Polynomial-Time Computation or Compact Recurrence for Optimal Online Facility Assignment on Cycle
 
 - **topic** online_algorithms · **origin** proposed · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2610.15776, after Prop. 16 and Sec. 11.1 — *Exact and Asymptotic Analysis of Greedy Online Facility Assignment on Cycle Metrics*
+- **source** proposed here, building on arXiv:2610.15776, Prop. 16 and Sec. 11.1; the paper does not ask it — *Exact and Asymptotic Analysis of Greedy Online Facility Assignment on Cycle Metrics*
 
 For the online facility assignment problem on the cycle $C_n$ with $n$ unit-capacity facilities and $n$ independent uniform arrivals, does there exist a polynomial-time algorithm (running in time $\mathrm{poly}(n)$) to compute the exact rational expected cost $V_n^*$ of the optimal online policy, or a compact structural recurrence for $V_n^*$ having at most polynomially many states in $n$?
 
@@ -6123,7 +6123,7 @@ For the online facility assignment problem on the cycle $C_n$ with $n$ unit-capa
 ### OP-239 · Optimal Polynomial Exponent for FirstFit Coloring of Bipartite Graphs in the Random Order Model
 
 - **topic** online_algorithms · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.15468, Sec. 1.1, after Corollary 1.2; Sec. 12 — *FirstFit coloring process of random bipartite graphs and an online coloring lower bound in the random order model*
+- **source** proposed here, building on arXiv:2610.15468, Sec. 1.1, after Corollary 1.2; Sec. 12; the paper does not ask it — *FirstFit coloring process of random bipartite graphs and an online coloring lower bound in the random order model*
 
 For an integer n ≥ 1, let M(n) denote the maximum over all finite bipartite graphs G on n vertices of the expected number of colors used by the FirstFit greedy coloring algorithm when the vertices of G arrive in a uniformly random order (drawn uniformly from the symmetric group S_n). What is the exact value of the optimal polynomial exponent α* = limsup_{n → ∞} (log M(n) / log n)? In particular, is α* = 1 (meaning there exists c > 0 such that M(n) ≥ c n for all large n), or is M(n) = o(n)?
 
@@ -6136,7 +6136,7 @@ For an integer n ≥ 1, let M(n) denote the maximum over all finite bipartite gr
 ### OP-240 · Exact Polynomial Exponent of FirstFit Colors on Random Bipartite Graphs
 
 - **topic** online_algorithms · **origin** proposed · **tractability** 2/5 · **interest** 3/5
-- **source** arXiv:2610.15468, Sec. 12, Proposition 12.1 — *FirstFit coloring process of random bipartite graphs and an online coloring lower bound in the random order model*
+- **source** proposed here, building on arXiv:2610.15468, Sec. 12, Proposition 12.1; the paper does not ask it — *FirstFit coloring process of random bipartite graphs and an online coloring lower bound in the random order model*
 
 Fix x ∈ (0, 1). Consider the random bipartite graph G on n vertices where each vertex independently receives a part label in {A, B} with equal probability 1/2, and each pair of vertices in opposite parts independently forms an edge with probability p = n^(-x). Let π be a uniformly random permutation of the vertices of G, independent of the graph generation. What is the exact exponent c(x) such that the number of colors FirstFit assigns to G under arrival order π satisfies FF(G, π) = n^(c(x) + o(1)) with probability 1 - o(1) as n → ∞?
 
@@ -6149,7 +6149,7 @@ Fix x ∈ (0, 1). Consider the random bipartite graph G on n vertices where each
 ### OP-317 · Polynomial bound on matching index in terms of vertex connectivity
 
 - **topic** quantum · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.22190, after Theorem 10 (Section 1.3) — *Connectivity Bounds for GHZ Graphs*
+- **source** proposed here, building on arXiv:2610.22190, Theorem 10 (Section 1.3); the paper does not ask it — *Connectivity Bounds for GHZ Graphs*
 
 Does there exist a polynomial $P(k)$ such that for every simple connected graph $G$ with $|V(G)| \ge 4$ and vertex connectivity $\kappa(G) = k$, the matching index satisfies $\mu(G) \le P(k)$?
 
@@ -6162,7 +6162,7 @@ Does there exist a polynomial $P(k)$ such that for every simple connected graph 
 ### OP-417 · Exact Oracle Approximation Threshold for Non-Monotone k-Submodular Maximization with k in {2,3,4}
 
 - **topic** submodular · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2610.26677, after Theorem 1.1 — *A Tight Oracle Threshold for \(k\)-Submodular Maximization*
+- **source** proposed here, building on arXiv:2610.26677, Theorem 1.1; the paper does not ask it — *A Tight Oracle Threshold for \(k\)-Submodular Maximization*
 
 Let V be a finite ground set and k ∈ {2, 3, 4}. Let (k+1)^V denote the family of assignments x : V → {0, 1, ..., k}, with meet (x ⊓ y)_e = (if x_e = y_e then x_e else 0) and join (x ⊔ y)_e = (if y_e = 0 then x_e else if x_e = 0 then y_e else 0) (for compatible labels). A function f : (k+1)^V → ℝ_{≥0} is k-submodular if f(x) + f(y) ≥ f(x ⊓ y) + f(x ⊔ y) for all x, y. For each k ∈ {2, 3, 4}, does there exist a randomized algorithm in the value-oracle model that makes polynomially many queries in |V| and guarantees an approximation ratio of (k/(2k-1) - ε) for maximizing an arbitrary nonnegative (not necessarily monotone) k-submodular function for every ε > 0? In particular, for bisubmodular functions (k=2), is the optimal value-oracle approximation ratio equal to 2/3, or is there an oracle upper bound strictly less than 2/3?
 
