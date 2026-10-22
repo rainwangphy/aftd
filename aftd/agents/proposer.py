@@ -638,6 +638,11 @@ class Proposer(Agent):
             return False
         return bool(row) and row["deficit"] == 0
 
+    def _entry_history(self, ref: str) -> str:
+        """The entry's record, for a retry: why it was given up, by whom."""
+        text = self.memory.entry_history(ref) if self.memory is not None else ""
+        return f"\n{text}A route already tried needs a reason it will go differently now.\n" if text else ""
+
     def _memory_tools(self) -> list[Tool]:
         memory = self.memory
         if memory is None:
@@ -1547,7 +1552,7 @@ Source: {problem.source} {problem.location} -- {problem.source_title}
 Origin: {problem.origin} ({"the paper poses it" if problem.origin == "stated" else "raised from what the paper proves"})
 {quote}{why}
 Formalization note from the reading: {problem.formalization or "(none)"}
-{paper}{hint}
+{paper}{hint}{self._entry_history(problem.ref)}
 ### What to submit
 1. The **definitions** the problem needs. Reuse Mathlib's and this knowledge
    base's (`kb_search`, `mathlib_find_decl`); a new one follows the usual rules
@@ -1615,7 +1620,7 @@ The paper's proof, in outline (it becomes the prover's plan):
 {result.proof_sketch or "(none recorded)"}
 
 Formalization note from the reading: {result.formalization or "(none)"}
-{paper}{hint}
+{paper}{hint}{self._entry_history(result.ref)}
 ### What to submit
 1. The **definitions** it needs. Reuse Mathlib's and this knowledge base's
    (`kb_search`, `mathlib_find_decl`); a new one follows the usual rules

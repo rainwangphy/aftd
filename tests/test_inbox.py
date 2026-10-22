@@ -243,6 +243,11 @@ def main() -> int:
     inbox.close(returned, "returned", "needs a definition Mathlib lacks")
     check("returned once, an entry is not handed up again",
           inbox.returned("state", "OP-77") and not inbox.returned("state", "OP-78"))
+    mem = Memory(cfg, store)
+    check("the agents' Prover, retrying, sees why Claude Code returned it",
+          "false for n = 4" in mem.history_text(store.by_name("hard_one")))
+    check("and the Proposer, stating an entry again, sees Claude Code's note",
+          "Mathlib lacks" in mem.entry_history("OP-77"))
 
     print("\nALL PASSED" if not FAILS else f"\n{FAILS} FAILURE(S)")
     return 1 if FAILS else 0

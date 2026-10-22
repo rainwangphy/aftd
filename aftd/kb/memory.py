@@ -506,6 +506,20 @@ class Memory:
                          "close to this one, say how it differs.")
         return "\n".join(lines)
 
+    def entry_history(self, ref: str, *, limit: int = 6) -> str:
+        """What came of a list entry or paper result before -- handed up, and
+        Claude Code's note when it returned it -- for whoever states it next."""
+        rows = self.conn.execute("SELECT * FROM attempts WHERE name=? ORDER BY id",
+                                 (ref,)).fetchall()[-limit:]
+        if not rows:
+            return ""
+        out = [f"### Earlier attempts at {ref} ({len(rows)} recorded)"]
+        for a in rows:
+            when = time.strftime("%Y-%m-%d", time.localtime(a["ts"]))
+            what = _one_line(a["approach"] or a["error_excerpt"] or "(nothing recorded)", 400)
+            out.append(f"- {when} {a['kind']} by {a['agent'] or '?'} -> {a['outcome']}: {what}")
+        return "\n".join(out) + "\n"
+
     def history_text(self, node: Node, *, limit: int = 8) -> str:
         """Everything tried on this statement, for whoever tries next.
 
@@ -515,7 +529,7 @@ class Memory:
         """
         fp = self.node_fp(node)
         rows = [a for a in self.attempts(fingerprint=fp, node_id=node.id)
-                if a["kind"] in ("prove", "decompose", "triage", "retire")]
+                if a["kind"] in ("prove", "decompose", "triage", "retire", HANDED_UP)]
         if not rows:
             return ""
         out = [f"### Earlier attempts at this statement ({len(rows)} recorded)"]
