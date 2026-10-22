@@ -1,38 +1,72 @@
 // The status page: reads the file the scheduler lane pushes every few minutes
-// (aftd/status.py) and draws a light per lane. Nothing is sent anywhere.
+// (aftd/status.py) and draws the day as lanes in time, 20:00 to 20:00: what
+// each lane has done since the last release, and what it is doing now.
 (function () {
   const box = document.getElementById("st");
   if (!box) return;
   const src = box.dataset.src;
   const STALE = 30 * 60; // seconds without an update before the lights go grey
+  const DAY = 1440;      // minutes in the day's window
   const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
   const ago = (s) => s < 90 ? "just now" : s < 5400 ? Math.round(s / 60) + " min ago" : Math.round(s / 3600) + " h ago";
+  const pct = (m) => (Math.max(0, Math.min(DAY, m)) / DAY * 100).toFixed(3) + "%";
   const WORD = {working: "working", waiting: "waiting", stopped: "stopped", off: "off", unknown: "no news"};
-  const TODAY = [
-    ["proved", "statements proved"], ["stated", "new statements in Lean"],
-    ["problems", "open problems read from papers"], ["results", "paper results read"],
-    ["handed_up", "handed up to the frontier agent"], ["closed", "closed by it"],
-    ["inbox_waiting", "waiting in its inbox"]];
+  const clock = (start, m) => {
+    const d = new Date((start + m * 60) * 1000);
+    return d.toLocaleTimeString("en-GB", {hour: "2-digit", minute: "2-digit", timeZone: "Asia/Shanghai"});
+  };
+
+  function axis(d) {
+    let ticks = "";
+    for (let h = 0; h <= 24; h += 2) {
+      ticks += `<span class="ln-tick${h % 4 ? " odd" : ""}" style="left:${pct(h * 60)}">${clock(d.start, h * 60)}</span>`;
+    }
+    return `<div class="ln-row ln-axis" aria-hidden="true"><div class="ln-head"></div>
+      <div class="ln-track ln-ticks">${ticks}</div></div>`;
+  }
+
+  function track(segs, now, extra) {
+    const bars = (segs || []).map(([a, b, st]) =>
+      `<span class="ln-seg ${st}" style="left:${pct(a)};width:${pct(b - a)}" title="${WORD[st] || st}"></span>`).join("");
+    return `<div class="ln-track">${extra || ""}${bars}
+      <span class="ln-future" style="left:${pct(now)};width:${pct(DAY - now)}"></span>
+      <span class="ln-now" style="left:${pct(now)}"></span></div>`;
+  }
 
   function draw(d) {
-    const now = Date.now() / 1000, age = now - d.generated, stale = age > STALE;
+    const nowS = Date.now() / 1000, age = nowS - d.generated, stale = age > STALE;
+    const now = d.now_min;
     document.getElementById("st-upd").innerHTML = stale
-      ? `<strong>No update for ${ago(age).replace(" ago", "")}</strong>: the lights show the last known state.`
-      : `Updated ${ago(age)} &middot; times are ${esc(d.timezone)}`;
-    document.getElementById("st-lanes").innerHTML = d.lanes.map((l) => {
+      ? `<strong>No update for ${ago(age).replace(" ago", "")}</strong>: the lanes show the last known state.`
+      : `Updated ${ago(age)} &middot; the day runs from ${clock(d.start, 0)} to ${clock(d.start, DAY)}, ${esc(d.timezone)}, when it is released`;
+    const rows = d.lanes.map((l) => {
       const st = stale ? "unknown" : l.state;
-      const last = l.last && !stale ? ` <span class="small">&middot; last step ${ago(now - l.last)}</span>` : "";
-      return `<article class="card st-lane st-${st}">
-        <h3><i class="dot ${st}"></i>${esc(l.name)} <span class="st-word">${WORD[st] || st}</span></h3>
-        <p class="st-doing">${esc(l.doing)}${last}</p>
-        <p class="small">${esc(l.role)}</p></article>`;
-    }).join("");
-    document.getElementById("st-today").innerHTML = TODAY.map(([k, label]) =>
-      `<div class="st-num"><span class="st-v">${(d.today[k] ?? 0).toLocaleString()}</span>
-       <span class="small">${label}</span></div>`).join("");
-    document.getElementById("st-sched").innerHTML = d.schedule.map((x) =>
-      `<li class="st-${x.state}"><span class="st-at">${esc(x.at)}</span> ${esc(x.what)}
-       <span class="st-chip">${x.state === "running" ? "now" : x.state}</span></li>`).join("");
+      let extra = "";
+      if (l.id === "frontier" && d.cc_hours && d.cc_hours.length === 2 && d.cc_hours[1] > now) {
+        const a = Math.max(now, d.cc_hours[0]);
+        extra = `<span class="ln-plan" style="left:${pct(a)};width:${pct(d.cc_hours[1] - a)}" title="its hours"></span>`;
+      }
+      return `<div class="ln-row st-${st}">
+        <div class="ln-head"><p class="ln-name"><i class="dot ${st}"></i>${esc(l.name)}
+          <span class="st-word">${WORD[st] || st}</span></p>
+          <p class="ln-doing">${esc(l.doing)}</p>
+          <p class="ln-role small">${esc(l.role)}</p></div>
+        ${track(l.track, now, extra)}</div>`;
+    });
+    const marks = (d.events || []).map((e) =>
+      `<span class="ln-mark ${e.kind === "next" ? "next" : "done"} ${esc(e.label)}" style="left:${pct(e.min)}"
+        title="${esc(e.label)} ${clock(d.start, e.min)}"><b>${esc(e.label)}</b></span>`).join("");
+    const sched = `<div class="ln-row ln-sched"><div class="ln-head"><p class="ln-name">Readings and release</p>
+      <p class="ln-role small">The day's new papers are read at ${(d.schedule || []).filter((x) => x.what.startsWith("Reading")).map((x) => x.at).join(" and ")};
+      the day is released at ${esc(d.release_at)}, waiting for no lane.</p></div>
+      <div class="ln-track ln-marks">${marks}<span class="ln-now" style="left:${pct(now)}"></span></div></div>`;
+    document.getElementById("st-lanes").innerHTML = axis(d) + rows.join("") + sched;
+    const t = d.today || {};
+    document.getElementById("st-today").innerHTML =
+      `Since the last release: <b>${t.proved ?? 0}</b> statements proved, <b>${t.stated ?? 0}</b> new statements in Lean,
+       <b>${t.problems ?? 0}</b> open problems and <b>${t.results ?? 0}</b> results read from new papers;
+       <b>${t.handed_up ?? 0}</b> tasks handed up to the frontier agent, <b>${t.closed ?? 0}</b> closed by it,
+       <b>${t.inbox_waiting ?? 0}</b> waiting in its inbox.`;
   }
 
   function load() {

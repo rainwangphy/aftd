@@ -2626,12 +2626,8 @@ def render_status(s: Site) -> str:
     <span><i class="dot stopped"></i> stopped</span>
     <span><i class="dot off"></i> off: outside its hours</span>
   </div>
-  <div class="st-lanes" id="st-lanes"></div>
-  <h2 class="st-h">Today so far</h2>
-  <p class="small st-note">A day runs from 20:00 to 20:00, when it is released.</p>
-  <div class="st-today" id="st-today"></div>
-  <h2 class="st-h">Today&rsquo;s schedule</h2>
-  <ol class="st-sched" id="st-sched"></ol>
+  <div class="lanes" id="st-lanes"></div>
+  <p class="st-today small" id="st-today"></p>
 </section>
 <section class="st-how">
   <h2 class="st-h">How a day goes</h2>

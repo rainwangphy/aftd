@@ -84,6 +84,110 @@ def describe(text: str) -> tuple[str, str]:
     return "working", "Working."
 
 
+def _points(path: Path, start: float, pub: str) -> list[tuple[float, str]]:
+    """A lane's log as (time, text). A day's file runs from the day before's
+    release time (`pub`) to its own: a line at or after `pub` is of the day
+    before."""
+    try:
+        lines = path.read_text(errors="replace").splitlines()
+    except OSError:
+        return []
+    d0 = time.strftime("%Y-%m-%d", time.localtime(start))
+    d1 = time.strftime("%Y-%m-%d", time.localtime(start + 86400))
+    out = []
+    for line in lines:
+        m = _TIME.match(line)
+        if m:
+            date = d0 if m.group(1)[:5] >= pub else d1
+            try:
+                out.append((time.mktime(time.strptime(f"{date} {m.group(1)}", "%Y-%m-%d %H:%M:%S")),
+                            m.group(2).strip()))
+            except ValueError:
+                pass
+    return out
+
+
+def _track(points: list[tuple[float, str]], start: float, now: float,
+           running: bool) -> list[list]:
+    """Segments [from, to, state] in minutes since the day began: each log
+    line's state lasts until the next line."""
+    segs: list[list] = []
+    for i, (t, text) in enumerate(points):
+        if "daemon: stopped" in text:
+            state = "stopped"
+        elif "daemon: pid" in text or "scheduler:" in text:
+            state = "working"
+        else:
+            state = describe(text)[0]
+        end = points[i + 1][0] if i + 1 < len(points) else now
+        if i + 1 == len(points) and not running:
+            state = "stopped"
+        a, b = max(0.0, (t - start) / 60), max(0.0, (end - start) / 60)
+        if b <= a:
+            continue
+        if segs and segs[-1][2] == state and a - segs[-1][1] < 1:
+            segs[-1][1] = round(b, 1)
+        else:
+            segs.append([round(a, 1), round(b, 1), state])
+    return segs
+
+
+def _frontier_track(cfg: Config, start: float, now: float) -> list[list]:
+    """The frontier agent: working while a session runs (from its log), else
+    waiting in its hours and off outside them, in five-minute steps."""
+    from .kb.inbox import in_hours
+
+    live = []  # +1 at a session's start, -1 at its exit
+    for k in range(2):
+        date = time.strftime("%Y-%m-%d", time.localtime(start + 86400 * k))
+        try:
+            text = (cfg.log_dir / f"inbox-cc-{date}.log").read_text(errors="replace")
+        except OSError:
+            continue
+        for m in re.finditer(r"^=== (\S+ \S+) Claude Code (session|exited)", text, re.M):
+            t = time.mktime(time.strptime(m.group(1), "%Y-%m-%d %H:%M:%S"))
+            if start <= t <= now:
+                live.append((t, 1 if m.group(2) == "session" else -1))
+    live.sort()
+    segs: list[list] = []
+    t, i, n = start, 0, 0
+    while t < now:
+        while i < len(live) and live[i][0] < t + 300:
+            n = max(0, n + live[i][1])
+            i += 1
+        state = "working" if n else ("waiting" if in_hours(cfg.cc_hours, t) else "off")
+        a, b = (t - start) / 60, (min(t + 300, now) - start) / 60
+        if segs and segs[-1][2] == state:
+            segs[-1][1] = round(b, 1)
+        else:
+            segs.append([round(a, 1), round(b, 1), state])
+        t += 300
+    return segs
+
+
+def _events(cfg: Config, start: float, now: float) -> list[dict]:
+    """The readings and the release: those that ran (daily.log), and those
+    still to come today."""
+    out = []
+    try:
+        text = (cfg.log_dir / "daily.log").read_text(errors="replace")[-400000:]
+    except OSError:
+        text = ""
+    for m in re.finditer(r"^=== (\S+ \S+) step (read|publish)\b", text, re.M):
+        t = time.mktime(time.strptime(m.group(1), "%Y-%m-%d %H:%M:%S"))
+        mins = round((t - start) / 60)
+        if start <= t <= now and not any(e["min"] == mins and e["kind"] == m.group(2) for e in out):
+            out.append({"min": mins, "kind": m.group(2),
+                        "label": "reading" if m.group(2) == "read" else "release"})
+    day = time.strftime("%Y-%m-%d", time.localtime(start + 86400))
+    for at in cfg.read_at:
+        t = time.mktime(time.strptime(f"{day} {at}", "%Y-%m-%d %H:%M"))
+        if t > now:
+            out.append({"min": round((t - start) / 60, 1), "kind": "next", "label": "reading"})
+    out.append({"min": 1440, "kind": "next", "label": "release"})
+    return out
+
+
 def _pgrep(pattern: str) -> int:
     try:
         out = subprocess.run(["pgrep", "-fc", pattern], capture_output=True, text=True,
@@ -100,6 +204,9 @@ def snapshot(cfg: Config, now: float | None = None) -> dict:
 
     now = time.time() if now is None else now
     day = window_day(now, cfg.daemon_publish)
+    from .daemon import publish_time
+    end = publish_time(day, cfg.daemon_publish)
+    start = end - 86400
     lanes = []
     for d in Daemon(cfg, log=lambda m: None).lanes():
         name, role = ROLES.get(d.lane, (d.lane, ""))
@@ -110,8 +217,10 @@ def snapshot(cfg: Config, now: float | None = None) -> dict:
             state, doing = describe(text)
             if d.lane == "scheduler":
                 state, doing = "working", "Keeping the clock."
+        track = _track(_points(cfg.log_dir / f"daemon{d.sfx}-{day}.log", start,
+                               cfg.daemon_publish), start, now, d.running())
         lanes.append({"id": d.lane, "name": name, "role": role, "state": state,
-                      "doing": doing, "last": round(when) if when else None})
+                      "doing": doing, "last": round(when) if when else None, "track": track})
 
     store = Store(cfg.db_path)
     conn = store.conn
@@ -133,7 +242,8 @@ def snapshot(cfg: Config, now: float | None = None) -> dict:
     lanes.append({"id": "frontier", "name": "Frontier agent",
                   "role": "Claude, run from Claude Code: works only what the lanes hand up as "
                           "too hard, the reviews and the day's research questions.",
-                  "state": cc_state, "doing": cc_doing, "last": None})
+                  "state": cc_state, "doing": cc_doing, "last": None,
+                  "track": _frontier_track(cfg, start, now)})
 
     reading = _pgrep("^zsh scripts/daily_read.sh")
     releasing = _pgrep("^zsh scripts/daily.sh --step (publish|weekly|explain)")
@@ -163,5 +273,11 @@ def snapshot(cfg: Config, now: float | None = None) -> dict:
     sched.append({"at": pub, "what": "The daily release: news, site, explanations",
                   "state": "running" if releasing else "next"})
     sched.sort(key=lambda x: x["at"])
+    a_, _, b_ = cfg.cc_hours.partition("-")
+    hours = [round((time.mktime(time.strptime(f"{day} {x}", "%Y-%m-%d %H:%M")) - start) / 60)
+             for x in (a_, b_)] if a_ and b_ else []
     return {"generated": round(now), "timezone": "Asia/Shanghai (UTC+8)", "day": day,
-            "lanes": lanes, "today": today, "schedule": sched}
+            "start": round(start), "now_min": round((now - start) / 60, 1),
+            "release_at": cfg.daemon_publish, "cc_hours": hours,
+            "lanes": lanes, "today": today, "schedule": sched,
+            "events": _events(cfg, start, now)}
