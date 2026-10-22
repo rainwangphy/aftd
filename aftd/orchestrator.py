@@ -32,6 +32,10 @@ from .kb.curriculum import install as install_curriculum
 from .llm import estimate_cost, make_llm
 from .search import Corpus, Retrieval
 
+# Called with the signal's number whenever a stop signal arrives: the daemon
+# writes down who could have sent it (daemon.who_signalled).
+on_signal = None
+
 
 @dataclass
 class RunState:
@@ -669,6 +673,8 @@ class Orchestrator:
 
     def install_signal_handlers(self) -> None:
         def handler(signum, frame):
+            if on_signal is not None:
+                on_signal(signum)
             if self.state.stop:
                 raise KeyboardInterrupt
             self.state.stop = True

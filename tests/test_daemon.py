@@ -10,6 +10,7 @@ import datetime as dt
 import fcntl
 import json
 import os
+import time
 import sys
 import tempfile
 from pathlib import Path
@@ -88,6 +89,20 @@ def main() -> int:
     dm.off_path.write_text("x")
     check("ensure leaves a stopped daemon off", "stopped" in dm.ensure())
     check("and stop says so", "stays off" in dm.stop())
+    import signal as sg
+    import subprocess as sp
+    from aftd.daemon import SIGNALS_LOG, who_signalled
+    killer = sp.Popen(["sleep", "7"])
+    who_signalled(cfg.log_dir, "gemini", sg.SIGTERM)
+    for _ in range(100):
+        if (cfg.log_dir / SIGNALS_LOG).exists() and "got SIGTERM" in (cfg.log_dir / SIGNALS_LOG).read_text():
+            break
+        time.sleep(0.1)
+    text = (cfg.log_dir / SIGNALS_LOG).read_text()
+    killer.kill()
+    check("a stop signal: who could have sent it is written down",
+          "gemini" in text and "got SIGTERM" in text and "sleep 7" in text, text[-600:])
+    check("and so is `aftd daemon stop`, with who ran it", "`aftd daemon stop`" in text)
 
     from aftd.llm import deepseek as ds
 

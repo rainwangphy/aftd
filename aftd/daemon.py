@@ -48,6 +48,7 @@ import datetime as dt
 import fcntl
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -145,6 +146,90 @@ def due_jobs(cfg: Config, done: dict, now: float | None = None) -> list[tuple[st
     return out
 
 
+SIGNALS_LOG = "daemon-signals.log"
+_KILLERS = re.compile(r"\b(kill|pkill|killall)\b|\baftd\b.*\bdaemon\s+(stop|start)")
+
+
+def _procs() -> dict[int, tuple[int, str, int, str]]:
+    """pid -> (ppid, uid, seconds running, command line), from ps."""
+    try:
+        out = subprocess.run(["ps", "-eo", "pid=,ppid=,uid=,etimes=,args="],
+                             capture_output=True, text=True, timeout=20).stdout
+    except (OSError, subprocess.SubprocessError):
+        return {}
+    procs = {}
+    for line in out.splitlines():
+        f = line.split(None, 4)
+        if len(f) == 5 and f[0].isdigit() and f[1].isdigit() and f[2].isdigit() and f[3].isdigit():
+            procs[int(f[0])] = (int(f[1]), int(f[2]), int(f[3]), f[4])
+    return procs
+
+
+def _chain(procs: dict, pid: int) -> str:
+    """A process and its ancestors, each with its user and command line."""
+    out, seen = [], set()
+    while pid in procs and pid not in seen and pid > 1:
+        seen.add(pid)
+        ppid, user, _, args = procs[pid]
+        out.append(f"{pid} [uid {user}] {args[:160]}")
+        pid = ppid
+    return " <- ".join(out)
+
+
+def who_signalled(log_dir: Path, lane: str, signum: int) -> None:
+    """A lane was told to stop (on 2026-10-22 all four were, at 07:27, and
+    nobody knew by whom). A handler does not learn the sender, so write down
+    who could have been: a kill, pkill or `aftd daemon stop|start` running
+    now, and every process of this user or root started in the last 15
+    seconds that is not the lanes' own, each with its ancestors. In a thread: the handler returns at
+    once."""
+    t, me = time.strftime("%Y-%m-%d %H:%M:%S"), os.getpid()
+
+    def snap() -> None:
+        procs = _procs()
+        lanes = {p for p, (_, _, _, a) in procs.items() if "aftd daemon run" in a}
+
+        def ours(p: int) -> bool:  # a lane or something a lane started
+            seen = set()
+            while p in procs and p not in seen and p > 1:
+                if p in lanes:
+                    return True
+                seen.add(p)
+                p = procs[p][0]
+            return False
+
+        # Only root and this user can signal a lane; kernel threads never do.
+        hits = [p for p, (_, uid, et, a) in procs.items()
+                if p != me and uid in (0, os.getuid()) and not a.startswith("[")
+                and "ps -eo" not in a and not ours(p)
+                and (_KILLERS.search(a) or et <= 15)]
+        lines = [f"{t} {lane} (pid {me}) got {signal.Signals(signum).name}; "
+                 f"{len(hits)} candidate sender(s):"]
+        lines += [f"  {_chain(procs, p)}" for p in hits[:40]] or ["  none seen (gone already)"]
+        try:
+            log_dir.mkdir(parents=True, exist_ok=True)
+            with open(log_dir / SIGNALS_LOG, "a") as fh:
+                fh.write("\n".join(lines) + "\n")
+        except OSError:
+            pass
+
+    threading.Thread(target=snap, daemon=True).start()
+
+
+def _note_control(log_dir: Path, what: str) -> None:
+    """`aftd daemon stop|start`: who ran it, from where."""
+    procs = _procs()
+    env = {k: os.environ[k] for k in ("SUDO_USER", "SSH_CONNECTION", "TMUX", "CLAUDECODE")
+           if k in os.environ}
+    try:
+        log_dir.mkdir(parents=True, exist_ok=True)
+        with open(log_dir / SIGNALS_LOG, "a") as fh:
+            fh.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} `aftd daemon {what}` in "
+                     f"{os.getcwd()} {env}: {_chain(procs, os.getpid())}\n")
+    except OSError:
+        pass
+
+
 class Daemon:
     def __init__(self, cfg: Config, log: Callable[[str], None] | None = None,
                  lane: str = "gemini"):
@@ -234,6 +319,7 @@ class Daemon:
         return f"started (pid {p.pid})"
 
     def stop(self) -> str:
+        _note_control(self.cfg.log_dir, "stop")
         self.off_path.write_text(time.strftime("%Y-%m-%d %H:%M:%S\n"))
         out = []
         for d in self.lanes():
@@ -249,6 +335,8 @@ class Daemon:
         return "; ".join(out) + "; it stays off until `aftd daemon start`"
 
     def start(self) -> str:
+        if self.off_path.exists():
+            _note_control(self.cfg.log_dir, "start")
         self.off_path.unlink(missing_ok=True)
         return self.ensure()
 
@@ -296,6 +384,8 @@ class Daemon:
             fh.write(line + "\n")
 
         self.log = log
+        from . import orchestrator
+        orchestrator.on_signal = lambda signum: who_signalled(cfg.log_dir, self.lane, signum)
         if self.lane == "scheduler":
             return self.schedule(day, due, fh)
         cores = self.shared_cores(day) or pick_cores(cfg.daemon_cores)
@@ -498,7 +588,11 @@ class Daemon:
         log(f"daemon: pid {os.getpid()}, day {day}, publish at "
             f"{time.strftime('%Y-%m-%d %H:%M', time.localtime(due))}, lane scheduler")
         stop = {"why": ""}
-        signal.signal(signal.SIGTERM, lambda *_: stop.update(why="stop requested"))
+        def on_term(signum, frame) -> None:
+            who_signalled(cfg.log_dir, self.lane, signum)
+            stop.update(why="stop requested")
+
+        signal.signal(signal.SIGTERM, on_term)
         state = cfg.db_path.parent / "scheduler.json"
         try:
             done = json.loads(state.read_text())
