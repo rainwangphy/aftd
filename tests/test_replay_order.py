@@ -18,6 +18,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from aftd.kb import Store
+from aftd.lean.repl import ReplResponse, ReplSession
 
 
 def _mk(store: Store, name: str) -> str:
@@ -96,6 +97,28 @@ def main() -> int:
         again = Store(Path(d) / "kb.sqlite3")
         assert _log(again) == after, (_log(again), after)
         again.close()
+
+    # A batch's queued nodes come after the proved ones; a node the agents
+    # prove meanwhile lands between them. The session applies it on top
+    # instead of restarting (minutes per item of the batch).
+    session = ReplSession(Path(d))
+    restarts: list[int] = []
+
+    def commit(node_id, source, timeout=600):
+        session.applied.append((node_id, source))
+        return ReplResponse()
+
+    def restart():
+        restarts.append(1)
+        session.applied = []
+
+    session.commit, session.restart = commit, restart
+    session.sync([("p1", "a"), ("q1", "b")])
+    session.sync([("p1", "a"), ("p2", "c"), ("q1", "b"), ("q2", "d")])
+    assert not restarts, "a log that only grew in the middle restarted the session"
+    assert sorted(session.applied) == [("p1", "a"), ("p2", "c"), ("q1", "b"), ("q2", "d")], session.applied
+    session.sync([("p1", "a"), ("p2", "c"), ("q1", "b2")])
+    assert restarts, "a node applied with other source must restart the session"
 
     print("replay order: ok")
     return 0

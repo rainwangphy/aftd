@@ -313,11 +313,20 @@ class ReplSession:
         Returns the number of declarations applied. If the log diverges from what
         this session already applied (e.g. a node was retracted), the session is
         restarted and the whole log replayed.
+
+        A log that only gained entries in the middle -- the agents proved a
+        node while a batch's queued nodes sit at the end -- is no divergence:
+        what is applied elaborated without the new entries, so they go on top.
         """
-        if list(committed[: len(self.applied)]) != self.applied:
+        if list(committed[: len(self.applied)]) == self.applied:
+            pending = committed[len(self.applied) :]
+        elif set(self.applied) <= set(committed):
+            have = set(self.applied)
+            pending = [e for e in committed if e not in have]
+        else:
             self.log("repl: committed log diverged; restarting session")
             self.restart()
-        pending = committed[len(self.applied) :]
+            pending = committed[len(self.applied) :]
         n = 0
         for node_id, source in pending:
             r = self.commit(node_id, source, timeout=timeout)
