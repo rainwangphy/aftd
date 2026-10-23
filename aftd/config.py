@@ -265,6 +265,8 @@ class Config:
     # runs `cc_agents[(k-1) % len]`, so ["claude", "codex"] with two slots has
     # one of each. An agent at its usage limit or not installed leaves its slots idle.
     cc_agents: list = field(default_factory=lambda: ["claude"])
+    codex_model: str = ""  # Codex's model and reasoning effort; "": its own config.toml
+    codex_effort: str = ""
     # What the agents gave up on (a parked open problem, an entry no statement
     # survived for), Claude Code too when it was handed up, goes back to the
     # agents every `retry_days`, `retry_per_day` a day, most valuable first.

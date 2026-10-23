@@ -13,8 +13,8 @@
 #
 #   AFTD_PYTHON, AFTD_CLAUDE, AFTD_CLAUDE_MODEL as in scripts/daily.sh
 #   CLAUDE_CONFIG_DIR where Claude Code keeps its login, if not ~/.claude
-#   AFTD_CODEX, AFTD_CODEX_MODEL, AFTD_CODEX_EFFORT the Codex CLI, its model and
-#                     reasoning effort (default: its config.toml)
+#   AFTD_CODEX        the Codex CLI, if not `codex` on PATH; its model and
+#                     effort are `codex_model`, `codex_effort` in the config
 #
 # Codex runs in its workspace-write sandbox, network on, with `--approve-for-me`: what
 # needs more is put to Codex's automatic reviewer, and the commands in
@@ -70,12 +70,13 @@ PIN=()
 PROMPT="$(cat scripts/claude_inbox.md)"
 if [[ $AGENT == codex ]]; then
   export AFTD_FRONTIER="Codex"
+  MODEL="$("$AFTD_PYTHON" -c "from aftd.config import Config; print(Config.load().codex_model)" 2>/dev/null)"
+  EFFORT="$("$AFTD_PYTHON" -c "from aftd.config import Config; print(Config.load().codex_effort)" 2>/dev/null)"
   # Its sandbox with the network on: the session merges and pushes (aftd.gitsync).
   # No login shell: that rebuilds PATH from /etc/profile and loses elan's lake.
   RUN=("$CODEX" exec --approve-for-me -c sandbox_workspace_write.network_access=true
        -c allow_login_shell=false
-       ${AFTD_CODEX_EFFORT:+-c} ${AFTD_CODEX_EFFORT:+model_reasoning_effort=\"$AFTD_CODEX_EFFORT\"}
-       ${AFTD_CODEX_MODEL:+-m} ${AFTD_CODEX_MODEL:+$AFTD_CODEX_MODEL}
+       ${EFFORT:+-c} ${EFFORT:+model_reasoning_effort=\"$EFFORT\"} ${MODEL:+-m} ${MODEL:+$MODEL}
        "${PROMPT/#You are Claude Code/You are Codex}
 
 \`kill\` is refused in these sessions: poll a job you run in the background with
