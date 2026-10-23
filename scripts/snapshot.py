@@ -170,7 +170,9 @@ def snapshot(cfg: Config, funding_path: Path, traces: dict | None = None) -> dic
                 "source": n.source().strip(),
                 "axioms": axioms,
                 "clean": bool(axioms) and all(a in TRUSTED_AXIOMS for a in axioms),
-                "deps": [x.name for x in store.direct_deps(n.id)],
+                # Only what is proved: a decomposition's lemmas left unproved
+                # (lemma_of) cannot be in a verified proof, nor on the site.
+                "deps": [x.name for x in store.direct_deps(n.id) if x.status == "proved"],
                 "used_by": [
                     x.name for x in store.dependents(n.id) if x.status == "proved"
                 ],
