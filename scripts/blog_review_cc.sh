@@ -2,7 +2,7 @@
 # The research blog, as soon as a result is research-level: from cron every
 # 30 minutes, this drafts a post for each research-level result without one
 # (`aftd blog draft`), has Claude Code review the drafts
-# (scripts/daily_claude_blog.md) and publishes what it approved at once. The
+# (scripts/daily_claude_blog.md); what it approved goes out at 20:00. The
 # News calls a result research-level only once its post is approved
 # (kb/research.py `announced`), so the posts must be ready by the 20:00
 # publish, not reviewed the next day. It does nothing while the daily's
@@ -30,7 +30,5 @@ CLAUDE="${AFTD_CLAUDE:-$(command -v claude)}"
     "$CLAUDE" -p "$(cat scripts/daily_claude_blog.md)" \
     --model "${AFTD_CLAUDE_MODEL:-opus}" \
     --allowedTools "Bash" "Read" "Edit" "Write" "Glob" "Grep"
-  print "=== $(date '+%Y-%m-%d %H:%M:%S') Claude Code exited $?"
-  "$AFTD_PYTHON" -m aftd blog publish
-  print "=== $(date '+%Y-%m-%d %H:%M:%S') blog publish exited $?"
+  rc=$?; print "=== $(date '+%Y-%m-%d %H:%M:%S') Claude Code exited $rc"
 } >> "$LOG" 2>&1
