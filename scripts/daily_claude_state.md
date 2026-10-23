@@ -148,7 +148,9 @@ only the trusted axioms and the offline build. Try statements and proofs in a
 scratch file first: `lean/AFTD/Scratch/` is git-ignored, and `cd lean && lake
 env lean AFTD/Scratch/X.lean` checks one against Mathlib and the knowledge
 base (about a minute per run, so batch your attempts). Your shell tool stops a
-command after ten minutes: run anything slower in the background and poll it.
+command after ten minutes: run anything slower in the background and poll it,
+by its pid (`kill -0 $PID`) or its log, never `pgrep -f` on a word of its
+command line: the waiting shell's own command line holds that word too.
 
 ## Rules that are not negotiable
 

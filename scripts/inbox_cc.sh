@@ -56,6 +56,12 @@ touch "logs/.inbox-cc.$SLOT.start"
   print "=== $(date '+%Y-%m-%d %H:%M:%S') Claude Code session $SLOT: $WHY"
   # Merge what was pushed elsewhere, only when no other session is at work here.
   (( BUSY == 0 )) && "$AFTD_PYTHON" -m aftd.gitsync
+  # A slot still free: whether the backlog wants another session is checked
+  # now, not at the next half hour (on 23 October 34 items waited an hour for
+  # the second). Without this session's lock, or its slot would look busy.
+  if (( BUSY + 1 < ${PARALLEL:-1} )); then
+    ( exec {SLOTFD}>&-; exec "${0:A}" ) </dev/null >/dev/null 2>&1 &!
+  fi
   "${PIN[@]}" timeout --kill-after=5m "$(( ${MINUTES:-180} + 15 ))m" \
     "$CLAUDE" -p "$(cat scripts/claude_inbox.md)" \
     --model "${AFTD_CLAUDE_MODEL:-opus}" \
