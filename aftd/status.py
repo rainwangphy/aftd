@@ -168,25 +168,56 @@ def _frontier_track(cfg: Config, start: float, now: float) -> list[list]:
     return segs
 
 
-def _events(cfg: Config, start: float, now: float) -> list[dict]:
-    """The readings and the release: those that ran (daily.log), and those
-    still to come today."""
-    out = []
+_STEP_PROC = {"read": "^zsh scripts/daily.sh --step read",
+              "publish": "^zsh scripts/daily.sh --step (publish|weekly|explain)"}
+
+
+def _runs(cfg: Config, start: float, now: float) -> list[dict]:
+    """The readings and releases begun since `start` (daily.log), each with
+    its state: `running`, `done` or `failed` (by its exit line, which carries
+    the time it ended), or `stopped` (no exit line and no process: killed)."""
     try:
         text = (cfg.log_dir / "daily.log").read_text(errors="replace")[-400000:]
     except OSError:
         text = ""
-    for m in re.finditer(r"^=== (\S+ \S+) step (read|publish)\b", text, re.M):
-        t = time.mktime(time.strptime(m.group(1), "%Y-%m-%d %H:%M:%S"))
-        mins = round((t - start) / 60)
-        if start <= t <= now and not any(e["min"] == mins and e["kind"] == m.group(2) for e in out):
-            out.append({"min": mins, "kind": m.group(2),
-                        "label": "reading" if m.group(2) == "read" else "release"})
+    ts = lambda s: time.mktime(time.strptime(s, "%Y-%m-%d %H:%M:%S"))  # noqa: E731
+    runs, last = [], {}
+    for m in re.finditer(r"^=== (\S+ \S+) step (read|publish)$"
+                         r"|^driver: step (read|publish) exited (\d+)(?: at (\S+ \S+))?", text, re.M):
+        if m.group(1):
+            last[m.group(2)] = r = {"step": m.group(2), "start": ts(m.group(1))}
+            runs.append(r)
+        elif (r := last.pop(m.group(3), None)) is not None:  # the driver echoes it again
+            r["rc"], r["end"] = int(m.group(4)), ts(m.group(5)) if m.group(5) else None
+    out = []
+    for r in runs:
+        if not start <= r["start"] <= now:
+            continue
+        if "rc" in r:
+            r["state"] = "done" if r["rc"] == 0 else "failed"
+        else:
+            r["state"] = "running" if _pgrep(_STEP_PROC[r["step"]]) else "stopped"
+        out.append(r)
+    return out
+
+
+def _events(cfg: Config, start: float, now: float, runs: list[dict]) -> list[dict]:
+    """The readings and the release: those begun (from `runs`, with their
+    state and end), the readings due that never began, and those still to
+    come today."""
+    mins = lambda t: round((t - start) / 60, 1)  # noqa: E731
+    out = [{"min": mins(r["start"]), "kind": r["step"], "state": r["state"],
+            "end": mins(r["end"]) if r.get("end") else None,
+            "label": "reading" if r["step"] == "read" else "release"} for r in runs]
     day = time.strftime("%Y-%m-%d", time.localtime(start + 86400))
-    for at in cfg.read_at:
-        t = time.mktime(time.strptime(f"{day} {at}", "%Y-%m-%d %H:%M"))
+    slots = [time.mktime(time.strptime(f"{day} {at}", "%Y-%m-%d %H:%M")) for at in cfg.read_at]
+    for i, t in enumerate(slots):
+        nxt = slots[i + 1] if i + 1 < len(slots) else start + 86400
         if t > now:
-            out.append({"min": round((t - start) / 60, 1), "kind": "next", "label": "reading"})
+            out.append({"min": mins(t), "kind": "next", "label": "reading"})
+        elif not any(r["step"] == "read" and t - 120 <= r["start"] < nxt for r in runs):
+            out.append({"min": mins(t), "kind": "read", "state": "late", "end": None,
+                        "label": "reading"})
     out.append({"min": 1440, "kind": "next", "label": "release"})
     return out
 
@@ -255,8 +286,9 @@ def snapshot(cfg: Config, now: float | None = None) -> dict:
                   "state": cc_state, "doing": cc_doing, "last": None,
                   "track": _frontier_track(cfg, start, now)})
 
-    reading = _pgrep("^zsh scripts/daily_read.sh")
-    releasing = _pgrep("^zsh scripts/daily.sh --step (publish|weekly|explain)")
+    runs = _runs(cfg, start, now)
+    events = _events(cfg, start, now, runs)
+    releasing = _pgrep(_STEP_PROC["publish"])
     def q(sql: str, *a) -> int:
         try:
             return conn.execute(sql, a).fetchone()[0]
@@ -277,9 +309,19 @@ def snapshot(cfg: Config, now: float | None = None) -> dict:
         "inbox_waiting": waiting,
     }
     hm = time.strftime("%H:%M", time.localtime(now))
-    sched = [{"at": at, "what": "Reading the day's new papers",
-              "state": "running" if reading and hm >= at else ("done" if hm >= at else "next")}
-             for at in cfg.read_at]
+    # Each reading's slot by its own run: begun, ended (when), failed, or not begun.
+    reads = sorted((e for e in events if e["kind"] == "read"), key=lambda e: e["min"])
+    clock = lambda m: time.strftime("%H:%M", time.localtime(start + m * 60))  # noqa: E731
+    sched = []
+    for i, at in enumerate(cfg.read_at):
+        t = round((time.mktime(time.strptime(f"{day} {at}", "%Y-%m-%d %H:%M")) - start) / 60)
+        nxt = (round((time.mktime(time.strptime(f"{day} {cfg.read_at[i + 1]}", "%Y-%m-%d %H:%M"))
+                      - start) / 60) if i + 1 < len(cfg.read_at) else 1440)
+        e = next((e for e in reads if t - 2 <= e["min"] < nxt), None)
+        sched.append({"at": at, "what": "Reading the day's new papers",
+                      "state": e["state"] if e else ("late" if hm >= at else "next"),
+                      "began": clock(e["min"]) if e and e["state"] != "late" else None,
+                      "ended": clock(e["end"]) if e and e["end"] is not None else None})
     a, _, b = cfg.cc_hours.partition("-")
     sched.append({"at": f"{a}–{b}", "what": "The frontier agent's sessions",
                   "state": "running" if sessions else ("done" if hm >= b else "next")})
@@ -294,4 +336,4 @@ def snapshot(cfg: Config, now: float | None = None) -> dict:
             "start": round(start), "now_min": round((now - start) / 60, 1),
             "release_at": cfg.daemon_publish, "cc_hours": hours,
             "lanes": lanes, "today": today, "schedule": sched,
-            "events": _events(cfg, start, now)}
+            "events": events}
