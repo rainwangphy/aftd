@@ -87,11 +87,14 @@ def main() -> int:
     check("always", ib.in_hours("always", night))
     cfg.cc_hours = "11:30-19:30"
     cfg.cc_start_backlog = 3
-    check("items in hours: due", "in Claude Code's hours" in ib.session_due(inbox, cfg, noon))
+    check("items in hours: due", "in its hours (11:30-19:30)" in ib.session_due(inbox, cfg, noon))
     cfg.cc_start_backlog = 50
     check("but not for fewer than cc_start_backlog", ib.session_due(inbox, cfg, noon) == "")
     cfg.cc_start_backlog = 3
     check("out of hours: not due", ib.session_due(inbox, cfg, night) == "")
+    cfg.codex_hours = "always"
+    check("but Codex, in its own hours, is", "in its hours (always)"
+          in ib.session_due(inbox, cfg, night, agent="codex"))
     inbox.add("review_post", "b-post", why="new result", urgent=True)
     check("an urgent item: due at any hour", "urgent" in ib.session_due(inbox, cfg, night))
     cfg.claude_code = False

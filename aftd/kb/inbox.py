@@ -310,10 +310,17 @@ def in_hours(spec: str, now: float | None = None) -> bool:
     return a <= cur < b if a <= b else (cur >= a or cur < b)
 
 
-def session_due(inbox: Inbox, cfg, now: float | None = None, busy: int = 0) -> str:
-    """Why one more Claude Code session should start now, with `busy`
+def agent_hours(cfg, agent: str = "claude") -> str:
+    """The hours a frontier agent works the whole inbox: `codex_hours` for
+    Codex, which has a quota of its own, `cc_hours` for Claude Code."""
+    return cfg.codex_hours if agent == "codex" else cfg.cc_hours
+
+
+def session_due(inbox: Inbox, cfg, now: float | None = None, busy: int = 0,
+                agent: str = "claude") -> str:
+    """Why one more session of `agent` should start now, with `busy`
     sessions running, or "": the first for `cfg.cc_start_backlog` items
-    waiting (in `cfg.cc_hours`), or for an urgent one at any hour; another only
+    waiting (in the agent's hours), or for an urgent one at any hour; another only
     for a backlog --
     `cfg.cc_parallel_backlog` items waiting per session running -- or for
     more urgent items than sessions running, up to `cfg.cc_parallel`."""
@@ -321,7 +328,8 @@ def session_due(inbox: Inbox, cfg, now: float | None = None, busy: int = 0) -> s
         return ""
     items = [it for it in inbox.items("open") if not resolution(inbox.store, it.kind, it.ref)]
     urgent = [it for it in items if it.urgent]
-    if not in_hours(cfg.cc_hours, now):
+    hours = agent_hours(cfg, agent)
+    if not in_hours(hours, now):
         items = urgent
     if not items or (not busy and not urgent and len(items) < cfg.cc_start_backlog):
         return ""
@@ -329,8 +337,7 @@ def session_due(inbox: Inbox, cfg, now: float | None = None, busy: int = 0) -> s
         return ""
     if urgent:
         return f"{len(urgent)} urgent item(s), {busy} session(s) running"
-    return (f"{len(items)} item(s) waiting, {busy} session(s) running, in Claude Code's "
-            f"hours ({cfg.cc_hours})")
+    return f"{len(items)} item(s) waiting, {busy} session(s) running, in its hours ({hours})"
 
 
 def retry_unsolved(store, cfg, now: float | None = None,

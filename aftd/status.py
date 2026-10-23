@@ -138,7 +138,7 @@ def _track(points: list[tuple[float, str]], start: float, now: float,
 def _frontier_track(cfg: Config, start: float, now: float) -> list[list]:
     """The frontier agent: working while a session runs (from its log), else
     waiting in its hours and off outside them, in five-minute steps."""
-    from .kb.inbox import in_hours
+    from .kb.inbox import agent_hours, in_hours
 
     live = []  # +1 at a session's start, -1 at its exit
     for k in range(2):
@@ -147,10 +147,11 @@ def _frontier_track(cfg: Config, start: float, now: float) -> list[list]:
             text = (cfg.log_dir / f"inbox-cc-{date}.log").read_text(errors="replace")
         except OSError:
             continue
-        for m in re.finditer(r"^=== (\S+ \S+) Claude Code (session|exited)", text, re.M):
+        for m in re.finditer(r"^=== (\S+ \S+) (?:Claude Code|Codex) (session \d+ exited|session|exited)",
+                             text, re.M):
             t = time.mktime(time.strptime(m.group(1), "%Y-%m-%d %H:%M:%S"))
             if start <= t <= now:
-                live.append((t, 1 if m.group(2) == "session" else -1))
+                live.append((t, -1 if m.group(2).endswith("exited") else 1))
     live.sort()
     segs: list[list] = []
     t, i, n = start, 0, 0
@@ -158,7 +159,8 @@ def _frontier_track(cfg: Config, start: float, now: float) -> list[list]:
         while i < len(live) and live[i][0] < t + 300:
             n = max(0, n + live[i][1])
             i += 1
-        state = "working" if n else ("waiting" if in_hours(cfg.cc_hours, t) else "off")
+        state = "working" if n else ("waiting" if any(in_hours(agent_hours(cfg, a), t)
+                                                      for a in cfg.cc_agents) else "off")
         a, b = (t - start) / 60, (min(t + 300, now) - start) / 60
         if segs and segs[-1][2] == state:
             segs[-1][1] = round(b, 1)
@@ -237,7 +239,7 @@ def _pgrep(pattern: str) -> int:
 def snapshot(cfg: Config, now: float | None = None) -> dict:
     from .daemon import Daemon, window_day
     from .kb import Store
-    from .kb.inbox import Inbox, in_hours
+    from .kb.inbox import Inbox, agent_hours, in_hours
 
     now = time.time() if now is None else now
     day = window_day(now, cfg.daemon_publish)
@@ -280,7 +282,7 @@ def snapshot(cfg: Config, now: float | None = None) -> dict:
         cc_state, cc_doing = "working", f"{sessions} session(s) on its inbox"
     elif not cfg.claude_code:
         cc_state, cc_doing = "off", "Switched off"
-    elif in_hours(cfg.cc_hours, now):
+    elif any(in_hours(agent_hours(cfg, a), now) for a in cfg.cc_agents):
         cc_state, cc_doing = "waiting", "In its hours; waiting for work"
     else:
         cc_state, cc_doing = "off", f"Off until {cfg.cc_hours.partition('-')[0]}"

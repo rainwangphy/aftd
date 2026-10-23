@@ -1680,13 +1680,14 @@ def cmd_inbox(args, cfg: Config) -> int:
         return 0
     if args.action == "due":
         from .kb.inbox import session_due
-        why = session_due(inbox, cfg, busy=args.busy)
+        why = session_due(inbox, cfg, busy=args.busy, agent=args.agent)
         _p(why or "no session due")
         return 0 if why else 1
     if args.action == "next":
-        # Out of Claude Code's hours a session is for the urgent items only.
-        from .kb.inbox import in_hours
-        it = inbox.next(by=args.by, urgent_only=args.urgent or not in_hours(cfg.cc_hours))
+        # Out of the agent's hours a session is for the urgent items only.
+        from .kb.inbox import agent_hours, in_hours
+        it = inbox.next(by=args.by, urgent_only=args.urgent
+                        or not in_hours(agent_hours(cfg, args.agent)))
         if it is None:
             _p("nothing waiting" + (" that is urgent" if args.urgent else ""))
             return 1
@@ -2436,6 +2437,8 @@ def build_parser() -> argparse.ArgumentParser:
                         "release, reopen: what the next session should know")
     p.add_argument("--urgent", action="store_true", help="next: only an urgent item")
     p.add_argument("--busy", type=int, default=0, help="due: sessions already running")
+    p.add_argument("--agent", default=os.environ.get("AFTD_AGENT", "claude"),
+                   choices=["claude", "codex"], help="due, next: whose hours apply")
     p.add_argument("--by", default=os.environ.get("AFTD_FRONTIER", "Claude Code"),
                    help="next: who takes it")
     p.add_argument("-v", "--verbose", action="store_true")

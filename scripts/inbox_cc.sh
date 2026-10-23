@@ -44,21 +44,32 @@ ready() {  # the agent is installed and not at its usage limit this hour
     *) return 1 ;;
   esac
 }
-BUSY=0; SLOT=""
+BUSY=0; FREE=(); FDS=()
 for k in $(seq 1 ${PARALLEL:-1}); do
   exec {fd}>"logs/.inbox-cc.$k.lock"
   if flock -n $fd; then
-    a=${AGENTS[$(( (k - 1) % ${#AGENTS} + 1 ))]}
-    if [[ -z "$SLOT" ]] && ready $a; then SLOT=$k; SLOTFD=$fd; AGENT=$a; else exec {fd}>&-; fi
+    if ready ${AGENTS[$(( (k - 1) % ${#AGENTS} + 1 ))]}; then FREE+=($k); FDS+=($fd); else exec {fd}>&-; fi
   else
     BUSY=$((BUSY + 1)); exec {fd}>&-
   fi
 done
-[[ -n "$SLOT" ]] || exit 0
+(( ${#FREE} )) || exit 0
 LOG="logs/inbox-cc-$AFTD_DAY.log"
 # Drafting takes a while: one at a time, whatever the sessions do.
 ( flock -n 8 && "$AFTD_PYTHON" -m aftd blog draft ) 8>logs/.blog-draft.lock >> "$LOG" 2>&1
-WHY="$("$AFTD_PYTHON" -m aftd inbox due --busy $BUSY 2>/dev/null)" || exit 0
+# The first free slot whose agent is due: each agent has its hours
+# (`cc_hours`, `codex_hours`), so out of Claude Code's a Codex slot may start.
+SLOT=""
+for i in $(seq 1 ${#FREE}); do
+  k=${FREE[$i]}; a=${AGENTS[$(( (k - 1) % ${#AGENTS} + 1 ))]}
+  if [[ -z "$SLOT" ]] && WHY="$("$AFTD_PYTHON" -m aftd inbox due --busy $BUSY --agent $a 2>/dev/null)"; then
+    SLOT=$k; SLOTFD=${FDS[$i]}; AGENT=$a
+  else
+    fdc=${FDS[$i]}; exec {fdc}>&-
+  fi
+done
+[[ -n "$SLOT" ]] || exit 0
+export AFTD_AGENT=$AGENT
 MINUTES="$("$AFTD_PYTHON" -c "from aftd.config import Config; print(Config.load().cc_session_minutes)" 2>/dev/null)"
 export AFTD_SESSION_END=$(( $(date +%s) + ${MINUTES:-180} * 60 ))
 # The cores the daemon proves on: Claude Code's own Lean runs share them.

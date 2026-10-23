@@ -266,6 +266,7 @@ class Config:
     # one of each. An agent at its usage limit or not installed leaves its slots idle.
     cc_agents: list = field(default_factory=lambda: ["claude"])
     codex_model: str = ""  # Codex's model and reasoning effort; "": its own config.toml
+    codex_hours: str = "always"  # Codex's hours, as `cc_hours` for Claude Code: its own quota
     codex_effort: str = ""
     # What the agents gave up on (a parked open problem, an entry no statement
     # survived for), Claude Code too when it was handed up, goes back to the
