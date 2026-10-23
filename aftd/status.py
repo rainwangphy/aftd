@@ -222,6 +222,9 @@ def _events(cfg: Config, start: float, now: float, runs: list[dict]) -> list[dic
     return out
 
 
+_FRONTIER = {"claude": "Claude", "codex": "Codex"}
+
+
 def _pgrep(pattern: str) -> int:
     try:
         out = subprocess.run(["pgrep", "-fc", pattern], capture_output=True, text=True,
@@ -270,7 +273,7 @@ def snapshot(cfg: Config, now: float | None = None) -> dict:
                        " ORDER BY id DESC LIMIT 1").fetchone()
     start_ev = json.loads(row[0]) if row else {}
     t0 = start_ev.get("t0", now - 86400)
-    sessions = _pgrep("^[^ ]*claude -p You are Claude Code in the AFTD")  # not its `timeout` wrapper
+    sessions = _pgrep("^[^ ]*(claude -p|codex exec) .*You are (Claude Code|Codex) in the AFTD")  # not its `timeout` wrapper
     inbox = Inbox(store)
     waiting = len(inbox.items())
     if sessions:
@@ -282,7 +285,7 @@ def snapshot(cfg: Config, now: float | None = None) -> dict:
     else:
         cc_state, cc_doing = "off", f"Off until {cfg.cc_hours.partition('-')[0]}"
     lanes.append({"id": "frontier", "name": "Frontier agent",
-                  "role": "Claude: what the lanes hand up, reviews, new questions.",
+                  "role": f"{' / '.join(_FRONTIER.get(a, a) for a in cfg.cc_agents)}: what the lanes hand up, reviews, new questions.",
                   "state": cc_state, "doing": cc_doing, "last": None,
                   "track": _frontier_track(cfg, start, now)})
 

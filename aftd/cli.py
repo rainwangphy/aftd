@@ -2436,7 +2436,8 @@ def build_parser() -> argparse.ArgumentParser:
                         "release, reopen: what the next session should know")
     p.add_argument("--urgent", action="store_true", help="next: only an urgent item")
     p.add_argument("--busy", type=int, default=0, help="due: sessions already running")
-    p.add_argument("--by", default="Claude Code", help="next: who takes it")
+    p.add_argument("--by", default=os.environ.get("AFTD_FRONTIER", "Claude Code"),
+                   help="next: who takes it")
     p.add_argument("-v", "--verbose", action="store_true")
     p.set_defaults(fn=cmd_inbox)
 
@@ -2455,7 +2456,8 @@ def build_parser() -> argparse.ArgumentParser:
                    choices=["draft", "list", "show", "approve", "drop", "publish"])
     p.add_argument("slug", nargs="?", default="", help="the post (show, approve, drop)")
     p.add_argument("--days", type=int, default=None, help="draft: how far back (blog_days)")
-    p.add_argument("--by", default="Claude Code", help="approve: the reviewer, as printed")
+    p.add_argument("--by", default=os.environ.get("AFTD_FRONTIER", "Claude Code"),
+                   help="approve: the reviewer, as printed")
     p.add_argument("--why", default="", help="drop: the reason")
     p.add_argument("--all", action="store_true", help="list: approved and dropped ones too")
     p.add_argument("-v", "--verbose", action="store_true",

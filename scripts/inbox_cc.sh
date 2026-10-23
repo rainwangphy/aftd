@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Claude Code works its inbox (aftd/kb/inbox.py): what the agents handed up,
+# Claude Code (or Codex, by `cc_agents`) works its inbox (aftd/kb/inbox.py): what the agents handed up,
 # the blog posts to review, the day's research threads and questions. From
 # cron every hour, at half past (so the first is at 11:30): it drafts the blog posts due (`aftd blog draft`, each
 # an urgent item), then starts a session when one is due (`aftd inbox due`: an
@@ -13,6 +13,12 @@
 #
 #   AFTD_PYTHON, AFTD_CLAUDE, AFTD_CLAUDE_MODEL as in scripts/daily.sh
 #   CLAUDE_CONFIG_DIR where Claude Code keeps its login, if not ~/.claude
+#   AFTD_CODEX, AFTD_CODEX_MODEL, AFTD_CODEX_EFFORT the Codex CLI, its model and
+#                     reasoning effort (default: its config.toml)
+#
+# Codex runs in its workspace-write sandbox, network on, with `--approve-for-me`: what
+# needs more is put to Codex's automatic reviewer, and the commands in
+# .codex/rules/frontier.rules (force pushes, kill, rm -rf ...) are refused.
 cd "${0:A:h}/.." || exit 1
 mkdir -p logs
 export PATH="$HOME/.elan/bin:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
@@ -22,15 +28,28 @@ export AFTD_DAY="$(date +%Y-%m-%d)"
 # Anchored: a process that only mentions the step (a shell waiting on it,
 # say) held every session off on 22 October.
 pgrep -f "^zsh scripts/daily\.sh --step (publish|weekly|explain)" >/dev/null && exit 0
-[[ -n "$(find logs/.inbox-cc.limited -mmin -60 2>/dev/null)" ]] && exit 0
 # Up to `cc_parallel` sessions at once, each holding a slot's lock; `aftd
-# inbox next` hands each item to one of them only.
+# inbox next` hands each item to one of them only. Slot k runs the agent
+# `cc_agents[(k-1) % len]`; one at its usage limit, or not installed, sits out.
 PARALLEL="$("$AFTD_PYTHON" -c "from aftd.config import Config; print(Config.load().cc_parallel)" 2>/dev/null)"
+AGENTS=(${=$("$AFTD_PYTHON" -c "from aftd.config import Config; print(' '.join(Config.load().cc_agents))" 2>/dev/null)})
+(( ${#AGENTS} )) || AGENTS=(claude)
+CLAUDE="${AFTD_CLAUDE:-$(command -v claude)}"
+CODEX="${AFTD_CODEX:-$(command -v codex)}"
+ready() {  # the agent is installed and not at its usage limit this hour
+  [[ -n "$(find logs/.inbox-cc.limited.$1 -mmin -60 2>/dev/null)" ]] && return 1
+  case $1 in
+    claude) [[ -x "$CLAUDE" ]] ;;
+    codex) [[ -x "$CODEX" ]] ;;
+    *) return 1 ;;
+  esac
+}
 BUSY=0; SLOT=""
 for k in $(seq 1 ${PARALLEL:-1}); do
   exec {fd}>"logs/.inbox-cc.$k.lock"
   if flock -n $fd; then
-    if [[ -z "$SLOT" ]]; then SLOT=$k; SLOTFD=$fd; else exec {fd}>&-; fi
+    a=${AGENTS[$(( (k - 1) % ${#AGENTS} + 1 ))]}
+    if [[ -z "$SLOT" ]] && ready $a; then SLOT=$k; SLOTFD=$fd; AGENT=$a; else exec {fd}>&-; fi
   else
     BUSY=$((BUSY + 1)); exec {fd}>&-
   fi
@@ -40,8 +59,6 @@ LOG="logs/inbox-cc-$AFTD_DAY.log"
 # Drafting takes a while: one at a time, whatever the sessions do.
 ( flock -n 8 && "$AFTD_PYTHON" -m aftd blog draft ) 8>logs/.blog-draft.lock >> "$LOG" 2>&1
 WHY="$("$AFTD_PYTHON" -m aftd inbox due --busy $BUSY 2>/dev/null)" || exit 0
-CLAUDE="${AFTD_CLAUDE:-$(command -v claude)}"
-[[ -x "$CLAUDE" ]] || exit 0
 MINUTES="$("$AFTD_PYTHON" -c "from aftd.config import Config; print(Config.load().cc_session_minutes)" 2>/dev/null)"
 export AFTD_SESSION_END=$(( $(date +%s) + ${MINUTES:-180} * 60 ))
 # The cores the daemon proves on: Claude Code's own Lean runs share them.
@@ -50,10 +67,29 @@ N="$(print -r -- "$CORES" | tr ',' '\n' | grep -c .)"
 (( N > 0 )) && export LEAN_NUM_THREADS="$N"
 PIN=()
 [[ -n "$CORES" ]] && command -v taskset >/dev/null && PIN=(taskset -c "$CORES" nice -n 19)
+PROMPT="$(cat scripts/claude_inbox.md)"
+if [[ $AGENT == codex ]]; then
+  export AFTD_FRONTIER="Codex"
+  # Its sandbox with the network on: the session merges and pushes (aftd.gitsync).
+  # No login shell: that rebuilds PATH from /etc/profile and loses elan's lake.
+  RUN=("$CODEX" exec --approve-for-me -c sandbox_workspace_write.network_access=true
+       -c allow_login_shell=false
+       ${AFTD_CODEX_EFFORT:+-c} ${AFTD_CODEX_EFFORT:+model_reasoning_effort=\"$AFTD_CODEX_EFFORT\"}
+       ${AFTD_CODEX_MODEL:+-m} ${AFTD_CODEX_MODEL:+$AFTD_CODEX_MODEL}
+       "${PROMPT/#You are Claude Code/You are Codex}
+
+\`kill\` is refused in these sessions: poll a job you run in the background with
+\`ps -p \$PID\` or its log, not \`kill -0\`.")
+else
+  export AFTD_FRONTIER="Claude Code"
+  RUN=("$CLAUDE" -p "$PROMPT" --model "${AFTD_CLAUDE_MODEL:-opus}"
+       --allowedTools "Bash" "Read" "Edit" "Write" "Glob" "Grep")
+fi
+OUT="logs/.inbox-cc.$SLOT.out"
 START=$(date +%s)
 touch "logs/.inbox-cc.$SLOT.start"
 {
-  print "=== $(date '+%Y-%m-%d %H:%M:%S') Claude Code session $SLOT: $WHY"
+  print "=== $(date '+%Y-%m-%d %H:%M:%S') $AFTD_FRONTIER session $SLOT: $WHY"
   # Merge what was pushed elsewhere, only when no other session is at work here.
   (( BUSY == 0 )) && "$AFTD_PYTHON" -m aftd.gitsync
   # A slot still free: whether the backlog wants another session is checked
@@ -62,15 +98,14 @@ touch "logs/.inbox-cc.$SLOT.start"
   if (( BUSY + 1 < ${PARALLEL:-1} )); then
     ( exec {SLOTFD}>&-; exec "${0:A}" ) </dev/null >/dev/null 2>&1 &!
   fi
-  "${PIN[@]}" timeout --kill-after=5m "$(( ${MINUTES:-180} + 15 ))m" \
-    "$CLAUDE" -p "$(cat scripts/claude_inbox.md)" \
-    --model "${AFTD_CLAUDE_MODEL:-opus}" \
-    --allowedTools "Bash" "Read" "Edit" "Write" "Glob" "Grep"
-  rc=$?; print "=== $(date '+%Y-%m-%d %H:%M:%S') Claude Code exited $rc"
-  # A session that hit the usage limit still exits 0: wait an hour before the next.
-  if tail -n 40 "$LOG" | grep -q "hit your .*limit"; then
-    touch logs/.inbox-cc.limited
-    print "=== Claude Code's usage limit: no session for an hour"
+  "${PIN[@]}" timeout --kill-after=5m "$(( ${MINUTES:-180} + 15 ))m" "${RUN[@]}" </dev/null 2>&1 \
+    | tee "$OUT"
+  rc=${pipestatus[1]}; print "=== $(date '+%Y-%m-%d %H:%M:%S') $AFTD_FRONTIER session $SLOT exited $rc"
+  # A session that hit the usage limit still exits 0: that agent waits an hour.
+  # Its own output only: the other slot's session writes to the log too.
+  if tail -n 40 "$OUT" | grep -qi "hit your .*limit"; then
+    touch "logs/.inbox-cc.limited.$AGENT"
+    print "=== $AFTD_FRONTIER's usage limit: none of its sessions for an hour"
   fi
 } >> "$LOG" 2>&1
 # Work still waiting starts the next session now, not at the next half hour

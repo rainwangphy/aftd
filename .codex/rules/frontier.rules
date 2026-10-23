@@ -1,0 +1,27 @@
+# What the frontier agent's Codex sessions (scripts/inbox_cc.sh) never run,
+# whatever the automatic reviewer would say: forbidden beats an allow rule.
+
+# History and the work of the other sessions in this checkout.
+prefix_rule(pattern=["git", "push", ["--force", "-f", "--force-with-lease", "--mirror", "--delete", "-d"]],
+            decision="forbidden", justification="push only with `aftd.gitsync --push`, never rewriting")
+prefix_rule(pattern=["git", "reset", ["--hard", "--merge", "--keep"]], decision="forbidden",
+            justification="other sessions work in this checkout")
+prefix_rule(pattern=["git", ["clean", "rebase", "filter-branch", "filter-repo", "restore"]], decision="forbidden",
+            justification="other sessions work in this checkout")
+prefix_rule(pattern=["git", "checkout", ["--", "."]], decision="forbidden",
+            justification="discards other sessions' changes")
+prefix_rule(pattern=["git", "stash"], decision="forbidden", justification="other sessions work in this checkout")
+prefix_rule(pattern=["git", "branch", ["-D", "-d", "--delete"]], decision="forbidden", justification="master only")
+prefix_rule(pattern=["git", "commit", "--amend"], decision="forbidden", justification="commit only new fixes")
+
+# Files, processes, the machine.
+prefix_rule(pattern=["rm", ["-r", "-R", "-rf", "-fr", "-Rf", "-fR", "--recursive"]], decision="forbidden",
+            justification="no recursive deletes")
+prefix_rule(pattern=[["kill", "pkill", "killall"]], decision="forbidden",
+            justification="never kill processes: the daemon and other sessions share this machine")
+prefix_rule(pattern=[["sudo", "su", "shutdown", "reboot", "crontab", "systemctl", "mkfs", "dd"]], decision="forbidden",
+            justification="not the session's to touch")
+
+# The publication is the 20:00 step's, not a session's.
+prefix_rule(pattern=["zsh", "scripts/daily.sh", "--step", ["publish", "weekly", "explain"]], decision="forbidden",
+            justification="the daily publishes, not a session")
