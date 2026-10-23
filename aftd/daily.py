@@ -40,6 +40,7 @@ decides which nodes the day is about.
 from __future__ import annotations
 
 import datetime as dt
+import itertools
 import json
 import os
 import re
@@ -446,12 +447,17 @@ class Daily:
         inbox = Inbox(self.store)
         floor = self.cfg.daily_formalize_min_tractability
         results = PaperResults(self.store)
-        items = [p for p in self.problems.formalize_targets(
-            self.cfg.daily_formalize, min_tractability=floor)]
-        items += [r for r in results.targets(self.cfg.daily_formalize, max_tries=2)
-                  if r.tractability >= floor]
-        items = [it for it in items if inbox.pending("state", it.ref) is None]
-        items.sort(key=lambda x: (-(x.tractability * x.interest), -x.found_at))
+        rank = lambda x: (-(x.tractability * x.interest), -x.found_at)  # noqa: E731
+        entries = sorted((p for p in self.problems.formalize_targets(
+            self.cfg.daily_formalize, min_tractability=floor)
+            if inbox.pending("state", p.ref) is None), key=rank)
+        stated = sorted((r for r in results.targets(self.cfg.daily_formalize, max_tries=2)
+                         if r.tractability >= floor and inbox.pending("state", r.ref) is None),
+                        key=rank)
+        # Taken in turn, each kind most promising first: papers' results score
+        # higher and arrive every day, and in one ranking they took every
+        # place -- no list entry was stated from 20 to 23 October.
+        items = [it for pair in itertools.zip_longest(entries, stated) for it in pair if it]
         for it in items[: self.cfg.daily_formalize]:
             why = self.over_budget(self.cfg.daily_formalize_share)
             if why:
