@@ -626,7 +626,7 @@ class KnowledgeBase:
             for ident in set(_IDENT.findall(source)):
                 if "." in ident and ident != node.name:
                     dep = self._node_of_constant(ident)
-                    if dep is not None and dep.status == "proved" and dep.id != node.id:
+                    if dep is not None and self._usable(dep) and dep.id != node.id:
                         used.setdefault(dep.id, dep)
             # `open VNM in` needs a module that declares `VNM`: what the text
             # names inside an opened namespace stays.
@@ -648,6 +648,11 @@ class KnowledgeBase:
                 # quietly acquiring a bad edge.
                 self.log(f"kb: refused cycle-forming edge {dep.name} -> {node.name}")
         return added
+
+    def _usable(self, dep: Node) -> bool:
+        """A node a declaration can import: proved, or queued in this batch --
+        the batch builds it first, and what uses it fails with it."""
+        return dep.status == "proved" or self.queued(dep.id)
 
     def _text_used(self, node: Node, source: str) -> dict[str, Node]:
         """Proved nodes the source's text names. A node can be named
@@ -678,7 +683,7 @@ class KnowledgeBase:
             if ident == node.name:
                 continue
             dep = self.store.by_name(ident)
-            if dep is not None and dep.status == "proved":
+            if dep is not None and self._usable(dep):
                 used[dep.id] = dep
         return used
 
@@ -714,7 +719,7 @@ class KnowledgeBase:
             if shared_aux(c):
                 continue
             dep = self._node_of_constant(c)
-            if dep is not None and dep.name not in mine and dep.status == "proved":
+            if dep is not None and dep.name not in mine and self._usable(dep):
                 used[dep.id] = dep
         return used
 

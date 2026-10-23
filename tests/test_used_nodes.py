@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from aftd.config import Config
 from aftd.kb import KnowledgeBase
 from aftd.kb import Store
+from aftd.kb.knowledge_base import Queued
 
 FAILS = 0
 
@@ -188,6 +189,16 @@ def main() -> int:
 
     check("Lean is asked about the names the source declares",
           asked and asked[-1][1] == ["IsBestResponse"])
+
+    # A definition added in the same batch is not proved until the batch is
+    # built, but the batch builds it first: what uses it must import it.
+    queued_def = add2("batch_def", status="stated")
+    kb2._queued = [Queued(queued_def, lambda: None, lambda why: None)]
+    got = deps2("bq1", "theorem bq1 : batch_def = batch_def := rfl", {"batch_def"})
+    check("a definition queued in the same batch is an edge", "batch_def" in got)
+    kb2._queued = None
+    got = deps2("bq2", "theorem bq2 : batch_def = batch_def := rfl", {"batch_def"})
+    check("an unproved definition outside the batch is not", "batch_def" not in got)
 
     answers = None  # Lean cannot say: the text decides, as before
     node = add2("u6", kind="theorem", status="stated")
