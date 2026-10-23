@@ -86,7 +86,8 @@ step() {
   print "=== $(date '+%Y-%m-%d %H:%M:%S')${2:+ step $2}"
   if [[ "$1" == "--step" ]]; then
     step "$2"
-    print "driver: step $2 exited $?"
+    # With the time it ended: the status page shows when each reading finished.
+    rc=$?; print "driver: step $2 exited $rc at $(date '+%Y-%m-%d %H:%M:%S')"
   elif [[ -n "$CLAUDE" && -x "$CLAUDE" && "$1" != "--agents-only" ]]; then
     step sync
     step read
