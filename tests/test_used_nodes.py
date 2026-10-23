@@ -200,6 +200,13 @@ def main() -> int:
     got = deps2("bq2", "theorem bq2 : batch_def = batch_def := rfl", {"batch_def"})
     check("an unproved definition outside the batch is not", "batch_def" not in got)
 
+    # A queued node the agents' prover proves meanwhile is replayed once.
+    kb2._queued = [Queued(queued_def, lambda: None, lambda why: None)]
+    store2.update(queued_def.id, status="proved")
+    ids = [i for i, _ in kb2.committed_log()]
+    check("a queued node proved meanwhile is replayed once", ids.count(queued_def.id) == 1)
+    kb2._queued = None
+
     answers = None  # Lean cannot say: the text decides, as before
     node = add2("u6", kind="theorem", status="stated")
     kb2._record_used_nodes(node, "theorem u6 (F : Nat) : weight F = weight F := rfl")

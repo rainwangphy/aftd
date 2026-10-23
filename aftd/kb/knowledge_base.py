@@ -195,9 +195,13 @@ class KnowledgeBase:
         Nodes waiting for their batch's build come last, in the order they were
         accepted, so what comes after them in the batch can use them. Once they
         are proved they are in the same place, and the session keeps going.
+        One the agents' prover proved meanwhile is among the proved already:
+        replayed twice, it would be `already declared`.
         """
         log = [(n.id, n.source()) for n in self.store.proved_in_order()]
-        return log + [(q.node.id, q.node.source()) for q in self._queued or []]
+        seen = {i for i, _ in log}
+        return log + [(q.node.id, q.node.source()) for q in self._queued or []
+                      if q.node.id not in seen]
 
     def compiled_log(self) -> list[tuple[str, str, str]]:
         """(node id, source, module) for the longest prefix of the proved nodes,
