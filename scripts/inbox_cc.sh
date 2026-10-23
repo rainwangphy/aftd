@@ -5,8 +5,8 @@
 # an urgent item), then starts a session when one is due (`aftd inbox due`: an
 # urgent item at any hour, any item in `cc_hours`), up to `cc_parallel` at once and
 # for at most `cc_session_minutes`. A session takes items one by one
-# (scripts/claude_inbox.md); what it approved for the blog goes on the site at
-# once. Their output goes to logs/inbox-cc-<day>.log.
+# (scripts/claude_inbox.md); what it approved for the blog goes on the site
+# with the day, at the 20:00 publish. Their output goes to logs/inbox-cc-<day>.log.
 #
 # Run it from a checkout used for nothing else: Claude Code edits and commits
 # the code there, on master.
@@ -66,15 +66,11 @@ touch "logs/.inbox-cc.$SLOT.start"
     "$CLAUDE" -p "$(cat scripts/claude_inbox.md)" \
     --model "${AFTD_CLAUDE_MODEL:-opus}" \
     --allowedTools "Bash" "Read" "Edit" "Write" "Glob" "Grep"
-  print "=== $(date '+%Y-%m-%d %H:%M:%S') Claude Code exited $?"
+  rc=$?; print "=== $(date '+%Y-%m-%d %H:%M:%S') Claude Code exited $rc"
   # A session that hit the usage limit still exits 0: wait an hour before the next.
   if tail -n 40 "$LOG" | grep -q "hit your .*limit"; then
     touch logs/.inbox-cc.limited
     print "=== Claude Code's usage limit: no session for an hour"
-  fi
-  if [[ -n "$(find platform/web/blog -name '*.json' -newer "logs/.inbox-cc.$SLOT.start" 2>/dev/null)" ]]; then
-    "$AFTD_PYTHON" -m aftd blog publish
-    print "=== $(date '+%Y-%m-%d %H:%M:%S') blog publish exited $?"
   fi
 } >> "$LOG" 2>&1
 # Work still waiting starts the next session now, not at the next half hour

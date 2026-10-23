@@ -41,5 +41,5 @@ fi
     "$CLAUDE" -p "$(cat scripts/daily_claude_run.md)" \
     --model "${AFTD_CLAUDE_MODEL:-opus}" \
     --allowedTools "Bash" "Read" "Edit" "Write" "Glob" "Grep"
-  print "=== $(date '+%Y-%m-%d %H:%M:%S') Claude Code exited $?"
+  rc=$?; print "=== $(date '+%Y-%m-%d %H:%M:%S') Claude Code exited $rc"
 } >> "$LOG" 2>&1; exit

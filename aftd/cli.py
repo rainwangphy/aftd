@@ -1827,8 +1827,8 @@ def cmd_blog(args, cfg: Config) -> int:
         _p(f"({len(posts)} post(s))")
         return 0
     if args.action == "publish":
-        # Right after the review (scripts/blog_review_cc.sh), not at 20:00:
-        # commit the approved posts and put them on the site.
+        # By hand only: the approved posts go out with the day at 20:00
+        # (daily.py commits them); this commits them and publishes now.
         from .daily import Daily
         d = Daily(cfg, log=_p)
         from .daily import NEWS_PATH

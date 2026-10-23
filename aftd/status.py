@@ -302,6 +302,9 @@ def snapshot(cfg: Config, now: float | None = None) -> dict:
                      start_ev["seq0"]) if "seq0" in start_ev else
                    q("SELECT COUNT(*) FROM nodes WHERE status='proved' AND updated_at >= ?", t0)),
         "stated": q("SELECT COUNT(*) FROM nodes WHERE created_at >= ?", t0),
+        # Research-level: a result whose blog post Claude Code approved (kb/research.py).
+        "research": q("SELECT COUNT(*) FROM nodes WHERE "
+                      "CAST(json_extract(meta, '$.blog_approved') AS REAL) >= ?", t0),
         "problems": q("SELECT COUNT(*) FROM open_problems WHERE found_at >= ?", t0),
         "results": q("SELECT COUNT(*) FROM paper_results WHERE found_at >= ?", t0),
         "handed_up": q("SELECT COUNT(*) FROM inbox WHERE created_at >= ?", t0),
