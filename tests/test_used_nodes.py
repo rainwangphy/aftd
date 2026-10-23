@@ -138,6 +138,15 @@ def main() -> int:
     check("an instance the text names stays though the term lost it (a coercion)",
           "instCoeWeight" in got)
 
+    store2.add_node(name="five_coloring", kind="theorem", topic="t",
+                    statement="theorem five_coloring : True", status="proved",
+                    meta={"helpers": "instance five_coloring_decLineGraphAdj : "
+                                     "DecidableRel G.lineGraph.Adj := by infer_instance"})
+    got = deps2("u9", "theorem u9 : (Finset.univ.filter (G.lineGraph.Adj e)).card ≤ 4 := sorry",
+                {"Finset.filter", "five_coloring_decLineGraphAdj"})
+    check("an instance declared in another node's helpers is an edge to that node",
+          "five_coloring" in got)
+
     add2("TotalPreorder", kind="class")
     node = store2.add_node(name="GameTree.Strategy", kind="def", topic="t",
                            statement="variable {N U : Type*} [TotalPreorder U] in\n"

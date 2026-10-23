@@ -743,7 +743,25 @@ class KnowledgeBase:
             if owner.kind in ("structure", "class", "inductive") or _GENERATED.fullmatch(rest[0]):
                 return owner
             return None
-        return None
+        return self._helper_owner(const)
+
+    def _helper_owner(self, const: str) -> Node | None:
+        """The node whose helpers declare `const`. A helper -- an instance above
+        all -- lives in its owner's module, and the REPL holds it like any
+        node, so a statement can lean on it without naming it; the module
+        then fails `lake build` with "failed to synthesize instance"."""
+        stamp = tuple(self.store.conn.execute(
+            "SELECT COUNT(*), COALESCE(MAX(proved_seq), 0) FROM nodes WHERE status='proved'"
+        ).fetchone())
+        cached = getattr(self, "_helper_index", None)
+        if cached is None or cached[0] != stamp:
+            index: dict[str, str] = {}
+            for node in self.store.nodes(status="proved"):
+                for name in declared_names((node.meta or {}).get("helpers") or ""):
+                    index.setdefault(name, node.id)
+            cached = self._helper_index = (stamp, index)
+        owner = cached[1].get(const)
+        return self.store.get(owner) if owner else None
 
     # -------------------------------------------------------------- proving
     def verify_proof(self, node: Node, proof: str, helpers: str = "") -> CheckResult:
