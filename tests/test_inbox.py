@@ -199,6 +199,17 @@ def main() -> int:
           and inbox.get(unproved.id).status == "open")
     inbox.close(inbox.get(unproved.id), "done", "cleared for this test")
 
+    store.add_node(name="refuted_one", kind="theorem", topic="graphs",
+                   statement="theorem refuted_one : False", status="stuck",
+                   meta={"disproved_by": "not_refuted_one"})
+    store.add_node(name="not_refuted_one", kind="theorem", topic="graphs",
+                   statement="theorem not_refuted_one : True", status="proved")
+    for kind in ("prove", "deep"):
+        refuted = inbox.add(kind, "refuted_one", why="stale proof request")
+        rc = run("done", refuted.tag, "exact negation proved")
+        check(f"a refuted {kind} item can be marked done",
+              rc == 0 and inbox.get(refuted.id).status == "done")
+
     print("6. memory keeps what is open")
     from aftd.kb.memory import Memory
 

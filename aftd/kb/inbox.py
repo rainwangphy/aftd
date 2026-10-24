@@ -295,6 +295,10 @@ def resolution(store, kind: str, ref: str) -> str:
         n = store.by_name(ref)
         if n is not None and n.status in ("proved", "rejected"):
             return "proved" if n.status == "proved" else "refuted or retired"
+        if n is not None and (name := n.meta.get("disproved_by")):
+            refutation = store.by_name(name)
+            if refutation is not None and refutation.status == "proved":
+                return f"refuted by {name}"
     elif kind == "state":
         if ref.startswith("PR-"):
             from .paper_results import PaperResults
@@ -391,6 +395,8 @@ def deep_fill(store, cfg, now: float | None = None) -> list[str]:
             "AND json_extract(meta,'$.parked') AND json_extract(meta,'$.open_problem_role') IN "
             f"({','.join('?' * len(DEEP_ROLES))})", DEEP_ROLES):
         n = store.by_name(row[0])
+        if resolution(store, "deep", n.name):
+            continue
         k, last = past.get(n.name, (0, 0.0))
         if k >= cfg.codex_deep_sessions or now - last < cfg.codex_deep_retry_days * 86400:
             continue
@@ -432,7 +438,8 @@ def retry_unsolved(store, cfg, now: float | None = None,
     for n in store.nodes(status=["stuck"]):
         last = max(float(n.meta.get("parked_at") or n.updated_at),
                    float(n.meta.get("retried_at") or 0))
-        if n.meta.get("parked") and last <= due and inbox.pending("prove", n.name) is None:
+        if (n.meta.get("parked") and last <= due and inbox.pending("prove", n.name) is None
+                and not resolution(store, "prove", n.name)):
             cands.append((worth(store, Item(0, "prove", n.name), ctx), "prove", n))
     problems, results = OpenProblems(store), PaperResults(store)
     entries = [(p, problems) for p in problems.all(status=["open", "formalized"])
