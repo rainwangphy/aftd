@@ -28,6 +28,12 @@ from .orchestrator import Orchestrator
 from .search import Corpus, Retrieval, fetch_arxiv
 
 
+# Who a frontier session is (inbox_cc.sh and the other launchers set
+# AFTD_AGENT): what it adds, computes or retires is recorded as theirs.
+_AGENT = os.environ.get("AFTD_AGENT", "")
+OPERATOR = f"operator:{_AGENT or 'claude'}"
+
+
 def _p(*a):
     print(*a, flush=True)
 
@@ -2324,7 +2330,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("spec", help="JSON file with a list of declarations")
     p.add_argument("--daily", action="store_true", help="count them on today's daily run")
     p.add_argument("--roundtrip", action="store_true", help="also run the round-trip check")
-    p.add_argument("--origin", default="operator:claude", help="recorded as the node's origin")
+    p.add_argument("--origin", default=OPERATOR, help="recorded as the node's origin")
     p.add_argument("--batch", type=int, default=1, metavar="N",
                    help="build up to N new modules in one `lake build` (each still checked on its own)")
     p.add_argument("--override-memory", default="", metavar="REASON",
@@ -2364,7 +2370,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--topic", default="")
     p.add_argument("--channel", default="computation",
                    choices=["computation", "counterexample", "toy_example"])
-    p.add_argument("--agent", default="operator:claude")
+    p.add_argument("--agent", default=OPERATOR)
     p.add_argument("--sage", action="store_true",
                    help="run it under SageMath (`compute_sage_python`); start with `from sage.all import *`")
     p.add_argument("--timeout", type=float, default=0,
@@ -2389,7 +2395,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--tried", default="", help="log: what this session tried")
     p.add_argument("--found", default="", help="log: what it found out")
     p.add_argument("--next", default="", help="log: what the next session should do")
-    p.add_argument("--agent", default="operator:claude")
+    p.add_argument("--agent", default=OPERATOR)
     p.add_argument("--all", action="store_true", help="list: closed threads too")
     p.add_argument("--limit", type=int, default=8)
     p.set_defaults(fn=cmd_thread)
@@ -2403,7 +2409,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("name")
     p.add_argument("--verdict", required=True, choices=list(RETIRE_VERDICTS))
     p.add_argument("--reason", required=True, help="the evidence: what shows it")
-    p.add_argument("--agent", default="cli")
+    p.add_argument("--agent", default=OPERATOR if _AGENT else "cli")
     p.set_defaults(fn=cmd_retire)
 
     p = sub.add_parser(

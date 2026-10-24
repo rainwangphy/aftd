@@ -61,7 +61,7 @@ When you judge a statement in the knowledge base wrong as stated, leave the
 verdict in memory, not only in your summary, so it is not posed again under
 another name:
 
-    $AFTD_PYTHON -m aftd retire <name> --verdict V --reason "<the evidence>" --agent operator:claude
+    $AFTD_PYTHON -m aftd retire <name> --verdict V --reason "<the evidence>"
 
 with `V` one of `vacuous` (its hypotheses cannot hold together, or a
 degenerate case makes it say nothing: give the case), `ill_formed`,

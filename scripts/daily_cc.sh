@@ -15,6 +15,7 @@ cd "${0:A:h}/.." || exit 1
 mkdir -p logs
 export PATH="$HOME/.elan/bin:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 export AFTD_PYTHON="${AFTD_PYTHON:-python3}"
+export AFTD_AGENT=claude  # what its Claude Code records is operator:claude
 export AFTD_DAY="$(date +%Y-%m-%d)"
 # `claude_code: false` in the config takes Claude Code out of the loop: the
 # agents then do all of it (aftd/config.py), and this run does nothing.

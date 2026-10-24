@@ -29,7 +29,7 @@ STALE_DAYS = 3
 PHASES = {
     "agents formalize old list entries": "SELECT max(ts) FROM events WHERE agent='proposer' AND kind='formalize'",
     "agents prove": "SELECT max(ts) FROM attempts WHERE agent='prover'",
-    "Claude Code prove": "SELECT max(ts) FROM attempts WHERE agent='operator:claude'",
+    "the frontier agents prove": "SELECT max(ts) FROM attempts WHERE agent LIKE 'operator:%'",
     "memory recall before a retry": "SELECT max(ts) FROM events WHERE agent='recall' AND kind='prefetch'",
     "research-thread sessions": "SELECT max(ts) FROM thread_log WHERE kind='session'",
     "verdicts in memory": "SELECT max(updated_at) FROM statement_memory WHERE verdict IS NOT NULL AND verdict != ''",

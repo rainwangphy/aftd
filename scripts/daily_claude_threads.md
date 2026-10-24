@@ -26,7 +26,7 @@ proved beneath it, a computation that points at the answer, a known technique
 that might extend). Not a statement that is merely unproved, and not one a
 known result settles. With nothing worth it, leave the slot free.
 
-    $AFTD_PYTHON -m aftd thread open <node name> --why "<who wants the answer, and why it may be within reach>" --agent operator:claude
+    $AFTD_PYTHON -m aftd thread open <node name> --why "<who wants the answer, and why it may be within reach>"
 
 A question you posed today and kept for yourself is a natural candidate.
 

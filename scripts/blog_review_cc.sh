@@ -14,6 +14,7 @@ cd "${0:A:h}/.." || exit 1
 mkdir -p logs
 export PATH="$HOME/.elan/bin:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 export AFTD_PYTHON="${AFTD_PYTHON:-python3}"
+export AFTD_AGENT=claude  # what its Claude Code records is operator:claude
 pgrep -f "daily.sh --step explain" >/dev/null && exit 0
 pgrep -f "scripts/daily_cc.sh" >/dev/null && exit 0
 exec 9>logs/.blog-review.lock

@@ -37,6 +37,7 @@ mkdir -p logs
 # launchd and cron start with a bare PATH: Lean (`lake`) lives under elan.
 export PATH="$HOME/.elan/bin:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 export AFTD_PYTHON="${AFTD_PYTHON:-python3}"
+export AFTD_AGENT=claude  # what its Claude Code records is operator:claude
 export AFTD_DAY="${AFTD_DAY:-$(date +%Y-%m-%d)}"
 CLAUDE="${AFTD_CLAUDE:-$(ls -d "$HOME"/.vscode/extensions/anthropic.claude-code-*/resources/native-binary/claude(N) 2>/dev/null | sort -V | tail -1)}"
 [[ -x "$CLAUDE" ]] || CLAUDE="$(command -v claude)"
