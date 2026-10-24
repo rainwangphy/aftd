@@ -55,6 +55,8 @@ for k in $(seq 1 ${PARALLEL:-1}); do
 done
 (( ${#FREE} )) || exit 0
 LOG="logs/inbox-cc-$AFTD_DAY.log"
+# Codex's deep queue: the parked main statements of open problems, kept topped up.
+(( ${AGENTS[(Ie)codex]} )) && "$AFTD_PYTHON" -m aftd inbox deepen >> "$LOG" 2>&1
 # Drafting takes a while: one at a time, whatever the sessions do.
 ( flock -n 8 && "$AFTD_PYTHON" -m aftd blog draft ) 8>logs/.blog-draft.lock >> "$LOG" 2>&1
 # The first free slot whose agent is due: each agent has its hours
@@ -70,7 +72,10 @@ for i in $(seq 1 ${#FREE}); do
 done
 [[ -n "$SLOT" ]] || exit 0
 export AFTD_AGENT=$AGENT
-MINUTES="$("$AFTD_PYTHON" -c "from aftd.config import Config; print(Config.load().cc_session_minutes)" 2>/dev/null)"
+# Codex's sessions are longer (`codex_session_minutes`): a deep item takes hours.
+KEY=cc_session_minutes; [[ $AGENT == codex ]] && KEY=codex_session_minutes
+MINUTES="$("$AFTD_PYTHON" -c "from aftd.config import Config; print(Config.load().$KEY)" 2>/dev/null)"
+export AFTD_DEEP_MINUTES="$("$AFTD_PYTHON" -c "from aftd.config import Config; print(Config.load().codex_deep_minutes)" 2>/dev/null)"
 export AFTD_SESSION_END=$(( $(date +%s) + ${MINUTES:-180} * 60 ))
 # The cores the daemon proves on: Claude Code's own Lean runs share them.
 CORES="$("$AFTD_PYTHON" -m aftd daemon cores 2>/dev/null)"

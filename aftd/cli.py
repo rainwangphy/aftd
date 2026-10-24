@@ -1678,6 +1678,11 @@ def cmd_inbox(args, cfg: Config) -> int:
             _p(it.card() if args.verbose else it.one_line())
         _p(f"({len(items)} item(s) waiting)")
         return 0
+    if args.action == "deepen":
+        from .kb.inbox import deep_fill
+        added = deep_fill(store, cfg)
+        _p("\n".join(f"deep: {n}" for n in added) or "deep queue full or nothing to add")
+        return 0
     if args.action == "due":
         from .kb.inbox import session_due
         why = session_due(inbox, cfg, busy=args.busy, agent=args.agent)
@@ -1687,7 +1692,7 @@ def cmd_inbox(args, cfg: Config) -> int:
         # Out of the agent's hours a session is for the urgent items only.
         from .kb.inbox import agent_hours, in_hours
         it = inbox.next(by=args.by, urgent_only=args.urgent
-                        or not in_hours(agent_hours(cfg, args.agent)))
+                        or not in_hours(agent_hours(cfg, args.agent)), agent=args.agent)
         if it is None:
             _p("nothing waiting" + (" that is urgent" if args.urgent else ""))
             return 1
@@ -1735,7 +1740,7 @@ def cmd_inbox(args, cfg: Config) -> int:
         # Done means settled. A statement still unproved -- parked or kept as
         # out of reach -- is returned, so memory keeps it open and the day's
         # list shows it.
-        if it.kind == "prove" and (n := store.by_name(it.ref)) is not None \
+        if it.kind in ("prove", "deep") and (n := store.by_name(it.ref)) is not None \
                 and n.status not in ("proved", "rejected"):
             _p(f"{it.ref} is {n.status}, not proved: `aftd inbox return {it.tag} --note ...` "
                "with what you learned")
@@ -1787,6 +1792,9 @@ def _entry_card(store, ref: str) -> str:
 
 # What to do with an item of each kind; the rules are in the files named.
 HOW_TO = {
+    "deep": "A deep session on an open problem's main statement: scripts/codex_deep.md. Then "
+            "`aftd inbox done IN-n --note ...` (proved or refuted), or `return` it with what "
+            "you found (it stays parked; the next deep session starts from your note).",
     "review_post": "Review the post: scripts/daily_claude_blog.md. End with `aftd blog approve "
                    "SLUG` or `aftd blog drop SLUG --why ...` (either closes the item).",
     "state": "State the entry in Lean: scripts/daily_claude_state.md, for this one entry. "
@@ -2429,7 +2437,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("inbox", help="Claude Code's inbox: what the agents handed up")
     p.add_argument("action", nargs="?", default="list",
                    choices=["list", "next", "show", "done", "return", "thread", "release",
-                            "reopen", "due"])
+                            "reopen", "due", "deepen"])
     p.add_argument("ident", nargs="?", default="",
                    help="IN-n (show, done, return, thread, release, reopen)")
     p.add_argument("--note", default="",

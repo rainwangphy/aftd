@@ -54,7 +54,8 @@ CREATE INDEX IF NOT EXISTS idx_inbox_status ON inbox(status, kind);
 
 # What comes up. Items are worked urgent first (a post's review: the news
 # waits for it), then by what each is worth (`worth`), whatever its kind.
-KINDS = ("review_post", "state", "prove", "review_question", "thread", "pose")
+KINDS = ("review_post", "state", "prove", "review_question", "thread", "pose", "deep")
+DEEP_ROLES = ("statement", "partial")  # the open-problem roles the deep queue takes
 LEASE_HOURS = 6.0
 
 
@@ -171,10 +172,15 @@ class Inbox:
             c.execute("UPDATE inbox SET status='open', taken_by='' WHERE status='taken' "
                       "AND taken_at < ?", (time.time() - LEASE_HOURS * 3600,))
 
-    def next(self, by: str, urgent_only: bool = False) -> Item | None:
+    def next(self, by: str, urgent_only: bool = False, agent: str = "claude") -> Item | None:
         """Take the first open item (`urgent_only`: only an urgent one). One
-        settled meanwhile some other way is closed on the way, not handed out."""
-        for it in self.items("open"):
+        settled meanwhile some other way is closed on the way, not handed out.
+        A `deep` item is Codex's alone, and Codex takes one before any other
+        item but an urgent one."""
+        items = [it for it in self.items("open") if agent == "codex" or it.kind != "deep"]
+        if agent == "codex":
+            items.sort(key=lambda it: (not it.urgent, it.kind != "deep"))
+        for it in items:
             if urgent_only and not it.urgent:
                 return None
             if why := resolution(self.store, it.kind, it.ref):
@@ -244,7 +250,7 @@ def worth(store, it: Item, ctx: _WorthContext | None = None) -> float:
     from .priority import VALUE, goal_value
 
     ctx = ctx or _WorthContext(store)
-    if it.kind == "prove":
+    if it.kind in ("prove", "deep"):
         n = store.by_name(it.ref)
         return goal_value(n, ctx.links, ctx.interest) if n else VALUE["other"]
     if it.kind == "state":
@@ -273,7 +279,7 @@ def worth(store, it: Item, ctx: _WorthContext | None = None) -> float:
 def resolution(store, kind: str, ref: str) -> str:
     """How the thing an item asks for got settled without it, or "": a
     statement proved or refuted, an entry stated, a question decided."""
-    if kind == "prove":
+    if kind in ("prove", "deep"):
         n = store.by_name(ref)
         if n is not None and n.status in ("proved", "rejected"):
             return "proved" if n.status == "proved" else "refuted or retired"
@@ -326,8 +332,10 @@ def session_due(inbox: Inbox, cfg, now: float | None = None, busy: int = 0,
     more urgent items than sessions running, up to `cfg.cc_parallel`."""
     if not cfg.claude_code or busy >= cfg.cc_parallel:
         return ""
-    items = [it for it in inbox.items("open") if not resolution(inbox.store, it.kind, it.ref)]
-    urgent = [it for it in items if it.urgent]
+    items = [it for it in inbox.items("open") if not resolution(inbox.store, it.kind, it.ref)
+             and (agent == "codex" or it.kind != "deep")]
+    # A deep item waits for Codex alone: it counts as urgent for Codex.
+    urgent = [it for it in items if it.urgent or it.kind == "deep"]
     hours = agent_hours(cfg, agent)
     if not in_hours(hours, now):
         items = urgent
@@ -338,6 +346,49 @@ def session_due(inbox: Inbox, cfg, now: float | None = None, busy: int = 0,
     if urgent:
         return f"{len(urgent)} urgent item(s), {busy} session(s) running"
     return f"{len(items)} item(s) waiting, {busy} session(s) running, in its hours ({hours})"
+
+
+def deep_fill(store, cfg, now: float | None = None) -> list[str]:
+    """Keep `cfg.codex_deep_open` deep items waiting for Codex: the main
+    statements of open problems parked out of the agents' reach (and partial
+    cases parked alike), most valuable first. A statement comes back
+    `cfg.codex_deep_retry_days` after its last deep session, and not after
+    `cfg.codex_deep_sessions` of them. Returns the names added."""
+    if not cfg.claude_code or "codex" not in (cfg.cc_agents or []):
+        return []
+    from .priority import goal_value
+
+    now = time.time() if now is None else now
+    inbox = Inbox(store)
+    room = cfg.codex_deep_open - sum(1 for it in inbox.items() if it.kind == "deep")
+    if room <= 0:
+        return []
+    past: dict[str, tuple[int, float]] = {}
+    for ref, n, last in store.conn.execute(
+            "SELECT ref, count(*), max(closed_at) FROM inbox WHERE kind='deep' "
+            "AND status NOT IN ('open','taken') GROUP BY ref"):
+        past[ref] = (n, last or 0.0)
+    ctx = _WorthContext(store)
+    pool = []
+    for row in store.conn.execute(
+            "SELECT name FROM nodes WHERE status='stuck' AND depth=0 "
+            "AND json_extract(meta,'$.parked') AND json_extract(meta,'$.open_problem_role') IN "
+            f"({','.join('?' * len(DEEP_ROLES))})", DEEP_ROLES):
+        n = store.by_name(row[0])
+        k, last = past.get(n.name, (0, 0.0))
+        if k >= cfg.codex_deep_sessions or now - last < cfg.codex_deep_retry_days * 86400:
+            continue
+        pool.append((goal_value(n, ctx.links, ctx.interest), n))
+    pool.sort(key=lambda x: -x[0])
+    added = []
+    for value, n in pool[:room]:
+        k = past.get(n.name, (0, 0.0))[0]
+        inbox.add("deep", n.name, title=n.informal[:200], from_agent="daily", priority=value,
+                  why=f"an open problem's main statement, parked out of the agents' reach: "
+                      f"Codex's deep session {k + 1} of at most {cfg.codex_deep_sessions}",
+                  tried=(n.last_error or "")[:1000])
+        added.append(n.name)
+    return added
 
 
 def retry_unsolved(store, cfg, now: float | None = None,

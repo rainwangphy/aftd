@@ -63,6 +63,8 @@ no `stating start`/`done`, no list to choose from (your item is the one
   candidate is `aftd candidates list -v`.
 - `thread`: `scripts/daily_claude_threads.md`, one session on this thread.
 - `pose`: the posing part of `scripts/daily_claude_pose.md`.
+- `deep` (Codex's sessions only): `scripts/codex_deep.md`, hours on one open
+  problem's main statement.
 
 Everywhere: only Lean decides; statements are faithful; provenance is kept;
 no researchers' names; no `sorry`, `axiom` or `native_decide`; do not commit

@@ -267,6 +267,16 @@ class Config:
     cc_agents: list = field(default_factory=lambda: ["claude"])
     codex_model: str = ""  # Codex's model and reasoning effort; "": its own config.toml
     codex_hours: str = "always"  # Codex's hours, as `cc_hours` for Claude Code: its own quota
+    codex_session_minutes: int = 300  # as `cc_session_minutes`: a deep item takes hours
+    # Codex's deep queue (inbox kind `deep`, Codex's alone, before its other
+    # items): the main statements of open problems parked out of the agents'
+    # reach, each worked up to `codex_deep_minutes` in a session. At most
+    # `codex_deep_open` wait at once; a statement gets `codex_deep_sessions`
+    # sessions at most, `codex_deep_retry_days` apart.
+    codex_deep_open: int = 2
+    codex_deep_minutes: int = 180
+    codex_deep_sessions: int = 3
+    codex_deep_retry_days: float = 3.0
     codex_effort: str = ""
     # What the agents gave up on (a parked open problem, an entry no statement
     # survived for), Claude Code too when it was handed up, goes back to the
