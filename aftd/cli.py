@@ -1691,6 +1691,7 @@ def cmd_inbox(args, cfg: Config) -> int:
         return 0
     if args.action == "due":
         from .kb.inbox import session_due
+        inbox.close_settled()
         why = session_due(inbox, cfg, busy=args.busy, agent=args.agent)
         _p(why or "no session due")
         return 0 if why else 1

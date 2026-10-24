@@ -275,11 +275,15 @@ def snapshot(cfg: Config, now: float | None = None) -> dict:
                        " ORDER BY id DESC LIMIT 1").fetchone()
     start_ev = json.loads(row[0]) if row else {}
     t0 = start_ev.get("t0", now - 86400)
-    sessions = _pgrep("^[^ ]*(claude -p|codex exec) .*You are (Claude Code|Codex) in the AFTD")  # not its `timeout` wrapper
+    # Not their `timeout` wrappers: the agent's own process.
+    n_codex = _pgrep("^[^ ]*codex exec .*You are Codex in the AFTD")
+    n_claude = _pgrep("^[^ ]*claude -p You are Claude Code in the AFTD")
+    sessions = n_codex + n_claude
     inbox = Inbox(store)
-    waiting = len(inbox.items())
+    from .kb.inbox import resolution
+    waiting = sum(1 for it in inbox.items() if not resolution(store, it.kind, it.ref))
     if sessions:
-        cc_state, cc_doing = "working", f"{sessions} session(s) on its inbox"
+        cc_state, cc_doing = "working", f"{n_codex} Codex, {n_claude} Claude Code session(s) on the inbox"
     elif not cfg.claude_code:
         cc_state, cc_doing = "off", "Switched off"
     elif any(in_hours(agent_hours(cfg, a), now) for a in cfg.cc_agents):

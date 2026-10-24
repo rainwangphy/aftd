@@ -172,6 +172,18 @@ class Inbox:
             c.execute("UPDATE inbox SET status='open', taken_by='' WHERE status='taken' "
                       "AND taken_at < ?", (time.time() - LEASE_HOURS * 3600,))
 
+    def close_settled(self) -> list[Item]:
+        """Close the open items settled some other way meanwhile (an agent's
+        lane proved the statement, say), so what is counted as waiting is
+        what waits. `next` does it on the way too; the hourly check does it
+        for all."""
+        closed = []
+        for it in self.items("open"):
+            if why := resolution(self.store, it.kind, it.ref):
+                self.close(it, "done", f"settled elsewhere: {why}")
+                closed.append(it)
+        return closed
+
     def next(self, by: str, urgent_only: bool = False, agent: str = "claude") -> Item | None:
         """Take the first open item (`urgent_only`: only an urgent one). One
         settled meanwhile some other way is closed on the way, not handed out.

@@ -289,6 +289,15 @@ def main() -> int:
     check("and the Proposer, stating an entry again, sees Claude Code's note",
           "Mathlib lacks" in mem.entry_history("OP-77"))
 
+    print("9. settled items closed")
+    n = store.add_node(name="settled_lemma", kind="theorem", topic="graph_theory",
+                       statement="theorem settled_lemma : True", informal="x", status="stated")
+    inbox.add("prove", "settled_lemma", why="handed up")
+    store.update(n.id, status="proved")
+    closed = inbox.close_settled()
+    check("a statement proved meanwhile is closed", [x.ref for x in closed] == ["settled_lemma"]
+          and inbox.pending("prove", "settled_lemma") is None)
+
     print("\nALL PASSED" if not FAILS else f"\n{FAILS} FAILURE(S)")
     return 1 if FAILS else 0
 
