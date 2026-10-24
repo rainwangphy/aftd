@@ -34,6 +34,12 @@ def node(store, name, status="stuck", **meta):
                           status=status, meta=meta)
 
 
+def work_all(inbox, note: str) -> None:
+    """Codex takes every deep item waiting and returns it."""
+    while (it := inbox.next(by="Codex", agent="codex")) is not None:
+        inbox.close(it, "returned", note)
+
+
 def main() -> int:
     tmp = Path(tempfile.mkdtemp(prefix="aftd-deep-"))
     cfg = Config()
@@ -77,16 +83,31 @@ def main() -> int:
     check("the returned one does not come back at once",
           deep.ref not in added and len(added) == 1, str(added))
     later = time.time() + 4 * 86400
-    for it in inbox.items():
-        if it.kind == "deep":
-            inbox.close(it, "returned", "no luck")
+    work_all(inbox, "no luck")
     again = ib.deep_fill(store, cfg, now=later)
     check("after the retry days, it is back", deep.ref in again, str(again))
-    for it in inbox.items():
-        if it.kind == "deep":
-            inbox.close(it, "returned", "no luck again")
+    work_all(inbox, "no luck again")
     check("after its last session, never again",
           deep.ref not in ib.deep_fill(store, cfg, now=later + 8 * 86400))
+    untaken = inbox.add("deep", "conj_d_never_taken", why="x")
+    inbox.close(untaken, "returned", "withdrawn before any session")
+    node(store, "conj_d_never_taken", parked=True, open_problem_role="statement")
+    work_all(inbox, "room for it")
+    check("an item no session took counts for nothing",
+          "conj_d_never_taken" in ib.deep_fill(store, cfg, now=later + 8 * 86400))
+
+    print("4. ranked by value times tractability")
+    from aftd.kb.open_problems import OpenProblems
+    store2 = Store(tmp / "kb2.sqlite3")
+    ops2 = OpenProblems(store2)
+    h2 = ops2.add(title="Hard", statement="s " * 20, origin="stated", topic="graphs",
+                  tractability=1, interest=5)
+    e2 = ops2.add(title="Easy", statement="s " * 20, origin="stated", topic="graphs",
+                  tractability=4, interest=5)
+    node(store2, "aaa_hard", parked=True, open_problem_role="statement", open_problem_id=h2.id)
+    node(store2, "zzz_easy", parked=True, open_problem_role="statement", open_problem_id=e2.id)
+    cfg.codex_deep_open = 1
+    check("the tractable one first", ib.deep_fill(store2, cfg) == ["zzz_easy"])
     store.update(store.by_name("conj_c").id, status="proved")
     check("a proved one is settled", ib.resolution(store, "deep", "conj_c") == "proved")
 

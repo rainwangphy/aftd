@@ -351,11 +351,14 @@ def session_due(inbox: Inbox, cfg, now: float | None = None, busy: int = 0,
 def deep_fill(store, cfg, now: float | None = None) -> list[str]:
     """Keep `cfg.codex_deep_open` deep items waiting for Codex: the main
     statements of open problems parked out of the agents' reach (and partial
-    cases parked alike), most valuable first. A statement comes back
+    cases parked alike), most valuable first -- the statement's value times
+    its problem's tractability / 3, as for stating it. A statement comes back
     `cfg.codex_deep_retry_days` after its last deep session, and not after
-    `cfg.codex_deep_sessions` of them. Returns the names added."""
+    `cfg.codex_deep_sessions` of them: an item no session took does not count.
+    Returns the names added."""
     if not cfg.claude_code or "codex" not in (cfg.cc_agents or []):
         return []
+    from .open_problems import OpenProblems
     from .priority import goal_value
 
     now = time.time() if now is None else now
@@ -366,9 +369,10 @@ def deep_fill(store, cfg, now: float | None = None) -> list[str]:
     past: dict[str, tuple[int, float]] = {}
     for ref, n, last in store.conn.execute(
             "SELECT ref, count(*), max(closed_at) FROM inbox WHERE kind='deep' "
-            "AND status NOT IN ('open','taken') GROUP BY ref"):
+            "AND status NOT IN ('open','taken') AND taken_at > 0 GROUP BY ref"):
         past[ref] = (n, last or 0.0)
     ctx = _WorthContext(store)
+    ops = OpenProblems(store)
     pool = []
     for row in store.conn.execute(
             "SELECT name FROM nodes WHERE status='stuck' AND depth=0 "
@@ -378,7 +382,9 @@ def deep_fill(store, cfg, now: float | None = None) -> list[str]:
         k, last = past.get(n.name, (0, 0.0))
         if k >= cfg.codex_deep_sessions or now - last < cfg.codex_deep_retry_days * 86400:
             continue
-        pool.append((goal_value(n, ctx.links, ctx.interest), n))
+        op = ops.get(f"OP-{n.meta['open_problem_id']}") if n.meta.get("open_problem_id") else None
+        tract = op.tractability if op is not None else 3
+        pool.append((goal_value(n, ctx.links, ctx.interest) * tract / 3, n))
     pool.sort(key=lambda x: -x[0])
     added = []
     for value, n in pool[:room]:
