@@ -290,9 +290,10 @@ class Config:
     # items, the scout's readings at `read_at`, Claude Code's sessions hourly,
     # the publication. Off, the gemini lane publishes and cron does the rest.
     scheduler_lane: bool = True
-    # The second reading takes the papers the first could not see: arXiv's
-    # listing is rebuilt at 12:00 Beijing time.
-    read_at: list = field(default_factory=lambda: ["10:30", "12:30"])
+    # One reading: the scout lists through OAI-PMH, which has the day's papers
+    # by 10:30 (a second at 12:30, for the RSS rebuilt at 12:00, read none new
+    # on 22 and 23 October).
+    read_at: list = field(default_factory=lambda: ["10:30"])
     # The environment of the jobs the scheduler starts (AFTD_CLAUDE,
     # CLAUDE_CONFIG_DIR, ...): what cron used to set for them.
     cc_env: dict = field(default_factory=dict)

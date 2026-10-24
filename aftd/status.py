@@ -330,14 +330,17 @@ def snapshot(cfg: Config, now: float | None = None) -> dict:
                       "state": e["state"] if e else ("late" if hm >= at else "next"),
                       "began": clock(e["min"]) if e and e["state"] != "late" else None,
                       "ended": clock(e["end"]) if e and e["end"] is not None else None})
-    a, _, b = cfg.cc_hours.partition("-")
-    sched.append({"at": f"{a}–{b}", "what": "The frontier agent's sessions",
-                  "state": "running" if sessions else ("done" if hm >= b else "next")})
+    # The frontier's hours: an agent on all day (Codex, by default) leaves no
+    # window to show; else Claude Code's.
+    all_day = any(agent_hours(cfg, ag) == "always" for ag in cfg.cc_agents)
+    a, _, b = ("", "", "") if all_day else cfg.cc_hours.partition("-")
+    sched.append({"at": "All day" if all_day else f"{a}–{b}", "what": "The frontier agent's sessions",
+                  "state": "running" if sessions else ("done" if b and hm >= b else "next")})
     pub = cfg.daemon_publish
     sched.append({"at": pub, "what": "The daily release: news, site, explanations",
                   "state": "running" if releasing else "next"})
-    sched.sort(key=lambda x: x["at"])
-    a_, _, b_ = cfg.cc_hours.partition("-")
+    sched.sort(key=lambda x: (x["at"][:1].isdigit(), x["at"]))
+    a_, _, b_ = a, "", b
     hours = [round((time.mktime(time.strptime(f"{day} {x}", "%Y-%m-%d %H:%M")) - start) / 60)
              for x in (a_, b_)] if a_ and b_ else []
     return {"generated": round(now), "timezone": "Asia/Shanghai (UTC+8)", "day": day,
