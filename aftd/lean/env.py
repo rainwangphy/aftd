@@ -376,7 +376,12 @@ class LeanEnv:
             # already carries all of Mathlib, so this is only a hint.
             cmd = f"open {' '.join(extra_imports)} in\n{cmd}" if False else cmd
         if check_axioms:
-            cmd += "\n" + "\n".join(f"#print axioms {n}" for n in check_axioms)
+            # Full names: under `open Classical`, Lean prints `Classical.choice`
+            # as `choice`, which the trusted set would not recognise.
+            cmd += "\n" + "\n".join(
+                f"set_option pp.fullNames true in\n#print axioms {n}"
+                for n in check_axioms
+            )
         t0 = time.time()
         session = self.pool.acquire()
         try:
