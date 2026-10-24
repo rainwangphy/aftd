@@ -308,7 +308,7 @@ class LeanEnv:
                 continue
             suffix = "." + name
             matches = [full for full in axioms if full.endswith(suffix)
-                       and re.fullmatch(r"_private\..+\.\d+", full[:-len(suffix)])]
+                       and re.fullmatch(r"_private(?:\..+)?\.\d+", full[:-len(suffix)])]
             if len(matches) == 1:
                 # Lean checked the requested private declaration, but printed
                 # its internal name. Keep every reported axiom, including the
