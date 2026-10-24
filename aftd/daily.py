@@ -171,7 +171,7 @@ def unmark_news(root: Path, day: str, names: list[str]) -> bool:
         left = max(int(m.group(1)) - len(hit), 0) if m else len(whys)
         e["title"] = re.sub(r"^Daily reading: \d+ research-level",
                             f"Daily reading: {left} research-level", e["title"])
-        paras[0] = (f"Research-level results today: {left}. " + "; ".join(whys[:6])
+        paras[0] = (f"Research-level results today: {left}. " + "; ".join(w.rstrip(".") for w in whys[:6])
                     + ("; …" if len(whys) > 6 else "") + ". " + ONE_POST if left
                     else "No research-level result today; the day's work is listed below.")
         e["body"] = "\n\n".join(paras)
@@ -1170,7 +1170,7 @@ class Daily:
 
         if research:
             head = (f"Research-level results today: {len(research)}. "
-                    + "; ".join(why for _, why in research[:6])
+                    + "; ".join(why.rstrip(".") for _, why in research[:6])
                     + ("; …" if len(research) > 6 else "") + ". " + ONE_POST)
         else:
             head = "No research-level result today; the day's work is listed below."
