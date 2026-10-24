@@ -142,6 +142,11 @@ class DirLock:
             self.held = ""
 
 
+# Said under a day's research-level count: the blog has a post per story, not per result.
+ONE_POST = ("Results that bear on the same open problem or paper share one "
+            "Research Blog post.")
+
+
 def unmark_news(root: Path, day: str, names: list[str]) -> bool:
     """Take `names` out of the research-level results of `day`'s News entry
     (their blog post was dropped): their paragraphs become plain `Proved.`
@@ -167,7 +172,7 @@ def unmark_news(root: Path, day: str, names: list[str]) -> bool:
         e["title"] = re.sub(r"^Daily reading: \d+ research-level",
                             f"Daily reading: {left} research-level", e["title"])
         paras[0] = (f"Research-level results today: {left}. " + "; ".join(whys[:6])
-                    + ("; …" if len(whys) > 6 else "") + "." if left
+                    + ("; …" if len(whys) > 6 else "") + ". " + ONE_POST if left
                     else "No research-level result today; the day's work is listed below.")
         e["body"] = "\n\n".join(paras)
         path.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
@@ -1166,7 +1171,7 @@ class Daily:
         if research:
             head = (f"Research-level results today: {len(research)}. "
                     + "; ".join(why for _, why in research[:6])
-                    + ("; …" if len(research) > 6 else "") + ".")
+                    + ("; …" if len(research) > 6 else "") + ". " + ONE_POST)
         else:
             head = "No research-level result today; the day's work is listed below."
             digest = self.digest(groups, links, by_name)
