@@ -283,7 +283,7 @@ def snapshot(cfg: Config, now: float | None = None) -> dict:
     from .kb.inbox import resolution
     waiting = sum(1 for it in inbox.items() if not resolution(store, it.kind, it.ref))
     if sessions:
-        cc_state, cc_doing = "working", f"{n_codex} Codex, {n_claude} Claude Code session(s) on the inbox"
+        cc_state, cc_doing = "working", f"{n_codex} Codex, {n_claude} Claude Code"
     elif not cfg.claude_code:
         cc_state, cc_doing = "off", "Switched off"
     elif any(in_hours(agent_hours(cfg, a), now) for a in cfg.cc_agents):
