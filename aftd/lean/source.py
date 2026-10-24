@@ -85,6 +85,17 @@ def declared_names(source: str) -> list[str]:
     return [m.group(2) for m in _DECL_RE.finditer(source) if m.group(1) != "example"]
 
 
+def private_declared_names(source: str) -> set[str]:
+    """Source names whose axiom reports use Lean's generated private prefix."""
+    names = set()
+    for m in _DECL_RE.finditer(_strip_comments(source)):
+        prefix = m.string[m.start():m.start(1)]
+        modifiers = re.sub(r"@\[[^\]]*\]", "", prefix).split()
+        if m.group(1) != "example" and "private" in modifiers:
+            names.add(m.group(2))
+    return names
+
+
 _NAME_TOKEN = re.compile(r"[A-Za-z][A-Za-z0-9]*")
 _QUANTIFIED = re.compile(r"[∀∃]\s*([^,:()\[\]{}⦃⦄]+)")
 _BINDER_GROUP = re.compile(r"[({\[⦃]\s*([^:()\[\]{}⦃⦄]+?)\s*:")
