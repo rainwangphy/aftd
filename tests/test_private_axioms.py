@@ -27,29 +27,33 @@ def check_source(source, reports):
     return env.elaborate(source, check_axioms=declared_names(source))
 
 
-def test_private_helper_printed_with_internal_name():
+@pytest.mark.parametrize("internal_name", ["_private.AFTD.Scratch.Check.0.helper",
+                                           "_private.0.helper"])
+def test_private_helper_printed_with_internal_name(internal_name):
     result = check_source(SOURCE, [
-        "'_private.AFTD.Scratch.Check.0.helper' depends on axioms: [propext]",
+        f"'{internal_name}' depends on axioms: [propext]",
         "'result' depends on axioms: [propext]",
     ])
     assert result.verified
     assert result.axioms["helper"] == ["propext"]
-    assert result.axioms["_private.AFTD.Scratch.Check.0.helper"] == ["propext"]
+    assert result.axioms[internal_name] == ["propext"]
 
 
 @pytest.mark.parametrize("axiom", ["sorryAx", "Lean.ofReduceBool", "custom_assumption"])
-def test_unused_private_helper_with_untrusted_axioms_is_rejected(axiom):
+@pytest.mark.parametrize("prefix", ["_private._stdin.12", "_private.12"])
+def test_unused_private_helper_with_untrusted_axioms_is_rejected(axiom, prefix):
     result = check_source(SOURCE, [
-        f"'_private._stdin.12.helper' depends on axioms: [{axiom}]",
+        f"'{prefix}.helper' depends on axioms: [{axiom}]",
         "'result' does not depend on any axioms",
     ])
     assert not result.verified
     assert result.untrusted["helper"] == [axiom]
 
 
-def test_private_report_does_not_replace_public_declaration():
+@pytest.mark.parametrize("prefix", ["_private._stdin.0", "_private.0"])
+def test_private_report_does_not_replace_public_declaration(prefix):
     result = check_source(SOURCE.replace("private ", ""), [
-        "'_private._stdin.0.helper' does not depend on any axioms",
+        f"'{prefix}.helper' does not depend on any axioms",
         "'result' does not depend on any axioms",
     ])
     assert not result.verified
@@ -71,7 +75,7 @@ def test_other_names_do_not_replace_private_declaration(name):
 def test_ambiguous_private_reports_are_rejected():
     result = check_source(SOURCE, [
         "'_private._stdin.0.helper' does not depend on any axioms",
-        "'_private._stdin.1.helper' does not depend on any axioms",
+        "'_private.1.helper' does not depend on any axioms",
         "'result' does not depend on any axioms",
     ])
     assert not result.verified
@@ -88,10 +92,11 @@ def test_missing_declarations_remain_rejected(report, missing):
     assert any(f"['{missing}']" in d.text for d in result.errors)
 
 
-def test_qualified_private_name_with_prime():
+@pytest.mark.parametrize("prefix", ["_private._stdin.7", "_private.7"])
+def test_qualified_private_name_with_prime(prefix):
     source = "private theorem Check.helper' : True := True.intro"
     result = check_source(source, [
-        "'_private._stdin.7.Check.helper'' does not depend on any axioms",
+        f"'{prefix}.Check.helper'' does not depend on any axioms",
     ])
     assert result.verified
 
