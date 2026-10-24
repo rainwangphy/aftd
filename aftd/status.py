@@ -140,8 +140,11 @@ def _frontier_track(cfg: Config, start: float, now: float) -> list[list]:
     waiting in its hours and off outside them, in five-minute steps."""
     from .kb.inbox import agent_hours, in_hours
 
+    # A session begun before the day (a run lasts at most a few hours) still
+    # runs into it: read from `back` before `start`.
+    back = start - 6 * 3600
     live = []  # +1 at a session's start, -1 at its exit
-    for k in range(2):
+    for k in range(-1, 2):
         date = time.strftime("%Y-%m-%d", time.localtime(start + 86400 * k))
         try:
             text = (cfg.log_dir / f"inbox-cc-{date}.log").read_text(errors="replace")
@@ -150,11 +153,14 @@ def _frontier_track(cfg: Config, start: float, now: float) -> list[list]:
         for m in re.finditer(r"^=== (\S+ \S+) (?:Claude Code|Codex) (session \d+ exited|session|exited)",
                              text, re.M):
             t = time.mktime(time.strptime(m.group(1), "%Y-%m-%d %H:%M:%S"))
-            if start <= t <= now:
+            if back <= t <= now:
                 live.append((t, -1 if m.group(2).endswith("exited") else 1))
     live.sort()
     segs: list[list] = []
     t, i, n = start, 0, 0
+    while i < len(live) and live[i][0] < start:
+        n = max(0, n + live[i][1])
+        i += 1
     while t < now:
         while i < len(live) and live[i][0] < t + 300:
             n = max(0, n + live[i][1])
