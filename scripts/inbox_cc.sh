@@ -83,9 +83,13 @@ if [[ $AGENT == codex ]]; then
   export AFTD_FRONTIER="Codex"
   MODEL="$("$AFTD_PYTHON" -c "from aftd.config import Config; print(Config.load().codex_model)" 2>/dev/null)"
   EFFORT="$("$AFTD_PYTHON" -c "from aftd.config import Config; print(Config.load().codex_effort)" 2>/dev/null)"
+  # Lean's generated IR can live in an external cache through this symlink.
+  LEAN_IR_DIR="${PWD}/lean/.lake/build/ir"
+  LEAN_WRITE=()
+  [[ -d "$LEAN_IR_DIR" ]] && LEAN_WRITE=(--add-dir "${LEAN_IR_DIR:A}")
   # Its sandbox with the network on: the session merges and pushes (aftd.gitsync).
   # No login shell: that rebuilds PATH from /etc/profile and loses elan's lake.
-  RUN=("$CODEX" exec --approve-for-me -c sandbox_workspace_write.network_access=true
+  RUN=("$CODEX" exec --approve-for-me "${LEAN_WRITE[@]}" -c sandbox_workspace_write.network_access=true
        -c allow_login_shell=false
        ${EFFORT:+-c} ${EFFORT:+model_reasoning_effort=\"$EFFORT\"} ${MODEL:+-m} ${MODEL:+$MODEL}
        "${PROMPT/#You are Claude Code/You are Codex}
