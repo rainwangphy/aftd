@@ -937,6 +937,9 @@ def main() -> int:
         def node_module(self, name):
             return f"AFTD.Kb.{name}"
 
+        def lake_build_batched(self, target, timeout=None):
+            return self.lake_build([target], timeout)
+
         def lake_build(self, targets, timeout=None):
             return True, "Build completed successfully."
 

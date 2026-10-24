@@ -912,8 +912,8 @@ class KnowledgeBase:
         """Build the node's module with `lake build`; the failure report, or None."""
         if not self.cfg.offline_gate:
             return None
-        ok, output = self.env.lake_build(
-            [self.env.node_module(node.name)], timeout=self.cfg.offline_gate_timeout
+        ok, output = self.env.lake_build_batched(
+            self.env.node_module(node.name), timeout=self.cfg.offline_gate_timeout
         )
         return None if ok else self._offline_report(output)
 

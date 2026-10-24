@@ -69,6 +69,9 @@ class StubEnv:
     def regenerate_root(self, names):
         pass
 
+    def lake_build_batched(self, target, timeout=None):
+        return self.lake_build([target], timeout)
+
     def lake_build(self, targets, timeout=None):
         return True, "ok"
 

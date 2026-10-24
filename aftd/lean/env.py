@@ -686,3 +686,64 @@ class LeanEnv:
             except subprocess.TimeoutExpired:
                 return False, "lake build timed out"
         return p.returncode == 0, (p.stdout + "\n" + p.stderr)[-8000:]
+
+    def lake_build_batched(self, target: str, timeout: int | None = None) -> tuple[bool, str]:
+        """`lake build target`, together with the other modules waiting for
+        the build lock. A build's time is mostly each `lean` loading Mathlib
+        (minutes on this machine), and lake runs them side by side: on 24
+        October one module took 243 s, three together 205 s. So a request
+        joins a queue, and whoever gets the lock builds the whole queue at
+        once and leaves each waiting request its result. Should the batch
+        fail, each module is built again alone -- the ones built pass at once
+        -- so a module's verdict and report are its own."""
+        qdir = self.root / ".lake" / "aftd-build-queue"
+        qdir.mkdir(parents=True, exist_ok=True)
+        me = qdir / f"{os.getpid()}-{threading.get_ident()}-{uuid.uuid4().hex[:8]}"
+        tmp = me.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"target": target, "timeout": timeout}))
+        os.replace(tmp, me.with_suffix(".want"))
+        lock = self.root / ".lake" / "aftd-build.lock"
+        with self._build_lock, open(lock, "a") as fh:
+            fcntl.flock(fh, fcntl.LOCK_EX)
+            done = me.with_suffix(".done")
+            if done.exists():  # built in the batch of the one before
+                r = json.loads(done.read_text())
+                done.unlink(missing_ok=True)
+                return r["ok"], r["out"]
+            batch: dict[Path, dict] = {}
+            for w in sorted(qdir.glob("*.want")):
+                try:
+                    d = json.loads(w.read_text())
+                    pid = int(w.name.split("-", 1)[0])
+                    os.kill(pid, 0)  # its process waits still
+                except (OSError, ValueError):
+                    w.unlink(missing_ok=True)
+                    continue
+                batch[w] = d
+            batch.setdefault(me.with_suffix(".want"), {"target": target, "timeout": timeout})
+            targets = list(dict.fromkeys(d["target"] for d in batch.values()))
+            tmo = max(d["timeout"] or self.cfg.lake_build_timeout for d in batch.values())
+            ok, out = self._lake(targets, tmo)
+            results = {t: (ok, out) for t in targets}
+            if not ok and len(targets) > 1:
+                results = {t: self._lake([t], tmo) for t in targets}
+            for w, d in batch.items():
+                if w != me.with_suffix(".want"):
+                    r = results[d["target"]]
+                    t2 = w.with_suffix(".tmp")
+                    t2.write_text(json.dumps({"ok": r[0], "out": r[1]}))
+                    os.replace(t2, w.with_suffix(".done"))
+                w.unlink(missing_ok=True)
+            for old in qdir.glob("*.done"):  # left by a process that died waiting
+                if time.time() - old.stat().st_mtime > 86400:
+                    old.unlink(missing_ok=True)
+            return results[target]
+
+    def _lake(self, targets: Sequence[str], timeout: int) -> tuple[bool, str]:
+        """One `lake build`, the build lock held by the caller."""
+        try:
+            p = subprocess.run(["lake", "build", *targets], cwd=self.root,
+                               capture_output=True, text=True, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            return False, "lake build timed out"
+        return p.returncode == 0, (p.stdout + "\n" + p.stderr)[-8000:]
