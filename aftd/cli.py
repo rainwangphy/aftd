@@ -1674,7 +1674,7 @@ def cmd_inbox(args, cfg: Config) -> int:
     blog posts to review and the day's research. `next` takes the first item;
     close it with `done`, `return` (with why) or `thread` (worked on in RT-n);
     `release` puts back one taken and not worked, `reopen` one returned unworked."""
-    from .kb.inbox import Inbox
+    from .kb.inbox import Inbox, resolution
 
     store = Store(cfg.db_path)
     inbox = Inbox(store)
@@ -1748,7 +1748,7 @@ def cmd_inbox(args, cfg: Config) -> int:
         # out of reach -- is returned, so memory keeps it open and the day's
         # list shows it.
         if it.kind in ("prove", "deep") and (n := store.by_name(it.ref)) is not None \
-                and n.status not in ("proved", "rejected"):
+                and not resolution(store, it.kind, it.ref):
             _p(f"{it.ref} is {n.status}, not proved: `aftd inbox return {it.tag} --note ...` "
                "with what you learned")
             return 1

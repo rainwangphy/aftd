@@ -35,6 +35,7 @@ from .source import (
     bound_names,
     module_of,
     module_suffix,
+    private_declared_names,
     rename_declaration,
 )
 
@@ -298,9 +299,21 @@ class LeanEnv:
         check_axioms: Sequence[str],
         elapsed: float,
         allow_sorry: bool,
+        private_names: Iterable[str] = (),
     ) -> CheckResult:
         diags = self._diags(resp)
         axioms = self._axioms(diags)
+        for name in set(check_axioms) & set(private_names):
+            if name in axioms:
+                continue
+            suffix = "." + name
+            matches = [full for full in axioms if full.endswith(suffix)
+                       and re.fullmatch(r"_private\..+\.\d+", full[:-len(suffix)])]
+            if len(matches) == 1:
+                # Lean checked the requested private declaration, but printed
+                # its internal name. Keep every reported axiom, including the
+                # internal entry, and leave public name checks exact.
+                axioms[name] = axioms[matches[0]]
         # `#print axioms` output is informational noise once parsed.
         diags = [
             d
@@ -407,7 +420,8 @@ class LeanEnv:
             )
         finally:
             self.pool.release(session)
-        return self._finish(resp, check_axioms, time.time() - t0, allow_sorry)
+        return self._finish(resp, check_axioms, time.time() - t0, allow_sorry,
+                            private_names=private_declared_names(source))
 
     def used_constants(
         self, source: str, names: Sequence[str], timeout: int | None = None

@@ -111,6 +111,35 @@ def main() -> int:
     store.update(store.by_name("conj_c").id, status="proved")
     check("a proved one is settled", ib.resolution(store, "deep", "conj_c") == "proved")
 
+    print("5. refuted statements do not get deep sessions")
+    store3 = Store(tmp / "kb3.sqlite3")
+    stale = node(store3, "refuted_guess", parked=True, open_problem_role="statement",
+                 disproved_by="not_refuted_guess")
+    node(store3, "not_refuted_guess", status="proved")
+    node(store3, "unverified_guess", parked=True, open_problem_role="statement",
+         disproved_by="unverified_negation")
+    node(store3, "unverified_negation", status="stated")
+    node(store3, "open_guess", parked=True, open_problem_role="statement")
+    check("a proved refutation settles both proof queues",
+          all(ib.resolution(store3, kind, stale.name) == "refuted by not_refuted_guess"
+              for kind in ("prove", "deep")))
+    check("an unproved refutation does not settle its target",
+          ib.resolution(store3, "deep", "unverified_guess") == "")
+    cfg.codex_deep_open = 2
+    added = ib.deep_fill(store3, cfg)
+    check("fill skips the refuted target and keeps open work",
+          set(added) == {"unverified_guess", "open_guess"}, str(added))
+    inbox3 = ib.Inbox(store3)
+    old = inbox3.add("deep", stale.name, why="queued before refutation", urgent=True)
+    next_item = inbox3.next(by="Codex", agent="codex")
+    check("next closes a stale refuted item instead of taking it",
+          next_item is not None and next_item.ref != stale.name
+          and inbox3.get(old.id).status == "done")
+    store3.update(stale.id, meta={**stale.meta, "parked_at": time.time() - 10 * 86400})
+    cfg.retry_days, cfg.retry_per_day = 1, 2
+    check("the agents' retry queue also skips the refuted target",
+          ib.retry_unsolved(store3, cfg) == [])
+
     print("\nALL PASSED" if not FAILS else f"\n{FAILS} FAILURE(S)")
     return 1 if FAILS else 0
 
