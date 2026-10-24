@@ -86,10 +86,12 @@ class DayReport:
     published: str = ""
 
     def by_whom(self, refs=None) -> str:
-        """Who stated the day's list entries (or `refs`): one queue, two hands."""
+        """Who stated the day's list entries (or `refs`), for the log: the
+        frontier agents (Claude Code or Codex) or the cheap ones. The News
+        does not say."""
         refs = set(self.formalized if refs is None else refs)
         cc = len(set(self.stated_by_claude) & refs)
-        return f"Claude Code {cc}, the agents {len(refs) - cc}"
+        return f"the frontier {cc}, the agents {len(refs) - cc}"
 
     def summary(self) -> str:
         return (
@@ -1173,8 +1175,8 @@ class Daily:
         paras = [head,
             f"The Proposer read {len(r.papers)} new paper(s) and listed "
             f"{len(r.problems_added)} open problem(s); {len(r.formalized)} list entries "
-            f"were stated in Lean ({r.by_whom()}), as were {len(r.results_stated)} results the "
-            f"papers prove ({r.by_whom(r.results_stated)}); the Proposer posed {r.posed_from_kb} more "
+            f"were stated in Lean, as were {len(r.results_stated)} results the "
+            f"papers prove; the Proposer posed {r.posed_from_kb} more "
             f"from what the knowledgebase already holds ({n_new} new theorem "
             f"statement(s) in all, each checked against its English in both "
             f"directions). The Prover proved {len(r.proved)} theorem(s), "
