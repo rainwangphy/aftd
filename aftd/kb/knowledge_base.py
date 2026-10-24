@@ -206,10 +206,11 @@ class KnowledgeBase:
     def compiled_log(self) -> list[tuple[str, str, str]]:
         """(node id, source, module) for the longest prefix of the proved nodes,
         in replay order, whose module on disk is what `materialise` would
-        write for it now -- the same imports, in any order, and the same code;
-        the module comment at the top is for readers and has changed form over
-        time. A fresh REPL session imports these compiled rather than replaying
-        them; it replays from the first that differs."""
+        write for it now. A requested helper that became proved later need not
+        be imported by an unchanged proof that built without it. The existing
+        imports must all be declared dependencies, and the mandatory offline
+        build still checks every module. Changed code or unexpected imports
+        end the prefix. The module comment and import order do not matter."""
         def code(text: str) -> tuple[frozenset[str], str]:
             lines = _MODULE_DOC.sub("", text, count=1).strip().split("\n")
             k = 0
@@ -222,7 +223,9 @@ class KnowledgeBase:
             path = self.env.node_path(n.name)
             deps = self._module_deps(n)
             try:
-                if code(path.read_text()) != code(self.env.node_text(n, deps)):
+                actual = code(path.read_text())
+                expected = code(self.env.node_text(n, deps))
+                if actual[1] != expected[1] or not actual[0] <= expected[0]:
                     break
             except OSError:
                 break

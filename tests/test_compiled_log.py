@@ -1,11 +1,11 @@
 """What a fresh REPL session may import compiled instead of replaying.
 
 `KnowledgeBase.compiled_log` is the longest prefix of the replay log whose
-modules on disk are what the knowledge base would write now. The module
-comment and the order of the imports do not matter; the code does, and the
-first node whose module differs (or is missing) ends the prefix, since what
-comes after it may build on it. Run with `python3 tests/test_compiled_log.py`;
-needs no Lean and no API key.
+modules on disk match the recorded proofs and use only declared imports.
+Unused requested helpers that became proved later do not invalidate them;
+the required offline build still checks every module. Changed code, unexpected
+imports and missing modules end the prefix. Run with
+`$AFTD_PYTHON tests/test_compiled_log.py`; needs no Lean and no API key.
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -54,7 +55,7 @@ def main() -> int:
             n = store.get(n.id)
             p = kb.env.node_path(n.name)
             p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_text(kb.env.node_text(n, [x.name for x in store.direct_deps(n.id)]))
+            p.write_text(kb.env.node_text(n, kb._module_deps(n)))
             return p
 
         names = lambda: [kb.env.node_module(m) for m in ("a", "b", "c", "d")]  # noqa: E731
@@ -81,6 +82,52 @@ def main() -> int:
         check("a missing module ends it too", got == names()[:3], str(got))
         check("each entry carries the node's source, as the replay would",
               [s for _, s, _ in kb.compiled_log()] == [store.get(n.id).source() for n in nodes[:3]])
+
+        write(nodes[3])
+        helper = store.add_node(name="late_helper", kind="theorem", topic="algorithms",
+                                statement="theorem late_helper : True", proof=":= trivial",
+                                status="stated")
+        store.add_edge(helper.id, b.id)
+        # A requested but unproved helper is not imported into b's valid proof.
+        write(b)
+        old = paths[1].read_text()
+        store.update(helper.id, status="proved")
+        write(helper)
+        got = kb.compiled_log()
+        order = store.proved_in_order()
+        all_modules = [kb.env.node_module(n.name) for n in order]
+        check("a newly proved dependency does not force replay of the suffix",
+              [m for _, _, m in got] == all_modules)
+        check("a cache lookup does not rewrite the existing module", paths[1].read_text() == old)
+        check("a cache lookup leaves the recorded proof unchanged", store.get(b.id).proof == b.proof)
+
+        builds = []
+
+        def build(targets, timeout=None):
+            builds.append(list(targets))
+            return True, ""
+
+        with patch.object(kb.env, "lake_build", side_effect=build):
+            loaded, modules = kb.env.compiled_kb()
+        check("existing sources must be built before the compiled prefix is loaded",
+              builds == [all_modules] and modules == all_modules and len(loaded) == len(order))
+        with patch.object(kb.env, "lake_build", return_value=(False, "rejected proof")):
+            check("a failed offline build still prevents every compiled import",
+                  kb.env.compiled_kb() == ([], []))
+
+        unexpected = paths[1].read_text().replace("import AFTD.Prelude\n",
+                                                "import AFTD.Prelude\nimport Unverified.Extra\n")
+        paths[1].write_text(unexpected)
+        before_b = all_modules[:next(i for i, n in enumerate(order) if n.id == b.id)]
+        check("unexpected imports still end the prefix",
+              [m for _, _, m in kb.compiled_log()] == before_b)
+        check("unexpected module changes are not silently rewritten", paths[1].read_text() == unexpected)
+
+        changed_proof = old.replace(":= trivial", ":= by trivial")
+        paths[1].write_text(changed_proof)
+        check("unused helper imports do not authorize a changed proof",
+              [m for _, _, m in kb.compiled_log()] == before_b
+              and paths[1].read_text() == changed_proof)
     print("\nALL PASSED" if not FAILS else f"\n{FAILS} FAILED")
     return 1 if FAILS else 0
 
