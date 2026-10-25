@@ -788,8 +788,10 @@ class KnowledgeBase:
         check: CheckResult | None = None,
     ) -> bool:
         self.last_proof_retained = False
+        self.last_rejection = ""
         check = check or self.verify_proof(node, proof, helpers)
         if not check.verified:
+            self.last_rejection = check.report()
             return False
 
         def proved_meanwhile() -> bool:

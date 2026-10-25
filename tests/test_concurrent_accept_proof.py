@@ -75,3 +75,29 @@ def test_concurrent_success_does_not_validate_an_unverified_candidate(tmp_path):
     assert not kb.last_proof_retained
     assert store.get(node.id).proof == ":= True.intro"
     store.close()
+
+
+def test_failed_check_reports_first_failure_without_rechecking(tmp_path):
+    store = Store(tmp_path / "kb.sqlite3")
+    node = store.add_node(
+        name="timed_out_candidate", kind="theorem", topic="t",
+        statement="theorem timed_out_candidate : True", status="proving",
+    )
+    kb = KnowledgeBase(Config(), store, SimpleNamespace())
+    kb.last_rejection = "an earlier node's offline failure"
+    failure = CheckResult(ok=False, timed_out=True)
+    calls = []
+
+    def verify(*args):
+        calls.append(args)
+        return failure
+
+    kb.verify_proof = verify
+    assert not kb.accept_proof(node, "slow candidate")
+    # This is how the CLI obtains the reason after accept_proof fails.
+    reason = kb.last_rejection or kb.verify_proof(node, "slow candidate").report()
+    assert reason == failure.report()
+    assert len(calls) == 1
+    assert store.get(node.id).status == "proving"
+    assert store.get(node.id).proof == ""
+    store.close()
