@@ -777,7 +777,9 @@ class Interpreter(Agent):
         finally:
             self.last_trace_elapsed = time.time() - t0
         if r is None or not r.ok:
-            self.last_trace_error = (errors[0] if errors else "did not elaborate")[:500]
+            # Every way's error: the 2026-10-25 failure kept only the wrapper's,
+            # which could not say why the rename failed as well.
+            self.last_trace_error = (" | ".join(errors) or "did not elaborate")[:500]
             self.log(
                 "interpret: the proof did not re-elaborate for tracing: "
                 + self.last_trace_error

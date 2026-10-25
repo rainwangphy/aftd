@@ -1008,8 +1008,14 @@ def check_report(rep: WeeklyReport, m: Material) -> list[str]:
             issues.append(f"{where}: main must be one of its declarations")
         p = prov.get(r["main"], "")
         if p == "lemma":
+            # Name the way out: W43 went unpublished when the writer kept the
+            # lemma through every round although the result listed a theorem.
+            results = [x for x in r["declarations"] if prov.get(x, "lemma") != "lemma"]
             issues.append(f"{where}: main {r['main']} is a helper lemma; name the theorem "
-                          f"that states the result")
+                          f"that states the result"
+                          + (f" -- among its declarations: {', '.join(results[:4])}" if results
+                             else " -- none of its declarations is one: add the theorem it "
+                                  "supports, or drop this result"))
         elif p in OUTCOME_OF and r["outcome"] in OUTCOMES and r["outcome"] not in OUTCOME_OF[p]:
             want = " or ".join(sorted(OUTCOME_OF[p]))
             why = {"literature": "it formalizes a published result, which is the paper's",
@@ -1398,10 +1404,14 @@ class WeeklyReporter(Agent):
             generated=dt.date.today().isoformat(), stats=m.stats(),
         )
         self._m, self._rep = m, rep
+        # Room for a cut-off or a nudge between submissions, not only the
+        # submissions themselves: W43 stopped after 3 of 5.
         run = self.run(render_material(m, self.language),
-                       max_turns=self.cfg.weekly_max_rounds + 2)
+                       max_turns=2 * self.cfg.weekly_max_rounds + 2)
         if not run.ok and not rep.fields:
             rep.issues = [f"no report was submitted ({run.reason})"]
+        elif not run.ok:
+            self.log(f"weekly: the writer stopped after {rep.rounds} submission(s): {run.reason}")
         # Already Chinese: nothing to translate.
         chinese = self.language.strip().lower() in ("chinese", "中文", "zh")
         if rep.ok and self.cfg.weekly_chinese and not chinese:

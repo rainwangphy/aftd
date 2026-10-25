@@ -288,7 +288,9 @@ class Store:
     def __init__(self, path: str | Path):
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.conn = sqlite3.connect(self.path, timeout=60, check_same_thread=False)
+        # Wait out a long writer rather than fail: on 2026-10-25 a lane's loop
+        # died on "database is locked" two minutes after the inbox started.
+        self.conn = sqlite3.connect(self.path, timeout=300, check_same_thread=False)
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA journal_mode=WAL")
         self.conn.execute("PRAGMA foreign_keys=ON")
