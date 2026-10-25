@@ -159,6 +159,7 @@ class KnowledgeBase:
         self.env = env
         self.log = log or (lambda m: None)
         self.last_rejection = ""
+        self.last_proof_retained = False
         self.memory = Memory(cfg, store)
         # None: each module is built when its node is accepted. A list: the
         # modules waiting for `flush_offline`, in the order they were accepted.
@@ -786,9 +787,24 @@ class KnowledgeBase:
         helpers: str = "",
         check: CheckResult | None = None,
     ) -> bool:
+        self.last_proof_retained = False
         check = check or self.verify_proof(node, proof, helpers)
         if not check.verified:
             return False
+
+        def proved_meanwhile() -> bool:
+            current = self.store.get(node.id)
+            if node.status != "proved" and current is not None and current.status == "proved":
+                self.last_proof_retained = True
+                self.log(f"kb: {node.name} was proved meanwhile; kept its accepted proof")
+                return True
+            return False
+
+        # Loading Lean and checking dependencies can take long enough for
+        # another worker to finish this node. Do not put its accepted proof
+        # back in a batch, where an abandoned build could remove its module.
+        if proved_meanwhile():
+            return True
         proof = proof.strip()
         if not proof.startswith((":=", "where", "|")):
             proof = ":= " + proof
@@ -807,6 +823,8 @@ class KnowledgeBase:
             self.log(
                 f"kb: {node.name} also uses {', '.join(added)}; recorded the edge(s)"
             )
+        if proved_meanwhile():
+            return True
         before = candidate.status
 
         def passed() -> None:

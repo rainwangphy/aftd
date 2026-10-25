@@ -852,6 +852,9 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
                                       timeout=cfg.import_check_timeout)
             if it.get("proof") and node.status != "proved":
                 ok = kb.accept_proof(node, it["proof"], it.get("helpers", ""), check=pre)
+                if ok and kb.last_proof_retained:
+                    _p(f"{name} was proved meanwhile; kept its accepted proof")
+                    continue
                 if ok and kb.queued(node.id):
                     waiting[node.id] = (name, it, fresh)
                     _p(f"queued {name} for the batch build")
