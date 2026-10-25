@@ -27,6 +27,8 @@ _DECL_RE = re.compile(
     r"(?:\s*\(\s*priority\s*:=[^)]*\))?\s+((?:(?![λΠΣ])[^\W\d])[\w'!?₀-₉ₐ-ₜ]*(?:\.(?:(?![λΠΣ])[^\W\d])[\w'!?₀-₉ₐ-ₜ]*)*)",
     re.MULTILINE,
 )
+_RAW_STRING_START = re.compile(r'r(#+)?"')
+_CHAR_LITERAL = re.compile(r"'(?:\\(?:u\{[\da-fA-F]+\}|u[\da-fA-F]{4}|.)|[^\\'\n])'")
 
 # Constructs that would let an agent smuggle in an unchecked assumption or a
 # non-terminating definition. `axiom` and `native_decide` are also caught by the
@@ -81,19 +83,82 @@ def module_of(name: str, domain: str = "") -> str:
     return f"AFTD.Kb.{seg}{module_suffix(name)}"
 
 
+def _declarations(source: str):
+    """Declaration names as Lean resolves them, including enclosing namespaces."""
+    # Preserve newlines while hiding comments and strings: their contents must
+    # not open or close a scope, or introduce a declaration for the axiom scan.
+    code = []
+    i, depth, quoted = 0, 0, False
+    while i < len(source):
+        if not quoted and source.startswith("/-", i):
+            depth += 1
+            code.extend("  ")
+            i += 2
+        elif depth and source.startswith("-/", i):
+            depth -= 1
+            code.extend("  ")
+            i += 2
+        elif not depth and not quoted and source.startswith("--", i):
+            end = source.find("\n", i)
+            end = len(source) if end < 0 else end
+            code.extend(" " * (end - i))
+            i = end
+        elif (not depth and not quoted and source[i] == "r"
+              and (i == 0 or not (source[i-1].isalnum() or source[i-1] in "_'"))
+              and (raw := _RAW_STRING_START.match(source, i))):
+            hashes = raw.group(1) or ""
+            end = source.find('"' + hashes, raw.end())
+            end = len(source) if end < 0 else end + 1 + len(hashes)
+            code.extend("\n" if ch == "\n" else " " for ch in source[i:end])
+            i = end
+        elif (not depth and not quoted and source[i] == "'"
+              and (i == 0 or not (source[i-1].isalnum() or source[i-1] in "_'"))
+              and (char := _CHAR_LITERAL.match(source, i))):
+            code.extend(" " * (char.end() - i))
+            i = char.end()
+        elif not depth and quoted and source[i] == "\\":
+            code.extend("  ")
+            i += 2
+        else:
+            ch = source[i]
+            if not depth and ch == '"':
+                quoted = not quoted
+                code.append(" ")
+            else:
+                code.append(ch if not depth and not quoted or ch == "\n" else " ")
+            i += 1
+    code = "".join(code)
+    scopes = re.compile(r"^[ \t]*(?:noncomputable[ \t]+)?(namespace|section|mutual|end)"
+                        r"\b[ \t]*([\w.']*)", re.M)
+    events = [(m.start(), False, m) for m in _DECL_RE.finditer(code)]
+    events += [(m.start(), True, m) for m in scopes.finditer(code)]
+    namespace, stack = "", []
+    for _, scope, m in sorted(events, key=lambda event: event[0]):
+        if scope:
+            kind, name = m.group(1, 2)
+            if kind == "end":
+                namespace = stack.pop() if stack else ""
+            else:
+                stack.append(namespace)
+                if kind == "namespace":
+                    namespace = (name.removeprefix("_root_.") if name.startswith("_root_.")
+                                 else ".".join(filter(None, (namespace, name))))
+        elif m.group(1) != "example":
+            name = m.group(2)
+            name = (name.removeprefix("_root_.") if name.startswith("_root_.")
+                    else ".".join(filter(None, (namespace, name))))
+            prefix = code[m.start():m.start(1)]
+            modifiers = re.sub(r"@\[[^\]]*\]", "", prefix).split()
+            yield name, "private" in modifiers
+
+
 def declared_names(source: str) -> list[str]:
-    return [m.group(2) for m in _DECL_RE.finditer(source) if m.group(1) != "example"]
+    return [name for name, _ in _declarations(source)]
 
 
 def private_declared_names(source: str) -> set[str]:
     """Source names whose axiom reports use Lean's generated private prefix."""
-    names = set()
-    for m in _DECL_RE.finditer(_strip_comments(source)):
-        prefix = m.string[m.start():m.start(1)]
-        modifiers = re.sub(r"@\[[^\]]*\]", "", prefix).split()
-        if m.group(1) != "example" and "private" in modifiers:
-            names.add(m.group(2))
-    return names
+    return {name for name, private in _declarations(source) if private}
 
 
 _NAME_TOKEN = re.compile(r"[A-Za-z][A-Za-z0-9]*")

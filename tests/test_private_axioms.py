@@ -109,3 +109,69 @@ def test_only_private_modifiers_in_code_are_recognized():
 private noncomputable def number : Nat := 0
 """
     assert private_declared_names(source) == {"helper'", "number"}
+
+
+def test_declaration_names_follow_namespace_and_section_scopes():
+    source = """namespace Outer
+section variables
+private theorem helper : True := True.intro
+namespace Inner
+def value : Nat := 0
+end Inner
+end variables
+theorem Nested.result : True := True.intro
+theorem _root_.root_result : True := True.intro
+end Outer
+theorem result : True := True.intro
+"""
+    assert declared_names(source) == ["Outer.helper", "Outer.Inner.value",
+                                      "Outer.Nested.result", "root_result", "result"]
+    assert private_declared_names(source) == {"Outer.helper"}
+
+
+def test_comments_and_strings_cannot_change_declaration_scopes():
+    source = '''/- namespace Hidden
+/- nested -/
+theorem fake : True := True.intro
+-/
+namespace Real
+-- end Real
+def text : String := "\nend Real\nnamespace Fake\ntheorem fake : True := True.intro"
+theorem helper : True := True.intro
+end Real
+theorem result : True := True.intro
+'''
+    assert declared_names(source) == ["Real.text", "Real.helper", "result"]
+
+
+def test_literals_and_mutual_blocks_do_not_close_namespaces():
+    source = '''namespace Real
+def quote : Char := '"'
+def raw : String := r#"\n"\nend Real\nnamespace Fake\n"#
+mutual
+def first : Nat := 0
+def second : Nat := 1
+end
+theorem helper' : True := True.intro
+end Real
+theorem result : True := True.intro
+'''
+    assert declared_names(source) == ["Real.quote", "Real.raw", "Real.first",
+                                      "Real.second", "Real.helper'", "result"]
+
+
+@pytest.mark.parametrize("private", [False, True])
+@pytest.mark.parametrize("axiom", [None, "sorryAx", "Lean.ofReduceBool"])
+def test_namespaced_helpers_are_checked_even_when_unused(private, axiom):
+    source = ("namespace Helpers\n" + ("private " if private else "")
+              + "theorem unused : True := True.intro\nend Helpers\n"
+              + "theorem result : True := True.intro")
+    name = "_private._stdin.0.Helpers.unused" if private else "Helpers.unused"
+    result = check_source(source, [
+        (f"'{name}' depends on axioms: [{axiom}]" if axiom else
+         f"'{name}' does not depend on any axioms"),
+        "'result' does not depend on any axioms",
+    ])
+    assert result.verified == (axiom is None)
+    if axiom:
+        assert result.untrusted["Helpers.unused"] == [axiom]
