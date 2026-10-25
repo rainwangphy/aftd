@@ -346,6 +346,11 @@ def main() -> int:
     bad = issues(fields=card(main="efx_helper_bound"))
     check("a helper lemma is not a result's main theorem",
           any("helper lemma" in x for x in bad), str(bad))
+    main = good["fields"][0]["results"][0]["main"]
+    bad = issues(fields=card(main="efx_helper_bound", declarations=["efx_helper_bound", main]))
+    check("the refusal names the theorem among its declarations to use instead",
+          any("helper lemma" in x and f"among its declarations: {main}" in x for x in bad),
+          str(bad))
     check("a reference the citation abbreviates is grounded (Thm 7 = Theorem 7)",
           issues(fields=card(why="It refutes Theorem 7 of arXiv:2609.10493.")) == [],
           str(issues(fields=card(why="It refutes Theorem 7 of arXiv:2609.10493."))))

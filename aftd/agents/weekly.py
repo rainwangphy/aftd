@@ -1010,10 +1010,10 @@ def check_report(rep: WeeklyReport, m: Material) -> list[str]:
         if p == "lemma":
             # Name the way out: W43 went unpublished when the writer kept the
             # lemma through every round although the result listed a theorem.
-            results = [x for x in r["declarations"] if prov.get(x, "lemma") != "lemma"]
+            stating = [x for x in r["declarations"] if prov.get(x, "lemma") != "lemma"]
             issues.append(f"{where}: main {r['main']} is a helper lemma; name the theorem "
                           f"that states the result"
-                          + (f" -- among its declarations: {', '.join(results[:4])}" if results
+                          + (f" -- among its declarations: {', '.join(stating[:4])}" if stating
                              else " -- none of its declarations is one: add the theorem it "
                                   "supports, or drop this result"))
         elif p in OUTCOME_OF and r["outcome"] in OUTCOMES and r["outcome"] not in OUTCOME_OF[p]:
