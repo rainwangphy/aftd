@@ -277,6 +277,10 @@ class Config:
     codex_deep_minutes: int = 180
     codex_deep_sessions: int = 3
     codex_deep_retry_days: float = 3.0
+    # Long campaigns (the user, 2026-10-26: "we need a top-tier result"): the
+    # statements named here always have a deep item waiting, first among the
+    # deep ones and outside the limits above, until one is settled.
+    codex_campaign: list[str] = field(default_factory=list)
     codex_effort: str = ""
     # What the agents gave up on (a parked open problem, an entry no statement
     # survived for), Claude Code too when it was handed up, goes back to the

@@ -93,8 +93,9 @@ if [[ $AGENT == codex ]]; then
   LEAN_WRITE=()
   [[ -d "$LEAN_IR_DIR" ]] && LEAN_WRITE=(--add-dir "${LEAN_IR_DIR:A}")
   # Its sandbox with the network on: the session merges and pushes (aftd.gitsync).
+  # `--search`: live web search, for the literature (the user, 2026-10-26).
   # No login shell: that rebuilds PATH from /etc/profile and loses elan's lake.
-  RUN=("$CODEX" exec --approve-for-me "${LEAN_WRITE[@]}" -c sandbox_workspace_write.network_access=true
+  RUN=("$CODEX" --search exec --approve-for-me "${LEAN_WRITE[@]}" -c sandbox_workspace_write.network_access=true
        -c allow_login_shell=false
        ${EFFORT:+-c} ${EFFORT:+model_reasoning_effort=\"$EFFORT\"} ${MODEL:+-m} ${MODEL:+$MODEL}
        "${PROMPT/#You are Claude Code/You are Codex}

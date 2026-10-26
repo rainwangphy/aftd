@@ -25,6 +25,23 @@ choose from, a quota, a deadline) do not apply.
   their method stops. The partial results already in the knowledge base
   (`$AFTD_PYTHON -m aftd memory search "<concept>"`) are lemmas you can use.
 
+## The literature, on the web
+
+You have live web search. Use it before choosing a route and before calling
+anything new: what is known about the question (arXiv, the authors' later
+papers, surveys, MathOverflow), who has the best partial results, and how
+close they come. Put what you find, with links, in the note you leave. A
+result already in the literature is not new, however it was found.
+
+## A campaign item
+
+An item whose `why` says "a long campaign" is a statement chosen for a
+top-tier result: it waits for every Codex session until it is settled, with
+no limit on sessions. Aim for the general theorem -- a proof for every case,
+by a structural argument -- not for the next special case; special cases are
+worth stating only as evidence for the general route or as its lemmas.
+Each session continues from the last note: leave the next one a plan.
+
 ## Work it
 
 1. Compute first, when the answer changes what you do: small cases, the

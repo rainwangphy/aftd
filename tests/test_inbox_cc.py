@@ -65,7 +65,7 @@ def test_codex_can_write_lean_ir_cache() -> None:
     with tempfile.TemporaryDirectory(prefix="aftd-inbox-launcher-") as tmp:
         for cache in ("external", "local", "missing"):
             args, target = launch(Path(tmp) / cache, cache)
-            assert args[:2] == ["exec", "--approve-for-me"]
+            assert args[:3] == ["--search", "exec", "--approve-for-me"]
             assert "sandbox_workspace_write.network_access=true" in args
             if target is None:
                 assert "--add-dir" not in args

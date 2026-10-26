@@ -257,10 +257,13 @@ def worth(store, it: Item, ctx: _WorthContext | None = None) -> float:
       `paper_result` value) by its interest, times its tractability / 3;
     - thread: its goal's value -- a thread is worked toward a list entry;
     - review_question: a list entry's value times the Referee's score / 5;
-    - pose: POSE_WORTH.
+    - pose: POSE_WORTH;
+    - a campaign's deep item (`codex_campaign`): CAMPAIGN_WORTH, above all others.
     A review of a post is urgent and comes first anyway."""
     from .priority import VALUE, goal_value
 
+    if it.meta.get("campaign"):
+        return CAMPAIGN_WORTH
     ctx = ctx or _WorthContext(store)
     if it.kind in ("prove", "deep"):
         n = store.by_name(it.ref)
@@ -379,7 +382,9 @@ def deep_fill(store, cfg, now: float | None = None) -> list[str]:
 
     now = time.time() if now is None else now
     inbox = Inbox(store)
-    room = cfg.codex_deep_open - sum(1 for it in inbox.items() if it.kind == "deep")
+    added = campaign_fill(store, cfg, inbox)
+    room = cfg.codex_deep_open - sum(1 for it in inbox.items()
+                                     if it.kind == "deep" and not it.meta.get("campaign"))
     if room <= 0:
         return []
     past: dict[str, tuple[int, float]] = {}
@@ -404,7 +409,6 @@ def deep_fill(store, cfg, now: float | None = None) -> list[str]:
         tract = op.tractability if op is not None else 3
         pool.append((goal_value(n, ctx.links, ctx.interest) * tract / 3, n))
     pool.sort(key=lambda x: -x[0])
-    added = []
     for value, n in pool[:room]:
         k = past.get(n.name, (0, 0.0))[0]
         inbox.add("deep", n.name, title=n.informal[:200], from_agent="daily", priority=value,
@@ -412,6 +416,34 @@ def deep_fill(store, cfg, now: float | None = None) -> list[str]:
                       f"Codex's deep session {k + 1} of at most {cfg.codex_deep_sessions}",
                   tried=(n.last_error or "")[:1000])
         added.append(n.name)
+    return added
+
+
+CAMPAIGN_WORTH = 1e9
+CAMPAIGN_WHY = (
+    "a long campaign (`codex_campaign`): aim for the result that settles the question in "
+    "general -- a structural proof for every case, not the next case alone -- and work it "
+    "across sessions; each one starts from the last one's note. Check the literature on the "
+    "web first and before claiming anything new: what is known, by whom, and how close.")
+
+
+def campaign_fill(store, cfg, inbox: "Inbox") -> list[str]:
+    """A deep item waiting for each statement of `cfg.codex_campaign` not yet
+    settled, ahead of the other deep items and outside their limits."""
+    added = []
+    for name in cfg.codex_campaign or []:
+        n = store.by_name(name)
+        if n is None or resolution(store, "deep", name):
+            continue
+        if inbox.pending("deep", name) is not None:
+            continue
+        k = store.conn.execute("SELECT count(*) FROM inbox WHERE kind='deep' AND ref=? "
+                               "AND taken_at > 0", (name,)).fetchone()[0]
+        inbox.add("deep", name, title=n.informal[:200], from_agent="daily",
+                  priority=CAMPAIGN_WORTH, meta={"campaign": True},
+                  why=f"{CAMPAIGN_WHY} Session {k + 1}.",
+                  tried=(n.last_error or "")[:1000])
+        added.append(name)
     return added
 
 

@@ -140,6 +140,29 @@ def main() -> int:
     check("the agents' retry queue also skips the refuted target",
           ib.retry_unsolved(store3, cfg) == [])
 
+    print("6. a campaign stays queued, first and outside the limits")
+    store4 = Store(tmp / "kb4.sqlite3")
+    node(store4, "big_conj", status="stated", thread="RT-1")   # not parked: still queued
+    node(store4, "small_conj", parked=True, open_problem_role="statement")
+    cfg.codex_deep_open, cfg.codex_deep_sessions = 1, 1
+    cfg.codex_campaign = ["big_conj", "no_such_statement"]
+    added = ib.deep_fill(store4, cfg)
+    check("the campaign's statement and the usual deep item, beside it",
+          set(added) == {"big_conj", "small_conj"}, str(added))
+    inbox4 = ib.Inbox(store4)
+    it = inbox4.next(by="Codex", agent="codex")
+    check("Codex takes the campaign first", it is not None and it.ref == "big_conj"
+          and it.meta.get("campaign"), str(it and it.ref))
+    for k in range(3):  # past codex_deep_sessions, with no retry delay
+        inbox4.close(it, "returned", f"session {k + 1}")
+        ib.deep_fill(store4, cfg)
+        it = inbox4.next(by="Codex", agent="codex")
+    check("it comes back after every session, past the session limit",
+          it is not None and it.ref == "big_conj" and "Session 4." in it.why, str(it and it.why))
+    inbox4.close(it, "returned", "session 4")
+    big = store4.by_name("big_conj")
+    store4.update(big.id, status="proved")
+    check("settled, it stops", "big_conj" not in ib.deep_fill(store4, cfg))
     print("\nALL PASSED" if not FAILS else f"\n{FAILS} FAILURE(S)")
     return 1 if FAILS else 0
 
