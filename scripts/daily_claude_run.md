@@ -31,7 +31,9 @@ is done.
 3. **Yours: pose the day's research questions.** Read
    `scripts/daily_claude_pose.md` and do what it says, with a deadline two
    hours after you start it (three on a day when no paper was read), as in 2.
-   The agents' Proposer no longer poses questions; this is yours.
+   The agents' Proposer no longer poses questions; this is yours -- unless
+   the proposing lane runs (`proposing_lane`): then Codex raises them and
+   you only review its candidates (the first part of that file).
 4. **Yours: the research threads** -- hard questions kept up across days.
    Read `scripts/daily_claude_threads.md` and do what it says, with a
    deadline ninety minutes after you start it, as in 2.

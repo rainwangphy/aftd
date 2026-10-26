@@ -13,14 +13,19 @@ question says so in the summary, and that is a fine outcome.
 
 ## First: the agents' questions
 
-The agents' Proposer pitches questions from the knowledge base too, and the
-Referee's approved ones wait for you: `$AFTD_PYTHON -m aftd candidates -v`.
+The proposing lane's Codex sessions (`proposing_lane`; scripts/codex_propose.md)
+raise questions, and the ones the Referee passes wait for you: `$AFTD_PYTHON
+-m aftd candidates -v` (each says its `source` -- kb, memory, paper, web,
+scratch -- and the nodes it rests on). With the proposing lane on, this
+review is your whole part in posing: you pose none of your own.
 Review each (ten minutes in all, not more): adopt the ones a researcher would
 want answered, with `$AFTD_PYTHON -m aftd candidates adopt QC-n --interest N
---tractability N` -- they join the open-problem list and the stating queue --
-and drop the rest with `$AFTD_PYTHON -m aftd candidates drop QC-n --why
-"..."` (a textbook fact, settled by a known result, vague). Be as strict as
-with your own. Then pose your own.
+--tractability N` -- they join the open-problem list and are the first the
+stating queue takes -- and drop the rest with `$AFTD_PYTHON -m aftd
+candidates drop QC-n --why "..."` (a textbook fact, settled by a known
+result, vague). A hard question is no reason to drop: rate its tractability
+low and adopt it; once stated and parked it goes to Codex's deep queue.
+Without the proposing lane, pose your own after the review, as below.
 
 ## How
 

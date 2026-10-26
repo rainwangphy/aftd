@@ -199,8 +199,11 @@ def day_items(store, cfg, day: str, log: Callable[[str], None] = lambda m: None)
     for t in Threads(store).today(cfg.thread_per_day, day=day):
         inbox.add("thread", t.ref, title=t.title or t.goal, from_agent="daily",
                   why="the thread's session for the day")
-    inbox.add("pose", "pose", title="the day's research questions", from_agent="daily",
-              why="pose questions from the knowledge base and the day's papers")
+    # With a proposing lane, its sessions raise the questions and Claude Code
+    # reviews them (review_question items); it poses none of its own.
+    if not cfg.proposing_lane:
+        inbox.add("pose", "pose", title="the day's research questions", from_agent="daily",
+                  why="pose questions from the knowledge base and the day's papers")
 
 class Daily:
     def __init__(self, cfg: Config, *, log: Callable[[str], None] | None = None,
@@ -455,16 +458,29 @@ class Daily:
         floor = self.cfg.daily_formalize_min_tractability
         results = PaperResults(self.store)
         rank = lambda x: (-(x.tractability * x.interest), -x.found_at)  # noqa: E731
+        n = self.cfg.daily_formalize
+        # The questions adopted from the proposing lane (or the Proposer), at
+        # any tractability: they were reviewed, and a hard one, once stated,
+        # goes to Codex's deep queue if nobody proves it.
+        raised = sorted((p for p in self.problems.formalize_targets(10 ** 6)
+                         if p.meta.get("candidate") and inbox.pending("state", p.ref) is None),
+                        key=lambda p: p.found_at)
         entries = sorted((p for p in self.problems.formalize_targets(
-            self.cfg.daily_formalize, min_tractability=floor)
-            if inbox.pending("state", p.ref) is None), key=rank)
-        stated = sorted((r for r in results.targets(self.cfg.daily_formalize, max_tries=2)
-                         if r.tractability >= floor and inbox.pending("state", r.ref) is None),
+            10 ** 6, min_tractability=floor)
+            if not p.meta.get("candidate") and inbox.pending("state", p.ref) is None), key=rank)
+        fresh = time.time() - self.cfg.formalize_result_days * 86400
+        k = max(1, self.cfg.formalize_results_per_entry)
+        stated = sorted((r for r in results.targets(max_tries=2)
+                         if r.tractability >= floor and r.found_at >= fresh
+                         and inbox.pending("state", r.ref) is None),
                         key=rank)
         # Taken in turn, each kind most promising first: papers' results score
         # higher and arrive every day, and in one ranking they took every
-        # place -- no list entry was stated from 20 to 23 October.
-        items = [it for pair in itertools.zip_longest(entries, stated) for it in pair if it]
+        # place -- no list entry was stated from 20 to 23 October. A list
+        # entry, then `formalize_results_per_entry` paper results.
+        chunks = [stated[i:i + k] for i in range(0, len(stated), k)]
+        items = raised + [it for e, rs in itertools.zip_longest(entries, chunks)
+                          for it in [e, *(rs or [])] if it]
         for it in items[: self.cfg.daily_formalize]:
             why = self.over_budget(self.cfg.daily_formalize_share)
             if why:

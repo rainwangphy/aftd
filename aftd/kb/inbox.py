@@ -189,7 +189,7 @@ class Inbox:
         settled meanwhile some other way is closed on the way, not handed out.
         A `deep` item is Codex's alone, and Codex takes one before any other
         item but an urgent one."""
-        items = [it for it in self.items("open") if agent == "codex" or it.kind != "deep"]
+        items = [it for it in self.items("open") if takes(agent, it)]
         if agent == "codex":
             items.sort(key=lambda it: (not it.urgent, it.kind != "deep"))
         for it in items:
@@ -335,6 +335,15 @@ def in_hours(spec: str, now: float | None = None) -> bool:
     return a <= cur < b if a <= b else (cur >= a or cur < b)
 
 
+def takes(agent: str, it: Item) -> bool:
+    """Whether `agent` may take the item: a `deep` item is Codex's alone, and
+    a question to review is not for Codex, which raises them (the proposing
+    lane): no agent reviews its own questions."""
+    if it.kind == "deep":
+        return agent == "codex"
+    return not (it.kind == "review_question" and agent == "codex")
+
+
 def agent_hours(cfg, agent: str = "claude") -> str:
     """The hours a frontier agent works the whole inbox: `codex_hours` for
     Codex, which has a quota of its own, `cc_hours` for Claude Code."""
@@ -352,7 +361,7 @@ def session_due(inbox: Inbox, cfg, now: float | None = None, busy: int = 0,
     if not cfg.claude_code or busy >= cfg.cc_parallel:
         return ""
     items = [it for it in inbox.items("open") if not resolution(inbox.store, it.kind, it.ref)
-             and (agent == "codex" or it.kind != "deep")]
+             and takes(agent, it)]
     # A deep item waits for Codex alone: it counts as urgent for Codex.
     urgent = [it for it in items if it.urgent or it.kind == "deep"]
     hours = agent_hours(cfg, agent)

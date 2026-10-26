@@ -31,6 +31,7 @@ PHASES = {
     "agents prove": "SELECT max(ts) FROM attempts WHERE agent='prover'",
     "the frontier agents prove": "SELECT max(ts) FROM attempts WHERE agent LIKE 'operator:%'",
     "memory recall before a retry": "SELECT max(ts) FROM events WHERE agent='recall' AND kind='prefetch'",
+    "the proposing lane pitches questions": "SELECT max(ts) FROM events WHERE kind='pitch'",
     "research-thread sessions": "SELECT max(ts) FROM thread_log WHERE kind='session'",
     "verdicts in memory": "SELECT max(updated_at) FROM statement_memory WHERE verdict IS NOT NULL AND verdict != ''",
     "Claude Code closes inbox items": "SELECT max(ts) FROM events WHERE agent='inbox' AND kind IN ('done','returned','threaded')",
@@ -66,11 +67,22 @@ def snapshot(store, problems, now: float | None = None) -> dict[str, dict[str, f
 
     ops = [p for p in problems.all(status=["open", "formalized"])
            if not problems.has_statement(p) and not p.meta.get("unformalizable")]
+    from .paper_results import PaperResults
+    try:
+        results = PaperResults(store).targets(max_tries=2)
+    except Exception:  # an old store without the table
+        results = []
     kept = claude_kept(store)
     agents = [n for n in store.ready_to_prove() if n.meta.get("assigned_prover") != "claude"]
     parked = [n for n in store.nodes(status=["stated", "stuck"]) if n.meta.get("parked")]
     return {
-        "list entries without a Lean statement": q([p.found_at for p in ops]),
+        # The three ways into the knowledge base (the user, 2026-10-26): the
+        # papers' proved results, the papers' open problems, new questions.
+        "paper results without a Lean statement": q([r.found_at for r in results]),
+        "list entries without a Lean statement": q([p.found_at for p in ops
+                                                     if not p.meta.get("candidate")]),
+        "adopted new questions without a Lean statement": q([p.found_at for p in ops
+                                                              if p.meta.get("candidate")]),
         "kept by Claude Code, unproved": q([_kept_since(n) for n in kept]),
         "agents' prove queue": q([n.created_at for n in agents]),
         "parked open problems": q([n.updated_at for n in parked]),
@@ -127,6 +139,24 @@ def rebalance(store, cfg, day: str, now: float | None = None,
     return out
 
 
+def pitch_line(store, now: float) -> str:
+    """The new questions of the last day: pitched, passed by the Referee,
+    and Claude Code's decisions on the candidates."""
+    pitched = passed = 0
+    for (p,) in store.conn.execute(
+            "SELECT payload FROM events WHERE kind='pitch' AND ts>=?", (now - DAY,)):
+        pitched += 1
+        passed += bool(json.loads(p).get("candidate"))
+    try:
+        decided = dict(store.conn.execute(
+            "SELECT status, count(*) FROM question_candidates WHERE decided_at>=? GROUP BY status",
+            (now - DAY,)).fetchall())
+    except Exception:  # an old store without the table
+        decided = {}
+    return (f"New questions, last 24 h: {pitched} pitched, {passed} passed by the Referee; "
+            f"Claude Code adopted {decided.get('adopted', 0)}, dropped {decided.get('dropped', 0)}.")
+
+
 def section(store, problems, cfg, day: str, now: float | None = None,
             record: bool = True) -> tuple[list[str], list[str]]:
     """The gaps file's queue section, and its alerts (also for the log)."""
@@ -146,6 +176,7 @@ def section(store, problems, cfg, day: str, now: float | None = None,
                 a < b for a, b in zip(sizes, sizes[1:])):
             alerts.append(f"queue '{name}' grew {GROWING_DAYS} days running "
                           f"({' -> '.join(str(s) for s in sizes)}): nothing takes from it fast enough")
+    lines += ["", pitch_line(store, now)]
     from .inbox import Inbox
     waiting = Inbox(store).items()
     kinds = {}

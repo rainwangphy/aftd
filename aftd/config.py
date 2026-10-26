@@ -252,6 +252,12 @@ class Config:
     # --- the daily run (`aftd daily`, see daily.py) ---
     daily_formalize: int = 4  # list entries the Proposer formalizes per day
     daily_formalize_min_tractability: int = 3  # skip entries rated harder than this
+    # The stating queue's order (daily.formalize, the user 2026-10-26): the
+    # questions adopted from the proposing lane first, then a list entry for
+    # every `formalize_results_per_entry` paper results. A paper result waits
+    # at most `formalize_result_days`; older, it stays listed but out of the queue.
+    formalize_results_per_entry: int = 2
+    formalize_result_days: float = 14.0
     # Claude Code works its inbox (aftd/kb/inbox.py, scripts/inbox_cc.sh) in
     # these hours, local time ("always" for all day), in sessions of at most
     # `cc_session_minutes`, up to `cc_parallel` at once; an urgent item (a
@@ -300,6 +306,19 @@ class Config:
     deepseek_cost_usd: float = 10.0  # its cap per day, at the prices it pays
     deepseek_peak_margin_minutes: float = 20.0  # take nothing new this close to peak
     formalize_lane: bool = True  # a lane that only formalizes list entries, beside the proving
+    # A lane that raises new questions (daemon.py `propose`): up to
+    # `propose_sessions` sessions a day of `propose_agent` (scripts/propose.sh,
+    # its rules in scripts/codex_propose.md), `propose_gap_minutes` apart, each
+    # at most `propose_session_minutes`. They pitch through `aftd candidates
+    # pitch` (aftd/pitch.py): the Referee scores at most `propose_max_pitches`
+    # a day, and at most `propose_max_candidates` pass to Claude Code's review.
+    proposing_lane: bool = False
+    propose_agent: str = "codex"
+    propose_sessions: int = 3
+    propose_gap_minutes: int = 120
+    propose_session_minutes: int = 90
+    propose_max_pitches: int = 30
+    propose_max_candidates: int = 10
     # A lane that only keeps the clock (daemon.py `schedule`): the day's inbox
     # items, the scout's readings at `read_at`, Claude Code's sessions hourly,
     # the publication. Off, the gemini lane publishes and cron does the rest.

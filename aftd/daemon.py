@@ -20,7 +20,12 @@ in lanes, each its own process:
   items for Claude Code's inbox, the scout's readings (`read_at`), Claude
   Code's sessions every hour (scripts/inbox_cc.sh) and, at `daemon_publish`
   (20:00), the publication -- News, commit, push, site, explanations and on
-  a Sunday the weekly report -- in a process of its own.
+  a Sunday the weekly report -- in a process of its own;
+- the proposing lane (`proposing_lane`) raises new questions: a few times a
+  day it starts a session of `propose_agent` (Codex; scripts/propose.sh),
+  which pitches through `aftd candidates pitch` to the Referee, and what
+  passes waits for Claude Code's review. Adopted, a question is the first
+  the formalize lane states.
 
 Each lane finishes the step in hand after 20:00 and starts again as a fresh
 process: the day's code, a fresh Lean, the least busy cores. With the daemon
@@ -33,7 +38,7 @@ state/daemon*-spent.json, so a restart does not reset it. The lanes run nice
 19 on `daemon_cores` of the machine's least busy cores, and so do the Lean
 processes they start.
 
-    aftd daemon run       the loop itself (in the foreground; --lane gemini|deepseek|formalize|scheduler)
+    aftd daemon run       the loop itself (in the foreground; --lane gemini|deepseek|formalize|scheduler|proposing)
     aftd daemon ensure    start it in the background if it is not running
                           (cron, every 5 minutes)
     aftd daemon status    running or not, the day, cores, spending
@@ -149,6 +154,44 @@ def due_jobs(cfg: Config, done: dict, now: float | None = None) -> list[tuple[st
         if done.get("status") != slot:
             out.append(("status", slot, "scripts/status_push.sh", "the status page"))
     return out
+
+
+def propose_due(cfg: Config, day: str, state: Path, now: float | None = None) -> str:
+    """Whether the proposing lane starts a session now: 'start ...', or why not."""
+    from .kb import Store
+    from .pitch import today_counts
+
+    now = time.time() if now is None else now
+    try:
+        done = json.loads(state.read_text())
+    except (OSError, ValueError):
+        done = {}
+    starts = done.get("starts", []) if done.get("day") == day else []
+    log_dir = cfg.log_dir
+    lock = log_dir / ".propose.lock"
+    try:
+        fd = os.open(lock, os.O_RDWR | os.O_CREAT, 0o644)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(fd, fcntl.LOCK_UN)
+        except OSError:
+            return "a session is at work"
+        finally:
+            os.close(fd)
+    except OSError:
+        pass
+    if len(starts) >= cfg.propose_sessions:
+        return f"the day's {cfg.propose_sessions} session(s) started"
+    if starts and now - max(starts) < cfg.propose_gap_minutes * 60:
+        return f"next session {cfg.propose_gap_minutes} min after the last"
+    limited = log_dir / f".inbox-cc.limited.{cfg.propose_agent}"
+    if limited.exists() and now - limited.stat().st_mtime < 3600:
+        return f"{cfg.propose_agent} is at its usage limit"
+    since = publish_time(day, cfg.daemon_publish) - 86400
+    _, passed = today_counts(Store(cfg.db_path), cfg.propose_agent, since)
+    if passed >= cfg.propose_max_candidates:
+        return f"{passed} questions wait for review today"
+    return f"start session {len(starts) + 1} of {cfg.propose_sessions}"
 
 
 SIGNALS_LOG = "daemon-signals.log"
@@ -338,12 +381,14 @@ class Daemon:
             out.append(Daemon(self.cfg, self.log, "deepseek"))
         if self.cfg.formalize_lane:
             out.append(Daemon(self.cfg, self.log, "formalize"))
+        if self.cfg.proposing_lane:
+            out.append(Daemon(self.cfg, self.log, "proposing"))
         return out
 
     def cap(self) -> float:
         """This lane's spending cap per day."""
         return {"deepseek": self.cfg.deepseek_cost_usd, "formalize": self.cfg.formalize_cost_usd,
-                "scheduler": 0.0}.get(self.lane, self.cfg.daemon_cost_usd)
+                "scheduler": 0.0, "proposing": 0.0}.get(self.lane, self.cfg.daemon_cost_usd)
 
     def ensure(self) -> str:
         out = "; ".join(f"{d.lane}: {d.ensure_one()}" for d in self.lanes())
@@ -435,6 +480,8 @@ class Daemon:
         orchestrator.on_signal = lambda signum: who_signalled(cfg.log_dir, self.lane, signum)
         if self.lane == "scheduler":
             return self.schedule(day, due, fh)
+        if self.lane == "proposing":
+            return self.propose(day, due, fh)
         cores = self.shared_cores(day) or pick_cores(cfg.daemon_cores)
         try:
             os.sched_setaffinity(0, cores)
@@ -553,9 +600,11 @@ class Daemon:
                     continue
                 before = (dict(d.report.formalized), dict(d.report.results_stated))
                 d.formalize()
-                if (d.report.formalized, d.report.results_stated) == before and not posed:
+                if ((d.report.formalized, d.report.results_stated) == before and not posed
+                        and not cfg.proposing_lane):
                     # The queue is dry: the day's questions from the knowledge
-                    # base, pitched for Claude Code's review.
+                    # base, pitched for Claude Code's review. With a proposing
+                    # lane, questions are its work.
                     posed = True
                     d.pose_from_kb()
                     continue
@@ -682,6 +731,68 @@ class Daemon:
             return 0
         if not os.environ.get("AFTD_DAEMON_NO_PUBLISH"):
             self.publish(day)
+        log("daemon: starting afresh")
+        fh.flush()
+        os.execv(sys.executable, self._argv())
+        return 0  # not reached
+
+    def propose(self, day: str, due: float, fh) -> int:
+        """The proposing lane: no model of its own and no Lean. It starts a
+        session of `propose_agent` (scripts/propose.sh) when one is due -- at
+        most `propose_sessions` a day, `propose_gap_minutes` after the last
+        started, none while one runs or the agent is at its usage limit, none
+        once the day's questions for review are in -- and the session raises
+        questions through `aftd candidates pitch`. The sessions run in their
+        own processes, so a restart of the lane leaves them be. What it
+        started is kept in state/proposing.json."""
+        cfg, log = self.cfg, self.log
+        try:
+            os.setpriority(os.PRIO_PROCESS, 0, 19)
+        except OSError:
+            pass
+        os.environ["AFTD_DAY"] = day
+        os.environ[ENV] = "1"
+        self.info_path.write_text(json.dumps({
+            "pid": os.getpid(), "day": day, "started": time.time(), "publish_at": due,
+            "lane": self.lane}, indent=1))
+        log(f"daemon: pid {os.getpid()}, day {day}, publish at "
+            f"{time.strftime('%Y-%m-%d %H:%M', time.localtime(due))}, lane proposing "
+            f"({cfg.propose_agent}, {cfg.propose_sessions} session(s) a day)")
+        stop = {"why": ""}
+
+        def on_term(signum, frame) -> None:
+            who_signalled(cfg.log_dir, self.lane, signum)
+            stop.update(why="stop requested")
+
+        signal.signal(signal.SIGTERM, on_term)
+        state = cfg.db_path.parent / "proposing.json"
+        env = self._job_env(day)
+        said = ""
+        while not stop["why"] and not self.off_path.exists() and time.time() < due:
+            why = propose_due(cfg, day, state)
+            if why.startswith("start"):
+                try:
+                    done = json.loads(state.read_text())
+                except (OSError, ValueError):
+                    done = {}
+                if done.get("day") != day:
+                    done = {"day": day, "starts": []}
+                done["starts"].append(time.time())
+                tmp = state.with_suffix(".tmp")
+                tmp.write_text(json.dumps(done, indent=1))
+                tmp.replace(state)
+                with open(cfg.log_dir / "daily.cron.log", "a") as out:
+                    subprocess.call(["setsid", "-f", "zsh", "scripts/propose.sh"], cwd=cfg.root,
+                                    env=env, stdin=subprocess.DEVNULL, stdout=out,
+                                    stderr=subprocess.STDOUT)
+                log(f"proposing: {why} (scripts/propose.sh)")
+            elif why != said:
+                log(f"proposing: {why}")
+            said = why
+            time.sleep(max(0.0, min(60.0, due - time.time())))
+        if stop["why"] or self.off_path.exists():
+            log(f"daemon: stopped ({stop['why'] or 'stop requested'})")
+            return 0
         log("daemon: starting afresh")
         fh.flush()
         os.execv(sys.executable, self._argv())

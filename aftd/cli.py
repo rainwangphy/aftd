@@ -1630,6 +1630,21 @@ def cmd_candidates(args, cfg: Config) -> int:
     list, or drop it with why."""
     from .kb.candidates import Candidates
 
+    if args.action == "pitch":
+        from .pitch import pitch
+
+        if not args.ref:
+            _p("give the pitch file: aftd candidates pitch pitch.json")
+            return 1
+        try:
+            data = json.loads(Path(args.ref).read_text())
+        except (OSError, ValueError) as e:
+            _p(f"cannot read {args.ref}: {e}")
+            return 1
+        items = data if isinstance(data, list) else [data]
+        n = pitch(cfg, items, by=args.by, log=_p)
+        _p(f"{n} of {len(items)} passed to review")
+        return 0
     cands = Candidates(Store(cfg.db_path))
     if args.action == "list":
         items = cands.all(status=None if args.all else "pending")
@@ -2302,11 +2317,13 @@ def build_parser() -> argparse.ArgumentParser:
         "stays off), start, cores (the cores to pin Lean and Claude Code to).",
     )
     p.add_argument("action", choices=["run", "ensure", "status", "stop", "start", "cores"])
-    p.add_argument("--lane", choices=["gemini", "main", "deepseek", "formalize", "scheduler"],
+    p.add_argument("--lane", choices=["gemini", "main", "deepseek", "formalize", "scheduler",
+                                       "proposing"],
                    default="gemini",
                    help="run: which lane (gemini, formerly main: proves with the configured "
                         "agents; deepseek: off-peak only; formalize: the list entries' "
-                        "statements, nothing proved; scheduler: the day's clock, no model)")
+                        "statements, nothing proved; scheduler: the day's clock, no model; "
+                        "proposing: sessions that raise new questions)")
     p.set_defaults(fn=cmd_daemon)
 
     p = sub.add_parser(
@@ -2481,8 +2498,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(fn=cmd_inbox)
 
     p = sub.add_parser("candidates", help="the agents' questions waiting for review")
-    p.add_argument("action", nargs="?", default="list", choices=["list", "adopt", "drop"])
-    p.add_argument("ref", nargs="?", default="", help="QC-n (adopt, drop)")
+    p.add_argument("action", nargs="?", default="list", choices=["list", "adopt", "drop", "pitch"])
+    p.add_argument("ref", nargs="?", default="",
+                   help="QC-n (adopt, drop); pitch: a JSON file of questions (scripts/codex_propose.md)")
+    p.add_argument("--by", default=os.environ.get("AFTD_AGENT", "codex"),
+                   help="pitch: who raised the questions")
     p.add_argument("--why", default="", help="drop: the reason, kept in memory of the review")
     p.add_argument("--interest", type=int, default=3, help="adopt: 1..5")
     p.add_argument("--tractability", type=int, default=3, help="adopt: 1..5")
