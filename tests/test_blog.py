@@ -193,6 +193,11 @@ def main() -> int:
     check("announced as research-level once its post is approved, not before",
           announced(store.by_name("op_one_answer"), links)
           and not announced(store.by_name("paper_advance"), links))
+    blog.drop(cfg, blog.load(cfg, post.slug), "not research-level after all", store)
+    check("an approved post dropped comes off the site, unannounced and untiered",
+          not path.exists() and not announced(store.by_name("op_one_answer"), links)
+          and "tier" not in store.by_name("op_one_answer").meta
+          and blog.load(cfg, post.slug).status == "dropped")
     other = next(x for x in blog.all_posts(cfg) if x.key != p.ref)
     news = tmp / "platform" / "web" / "news.json"
     news.parent.mkdir(parents=True, exist_ok=True)

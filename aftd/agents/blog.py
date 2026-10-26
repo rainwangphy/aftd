@@ -651,14 +651,21 @@ def set_tier(cfg: Config, store: Store, post: Post, tier: str, why: str) -> Path
 def drop(cfg: Config, post: Post, why: str, store: Store | None = None) -> list[str]:
     """Drop the post, and with it the research-level mark of its theorems
     (`not_research`, kb/research.py): every research-level result has a post,
-    so one not worth a post is not research-level. Returns their names."""
+    so one not worth a post is not research-level. An approved post comes off
+    the site with it. Returns their names."""
+    was_approved = post.status == "approved"
     post.status, post.note = "dropped", why.strip()
     save_draft(cfg, post)
+    if was_approved:
+        (cfg.root / BLOG_DIR / f"{post.slug}.json").unlink(missing_ok=True)
     names = []
     for name in post.theorems if store is not None else []:
         n = store.by_name(name)
         if n is not None:
-            store.update(n.id, meta={**n.meta, "not_research": post.note})
+            meta = {**n.meta, "not_research": post.note}
+            for k in ("blog_approved", "tier", "tier_why"):
+                meta.pop(k, None)
+            store.update(n.id, meta=meta)
             names.append(name)
     return names
 

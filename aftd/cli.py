@@ -1880,7 +1880,9 @@ def cmd_blog(args, cfg: Config) -> int:
         _p(f"{post.slug}: tier {post.tier}" + (f"; {path.relative_to(cfg.root)} rewritten, the "
                                                "next publish shows it" if path else ""))
         return 0
-    if post.status != "draft":
+    # An approved post may still be dropped (taken off the site); nothing else
+    # undoes a decision.
+    if post.status != "draft" and not (args.action == "drop" and post.status == "approved"):
         _p(f"{post.slug} is {post.status} already")
         return 1
     if args.action == "approve":
