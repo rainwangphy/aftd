@@ -288,8 +288,9 @@ def snapshot(cfg: Config, now: float | None = None) -> dict:
                        " ORDER BY id DESC LIMIT 1").fetchone()
     start_ev = json.loads(row[0]) if row else {}
     t0 = start_ev.get("t0", now - 86400)
-    # Not their `timeout` wrappers: the agent's own process.
-    n_codex = _pgrep("^[^ ]*codex exec .*You are Codex in the AFTD")
+    # Not their `timeout` wrappers: the agent's own process. Codex may take
+    # options before `exec` (`codex --search exec`).
+    n_codex = _pgrep("^[^ ]*codex (-[^ ]+ )*exec .*You are Codex in the AFTD")
     n_claude = _pgrep("^[^ ]*claude -p You are Claude Code in the AFTD")
     sessions = n_codex + n_claude
     inbox = Inbox(store)
