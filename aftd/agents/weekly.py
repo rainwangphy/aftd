@@ -72,6 +72,7 @@ from typing import Any
 
 from ..config import TRUSTED_AXIOMS, Config
 from ..kb import Node, Store
+from ..kb.research import TIER_RANK
 from .base import Agent, Tool, ToolOutcome
 from .interpreter import Interpretation, interpreter_spec
 from .prompts import WEEKLY_REVIEW_SYSTEM, WEEKLY_SYSTEM, WEEKLY_ZH_SYSTEM
@@ -332,6 +333,7 @@ class Theorem:
     provenance: str = ""  # literature | original | erratum | lemma, or "" if unlabelled
     cite: str = ""  # meta["source"] as written: "arXiv:2410.15738 Thm 7"
     research: str = ""  # why it is a research-level result (kb/research.py), or ""
+    tier: str = ""  # its tier: low | medium | top, or ""
 
 
 @dataclass
@@ -438,7 +440,7 @@ def gather(
     """The material of the week that starts on `monday` -- or, with
     `period="month"`, of the month that starts on that day (the 1st)."""
     from ..kb import OpenProblems
-    from ..kb.research import announced, problem_links
+    from ..kb.research import announced, problem_links, tier_of
 
     now = now or dt.datetime.now()
     if period == "month":
@@ -500,6 +502,7 @@ def gather(
             provenance=str(n.meta.get("provenance") or ""),
             cite=" ".join(str(n.meta.get("source") or "").split()),
             research=announced(n, links),
+            tier=tier_of(n) if announced(n, links) else "",
         ))
 
     m.open = [
@@ -562,9 +565,13 @@ def render_material(m: Material, language: str) -> str:
     ]
     if m.partial:
         parts.append(f"- the {w} is not over: this is the report so far")
-    research = [t for t in m.theorems if t.research]
-    parts += ["", f"### Research-level results this {w} (each the `main` of a result of its own)"]
-    parts += [f"- {t.name}: {_clip(t.research, 240)}" for t in research] or ["(none)"]
+    # Heaviest first: the lead goes to the highest tier.
+    research = sorted((t for t in m.theorems if t.research),
+                      key=lambda t: -TIER_RANK.get(t.tier, -1))
+    parts += ["", f"### Research-level results this {w} (each the `main` of a result of its own; "
+                  "the tier says how much it weighs -- say no more than it does)"]
+    parts += [f"- {t.name} ({t.tier or 'untiered'} tier): {_clip(t.research, 240)}"
+              for t in research] or ["(none)"]
     parts += ["", "### Fields (use exactly these names for `fields[].name`)"]
     parts += [f"- {f}" for f in m.fields()]
     parts += ["", f"### Announcements published this {w} (cover every one)"]
@@ -591,7 +598,7 @@ def render_material(m: Material, language: str) -> str:
             if t.cite and t.provenance != "lemma":
                 label += f"; source: {_clip(t.cite, 160)}"
             if t.research:
-                label += "; research-level"
+                label += f"; research-level, {t.tier or 'untiered'} tier"
             line = f"- {t.name} [{label}]: {_clip(t.informal, 240) or '(no English)'}"
             if t.sketch:
                 line += f"\n  Proof idea: {_clip(t.sketch, 280)}"
@@ -1352,6 +1359,7 @@ class WeeklyReporter(Agent):
         mine = [{"term": _s(g.get("term")), "meaning": _s(g.get("meaning"))}
                 for g in a.get("glossary") or [] if isinstance(g, dict) and g.get("term")]
         research = {t.name: t.research for t in m.theorems if t.research}
+        tiers = {t.name: t.tier for t in m.theorems if t.research}
         rep.fields = []
         for f in a.get("fields") or []:
             if not isinstance(f, dict):
@@ -1376,6 +1384,7 @@ class WeeklyReporter(Agent):
                     "declarations": decls,
                     "highlight": bool(r.get("highlight")),
                     "research": research.get(main or (decls[0] if decls else ""), ""),
+                    "tier": tiers.get(main or (decls[0] if decls else ""), ""),
                 })
             rep.fields.append({"name": _s(f.get("name")), "context": _s(f.get("context")),
                                "results": results})

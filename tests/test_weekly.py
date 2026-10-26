@@ -74,7 +74,7 @@ def main() -> int:
     wed = MONDAY + dt.timedelta(days=2)
     node("efx_counterexample", when=at(wed), informal="EFX fails for 3 agents.",
          meta={"source": "arXiv:2609.10493 Thm 7", "provenance": "erratum",
-               "blog_approved": 1.0})
+               "blog_approved": 1.0, "tier": "medium"})
     node("efx_helper_bound", when=at(wed), informal="A bound.",
          meta={"source": "arXiv:2609.10493", "provenance": "lemma"})
     node("old_result", when=at(MONDAY - dt.timedelta(days=3)), informal="Last week.",
@@ -150,13 +150,13 @@ def main() -> int:
     check("provenance is counted", (st["erratum"], st["lemma"], st["original"],
                                      st["literature"]) == (1, 1, 1, 1), str(st))
     check("the prompt carries each theorem's provenance and citation",
-          "efx_counterexample [erratum; source: arXiv:2609.10493 Thm 7; research-level]"
+          "efx_counterexample [erratum; source: arXiv:2609.10493 Thm 7; research-level, medium tier]"
           in weekly.render_material(m, "English"))
     check("numbers are computed", st["theorems"] == 5 and st["sources"] == 2
           and st["open"] == 1 and st["papers_read"] == 1, str(st))
     prompt = weekly.render_material(m, "English")
     check("an erratum is research-level, and the prompt lists it first",
-          st["research"] == 1 and "- efx_counterexample: shows a published claim false "
+          st["research"] == 1 and "- efx_counterexample (medium tier): shows a published claim false "
           "(arXiv:2609.10493 Thm 7)" in prompt, str(st))
     check("the prompt groups by paper, with its field",
           "#### arXiv:2609.10493 — Chores and EFX (2 theorem(s); field: Fair Division)" in prompt)

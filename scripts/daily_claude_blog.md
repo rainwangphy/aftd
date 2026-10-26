@@ -36,10 +36,27 @@ in the open-problem entry. Then:
   step that is not how the Lean proof goes, the system's bookkeeping
   (experiment or entry numbers), padding. Keep it plain and precise; do not
   add claims about the literature that the material does not support.
-* **Approve**: `$AFTD_PYTHON -m aftd blog approve SLUG`. It checks the post
+* **Rate** the result. Research-level results differ in weight, and every
+  post carries a tier, which `show` prints with the drafter's proposal:
+  - `low`: beyond the literature only on a single instance, a finite search,
+    one parameter value or one case of an infinite family, by the standard
+    method;
+  - `medium`: a general statement (a whole infinite family, every n)
+    answering a question a recent paper leaves open, or a counterexample with
+    a structural reason to a conjecture a paper poses;
+  - `top`: settles a named, well-known problem or a paper's central question
+    (its main conjecture, not a side remark or an appendix item), or brings a
+    method that changes what can be proved -- a result that would lead a
+    paper at a leading venue of its field.
+  Rate what the Lean proves, not what the post says. When in doubt, take the
+  lower tier: drafters overrate, and `top` should be rare. A low result
+  still gets its post.
+* **Approve**: `$AFTD_PYTHON -m aftd blog approve SLUG --tier T --tier-why "..."`
+  (omit both only to keep the drafter's tier unchanged). It checks the post
   again as it now reads (a refusal says what to fix), translates it into
   Chinese and checks the translation; the 20:00 publish puts both
-  on the site. You need not read the Chinese.
+  on the site. You need not read the Chinese. An approved post's tier is
+  changed with `aftd blog tier SLUG --tier T --tier-why "..."`.
 * **Drop** a post that is not worth a reader's time -- the result is not
   research-level after all (the drop un-marks it), or another post covers it:
   `$AFTD_PYTHON -m aftd blog drop SLUG --why "..."`.

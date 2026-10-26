@@ -15,6 +15,11 @@ reason:
    the node's `advance` (`aftd add` with `"advance": "..."`): a partial result
    the paper does not have, a research thread's milestone.
 
+Research-level results differ in weight, so each carries a tier (`TIERS`,
+`meta["tier"]`), set when its blog post is approved: low, medium or top, by
+`TIER_RULES`. The user, 2026-10-26: the mark alone was too weak a bar --
+none of the results it covered would lead a paper at a leading venue.
+
 A partial result without an `advance` is not research-level by default: most
 are the smallest cases, or the paper's own bound, restated. Nor is a question
 posed from a textbook, Mathlib or folklore fact (its `source` names no arXiv
@@ -32,6 +37,32 @@ from .open_problems import SETTLING_KINDS, OpenProblems
 from .store import Node
 
 _ARXIV = re.compile(r"(?<![\d.])\d{4}\.\d{4,5}(?![\d])")
+
+TIERS = ("low", "medium", "top")
+TIER_RANK = {t: i for i, t in enumerate(TIERS)}
+# What each tier asks, by what the result does, not by where it would appear.
+TIER_RULES = {
+    "low": "goes beyond the literature only on a single instance, a finite search, one "
+           "parameter value or one case of an infinite family, by the standard method",
+    "medium": "a general statement (a whole infinite family, every n) answering a question "
+              "a recent paper leaves open, or a counterexample with a structural reason to "
+              "a conjecture a paper poses: a specialist would cite it in their own paper",
+    "top": "settles a named, well-known problem or the central question of a paper (its "
+           "main conjecture, not a side remark or an appendix item), or brings a method "
+           "that changes what can be proved: a result that would lead a paper at a "
+           "leading venue of its field",
+}
+
+
+def tier_rules() -> str:
+    """The tiers as one block, for prompts and for Claude Code's review."""
+    return "\n".join(f"- {t}: {TIER_RULES[t]}" for t in TIERS)
+
+
+def tier_of(n: Node) -> str:
+    """The research-level result's tier, or "" when none was set."""
+    t = str(n.meta.get("tier") or "").strip().lower()
+    return t if t in TIERS else ""
 
 
 def problem_links(problems: OpenProblems) -> dict[str, tuple[str, str, str]]:

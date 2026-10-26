@@ -60,7 +60,7 @@ from .config import TRUSTED_AXIOMS, Config
 from .kb import Node
 from .kb.curriculum import DOMAIN_BY_NAME
 from .kb.paper_results import PaperResults
-from .kb.research import announced, problem_links
+from .kb.research import TIER_RANK, announced, problem_links, tier_of
 from .lean import module_of
 
 NEWS_PATH = Path("platform") / "web" / "news.json"
@@ -1128,7 +1128,11 @@ class Daily:
         research += [(n.name, announced(n, links)) for n in by_name.values()
                      if n.name not in r.proved
                      and float(n.meta.get("blog_approved") or 0) >= self.t0]
-        research = [(x, why) for x, why in research if why]
+        # Each with its tier first (kb/research.py): research-level results
+        # differ in weight, and the reader should see which is which.
+        research = [(x, f"({tier_of(by_name[x])} tier) {why}" if tier_of(by_name[x]) else why)
+                    for x, why in research if why]
+        research.sort(key=lambda xw: -TIER_RANK.get(tier_of(by_name[xw[0]]), -1))
         # The rest by what it is, so a day without a research-level result
         # still says what moved: open-problem entries first, then the
         # threads, the papers' theorems, the questions posed here; the

@@ -164,15 +164,30 @@ def main() -> int:
     issues_zh = " ".join(blog.check_zh({**zh, "preliminaries": "定义 1。答案是 47。"}, d))
     check("a translation that drops a formula or adds a number is refused",
           "formulas" in issues_zh and "numbers" in issues_zh, issues_zh)
+    d.tier = ""
+    try:
+        blog.approve(cfg, store, d, by="Claude Code")
+        check("a post without a tier is not approved", False)
+    except ValueError as e:
+        check("a post without a tier is not approved", "no tier" in str(e), str(e))
+    d = blog.load(cfg, post.slug)
     path = blog.approve(cfg, store, d, by="Claude Code", llm=ScriptedLLM([zh]),
-                        log=lambda *_: None)
+                        log=lambda *_: None, tier="low", tier_why="One case of the family.")
     pub = json.loads(path.read_text())
+    check("the reviewer's tier goes on the site and on the theorem",
+          pub["tier"] == "low" and pub["tier_why"] == "One case of the family."
+          and store.by_name("op_one_answer").meta.get("tier") == "low", str(pub.get("tier")))
     check("approval adds the checked Chinese version", pub.get("zh", {}).get("proof") == zh["proof"],
           str(pub.get("zh"))[:200])
     check("approved: on the site, without the checks' bookkeeping",
           pub["status"] == "approved" and pub["reviewed_by"] == "Claude Code"
           and "authors" not in pub and "allowed" not in pub
           and blog.load(cfg, post.slug).status == "approved")
+    blog.set_tier(cfg, store, blog.load(cfg, post.slug), "medium", "All n, not one case.")
+    check("an approved post is re-rated on the site and on the theorem",
+          json.loads(path.read_text())["tier"] == "medium"
+          and store.by_name("op_one_answer").meta.get("tier") == "medium"
+          and blog.load(cfg, post.slug).tier == "medium")
     from aftd.kb.research import announced, problem_links
     links = problem_links(problems)
     check("announced as research-level once its post is approved, not before",

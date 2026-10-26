@@ -1826,8 +1826,9 @@ HOW_TO = {
 def cmd_blog(args, cfg: Config) -> int:
     """The research blog's drafts: write them, read one, approve it onto the
     site or drop it with why (agents/blog.py); `publish` commits the approved
-    ones and publishes the site."""
+    ones and publishes the site; `tier` re-rates a post's results."""
     from .agents import blog
+    from .kb.research import tier_rules
 
     store = Store(cfg.db_path)
     if args.action == "draft":
@@ -1839,9 +1840,10 @@ def cmd_blog(args, cfg: Config) -> int:
         posts = [p for p in blog.all_posts(cfg) if args.all or p.status == "draft"]
         for p in posts:
             flag = f"  [{len(p.issues)} issue(s)]" if p.issues else ""
-            _p(f"{p.slug}  [{p.status}]{flag}  {p.title}")
+            _p(f"{p.slug}  [{p.status}, tier {p.tier or '?'}]{flag}  {p.title}")
             if args.verbose:
                 _p("    research-level because: " + "; ".join(p.research))
+                _p(f"    tier {p.tier or '?'}: {p.tier_why}")
                 _p("    " + " ".join(p.abstract.split()))
         _p(f"({len(posts)} post(s))")
         return 0
@@ -1863,9 +1865,20 @@ def cmd_blog(args, cfg: Config) -> int:
     if args.action == "show":
         _p(post.to_markdown())
         _p("research-level because: " + "; ".join(post.research))
+        _p(f"tier (the drafter's): {post.tier or 'none'} -- {post.tier_why}")
+        _p("tiers:\n" + tier_rules())
         for x in post.issues:
             _p(f"issue: {x}")
         _p(f"edit the prose in {blog.drafts_dir(cfg) / (post.slug + '.json')}")
+        return 0
+    if args.action == "tier":
+        try:
+            path = blog.set_tier(cfg, store, post, args.tier, args.tier_why)
+        except ValueError as e:
+            _p(f"not re-rated: {e}")
+            return 1
+        _p(f"{post.slug}: tier {post.tier}" + (f"; {path.relative_to(cfg.root)} rewritten, the "
+                                               "next publish shows it" if path else ""))
         return 0
     if post.status != "draft":
         _p(f"{post.slug} is {post.status} already")
@@ -1874,11 +1887,13 @@ def cmd_blog(args, cfg: Config) -> int:
         from .llm import make_llm
         try:
             path = blog.approve(cfg, store, post, by=args.by, log=_p,
+                                tier=args.tier, tier_why=args.tier_why,
                                 llm=make_llm(cfg, log=_p) if cfg.blog_chinese else None)
         except ValueError as e:
             _p(f"not approved: {e}")
             return 1
-        _p(f"{post.slug} approved{', with its Chinese version' if post.zh else ''}: "
+        _p(f"{post.slug} approved, tier {post.tier}"
+           f"{', with its Chinese version' if post.zh else ''}: "
            f"{path.relative_to(cfg.root)}; the next publish shows it")
         _close_inbox(store, "review_post", post.slug, f"approved by {args.by}")
         return 0
@@ -1913,7 +1928,8 @@ def cmd_research(args, cfg: Config) -> int:
     _p(f"{d.day}: {len(research)} research-level result(s) of {len(nodes)} proved")
     for n, why in research:
         # The News calls it research-level only once its blog post is approved.
-        _p(f"  {n.name}{'' if n.meta.get('blog_approved') else ' [blog post not approved yet]'}: {why}")
+        tier = f" [{n.meta['tier']} tier]" if n.meta.get("tier") else ""
+        _p(f"  {n.name}{tier}{'' if n.meta.get('blog_approved') else ' [blog post not approved yet]'}: {why}")
     rest = candidates(nodes, links)
     if rest:
         _p(f"candidates, no reason recorded ({len(rest)}):")
@@ -2474,12 +2490,15 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("blog", help="the research blog's drafts: draft, list, show, approve, drop")
     p.add_argument("action", nargs="?", default="list",
-                   choices=["draft", "list", "show", "approve", "drop", "publish"])
+                   choices=["draft", "list", "show", "approve", "drop", "tier", "publish"])
     p.add_argument("slug", nargs="?", default="", help="the post (show, approve, drop)")
     p.add_argument("--days", type=int, default=None, help="draft: how far back (blog_days)")
     p.add_argument("--by", default=os.environ.get("AFTD_FRONTIER", "Claude Code"),
                    help="approve: the reviewer, as printed")
     p.add_argument("--why", default="", help="drop: the reason")
+    p.add_argument("--tier", default="", choices=["", "low", "medium", "top"],
+                   help="approve (replaces the drafter's), tier: the result's weight")
+    p.add_argument("--tier-why", default="", help="approve, tier: why this tier, in one sentence")
     p.add_argument("--all", action="store_true", help="list: approved and dropped ones too")
     p.add_argument("-v", "--verbose", action="store_true",
                    help="list: each one's abstract and why it is research-level")

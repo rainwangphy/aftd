@@ -48,6 +48,7 @@ from typing import Any
 
 from ..config import Config
 from ..kb import Node, Store
+from ..kb.research import TIERS, tier_rules
 from .base import Agent, Tool, ToolOutcome
 from .interpreter import Interpretation, interpreter_spec
 from .prompts import BLOG_REVIEW_SYSTEM, BLOG_SYSTEM, BLOG_ZH_SYSTEM
@@ -70,8 +71,13 @@ _SCHEMA = {
         "title": {**_STR, "description": f"at most {LIMITS['title']} words"},
         **{k: {**_STR, "description": f"at most {LIMITS[k]} words"} for k in SECTIONS},
         "main": {**_STR, "description": "the Lean name of the main theorem"},
+        "tier": {"type": "string", "enum": list(TIERS),
+                 "description": "how much the result weighs, by these rules -- claim no "
+                                "more than it does:\n" + tier_rules()},
+        "tier_why": {**_STR, "description": "one sentence: why this tier and not the next "
+                                            "one up"},
     },
-    "required": ["title", *SECTIONS, "main"],
+    "required": ["title", *SECTIONS, "main", "tier", "tier_why"],
 }
 _REVIEW_SCHEMA = {
     "type": "object",
@@ -272,6 +278,8 @@ class Post:
     references: list[dict[str, str]] = field(default_factory=list)  # {"id", "title"}
     problem: dict[str, str] = field(default_factory=dict)  # {"ref", "title", "source"}
     research: list[str] = field(default_factory=list)  # the research notes
+    tier: str = ""  # low | medium | top (kb/research.py TIERS): the drafter's, then the reviewer's
+    tier_why: str = ""
     topic: str = ""
     status: str = "draft"  # draft | approved | dropped
     reviewed_by: str = ""
@@ -451,6 +459,9 @@ class BlogWriter(Agent):
         for k in ("title", *SECTIONS):
             setattr(post, k, str(a.get(k) or "").strip())
         post.main = str(a.get("main") or "").strip().strip("`")
+        t = str(a.get("tier") or "").strip().lower()
+        post.tier = t if t in TIERS else ""
+        post.tier_why = " ".join(str(a.get("tier_why") or "").split())
         post.finish()
         post.issues = check_post(post)
         if not post.issues and self.cfg.weekly_review:
@@ -583,12 +594,18 @@ def save_draft(cfg: Config, post: Post) -> Path:
     return path
 
 
-def approve(cfg: Config, store: Store, post: Post, by: str, llm=None, log=print) -> Path:
+def approve(cfg: Config, store: Store, post: Post, by: str, llm=None, log=print,
+            tier: str = "", tier_why: str = "") -> Path:
     """Check the post again as it now reads, and put it where the site reads it,
     with its Chinese version when `llm` is given (`blog_chinese`); a version
-    that fails its checks is left out, the English published all the same."""
+    that fails its checks is left out, the English published all the same.
+    The reviewer's `tier` (with why) replaces the drafter's; one is needed."""
     post.finish()
+    if tier:
+        post.tier, post.tier_why = tier.strip().lower(), " ".join(tier_why.split()) or post.tier_why
     issues = check_post(post)
+    if post.tier not in TIERS:
+        issues.append(f"no tier: give one of {', '.join(TIERS)} with --tier (and --tier-why)")
     unproved = [x for x in post.declarations
                 if (n := store.by_name(x)) is None or n.status != "proved"]
     if unproved:
@@ -604,12 +621,31 @@ def approve(cfg: Config, store: Store, post: Post, by: str, llm=None, log=print)
     save_draft(cfg, post)
     for name in post.theorems:
         if (n := store.by_name(name)) is not None:
-            store.update(n.id, meta={**n.meta, "blog_approved": time.time()})
+            store.update(n.id, meta={**n.meta, "blog_approved": time.time(),
+                                     "tier": post.tier, "tier_why": post.tier_why})
+    return _write_public(cfg, post)
+
+
+def _write_public(cfg: Config, post: Post) -> Path:
     path = cfg.root / BLOG_DIR / f"{post.slug}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(post.public(), ensure_ascii=False, indent=1) + "\n",
                     encoding="utf-8")
     return path
+
+
+def set_tier(cfg: Config, store: Store, post: Post, tier: str, why: str) -> Path | None:
+    """Re-rate a post's results: the draft, its theorems and, once approved,
+    the post the site shows. Returns the site's file when there is one."""
+    tier = tier.strip().lower()
+    if tier not in TIERS:
+        raise ValueError(f"tier must be one of {', '.join(TIERS)}")
+    post.tier, post.tier_why = tier, " ".join(why.split())
+    save_draft(cfg, post)
+    for name in post.theorems:
+        if (n := store.by_name(name)) is not None:
+            store.update(n.id, meta={**n.meta, "tier": post.tier, "tier_why": post.tier_why})
+    return _write_public(cfg, post) if post.status == "approved" else None
 
 
 def drop(cfg: Config, post: Post, why: str, store: Store | None = None) -> list[str]:
@@ -648,7 +684,10 @@ def draft_all(cfg: Config, store: Store, llm, *, days: int | None = None, log=pr
             f" with {len(post.issues)} unresolved issue(s)"))
         if post.ok and not cfg.claude_code:
             try:
-                approve(cfg, store, post, by="the checks", llm=llm, log=log)
+                # No reviewer: the drafter's tier, or the lowest when it gave none.
+                approve(cfg, store, post, by="the checks", llm=llm, log=log,
+                        tier=post.tier or "low",
+                        tier_why=post.tier_why or "no tier proposed; the lowest by default")
                 log(f"blog: {post.slug} approved on its checks")
             except ValueError as e:
                 log(f"blog: {post.slug} not approved: {e}")
