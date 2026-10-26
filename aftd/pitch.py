@@ -2,9 +2,9 @@
 scripts/codex_propose.md), through `aftd candidates pitch`.
 
 The Referee scores each pitch, as it scores the Proposer's. One it passes
-waits in the frontier's inbox as a `review_question` (Claude Code adopts it
-into the open-problem list or drops it), and an adopted question is stated
-first of all the stating queue (daily.formalize).
+joins the open-problem list at once (with `propose_review`, it waits for
+Claude Code's review instead), and is stated first of all the stating queue
+(daily.formalize).
 
 A pitch may come from anywhere -- the knowledge base, memory, a paper, or
 nowhere (the user, 2026-10-26: "只要能提就行") -- but it says which, and a
@@ -123,7 +123,7 @@ def _context(topic: str, items: list[dict], store: Store, memory: Memory, cfg: C
 
 
 def today_counts(store: Store, by: str, since: float) -> tuple[int, int]:
-    """(pitches scored, questions passed to review) by `by` since `since`."""
+    """(pitches scored, questions passed) by `by` since `since`."""
     import json
 
     pitched = passed = 0
@@ -198,12 +198,17 @@ def _decide(cfg, store, memory, cands, inbox, it, r: Review, by, log) -> int:
     if ok:
         c = cands.add(name=it["name"], topic=it["topic"], question=it["question"], meta=meta)
         ref = c.ref
-        if cfg.claude_code:
+        if cfg.claude_code and cfg.propose_review:
             inbox.add("review_question", c.ref, title=c.name, from_agent=by,
                       why=(f"{by}'s question ({it['source']}, {it['pattern']}), passed by the "
                            f"Referee ({score:.2f}{', hard' if hard else ''}): {r.comment}")[:600])
         else:
-            ref = f"{c.ref} -> {cands.adopt(c, by='the referee').ref}"
+            # The Referee's pass adopts it, rated by the Referee's own scores.
+            sc = lambda d: min(5, max(1, int(r.scores.get(d, 3) or 3)))  # noqa: E731
+            p = cands.adopt(c, by=f"the referee ({by}'s question)",
+                            interest=max(sc("significance"), sc("depth")),
+                            tractability=sc("tractability"))
+            ref = f"{c.ref} -> {p.ref}"
     try:
         memory.record_attempt(
             kind="question", outcome=outcome, name=it["name"], agent="referee",
@@ -216,7 +221,7 @@ def _decide(cfg, store, memory, cands, inbox, it, r: Review, by, log) -> int:
     store.log("referee", "review", None, name=r.name, topic=it["topic"], by=by, **r.to_meta())
     store.log(by, "pitch", None, name=it["name"], topic=it["topic"], source=it["source"],
               pattern=it["pattern"], outcome=outcome, candidate=ref, score=round(score, 3))
-    verdict = (f"PASSED -> {ref}, waits for review" if ok else
+    verdict = (f"PASSED -> {ref}" if ok else
                f"NOT PASSED ({'vetoed: ' + ', '.join(vetoes) if vetoes else f'score {score:.2f} < {cfg.question_min_score}'})")
     log(f"{verdict}\n  {r.line()}")
     return int(ok)

@@ -154,7 +154,7 @@ def pitch_line(store, now: float) -> str:
     except Exception:  # an old store without the table
         decided = {}
     return (f"New questions, last 24 h: {pitched} pitched, {passed} passed by the Referee; "
-            f"Claude Code adopted {decided.get('adopted', 0)}, dropped {decided.get('dropped', 0)}.")
+            f"{decided.get('adopted', 0)} adopted, {decided.get('dropped', 0)} dropped.")
 
 
 def section(store, problems, cfg, day: str, now: float | None = None,

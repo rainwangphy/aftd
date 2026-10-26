@@ -319,6 +319,9 @@ class Config:
     propose_session_minutes: int = 90
     propose_max_pitches: int = 30
     propose_max_candidates: int = 10
+    # Whether Claude Code reviews what the Referee passes. Off (the user,
+    # 2026-10-26: "如果referee认为可以接那就接"): the Referee's pass adopts it.
+    propose_review: bool = False
     # A lane that only keeps the clock (daemon.py `schedule`): the day's inbox
     # items, the scout's readings at `read_at`, Claude Code's sessions hourly,
     # the publication. Off, the gemini lane publishes and cron does the rest.

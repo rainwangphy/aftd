@@ -1643,7 +1643,7 @@ def cmd_candidates(args, cfg: Config) -> int:
             return 1
         items = data if isinstance(data, list) else [data]
         n = pitch(cfg, items, by=args.by, log=_p)
-        _p(f"{n} of {len(items)} passed to review")
+        _p(f"{n} of {len(items)} passed the Referee")
         return 0
     cands = Candidates(Store(cfg.db_path))
     if args.action == "list":

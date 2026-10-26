@@ -16,8 +16,9 @@ question says so in the summary, and that is a fine outcome.
 The proposing lane's Codex sessions (`proposing_lane`; scripts/codex_propose.md)
 raise questions, and the ones the Referee passes wait for you: `$AFTD_PYTHON
 -m aftd candidates -v` (each says its `source` -- kb, memory, paper, web,
-scratch -- and the nodes it rests on). With the proposing lane on, this
-review is your whole part in posing: you pose none of your own.
+scratch -- and the nodes it rests on). With the proposing lane on, what the
+Referee passes is adopted at once (`propose_review` off) and you pose none of
+your own: there is nothing here for you.
 Review each (ten minutes in all, not more): adopt the ones a researcher would
 want answered, with `$AFTD_PYTHON -m aftd candidates adopt QC-n --interest N
 --tractability N` -- they join the open-problem list and are the first the

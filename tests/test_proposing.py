@@ -72,6 +72,7 @@ def main() -> int:
     cfg.log_dir.mkdir()
     cfg.open_problems_md = tmp / "export" / "open-problems.md"
     cfg.claude_code = True
+    cfg.propose_review = True  # section 2 checks the review path; 6 the default
     store = Store(cfg.db_path)
     store.upsert_topic("graphs", "tcs", "Graphs")
     store.add_node(name="cycle_power_bound", kind="theorem", topic="graphs",
@@ -178,6 +179,18 @@ def main() -> int:
           snap["adopted new questions without a Lean statement"]["size"] == 1
           and snap["list entries without a Lean statement"]["size"] == 2
           and snap["paper results without a Lean statement"]["size"] == 5, str(snap))
+
+    print("6. without review, the Referee's pass adopts")
+    cfg.propose_review = False
+    cfg.propose_max_candidates = 100
+    lines.clear()
+    n = pitch(cfg, [dict(base, name="adopted_at_once_hard")], log=lines.append, referee=ref)
+    cand = next(x for x in Candidates(store).all(status=None) if x.name == "adopted_at_once_hard")
+    op = next(p for p in ops.all() if p.meta.get("candidate") == cand.ref)
+    check("adopted at once, no review item", n == 1 and cand.status == "adopted"
+          and not [it for it in Inbox(store).items() if it.ref == cand.ref], "\n".join(lines))
+    check("rated by the Referee's scores", op.tractability == 1 and op.interest == 4,
+          f"{op.tractability} {op.interest}")
 
     print(f"\n{'all passed' if not FAILS else f'{FAILS} FAILED'}")
     return 1 if FAILS else 0
