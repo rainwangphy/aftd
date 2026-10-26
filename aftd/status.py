@@ -209,6 +209,9 @@ def _runs(cfg: Config, start: float, now: float) -> list[dict]:
     return out
 
 
+READ_GRACE = 600  # seconds after its slot before a reading not begun is late
+
+
 def _events(cfg: Config, start: float, now: float, runs: list[dict]) -> list[dict]:
     """The readings and the release: those begun (from `runs`, with their
     state and end), the readings due that never began, and those still to
@@ -221,9 +224,13 @@ def _events(cfg: Config, start: float, now: float, runs: list[dict]) -> list[dic
     slots = [time.mktime(time.strptime(f"{day} {at}", "%Y-%m-%d %H:%M")) for at in cfg.read_at]
     for i, t in enumerate(slots):
         nxt = slots[i + 1] if i + 1 < len(slots) else start + 86400
-        if t > now:
+        if any(r["step"] == "read" and t - 120 <= r["start"] < nxt for r in runs):
+            continue
+        # Due until the grace is over: the push at 10:30:02 on 26 October
+        # drew the reading that began at 10:30:03 as not begun, in red.
+        if t + READ_GRACE > now:
             out.append({"min": mins(t), "kind": "next", "label": "reading"})
-        elif not any(r["step"] == "read" and t - 120 <= r["start"] < nxt for r in runs):
+        else:
             out.append({"min": mins(t), "kind": "read", "state": "late", "end": None,
                         "label": "reading"})
     out.append({"min": 1440, "kind": "next", "label": "release"})
@@ -342,7 +349,8 @@ def snapshot(cfg: Config, now: float | None = None) -> dict:
                       - start) / 60) if i + 1 < len(cfg.read_at) else 1440)
         e = next((e for e in reads if t - 2 <= e["min"] < nxt), None)
         sched.append({"at": at, "what": "Reading the day's new papers",
-                      "state": e["state"] if e else ("late" if hm >= at else "next"),
+                      "state": e["state"] if e else (
+                          "late" if now >= start + t * 60 + READ_GRACE else "next"),
                       "began": clock(e["min"]) if e and e["state"] != "late" else None,
                       "ended": clock(e["end"]) if e and e["end"] is not None else None})
     # The frontier's hours: an agent on all day (Codex, by default) leaves no
