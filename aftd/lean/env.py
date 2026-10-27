@@ -24,6 +24,7 @@ import subprocess
 import threading
 import time
 import uuid
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Iterable, Sequence
@@ -191,6 +192,8 @@ class LeanEnv:
         # and its absence means the flat layout.
         self._domain_of = domain_of or (lambda name: "")
         self._build_lock = threading.Lock()
+        self._repair_preload_imports = False
+        self._preload_import_repairs: dict[Path, tuple[str, str]] = {}
         self._tactics_lock = threading.Lock()
         self._tactics_built = False
         self.pool = ReplPool(
@@ -652,17 +655,78 @@ class LeanEnv:
         rebuilds what changed, by content, not by date), so what is imported
         is what Lean compiled from those very sources. Nothing, if it fails:
         the session then replays everything, as it always could."""
-        entries = self._compiled_log() if self._compiled_log else []
-        if not entries:
-            return [], []
-        mods = [m for _, _, m in entries]
-        t0 = time.time()
-        ok, out = self.lake_build(mods, timeout=self.cfg.lake_build_timeout)
-        if not ok:
-            self.log(f"repl: the compiled knowledge base did not build; replaying it instead\n{out[-1500:]}")
-            return [], []
-        self.log(f"repl: {len(mods)} compiled modules up to date in {time.time() - t0:.0f}s")
-        return [(i, src) for i, src, _ in entries], mods
+        # Hold the same cross-process lock through header reconciliation,
+        # compilation and any rollback. Another preload must not observe an
+        # unverified replacement while waiting for its own build.
+        with self._build_guard():
+            ok = False
+            self._repair_preload_imports = True
+            try:
+                entries = self._compiled_log() if self._compiled_log else []
+                self._repair_preload_imports = False
+                if not entries:
+                    return [], []
+                mods = [m for _, _, m in entries]
+                t0 = time.time()
+                ok, out = self._lake_build_locked(mods, timeout=self.cfg.lake_build_timeout)
+                if not ok:
+                    self.log(f"repl: the compiled knowledge base did not build; replaying it instead\n{out[-1500:]}")
+                    return [], []
+                self.log(f"repl: {len(mods)} compiled modules up to date in {time.time() - t0:.0f}s")
+                return [(i, src) for i, src, _ in entries], mods
+            finally:
+                self._repair_preload_imports = False
+                if not ok:
+                    for path, (original, replacement) in self._preload_import_repairs.items():
+                        try:
+                            if path.read_text() == replacement:
+                                self._write_preload_file(path, original)
+                        except OSError as e:
+                            self.log(f"repl: could not restore imports in {path}: {e}")
+                self._preload_import_repairs.clear()
+
+    @staticmethod
+    def _write_preload_file(path: Path, text: str) -> None:
+        tmp = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
+        try:
+            tmp.write_text(text)
+            os.replace(tmp, path)
+        finally:
+            tmp.unlink(missing_ok=True)
+
+    def repair_preload_imports(self, path: Path, expected: str, original: str) -> bool:
+        """Stage a generated header; the caller has checked the entire body.
+
+        This is allowed only inside `compiled_kb`'s locked build transaction.
+        A plain cache lookup stays read-only. The existing comment and proof
+        are retained, and no replacement is imported without a successful build.
+        """
+        if not self._repair_preload_imports or path.read_text() != original:
+            return False
+
+        def split_header(text: str) -> tuple[str, str]:
+            lines = text.splitlines(keepends=True)
+            k = 0
+            while k < len(lines) and (lines[k].startswith("import ") or not lines[k].strip()):
+                k += 1
+            return "".join(lines[:k]), "".join(lines[k:])
+
+        old_header, body = split_header(original)
+        header, _ = split_header(expected)
+        if not old_header.strip() or not header.strip():
+            return False
+        # Keep the existing subset of declared imports. A newly proved helper
+        # may occur later in the replay log and was unnecessary for this proof;
+        # adding it here could import a module beyond the checked prefix.
+        allowed = {line for line in header.splitlines() if line.startswith("import ")}
+        replacement = "".join(
+            line for line in old_header.splitlines(keepends=True)
+            if not line.startswith("import ") or line.rstrip("\r\n") in allowed
+        ) + body
+        self._preload_import_repairs[path] = (original, replacement)
+        self._write_preload_file(path, replacement)
+        self.log(f"repl: reconciling stale imports in {path.name} before its offline build")
+        return True
 
     def regenerate_root(self, names: Sequence[str]) -> Path:
         by_domain: dict[str, list[str]] = {}
@@ -684,27 +748,38 @@ class LeanEnv:
         os.replace(tmp, p)
         return p
 
-    def lake_build(
-        self, targets: Sequence[str] = (), timeout: int | None = None
-    ) -> tuple[bool, str]:
-        """Full offline re-verification via `lake build` (slow; used by `verify`)."""
+    @contextmanager
+    def _build_guard(self):
         # And across processes: the daemon's Prover and Claude Code's
         # `aftd add` build in the same tree.
         lock = self.root / ".lake" / "aftd-build.lock"
         lock.parent.mkdir(parents=True, exist_ok=True)
         with self._build_lock, open(lock, "a") as fh:
             fcntl.flock(fh, fcntl.LOCK_EX)
-            try:
-                p = subprocess.run(
-                    ["lake", "build", *targets],
-                    cwd=self.root,
-                    capture_output=True,
-                    text=True,
-                    timeout=timeout or self.cfg.lake_build_timeout,
-                )
-            except subprocess.TimeoutExpired:
-                return False, "lake build timed out"
+            yield
+
+    def _lake_build_locked(
+        self, targets: Sequence[str] = (), timeout: int | None = None
+    ) -> tuple[bool, str]:
+        """Run only while holding `_build_guard`."""
+        try:
+            p = subprocess.run(
+                ["lake", "build", *targets],
+                cwd=self.root,
+                capture_output=True,
+                text=True,
+                timeout=timeout or self.cfg.lake_build_timeout,
+            )
+        except subprocess.TimeoutExpired:
+            return False, "lake build timed out"
         return p.returncode == 0, (p.stdout + "\n" + p.stderr)[-8000:]
+
+    def lake_build(
+        self, targets: Sequence[str] = (), timeout: int | None = None
+    ) -> tuple[bool, str]:
+        """Full offline re-verification via `lake build` (slow; used by `verify`)."""
+        with self._build_guard():
+            return self._lake_build_locked(targets, timeout)
 
     def lake_build_batched(self, target: str, timeout: int | None = None) -> tuple[bool, str]:
         """`lake build target`, together with the other modules waiting for

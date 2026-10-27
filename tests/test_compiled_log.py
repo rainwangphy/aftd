@@ -107,11 +107,11 @@ def main() -> int:
             builds.append(list(targets))
             return True, ""
 
-        with patch.object(kb.env, "lake_build", side_effect=build):
+        with patch.object(kb.env, "_lake_build_locked", side_effect=build):
             loaded, modules = kb.env.compiled_kb()
         check("existing sources must be built before the compiled prefix is loaded",
               builds == [all_modules] and modules == all_modules and len(loaded) == len(order))
-        with patch.object(kb.env, "lake_build", return_value=(False, "rejected proof")):
+        with patch.object(kb.env, "_lake_build_locked", return_value=(False, "rejected proof")):
             check("a failed offline build still prevents every compiled import",
                   kb.env.compiled_kb() == ([], []))
 

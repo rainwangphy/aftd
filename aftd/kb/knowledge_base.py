@@ -210,8 +210,10 @@ class KnowledgeBase:
         write for it now. A requested helper that became proved later need not
         be imported by an unchanged proof that built without it. The existing
         imports must all be declared dependencies, and the mandatory offline
-        build still checks every module. Changed code or unexpected imports
-        end the prefix. The module comment and import order do not matter."""
+        build still checks every module. Changed code ends the prefix. During
+        the locked preload build only, stale import headers may be reconciled
+        with the store; a plain lookup leaves them untouched and ends the
+        prefix. The module comment and import order do not matter."""
         def code(text: str) -> tuple[frozenset[str], str]:
             lines = _MODULE_DOC.sub("", text, count=1).strip().split("\n")
             k = 0
@@ -224,10 +226,15 @@ class KnowledgeBase:
             path = self.env.node_path(n.name)
             deps = self._module_deps(n)
             try:
-                actual = code(path.read_text())
-                expected = code(self.env.node_text(n, deps))
-                if actual[1] != expected[1] or not actual[0] <= expected[0]:
+                actual_text = path.read_text()
+                actual = code(actual_text)
+                expected_text = self.env.node_text(n, deps)
+                expected = code(expected_text)
+                if actual[1] != expected[1]:
                     break
+                if not actual[0] <= expected[0]:
+                    if not self.env.repair_preload_imports(path, expected_text, actual_text):
+                        break
             except OSError:
                 break
             out.append((n.id, n.source(), self.env.node_module(n.name)))
