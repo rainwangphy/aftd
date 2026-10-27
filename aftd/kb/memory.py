@@ -124,7 +124,7 @@ HANDED_UP = "handed_up"
 def record_handed_up(store: Store, *, item_kind: str, ref: str, outcome: str, note: str,
                      tried: str = "", agent: str = "", item: int = 0) -> None:
     """One line of the record above, written by the inbox itself."""
-    node = store.by_name(ref) if item_kind == "prove" else None
+    node = store.by_name(ref) if item_kind in ("prove", "deep") else None
     with store.tx() as c:
         c.execute(
             "INSERT INTO attempts (ts, node_id, name, agent, kind, outcome, approach,"
@@ -246,6 +246,13 @@ class Memory:
         if node_id:
             q += " OR node_id = ?"
             args.append(node_id)
+            node = self.store.get(node_id)
+            if node is not None:
+                # Older deep handoffs, and handoffs made before a declaration
+                # existed, have only its name. Keep their session notes visible.
+                q += (" OR (node_id IS NULL AND kind = ? AND name = ?"
+                      " AND json_extract(meta, '$.item_kind') IN ('prove','deep'))")
+                args += [HANDED_UP, node.name]
         q += ")"
         if kinds:
             q += f" AND kind IN ({','.join('?' * len(kinds))})"
