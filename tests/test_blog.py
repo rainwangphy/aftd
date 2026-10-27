@@ -246,6 +246,22 @@ def main() -> int:
           [x.status for x in made] == ["approved"] and (tmp / blog.BLOG_DIR /
                                                        f"{lone.slug}.json").is_file())
 
+    print("5. a dropped post, counted in posts")
+    from aftd.daily import unmark_news
+    news = tmp / "platform" / "web" / "news.json"
+    body = ["Research-level results today: 2 (3 theorems). x; y. note",
+            "Research-level. `t_a`: A. — x", "Research-level. `t_b`: B. — x",
+            "Research-level. `t_c`: C. — y"]
+    news.write_text(json.dumps({"entries": [{
+        "date": "2026-10-28", "kind": "daily", "title": "Daily reading: 2 research-level, 9 proved, 0 open",
+        "body": "\n\n".join(body), "research": {"results": 2, "theorems": 3}}]}))
+    check("dropping a post of two theorems takes one result off", unmark_news(tmp, "2026-10-28", ["t_a", "t_b"]))
+    e = json.loads(news.read_text())["entries"][0]
+    check("title, opening line and counts follow",
+          e["title"].startswith("Daily reading: 1 research-level, ")
+          and e["body"].startswith("Research-level results today: 1. y. ")
+          and e["research"] == {"results": 1, "theorems": 1}, e["title"] + " | " + e["body"][:100])
+
     print(f"\n{'ALL PASSED' if not FAILS else str(FAILS) + ' FAILED'}")
     return 1 if FAILS else 0
 

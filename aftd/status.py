@@ -340,7 +340,10 @@ def snapshot(cfg: Config, now: float | None = None) -> dict:
                    q("SELECT COUNT(*) FROM nodes WHERE status='proved' AND updated_at >= ?", t0)),
         "stated": q("SELECT COUNT(*) FROM nodes WHERE created_at >= ?", t0),
         # Research-level: a result whose blog post Claude Code approved (kb/research.py).
-        "research": q("SELECT COUNT(*) FROM nodes WHERE "
+        # Research-level results: one per blog post approved since the day
+        # began, however many theorems it holds (kb/research.py results_count).
+        "research": q("SELECT COUNT(DISTINCT COALESCE(json_extract(meta, '$.blog'), name)) "
+                      "FROM nodes WHERE "
                       "CAST(json_extract(meta, '$.blog_approved') AS REAL) >= ?", t0),
         # A question posed here: since 26 October a list entry of AFTD's own
         # (origin proposed), which the proposing lane pitches and the Referee

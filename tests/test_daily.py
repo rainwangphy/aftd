@@ -189,6 +189,23 @@ def main() -> int:
           and "Research-level. `good_main`" in e["body"]
           and "Research-level. `good_small_case`" not in e["body"]
           and e["title"].startswith("Daily reading: 1 research-level, "), e["body"][:200])
+    # Two research-level theorems in one blog post are one result, as the
+    # status page and the paper count them.
+    nd = store.by_name("not_daily")
+    old_meta = dict(nd.meta)
+    store.update(gm.id, meta={**store.by_name("good_main").meta, "blog": "post-a"})
+    store.update(nd.id, meta={**nd.meta, "advance": "goes past the paper",
+                              "blog": "post-a", "blog_approved": time.time()})
+    d.write_news()
+    e = [e for e in json.loads((tmp / "platform" / "web" / "news.json").read_text())["entries"]
+         if e.get("kind") == "daily" and e["date"] == day][0]
+    check("two theorems in one post: one research-level result, two theorems",
+          e["title"].startswith("Daily reading: 1 research-level, ")
+          and e["body"].startswith("Research-level results today: 1 (2 theorems). ")
+          and e["research"] == {"results": 1, "theorems": 2}, e["title"] + " | " + e["body"][:120])
+    store.update(nd.id, meta=old_meta)
+    store.update(gm.id, meta={k: v for k, v in store.by_name("good_main").meta.items() if k != "blog"})
+    d.write_news()
 
     # --------------------------------------------- a takeover, then publish
     store.log("daily", "daily_start", None, day=day, seq0=d.seq0, t0=d.t0)

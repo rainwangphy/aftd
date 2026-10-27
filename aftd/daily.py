@@ -60,7 +60,7 @@ from .config import TRUSTED_AXIOMS, Config
 from .kb import Node
 from .kb.curriculum import DOMAIN_BY_NAME
 from .kb.paper_results import PaperResults
-from .kb.research import TIER_RANK, announced, problem_links, tier_of
+from .kb.research import TIER_RANK, announced, problem_links, results_count, tier_of
 from .lean import module_of
 
 NEWS_PATH = Path("platform") / "web" / "news.json"
@@ -146,9 +146,19 @@ class DirLock:
             self.held = ""
 
 
-# Said under a day's research-level count: the blog has a post per story, not per result.
-ONE_POST = ("Results that bear on the same open problem or paper share one "
-            "Research Blog post.")
+# Said under a day's research-level count, which counts posts, not theorems
+# (kb/research.py results_count): the status page and the paper count so too.
+ONE_POST = ("Each research-level result is one Research Blog post; theorems that "
+            "bear on the same open problem or paper share it.")
+
+
+def research_head(results: int, theorems: int, whys: list[str]) -> str:
+    """The News entry's opening line on its research-level results."""
+    if not results:
+        return "No research-level result today; the day's work is listed below."
+    count = f"{results}" + (f" ({theorems} theorems)" if theorems != results else "")
+    return (f"Research-level results today: {count}. " + "; ".join(w.rstrip(".") for w in whys[:6])
+            + ("; …" if len(whys) > 6 else "") + ". " + ONE_POST)
 
 
 def unmark_news(root: Path, day: str, names: list[str]) -> bool:
@@ -172,12 +182,15 @@ def unmark_news(root: Path, day: str, names: list[str]) -> bool:
         whys = [p.rsplit(" — ", 1)[1] for p in paras if p.startswith("Research-level. ")
                 and " — " in p]
         m = re.match(r"Daily reading: (\d+) research-level", e["title"])
-        left = max(int(m.group(1)) - len(hit), 0) if m else len(whys)
+        counts = e.get("research")
+        if isinstance(counts, dict):  # since 27 October: counted in posts, one dropped
+            left = max(int(counts.get("results", 0)) - 1, 0) if whys else 0
+            counts.update(results=left, theorems=len(whys))
+        else:  # before: counted in theorems
+            left = max(int(m.group(1)) - len(hit), 0) if m else len(whys)
         e["title"] = re.sub(r"^Daily reading: \d+ research-level",
                             f"Daily reading: {left} research-level", e["title"])
-        paras[0] = (f"Research-level results today: {left}. " + "; ".join(w.rstrip(".") for w in whys[:6])
-                    + ("; …" if len(whys) > 6 else "") + ". " + ONE_POST if left
-                    else "No research-level result today; the day's work is listed below.")
+        paras[0] = research_head(left, len(whys) if isinstance(counts, dict) else left, whys)
         e["body"] = "\n\n".join(paras)
         path.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
         return True
@@ -1206,10 +1219,9 @@ class Daily:
         body += [f"Corrected. {line(x)}" for x in groups["corrected"][:4]]
         body += [f"Open. {line(x)}" for x in r.open[:6]]
 
+        n_results = results_count([by_name[x] for x, _ in research])
         if research:
-            head = (f"Research-level results today: {len(research)}. "
-                    + "; ".join(why.rstrip(".") for _, why in research[:6])
-                    + ("; …" if len(research) > 6 else "") + ". " + ONE_POST)
+            head = research_head(n_results, len(research), [why for _, why in research])
         else:
             head = "No research-level result today; the day's work is listed below."
             digest = self.digest(groups, links, by_name)
@@ -1233,8 +1245,9 @@ class Daily:
         return {
             "date": self.day,
             "kind": "daily",
-            "title": f"Daily reading: {len(research)} research-level, {len(r.proved)} proved, "
+            "title": f"Daily reading: {n_results} research-level, {len(r.proved)} proved, "
                      f"{len(r.open)} open",
+            "research": {"results": n_results, "theorems": len(research)},
             "body": "\n\n".join(paras),
             "declarations": list(r.proved),
             "links": [

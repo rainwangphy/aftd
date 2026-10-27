@@ -109,6 +109,14 @@ def announced(n: Node, links: dict[str, tuple[str, str, str]]) -> str:
     return research_note(n, links) if n.meta.get("blog_approved") else ""
 
 
+def results_count(nodes: list[Node]) -> int:
+    """How many research-level results `nodes` (research-level theorems) make:
+    one per blog post, as the paper, the status page, the News and the weekly
+    report all count them -- theorems in one post are one result. A theorem
+    with no post yet counts alone."""
+    return len({str(n.meta.get("blog") or n.name) for n in nodes})
+
+
 def candidates(nodes: list[Node], links: dict[str, tuple[str, str, str]]) -> list[Node]:
     """Proved theorems that may be research-level but have no reason recorded:
     partial results on list entries and research threads' theorems."""

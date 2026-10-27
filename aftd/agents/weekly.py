@@ -334,6 +334,7 @@ class Theorem:
     cite: str = ""  # meta["source"] as written: "arXiv:2410.15738 Thm 7"
     research: str = ""  # why it is a research-level result (kb/research.py), or ""
     tier: str = ""  # its tier: low | medium | top, or ""
+    post: str = ""  # its blog post's slug, or "": a post is one research-level result
 
 
 @dataclass
@@ -399,7 +400,9 @@ class Material:
         return {
             **{k: prov.count(k) for k in ("original", "erratum", "literature", "lemma")},
             "theorems": len(self.theorems),
-            "research": sum(1 for t in self.theorems if t.research),
+            # One per blog post, as the News and the status page count them.
+            "research": len({t.post or t.name for t in self.theorems if t.research}),
+            "research_theorems": sum(1 for t in self.theorems if t.research),
             "sources": len({t.source for t in self.theorems if t.source}),
             "topics": len({t.topic for t in self.theorems}),
             "announcements": len(self.announcements),
@@ -503,6 +506,7 @@ def gather(
             cite=" ".join(str(n.meta.get("source") or "").split()),
             research=announced(n, links),
             tier=tier_of(n) if announced(n, links) else "",
+            post=str(n.meta.get("blog") or ""),
         ))
 
     m.open = [
@@ -555,7 +559,8 @@ def render_material(m: Material, language: str) -> str:
         "",
         f"### The {w}'s numbers (computed; printed with the report)",
         f"- theorems Lean accepted: {st['theorems']}",
-        f"- research-level results among them: {st['research']}",
+        f"- research-level results among them: {st['research']} (one per blog post; "
+        f"{st['research_theorems']} theorem(s))",
         f"- papers they come from: {st['sources']}; topics: {st['topics']}",
         f"- announcements published: {st['announcements']}",
         f"- statements posed this {w} and still unproved: {st['open']}",
@@ -829,9 +834,12 @@ class WeeklyReport:
                     f"{_n(s.get('literature', 0), 'formalizes', 'formalize')} a published "
                     f"result and {_n(s.get('lemma', 0), 'is a helper lemma', 'are helper lemmas')}.")
         if "research" in s:
-            out += (f" {_n(s['research'], 'is a research-level result', 'are research-level results')}"
-                    f" -- {'it leads' if s['research'] == 1 else 'they lead'} the report."
-                    if s["research"] else " None is a research-level result.")
+            # Counted in blog posts, as the News and the status page count them.
+            r, rt = s["research"], s.get("research_theorems", s["research"])
+            out += (f" They make {_n(r, 'research-level result')}"
+                    + (f", in {_n(rt, 'theorem')}" if rt != r else "")
+                    + f" -- {'it leads' if r == 1 else 'they lead'} the report."
+                    if r else " None is a research-level result.")
         o = s.get("open", 0)
         out += (f" {_n(o, 'statement')} posed this {self.kind.noun} {'is' if o == 1 else 'are'} "
                 f"not yet proved.")
