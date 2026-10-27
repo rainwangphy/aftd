@@ -215,6 +215,10 @@ def day_items(store, cfg, day: str, log: Callable[[str], None] = lambda m: None)
     from .kb.threads import Threads
     inbox = Inbox(store)
     for t in Threads(store).today(cfg.thread_per_day, day=day):
+        # A campaign's goal has Codex's sessions and its blueprint; a second line
+        # of work on it went case by case (RT-1's k = 15, 10-27), not general.
+        if t.goal in (cfg.codex_campaign or []):
+            continue
         inbox.add("thread", t.ref, title=t.title or t.goal, from_agent="daily",
                   why="the thread's session for the day")
     # With a proposing lane, its sessions raise the questions and Claude Code

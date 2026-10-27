@@ -258,12 +258,13 @@ def worth(store, it: Item, ctx: _WorthContext | None = None) -> float:
     - thread: its goal's value -- a thread is worked toward a list entry;
     - review_question: a list entry's value times the Referee's score / 5;
     - pose: POSE_WORTH;
-    - a campaign's deep item (`codex_campaign`): CAMPAIGN_WORTH, above all others.
+    - a campaign's deep item (`codex_campaign`): CAMPAIGN_WORTH less its sessions so
+      far, above all others.
     A review of a post is urgent and comes first anyway."""
     from .priority import VALUE, goal_value
 
-    if it.meta.get("campaign"):
-        return CAMPAIGN_WORTH
+    if it.meta.get("campaign"):  # the campaigns take turns: the one with fewest sessions first
+        return CAMPAIGN_WORTH - it.meta.get("session", 0)
     ctx = ctx or _WorthContext(store)
     if it.kind in ("prove", "deep"):
         n = store.by_name(it.ref)
@@ -434,6 +435,9 @@ CAMPAIGN_WHY = (
     "general -- a structural proof for every case, not the next case alone -- and work it "
     "across sessions; each one starts from the last one's note. Check the literature on the "
     "web first and before claiming anything new: what is known, by whom, and how close.")
+CAMPAIGN_BLUEPRINT = (
+    " Its blueprint is {path}: read it first and leave it current (scripts/codex_deep.md"
+    ", \"A campaign item\"){missing}.")
 
 
 def campaign_fill(store, cfg, inbox: "Inbox") -> list[str]:
@@ -448,9 +452,13 @@ def campaign_fill(store, cfg, inbox: "Inbox") -> list[str]:
             continue
         k = store.conn.execute("SELECT count(*) FROM inbox WHERE kind='deep' AND ref=? "
                                "AND taken_at > 0", (name,)).fetchone()[0]
+        from .campaign import BLUEPRINT_DIR, blueprint_path
+        missing = "" if blueprint_path(cfg, name).exists() else \
+            "; there is none yet: write it first, from the notes and the knowledge base"
         inbox.add("deep", name, title=n.informal[:200], from_agent="daily",
-                  priority=CAMPAIGN_WORTH, meta={"campaign": True},
-                  why=f"{CAMPAIGN_WHY} Session {k + 1}.",
+                  priority=CAMPAIGN_WORTH - k, meta={"campaign": True, "session": k},
+                  why=f"{CAMPAIGN_WHY} Session {k + 1}."
+                      + CAMPAIGN_BLUEPRINT.format(path=f"{BLUEPRINT_DIR}/{name}.md", missing=missing),
                   tried=(n.last_error or "")[:1000])
         added.append(name)
     return added

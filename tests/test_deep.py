@@ -163,6 +163,50 @@ def main() -> int:
     big = store4.by_name("big_conj")
     store4.update(big.id, status="proved")
     check("settled, it stops", "big_conj" not in ib.deep_fill(store4, cfg))
+
+    print("7. campaigns take turns, each with its blueprint")
+    from aftd import checks
+    from aftd.kb import campaign
+    store5 = Store(tmp / "kb5.sqlite3")
+    cfg.root = tmp
+    node(store5, "conj_a", status="stated")
+    node(store5, "conj_b", status="stated")
+    node(store5, "lemma_a1", status="proved")
+    node(store5, "lemma_a2", status="stated")
+    cfg.codex_campaign = ["conj_a", "conj_b"]
+    inbox5 = ib.Inbox(store5)
+    taken = []
+    for k in range(4):
+        ib.deep_fill(store5, cfg)
+        it = inbox5.next(by="Codex", agent="codex")
+        taken.append(it.ref)
+        inbox5.close(it, "returned", f"session {k + 1}")
+    check("the one with fewer sessions goes first", taken == ["conj_a", "conj_b"] * 2, str(taken))
+    ib.deep_fill(store5, cfg)
+    it = [i for i in inbox5.items() if i.ref == "conj_a"][0]
+    check("with no blueprint, the item asks for one",
+          "state/campaigns/conj_a.md" in it.why and "write it first" in it.why, it.why)
+    now = time.time()
+    found = checks.check_campaigns(cfg, store5, now)
+    check("no blueprint after a session is reported",
+          any("conj_a has no blueprint" in f for f in found), str(found))
+    bp = campaign.blueprint_path(cfg, "conj_a")
+    bp.parent.mkdir(parents=True, exist_ok=True)
+    bp.write_text("# Route\n- `conj_a` <- `lemma_a1` (proved), `lemma_a2` (agents), `not_a_node`\n")
+    c = campaign.campaigns(store5, cfg)[0]
+    check("the blueprint's lemmas are read from the knowledge base",
+          c.lemmas == {"lemma_a1": "proved", "lemma_a2": "stated"} and c.sessions == 2, str(c))
+    found = checks.check_campaigns(cfg, store5, now)
+    check("a current blueprint is fine", not any("conj_a" in f for f in found), str(found))
+    import os
+    os.utime(bp, (now - 7200, now - 7200))
+    store5.conn.execute("UPDATE inbox SET closed_at=? WHERE ref='conj_a' AND closed_at>0", (now - 60,))
+    store5.conn.commit()
+    found = checks.check_campaigns(cfg, store5, now)
+    check("a session that left it stale is reported",
+          any("conj_a: its last session" in f for f in found), str(found))
+    check("the report names what is not proved",
+          "not proved: lemma_a2" in campaign.report(store5, cfg, now))
     print("\nALL PASSED" if not FAILS else f"\n{FAILS} FAILURE(S)")
     return 1 if FAILS else 0
 

@@ -242,6 +242,24 @@ def check_backups(cfg: Config, store, now: float) -> list[str]:
     return out
 
 
+def check_campaigns(cfg: Config, store, now: float) -> list[str]:
+    """Each campaign has a blueprint, and its last session left it current."""
+    from .kb.campaign import campaigns
+    out = []
+    for c in campaigns(store, cfg):
+        if not c.status:
+            out.append(f"campaign {c.name} is not in the knowledge base")
+        elif c.status in ("proved", "rejected"):
+            out.append(f"campaign {c.name} is settled ({c.status}): choose the next one")
+        elif c.blueprint is None:
+            if c.last_closed:
+                out.append(f"campaign {c.name} has no blueprint after {c.sessions} session(s)")
+        elif c.last_closed > c.blueprint_mtime + 600:
+            out.append(f"campaign {c.name}: its last session ended {_ago(c.last_closed, now)} ago "
+                       f"without updating the blueprint")
+    return out
+
+
 CHECKS = {
     "lanes": check_lanes,
     "proving": check_proving,
@@ -253,6 +271,7 @@ CHECKS = {
     "news": check_news,
     "publish": check_publish,
     "backups": check_backups,
+    "campaigns": check_campaigns,
 }
 
 

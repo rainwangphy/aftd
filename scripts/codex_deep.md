@@ -42,6 +42,30 @@ by a structural argument -- not for the next special case; special cases are
 worth stating only as evidence for the general route or as its lemmas.
 Each session continues from the last note: leave the next one a plan.
 
+A campaign has a blueprint, `state/campaigns/<statement>.md`, kept across
+sessions; read it before anything else and leave it current before you
+finish (an hourly check reports a session that did not). Write the first
+one from the session notes (`aftd inbox show`) and the knowledge base if
+there is none. Keep it short and true, in this order:
+
+1. **Goal**: the statement, and why settling it is top (or say it is not).
+2. **Literature**: what is known, with links, checked when.
+3. **Route**: the argument from the main statement down, as a tree of
+   lemmas by their knowledge-base names in `backticks` (`aftd campaign`
+   reads their status from them), each marked proved, stated (whose:
+   agents or you), or still informal. A route abandoned stays, one line
+   saying why.
+4. **Bottleneck**: the one step the route stands or falls on, and what
+   has been tried on it.
+5. **Next**: what the next session does first.
+
+Special cases count only as evidence or as lemmas of the general route:
+a session that proves the next case and nothing toward the general step
+has not advanced the campaign, and the blueprint should say so. Before
+calling the main statement settled, check the literature on the web once
+more and say what you checked; a result already known is not top.
+`aftd campaign` shows every campaign's sessions, blueprint and lemmas.
+
 ## Work it
 
 1. Compute first, when the answer changes what you do: small cases, the

@@ -1714,6 +1714,12 @@ def _close_inbox(store, kind: str, ref: str, note: str) -> None:
         _p(f"  {it.tag} closed")
 
 
+def cmd_campaign(args, cfg: Config) -> int:
+    from .kb.campaign import report
+    print(report(Store(cfg.db_path), cfg))
+    return 0
+
+
 def cmd_inbox(args, cfg: Config) -> int:
     """Claude Code's inbox (aftd/kb/inbox.py): what the agents handed up, the
     blog posts to review and the day's research. `next` takes the first item;
@@ -2527,6 +2533,10 @@ def build_parser() -> argparse.ArgumentParser:
                    help="set: leave the Lean modules alone (a header change makes "
                    "`lake build` recompile everything that imports them)")
     p.set_defaults(fn=cmd_provenance)
+
+    p = sub.add_parser("campaign", help="the campaigns for a top-tier result: sessions, "
+                       "blueprints, their lemmas")
+    p.set_defaults(fn=cmd_campaign)
 
     p = sub.add_parser("inbox", help="Claude Code's inbox: what the agents handed up")
     p.add_argument("action", nargs="?", default="list",
