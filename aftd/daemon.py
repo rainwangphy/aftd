@@ -153,6 +153,8 @@ def due_jobs(cfg: Config, done: dict, now: float | None = None) -> list[tuple[st
         slot = f"{hour}:{t.tm_min // cfg.status_minutes}"
         if done.get("status") != slot:
             out.append(("status", slot, "scripts/status_push.sh", "the status page"))
+    if cfg.checks_hourly and t.tm_min >= 15 and done.get("checks") != hour:
+        out.append(("checks", hour, "scripts/checks.sh", "the consistency checks"))
     return out
 
 

@@ -294,6 +294,9 @@ class Config:
     # The site's status page: the scheduler lane pushes what the lanes are
     # doing every `status_minutes` (scripts/status_push.sh); 0 for never.
     status_minutes: int = 10
+    # The consistency checks (aftd/checks.py), hourly from a quarter past:
+    # logs/checks-<day>.md lists what ran and left nothing behind.
+    checks_hourly: bool = True
     retry_days: int = 14
     retry_per_day: int = 3
     # The daemon (aftd/daemon.py): the agents proving all day.

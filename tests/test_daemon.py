@@ -169,6 +169,7 @@ def main() -> int:
     at = lambda hm: dt.datetime(2026, 10, 22, *map(int, hm.split(":"))).timestamp()  # noqa: E731
     cfg.read_at = ["10:30", "12:30"]
     cfg.status_minutes = 0
+    cfg.checks_hourly = False
     check("nothing due at 10:00", due_jobs(cfg, {}, at("10:00")) == [])
     jobs = due_jobs(cfg, {}, at("10:35"))
     check("the 10:30 reading and the hour's inbox at 10:35",
@@ -179,6 +180,13 @@ def main() -> int:
           due_jobs(cfg, done, at("11:20")) == [] and [j[0] for j in due_jobs(cfg, done, at("11:31"))] == ["inbox"])
     check("the second reading at 12:30",
           "read 12:30" in [j[0] for j in due_jobs(cfg, done, at("12:40"))])
+    cfg.checks_hourly = True
+    ck = [j for j in due_jobs(cfg, {}, at("12:16")) if j[0] == "checks"]
+    check("the consistency checks hourly, from a quarter past",
+          not [j for j in due_jobs(cfg, {}, at("12:14")) if j[0] == "checks"]
+          and len(ck) == 1 and ck[0][2] == "scripts/checks.sh"
+          and not [j for j in due_jobs(cfg, {"checks": ck[0][1]}, at("12:59")) if j[0] == "checks"])
+    cfg.checks_hourly = False
     cfg.status_minutes = 10
     st = [j for j in due_jobs(cfg, {}, at("12:41")) if j[0] == "status"]
     check("the status page every ten minutes", len(st) == 1 and st[0][2] == "scripts/status_push.sh")

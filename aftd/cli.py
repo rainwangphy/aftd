@@ -1953,6 +1953,24 @@ def cmd_blog(args, cfg: Config) -> int:
     return 0
 
 
+def cmd_check(args, cfg: Config) -> int:
+    """The consistency checks (aftd/checks.py): what ran and left nothing
+    behind. Exit 1 when one finds something; `--write` also writes
+    logs/checks-<day>.md (the scheduler's hourly run)."""
+    from . import checks
+    from .daemon import window_day
+
+    store = Store(cfg.db_path)
+    if args.write:
+        day = os.environ.get("AFTD_DAY") or window_day(time.time(), cfg.daemon_publish)
+        out, findings = checks.write(cfg, store, day)
+        _p(f"{len(findings)} problem(s), written to {out}")
+    else:
+        findings = checks.run(cfg, store)
+    _p("\n".join(checks.report(findings)).rstrip())
+    return 1 if findings else 0
+
+
 def cmd_research(args, cfg: Config) -> int:
     """The day's research-level results, with why each one is (the News leads
     with them), and the candidates: partial results and research threads'
@@ -2556,6 +2574,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-v", "--verbose", action="store_true",
                    help="list: each one's abstract and why it is research-level")
     p.set_defaults(fn=cmd_blog)
+
+    p = sub.add_parser("check", help="consistency checks: what ran and left nothing behind")
+    p.add_argument("--write", action="store_true", help="also write logs/checks-<day>.md")
+    p.set_defaults(fn=cmd_check)
 
     p = sub.add_parser("research", help="the day's research-level results, and the candidates")
     p.add_argument("--day", default="", help="YYYY-MM-DD (default: AFTD_DAY, else today)")

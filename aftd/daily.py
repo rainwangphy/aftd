@@ -362,6 +362,7 @@ class Daily:
         self.export_list()
         self.write_news()
         self.write_unsolved()
+        self.write_checks()
         if self.commit:
             self.commit_files()
         self.publish_site()
@@ -381,6 +382,17 @@ class Daily:
         out.write_text("\n".join([f"# Unsolved, {self.day}", "", summary + ".", ""] + lines) + "\n")
         self.log(f"daily: {summary} ({out.name})")
         return out
+
+    def write_checks(self) -> None:
+        """`logs/checks-<day>.md`: what ran today and left nothing behind
+        (aftd/checks.py). Never stops the publish."""
+        from . import checks
+
+        try:
+            out, findings = checks.write(self.cfg, self.store, self.day)
+            self.log(f"daily: consistency checks: {len(findings)} problem(s) ({out.name})")
+        except Exception as e:
+            self.log(f"daily: consistency checks failed: {type(e).__name__}: {e}")
 
     def load_day(self) -> None:
         """Where the day began, and what its Prover proved, from the event log."""
