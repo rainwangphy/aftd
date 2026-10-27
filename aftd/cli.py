@@ -617,9 +617,35 @@ def cmd_add(args, cfg: Config) -> int:
     Memory applies here as everywhere: a statement already refused (under any
     name) is refused again, with the reason and what would allow a retry.
     `--override-memory REASON` goes past it, and the reason is recorded.
+
+    The faithfulness round trip runs on every new literature, original or
+    erratum statement: these are what a reader takes as results, and the
+    frontier agents' went in unchecked until 2026-10-27, when an audit of the
+    research-level results found that 315 such theorems had had it once.
+    A statement it fails is not stored; fix the English or the Lean. Lemmas
+    are checked through the statements they serve. `--roundtrip` runs it on
+    every new item, `--no-roundtrip` on none.
     """
     items = json.loads(_read_arg(args.spec if args.spec.startswith("@") else "@" + args.spec))
     return _add_items(items, args, cfg)
+
+
+# The statements `aftd add` round-trips by default: those that claim something
+# about a source, or are new here.
+ROUNDTRIP_PROVENANCES = ("literature", "original", "erratum")
+
+
+def _roundtrip_mode(arg) -> str:
+    """`aftd add` passes "claims" (the default), "all" or "off"; `aftd import` a bool."""
+    return {True: "all", False: "off", None: "off"}.get(arg, arg)
+
+
+def _roundtrips(mode: str, meta: dict) -> bool:
+    """Whether a new item with this `meta` is round-tripped: never someone
+    else's Lean (`lean_from`, which `aftd import` checks against its source)."""
+    if mode == "off" or meta.get("lean_from"):
+        return False
+    return mode == "all" or meta.get("provenance") in ROUNDTRIP_PROVENANCES
 
 
 def _add_items(items: list[dict], args, cfg: Config) -> int:
@@ -689,7 +715,8 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
         kb.env.ensure_ready()
         if batch > 1:
             kb.defer_offline()
-        rt = RoundTrip(cfg, make_llm(cfg, log=_p), store, log=_p, env=kb.env) if args.roundtrip else None
+        rt_mode = _roundtrip_mode(args.roundtrip)
+        rt = RoundTrip(cfg, make_llm(cfg, log=_p), store, log=_p, env=kb.env) if rt_mode != "off" else None
         day = os.environ.get("AFTD_DAY") or dt.date.today().isoformat()
         for it in items:
             if kb.n_queued >= batch:
@@ -766,7 +793,7 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
                               if pre.timed_out else "") + f"\n{pre.report()[:3000]}")
                         failures += 1
                         continue
-                if rt is not None:
+                if rt is not None and _roundtrips(rt_mode, meta):
                     lean = (it["statement"].strip() if it.get("kind", "theorem") == "theorem"
                             else f"{it['statement'].strip()} {it.get('body', '').strip()}")
                     res = rt.check(name=name, kind=it.get("kind", "theorem"), lean=lean,
@@ -2368,7 +2395,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("spec", help="JSON file with a list of declarations")
     p.add_argument("--daily", action="store_true", help="count them on today's daily run")
-    p.add_argument("--roundtrip", action="store_true", help="also run the round-trip check")
+    p.add_argument("--roundtrip", dest="roundtrip", action="store_const", const="all",
+                   default="claims",
+                   help="round-trip every new item (default: literature, original, erratum)")
+    p.add_argument("--no-roundtrip", dest="roundtrip", action="store_const", const="off",
+                   help="round-trip none")
     p.add_argument("--origin", default=OPERATOR, help="recorded as the node's origin")
     p.add_argument("--batch", type=int, default=1, metavar="N",
                    help="build up to N new modules in one `lake build` (each still checked on its own)")

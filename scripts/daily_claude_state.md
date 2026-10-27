@@ -142,6 +142,14 @@ its own, and what depends on a failed item fails with it.
 Give each proof an `approach` (a sentence or two on its idea); a proof that
 fails is kept in memory with it, so the next attempt starts from yours.
 
+A new literature, original or erratum statement also passes the faithfulness
+round trip before it is stored: one reader sees only your Lean and says what it
+asserts, another sees only your `informal` and formalizes it, and Lean tries to
+derive each version from the other. One it fails is refused, with both readings
+printed: fix whichever text is wrong -- usually a hypothesis the English leaves
+out -- and add it again. It costs a minute or two per such statement; lemmas
+are not checked on their own.
+
 (`$AFTD_PYTHON -m aftd add --help` lists the fields). Every item goes through
 Lean: the statement must elaborate, a proof must pass `#print axioms` with
 only the trusted axioms and the offline build. Try statements and proofs in a
