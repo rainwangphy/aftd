@@ -72,6 +72,9 @@ class DayReport:
     day: str
     papers: list[tuple[str, str]] = field(default_factory=list)  # (arXiv id, title)
     problems_added: list[str] = field(default_factory=list)  # OP refs
+    # Of them, AFTD's own questions (origin proposed): the proposing lane's,
+    # adopted by the Referee's pass, and Claude Code's.
+    questions_adopted: list[str] = field(default_factory=list)  # OP refs
     formalized: dict[str, list[str]] = field(default_factory=dict)  # ref -> nodes
     stated_by_claude: list[str] = field(default_factory=list)  # refs Claude Code stated
     results_stated: dict[str, str] = field(default_factory=dict)  # PR ref -> node
@@ -96,7 +99,8 @@ class DayReport:
     def summary(self) -> str:
         return (
             f"{self.day}: {len(self.papers)} paper(s) read, "
-            f"{len(self.problems_added)} problem(s) listed, "
+            f"{len(self.problems_added) - len(self.questions_adopted)} problem(s) listed, "
+            f"{len(self.questions_adopted)} new question(s) adopted, "
             f"{len(self.formalized)} formalized ({self.by_whom()}), "
             f"{len(self.results_stated)} paper result(s) stated "
             f"({self.by_whom(self.results_stated)}), {self.posed_from_kb} posed from the "
@@ -802,7 +806,9 @@ class Daily:
             (x["arxiv_id"], x["title"]) for x in self.problems.papers(500)
             if x["verdict"].startswith("read") and x["scanned_at"] >= self.t0
         ]
-        r.problems_added = [p.ref for p in self.problems.all() if p.found_at >= self.t0]
+        added = [p for p in self.problems.all() if p.found_at >= self.t0]
+        r.problems_added = [p.ref for p in added]
+        r.questions_adopted = [p.ref for p in added if p.origin == "proposed"]
         r.formalized = {}
         r.stated_by_claude = []
         r.declined = {}
@@ -1199,7 +1205,9 @@ class Daily:
                 head = "No research-level result today. " + digest
         paras = [head,
             f"The Proposer read {len(r.papers)} new paper(s) and listed "
-            f"{len(r.problems_added)} open problem(s); {len(r.formalized)} list entries "
+            f"{len(r.problems_added) - len(r.questions_adopted)} open problem(s); "
+            f"{len(r.questions_adopted)} new question(s) of AFTD's own were adopted "
+            f"onto the list; {len(r.formalized)} list entries "
             f"were stated in Lean, as were {len(r.results_stated)} results the "
             f"papers prove; the Proposer posed {r.posed_from_kb} more "
             f"from what the knowledgebase already holds ({n_new} new theorem "

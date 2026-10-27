@@ -157,6 +157,8 @@ def main() -> int:
           and d.report.stopped.startswith("cost cap"))
 
     # ------------------------------------------------------------ report
+    own = ops.add(title="Own question", statement="s " * 20, origin="proposed",
+                  topic="fair_division", tractability=1, interest=5)
     d.tally()
     check("proved today counts this run's theorems",
           set(d.report.proved) == {"good_small_case", "good_main", "yesterday_open", "not_daily", "partial_only_case"},
@@ -167,6 +169,11 @@ def main() -> int:
     e = json.loads((tmp / "platform" / "web" / "news.json").read_text())["entries"][0]
     check("not called research-level before its blog post is approved",
           e["body"].startswith("No research-level result today"), e["body"][:80])
+    check("an entry of AFTD's own counts as a new question, not as one a paper lists",
+          d.report.questions_adopted == [own.ref]
+          and f"listed {len(d.report.problems_added) - 1} open problem(s); 1 new question(s) "
+              "of AFTD's own were adopted" in e["body"],
+          e["body"][:400])
     gm = store.by_name("good_main")
     store.update(gm.id, meta={**gm.meta, "blog_approved": time.time()})
     d.write_news()  # a rerun replaces the day's entry

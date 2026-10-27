@@ -328,12 +328,16 @@ def snapshot(cfg: Config, now: float | None = None) -> dict:
         # Research-level: a result whose blog post Claude Code approved (kb/research.py).
         "research": q("SELECT COUNT(*) FROM nodes WHERE "
                       "CAST(json_extract(meta, '$.blog_approved') AS REAL) >= ?", t0),
-        # A question posed here: an original statement with the axis it moves a
+        # A question posed here: since 26 October a list entry of AFTD's own
+        # (origin proposed), which the proposing lane pitches and the Referee
+        # adopts; before, an original statement added with the axis it moves a
         # known result along (kb/questions.py), not a step toward a list entry.
-        "posed": q("SELECT COUNT(*) FROM nodes WHERE created_at >= ? AND depth = 0 AND "
-                   "json_extract(meta, '$.provenance') = 'original' AND "
-                   "json_extract(meta, '$.axis') IS NOT NULL", t0),
-        "problems": q("SELECT COUNT(*) FROM open_problems WHERE found_at >= ?", t0),
+        "posed": q("SELECT COUNT(*) FROM open_problems WHERE found_at >= ? AND origin = 'proposed'", t0)
+                 + q("SELECT COUNT(*) FROM nodes WHERE created_at >= ? AND depth = 0 AND "
+                     "json_extract(meta, '$.provenance') = 'original' AND "
+                     "json_extract(meta, '$.axis') IS NOT NULL", t0),
+        # Listed: the open problems papers pose.
+        "problems": q("SELECT COUNT(*) FROM open_problems WHERE found_at >= ? AND origin = 'stated'", t0),
         "results": q("SELECT COUNT(*) FROM paper_results WHERE found_at >= ?", t0),
         "handed_up": q("SELECT COUNT(*) FROM inbox WHERE created_at >= ?", t0),
         "closed": q("SELECT COUNT(*) FROM inbox WHERE closed_at >= ?", t0),
