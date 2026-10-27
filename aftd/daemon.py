@@ -844,6 +844,11 @@ class Daemon:
             f'echo "=== $(date \'+%Y-%m-%d %H:%M:%S\') step {step} (daemon)"; '
             f'zsh scripts/daily.sh --step {step}; echo "driver: step {step} exited $?"; '
             for step in ("publish", "weekly", "explain"))
+        # Then the frontier's sessions, which inbox_cc.sh holds off while these
+        # run: at its half past they were still running on 27 October, and the
+        # inbox waited until 22:30 with the explanations done at 21:32.
+        job += ('echo "=== $(date \'+%Y-%m-%d %H:%M:%S\') the frontier\'s inbox, after the release"; '
+                "setsid -f zsh scripts/inbox_cc.sh </dev/null >>logs/daily.cron.log 2>&1")
         with open(self.cfg.log_dir / "daily.log", "a") as out:
             subprocess.call(["setsid", "-f", "zsh", "-c", job], cwd=self.cfg.root, env=env,
                             stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT)
