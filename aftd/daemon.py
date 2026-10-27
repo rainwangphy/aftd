@@ -253,6 +253,9 @@ def who_signalled(log_dir: Path, lane: str, signum: int) -> None:
                 if p != me and uid in (0, os.getuid()) and not a.startswith("[")
                 and "ps -eo" not in a and not ours(p)
                 and (_KILLERS.search(a) or et <= 15)]
+        # The likeliest first: a kill command, then this user's, then root's.
+        # Forty udevd workers once filled the list before the sender.
+        hits.sort(key=lambda p: (not _KILLERS.search(procs[p][3]), procs[p][1] == 0, procs[p][2]))
         lines = [f"{t} {lane} (pid {me}) got {signal.Signals(signum).name}; "
                  f"{len(hits)} candidate sender(s):"]
         lines += [f"  {_chain(procs, p)}" for p in hits[:40]] or ["  none seen (gone already)"]

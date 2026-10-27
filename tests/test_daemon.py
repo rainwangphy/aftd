@@ -103,6 +103,23 @@ def main() -> int:
     check("a stop signal: who could have sent it is written down",
           "gemini" in text and "got SIGTERM" in text and "sleep 7" in text, text[-600:])
     check("and so is `aftd daemon stop`, with who ran it", "`aftd daemon stop`" in text)
+    import aftd.daemon as dmod
+    real_procs = dmod._procs
+    crowd = {10_000 + i: (4071, 0, 1, "/lib/systemd/systemd-udevd") for i in range(60)}
+    crowd[20_000] = (1, os.getuid(), 3, "sleep 9")
+    dmod._procs = lambda: crowd
+    try:
+        (cfg.log_dir / SIGNALS_LOG).unlink()
+        who_signalled(cfg.log_dir, "gemini", sg.SIGTERM)
+        for _ in range(100):
+            if (cfg.log_dir / SIGNALS_LOG).exists():
+                break
+            time.sleep(0.05)
+    finally:
+        dmod._procs = real_procs
+    text = (cfg.log_dir / SIGNALS_LOG).read_text()
+    check("this user's processes come before a crowd of root's",
+          text.splitlines()[1].strip().startswith("20000 ") and "sleep 9" in text, text[:300])
 
     from aftd.llm import deepseek as ds
 
