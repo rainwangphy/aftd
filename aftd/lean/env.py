@@ -713,7 +713,8 @@ class LeanEnv:
 
         old_header, body = split_header(original)
         header, _ = split_header(expected)
-        if not old_header.strip() or not header.strip():
+        if (not old_header.strip() or not header.strip()
+                or any(line.startswith("import ") for line in body.splitlines())):
             return False
         # Keep the existing subset of declared imports. A newly proved helper
         # may occur later in the replay log and was unnecessary for this proof;

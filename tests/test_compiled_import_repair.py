@@ -153,3 +153,21 @@ def test_repair_keeps_the_existing_subset_of_declared_imports(cached_kb, monkeyp
     assert builds == [all_modules]
     assert imported == all_modules
     assert "LateHelper" not in path.read_text()
+
+
+def test_import_after_module_comment_is_not_admitted(cached_kb, monkeypatch):
+    kb, _, _, path, original, modules = cached_kb
+    extra = "import Unverified.Extra\n"
+    interleaved = original.replace(extra, "").replace("-/\n", "-/\n\n" + extra, 1)
+    path.write_text(interleaved)
+    builds = []
+
+    def build(targets, timeout=None):
+        builds.append(list(targets))
+        return True, ""
+
+    monkeypatch.setattr(kb.env, "_lake_build_locked", build)
+    _, imported = kb.env.compiled_kb()
+    assert imported == modules[:1]
+    assert builds == [modules[:1]]
+    assert path.read_text() == interleaved
