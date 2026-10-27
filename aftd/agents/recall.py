@@ -444,9 +444,13 @@ class Recaller(Agent):
         cites = list(dict.fromkeys(normalize_cite(c) for c in cites))
         bad = [c for c in cites if not self._exists(c)]
         if bad:
+            events = [c for c in bad if self._is_event(c)]
+            note = (f" {', '.join(events)} {'is an event id' if len(events) == 1 else 'are event ids'}"
+                    f", not attempts: cite the attempt the event belongs to, or write "
+                    f"'event 123' without the #." if events else "")
             return ToolOutcome("Refused: these citations are not in memory: "
                                + ", ".join(bad) + ". Cite attempt ids as #123 and statements "
-                               "by their 20-hex fingerprint, as the database has them.",
+                               "by their 20-hex fingerprint, as the database has them." + note,
                                is_error=True)
         if found and not cites:
             return ToolOutcome("Refused: found is true but nothing is cited. Cite the "
@@ -459,11 +463,19 @@ class Recaller(Agent):
             return conn.execute("SELECT 1 FROM attempts WHERE id=?",
                                 (int(cite[1:]),)).fetchone() is not None
         if FP_RE.match(cite):
+            # A statement no one has tried yet has no memory row, but its node
+            # carries the fingerprint: citing it is citing a real statement.
             return (conn.execute("SELECT 1 FROM statement_memory WHERE fingerprint=?",
                                  (cite,)).fetchone() is not None
                     or conn.execute("SELECT 1 FROM attempts WHERE fingerprint=? LIMIT 1",
-                                    (cite,)).fetchone() is not None)
+                                    (cite,)).fetchone() is not None
+                    or conn.execute("SELECT 1 FROM nodes WHERE json_extract(meta, "
+                                    "'$.fingerprint')=? LIMIT 1", (cite,)).fetchone() is not None)
         return False
+
+    def _is_event(self, cite: str) -> bool:
+        return (cite.startswith("#") and cite[1:].isdigit() and self.ws.conn.execute(
+            "SELECT 1 FROM events WHERE id=?", (int(cite[1:]),)).fetchone() is not None)
 
 
 def normalize_cite(c: str) -> str:

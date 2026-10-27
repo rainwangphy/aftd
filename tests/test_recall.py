@@ -149,6 +149,26 @@ def main() -> int:
     check("found without citations is refused", "nothing is cited" in joined)
     check("the REPL output reached the model", "induction on k" in joined)
 
+    untried = "0123456789abcdef0123"
+    store.add_node(name="sunflower_untried", kind="theorem", topic="combinatorics",
+                   statement="theorem sunflower_untried : True", status="stated",
+                   meta={"fingerprint": untried})
+    top = store.conn.execute("SELECT MAX(id) FROM attempts").fetchone()[0]
+    ev = 0
+    while ev <= top:  # an event id that is no attempt's id
+        store.log("prover", "tool_call", None, tool="kb_search", input={}, output="")
+        ev = store.conn.execute("SELECT MAX(id) FROM events").fetchone()[0]
+    llm.turns = [("submit_recall", {"found": True, "answer": f"Seen in event #{ev}.",
+                                    "cites": [untried]}),
+                 ("submit_recall", {"found": True, "answer": "Stated, never tried.",
+                                    "cites": [untried]})]
+    got = rec.ask("Was sunflower_untried tried?", use_cache=False)
+    joined = "\n".join(str(r) for r in llm.results[-1:])
+    check("an event id cited as #N is refused, and said to be an event",
+          "is an event id" in joined, joined[-400:])
+    check("a node's fingerprint with no memory row is a valid citation",
+          got is not None and got.cites == [untried], repr(got and got.cites))
+
     print("[5] answers are reused while memory is unchanged")
     n = len(llm.calls)
     again = rec.ask("Has the  sunflower bound been tried?", topic="combinatorics")

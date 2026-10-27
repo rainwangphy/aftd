@@ -27,6 +27,7 @@ ROLES = {
     "gemini": ("Proving", "Proves the most valuable ready statement; splits failures."),
     "formalize": ("Formalizing", "States new papers' problems and results in Lean."),
     "deepseek": ("Off-peak proving", "Proves in the provider's cheaper hours."),
+    "proposing": ("Proposing", "Starts the sessions that raise AFTD's own questions."),
 }
 
 _TIME = re.compile(r"^(\d\d:\d\d:\d\d) (.*)$")
@@ -56,6 +57,19 @@ def _last_line(path: Path) -> tuple[float, str]:
 def describe(text: str) -> tuple[str, str]:
     """A log line as (state, plain words), without any declaration's name."""
     t = text
+    if t.startswith("proposing:"):
+        # The proposing lane's lines (daemon.propose_due): only a session
+        # started or at work is work; the rest is waiting for one.
+        if "start session" in t or "session is at work" in t:
+            return "working", "A session is raising questions"
+        if "session(s) started" in t:
+            return "waiting", "Today's sessions are done"
+        if "after the last" in t:
+            return "waiting", "Waiting for the next session"
+        if "usage limit" in t:
+            return "waiting", "The agent is at its usage limit"
+        if "wait for review" in t:
+            return "waiting", "Today's questions wait for review"
     if "peak hours" in t and "idle" in t:
         return "waiting", "Waiting for off-peak hours"
     if "cost cap" in t or "budget" in t and "idle" in t:
