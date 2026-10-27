@@ -206,6 +206,20 @@ def check_news(cfg: Config, store, now: float) -> list[str]:
     return []
 
 
+def check_publish(cfg: Config, store, now: float) -> list[str]:
+    """The last push to the public site went through. A failed one leaves the
+    site a day behind, while everything here looks done."""
+    try:
+        text = (cfg.log_dir / "daily.log").read_text(errors="replace")
+    except OSError:
+        return []  # no publishing here
+    outcomes = [x for x in text.splitlines() if x in ("daily: publish ok", "daily: publish failed")]
+    if outcomes and outcomes[-1].endswith("failed"):
+        return ["the last publish to the public site failed (see logs/daily.log); "
+                "the site still shows the day before"]
+    return []
+
+
 def check_backups(cfg: Config, store, now: float) -> list[str]:
     """The six-hourly backup ran and passed."""
     path = cfg.log_dir / "backup.log"
@@ -237,6 +251,7 @@ CHECKS = {
     "proposing": check_proposing,
     "status page": check_status_page,
     "news": check_news,
+    "publish": check_publish,
     "backups": check_backups,
 }
 

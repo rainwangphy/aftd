@@ -7,6 +7,7 @@ Run with `python3 tests/test_daily.py` (no Lean, no API key, no network).
 from __future__ import annotations
 
 import json
+import re
 import time
 import shutil
 import os
@@ -184,6 +185,22 @@ def main() -> int:
     check("it lists only what was proved", set(e["declarations"]) == set(d.report.proved))
     check("it names the open ones in the text", "`too_late`" in e["body"])
     check("it links the paper", any("2610.00001" in l["href"] for l in e["links"]))
+    # A formalized question of AFTD's own, or a book's entry, has no arXiv
+    # page: "arxiv.org/abs/knowledge base" failed the public tests on 10-27.
+    kb_q = ops.add(title="Raised here", statement="k " * 20, origin="proposed",
+                   source="knowledge base", topic="fair_division", tractability=1, interest=5)
+    book = ops.add(title="From a book", statement="b " * 20, origin="stated",
+                   source="Winning Ways, vol. 2", topic="fair_division", tractability=1, interest=5)
+    d.report.formalized.update({kb_q.ref: [], book.ref: []})
+    d.write_news()
+    e2 = [e for e in json.loads((tmp / "platform" / "web" / "news.json").read_text())["entries"]
+          if e.get("kind") == "daily" and e["date"] == day][0]
+    hrefs = [l["href"] for l in e2["links"]]
+    check("only arXiv sources become arXiv links",
+          all(h == "problems/" or re.fullmatch(r"https://arxiv\.org/abs/[\w./-]+", h) for h in hrefs)
+          and any("2610.00001" in h for h in hrefs), str(hrefs))
+    del d.report.formalized[kb_q.ref], d.report.formalized[book.ref]
+    d.write_news()
     check("it leads with the research-level results: the entry settled, not its small case",
           e["body"].startswith("Research-level results today: 1. settles OP-")
           and "Research-level. `good_main`" in e["body"]
@@ -405,10 +422,35 @@ def main() -> int:
     return 1 if FAILS else 0
 
 
+def test_blog_paths_commit_a_dropped_post() -> None:
+    """A dropped post's file is deleted; the deletion is committed with the
+    day, or a checkout brings the post back onto the site."""
+    import subprocess
+
+    with tempfile.TemporaryDirectory(prefix="aftd-daily-blog-") as t:
+        tmp = Path(t)
+        blog = tmp / "platform" / "web" / "blog"
+        blog.mkdir(parents=True)
+        for name in ("kept.json", "dropped.json"):
+            (blog / name).write_text("{}\n")
+        git = ["git", "-C", str(tmp), "-c", "user.name=t", "-c", "user.email=t@t"]
+        subprocess.run(git[:3] + ["init", "-q"], check=True)
+        subprocess.run(git + ["add", "."], check=True)
+        subprocess.run(git + ["commit", "-qm", "posts"], check=True)
+        (blog / "dropped.json").unlink()
+        (blog / "new.json").write_text("{}\n")
+        cfg = Config()
+        cfg.root = tmp
+        d = Daily(cfg, log=lambda m: None, day="2026-10-27")
+        got = d.blog_paths()
+        assert sorted(got) == [f"platform/web/blog/{n}.json" for n in ("dropped", "kept", "new")], got
+
+
 def test_main():
     """So pytest runs the script too (it has no test functions of its own)."""
     assert main() == 0
 
 
 if __name__ == "__main__":
+    test_blog_paths_commit_a_dropped_post()
     sys.exit(main())

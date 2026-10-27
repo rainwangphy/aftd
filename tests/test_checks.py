@@ -177,6 +177,15 @@ def main() -> int:
     news.write_text(json.dumps({"entries": [{"date": "2026-10-26"}, {"date": "2026-10-27"}]}))
     check("yesterday's entry is enough", run("news") == [], str(run("news")))
 
+    dlog = cfg.log_dir / "daily.log"
+    check("no publish log, nothing to say", run("publish") == [], str(run("publish")))
+    dlog.write_text("daily: publish ok\n=== step publish\ndaily: publish failed\n"
+                    "publish: not committed -- the public CI would fail on this:\n")
+    got = run("publish")
+    check("a failed publish is reported", len(got) == 1 and "failed" in got[0], str(got))
+    dlog.write_text(dlog.read_text() + "daily: publish ok\ndaily: explained 3 theorem(s)\n")
+    check("a later publish that went through clears it", run("publish") == [], str(run("publish")))
+
     b = cfg.log_dir / "backup.log"
     b.write_text("2026-10-28 12:15:10 kb backed up: kb-20261028-1215.sqlite3.gz\n")
     check("a backup three hours old is fine", run("backups") == [], str(run("backups")))

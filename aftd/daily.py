@@ -1158,10 +1158,13 @@ class Daily:
                 ref = f" ({src if len(src) <= 140 else src[:139].rsplit(' ', 1)[0] + '…'})"
             return f"`{name}`{ref}: {text}"
 
+        # Only arXiv sources are links: an adopted question's source is "knowledge
+        # base" and a book's is its title, and both became arxiv.org/abs/<text>
+        # links until 2026-10-27, when the first made the publish fail.
         sources = []
         for ref in r.formalized:
             p = self.problems.get(ref)
-            if p and p.source and p.source not in sources:
+            if p and p.source.startswith("arXiv:") and p.source not in sources:
                 sources.append(p.source)
         # Then the day's papers: the links were only the stated entries'
         # sources, one on 2026-10-22, when sixteen papers had been read.
@@ -1392,6 +1395,17 @@ class Daily:
         data["entries"].insert(0, entry)
         path.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
+    def blog_paths(self) -> list[str]:
+        """The site's blog files to commit: the posts approved since the last
+        publish (`aftd blog approve`), and the ones dropped since, whose file
+        is gone -- an uncommitted deletion that a checkout would undo,
+        putting the dropped post back on the site."""
+        from .agents.blog import BLOG_DIR
+        files = [str(p.relative_to(self.root))
+                 for p in sorted((self.root / BLOG_DIR).glob("*.json"))]
+        return files + [rel for rel in self._git("ls-files", "--", str(BLOG_DIR)).split()
+                         if not (self.root / rel).exists()]
+
     def _git(self, *args: str, check: bool = True) -> str:
         r = subprocess.run(["git", "-C", str(self.root), *args], capture_output=True,
                            text=True)
@@ -1418,10 +1432,7 @@ class Daily:
                     if self.cfg.open_problems_md else ""):
             if rel and (self.root / rel).is_file():
                 files.append(rel)
-        # Research blog posts approved since the last publish (`aftd blog approve`).
-        from .agents.blog import BLOG_DIR
-        files += [str(p.relative_to(self.root))
-                  for p in sorted((self.root / BLOG_DIR).glob("*.json"))]
+        files += self.blog_paths()
         tracked = set(self._git("ls-files", "lean").split())
         root_file = "lean/AFTD.lean"
         imports = re.findall(r"^import\s+(AFTD\.[\w.']+)", (self.root / root_file).read_text(), re.M)
