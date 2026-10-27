@@ -74,6 +74,43 @@ def test_codex_can_write_lean_ir_cache() -> None:
                 assert args[args.index("--add-dir") + 1] == str(target.resolve())
 
 
+def test_drafts_while_every_slot_is_busy() -> None:
+    """The blog drafts are made each hour even when no session can start."""
+    import fcntl
+
+    with tempfile.TemporaryDirectory(prefix="aftd-inbox-launcher-") as tmp:
+        case = Path(tmp)
+        root = case / "checkout"
+        (root / "scripts").mkdir(parents=True)
+        (root / "logs").mkdir()
+        shutil.copy(ROOT / "scripts/inbox_cc.sh", root / "scripts/inbox_cc.sh")
+        commands = case / "bin"
+        commands.mkdir()
+        executable(commands / "pgrep", "exit 1\n")
+        calls = case / "calls"
+        executable(commands / "aftd-python", f"""
+echo "$*" >> '{calls}'
+case "$*" in
+  *cc_parallel*) echo 1 ;;
+  *cc_agents*) echo codex ;;
+esac
+exit 0
+""")
+        executable(commands / "codex", "exit 0\n")
+        env = dict(os.environ, AFTD_PYTHON=str(commands / "aftd-python"),
+                   AFTD_CODEX=str(commands / "codex"),
+                   PATH=str(commands) + os.pathsep + os.environ["PATH"])
+        with open(root / "logs/.inbox-cc.1.lock", "w") as slot:
+            fcntl.flock(slot, fcntl.LOCK_EX | fcntl.LOCK_NB)  # the one slot is taken
+            result = subprocess.run(["zsh", str(root / "scripts/inbox_cc.sh")], cwd=root,
+                                    env=env, capture_output=True, text=True, timeout=15)
+        made = calls.read_text() if calls.exists() else ""
+        assert result.returncode == 0, result.stderr
+        assert "-m aftd blog draft" in made, made
+        assert "inbox due" not in made, made  # and no session was started
+
+
 if __name__ == "__main__":
     test_codex_can_write_lean_ir_cache()
+    test_drafts_while_every_slot_is_busy()
     print("ALL PASSED")

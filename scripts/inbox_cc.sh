@@ -44,6 +44,11 @@ ready() {  # the agent is installed and not at its usage limit this hour
     *) return 1 ;;
   esac
 }
+LOG="logs/inbox-cc-$AFTD_DAY.log"
+# Drafting takes a while: one at a time, whatever the sessions do -- and
+# before the slots are counted, so that busy sessions do not stop it (with
+# every slot taken, three results waited a day for their drafts, 27 October).
+( flock -n 8 && "$AFTD_PYTHON" -m aftd blog draft ) 8>logs/.blog-draft.lock >> "$LOG" 2>&1
 BUSY=0; FREE=(); FDS=()
 for k in $(seq 1 ${PARALLEL:-1}); do
   exec {fd}>"logs/.inbox-cc.$k.lock"
@@ -54,11 +59,8 @@ for k in $(seq 1 ${PARALLEL:-1}); do
   fi
 done
 (( ${#FREE} )) || exit 0
-LOG="logs/inbox-cc-$AFTD_DAY.log"
 # Codex's deep queue: the parked main statements of open problems, kept topped up.
 (( ${AGENTS[(Ie)codex]} )) && "$AFTD_PYTHON" -m aftd inbox deepen >> "$LOG" 2>&1
-# Drafting takes a while: one at a time, whatever the sessions do.
-( flock -n 8 && "$AFTD_PYTHON" -m aftd blog draft ) 8>logs/.blog-draft.lock >> "$LOG" 2>&1
 # The first free slot whose agent is due: each agent has its hours
 # (`cc_hours`, `codex_hours`), so out of Claude Code's a Codex slot may start.
 SLOT=""
