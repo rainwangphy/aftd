@@ -138,7 +138,7 @@ def main() -> int:
     check("a fresh day starts session 1", propose_due(cfg, day, state).startswith("start session 1"))
     state.write_text(json.dumps({"day": day, "starts": [time.time() - 600]}))
     check("not within the gap", "after the last" in propose_due(cfg, day, state))
-    state.write_text(json.dumps({"day": day, "starts": [time.time() - 3 * 3600]}))
+    state.write_text(json.dumps({"day": day, "starts": [time.time() - cfg.propose_gap_minutes * 60 - 60]}))
     check("after the gap, the next", propose_due(cfg, day, state).startswith("start session 2"))
     state.write_text(json.dumps({"day": day, "starts": [1.0, 2.0, 3.0]}))
     check("not after the day's sessions", "started" in propose_due(cfg, day, state))

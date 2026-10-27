@@ -315,7 +315,10 @@ class Config:
     proposing_lane: bool = False
     propose_agent: str = "codex"
     propose_sessions: int = 3
-    propose_gap_minutes: int = 120
+    # Spread over the day (the user, 2026-10-27): at 120 minutes the three
+    # sessions all ran between 20:20 and 01:40, and nothing new came for the
+    # next eighteen hours.
+    propose_gap_minutes: int = 480
     propose_session_minutes: int = 90
     propose_max_pitches: int = 30
     propose_max_candidates: int = 10
