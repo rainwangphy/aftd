@@ -56,8 +56,9 @@ from typing import Callable
 from . import gitsync
 from .agents.interpreter import Interpreter, interpretable, save_trace
 from .agents.scout import Scout
-from .config import TRUSTED_AXIOMS, Config
+from .config import Config
 from .kb import Node
+from .kb import day as kbday
 from .kb.curriculum import DOMAIN_BY_NAME
 from .kb.paper_results import PaperResults
 from .kb.research import TIER_RANK, announced, problem_links, results_count, tier_of
@@ -642,7 +643,7 @@ class Daily:
                    if x["verdict"].startswith("read") and x["scanned_at"] >= self.t0)
 
     def todays(self) -> list[Node]:
-        return [n for n in self.store.nodes() if n.meta.get("daily") == self.day]
+        return kbday.todays(self.store, self.day)
 
     def triage(self) -> None:
         # Statements Claude Code wrote are not re-reviewed by the agents' model:
@@ -775,17 +776,9 @@ class Daily:
         runs in its own process, so `self.proven` is empty there). A statement posed yesterday and proved today is
         today's: otherwise its module is never committed.
 
-        Keyed on the append-only `proved_seq`, not on timestamps alone:
-        another session may be proving its own nodes in the same database
-        meanwhile, and any metadata edit moves `updated_at`.
+        One rule with the status page's counts (kb/day.py).
         """
-        return [
-            n for n in self.store.nodes(status="proved")
-            if n.proved_seq > self.seq0
-            and (n.id in self.proven
-                 or n.meta.get("daily")
-                 or (n.created_at >= self.t0 and n.origin in ("proposer", "manager", "prover")))
-        ]
+        return kbday.made_today(self.store, self.t0, self.seq0, self.proven)
 
     def proved_today(self) -> list[Node]:
         return [n for n in self.made_today() if n.kind == "theorem"]
@@ -855,7 +848,7 @@ class Daily:
         r.posed_from_kb = sum(1 for n in today if n.kind == "theorem"
                               and n.origin == "proposer" and not n.meta.get("open_problem_id"))
         r.rejected = [n.name for n in today if n.status == "rejected"]
-        r.proved = [n.name for n in self.proved_today() if _clean(n)]
+        r.proved = [n.name for n in kbday.proved(self.store, self.t0, self.seq0, self.proven)]
         r.open = [n.name for n in today if n.kind == "theorem" and n.status not in DONE]
         r.cost = self.spent_since(self.t0)
 
@@ -1488,8 +1481,3 @@ class Daily:
         out = (r.stdout + r.stderr).strip()
         self.report.published = "ok" if r.returncode == 0 else "failed"
         self.log("daily: publish " + self.report.published + "\n" + out[-3000:])
-
-
-def _clean(n: Node) -> bool:
-    axioms = [a.strip() for a in (n.axioms or "").split(",") if a.strip()]
-    return all(a in TRUSTED_AXIOMS for a in axioms)

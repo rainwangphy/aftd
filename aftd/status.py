@@ -194,6 +194,10 @@ _STEP_PROC = {"read": "^zsh scripts/daily.sh --step read",
               "publish": "^zsh scripts/daily.sh --step (publish|weekly|explain)"}
 
 
+_PUSH_FAILED = re.compile(r"^daily: publish failed$", re.M)
+_PUSH_OK = re.compile(r"^daily: publish ok$", re.M)
+
+
 def _runs(cfg: Config, start: float, now: float) -> list[dict]:
     """The readings and releases begun since `start` (daily.log), each with
     its state: `running`, `done` or `failed` (by its exit line, which carries
@@ -207,10 +211,19 @@ def _runs(cfg: Config, start: float, now: float) -> list[dict]:
     for m in re.finditer(r"^=== (\S+ \S+) step (read|publish)$"
                          r"|^driver: step (read|publish) exited (\d+)(?: at (\S+ \S+))?", text, re.M):
         if m.group(1):
-            last[m.group(2)] = r = {"step": m.group(2), "start": ts(m.group(1))}
+            last[m.group(2)] = r = {"step": m.group(2), "start": ts(m.group(1)), "at": m.start()}
             runs.append(r)
         elif (r := last.pop(m.group(3), None)) is not None:  # the driver echoes it again
             r["rc"], r["end"] = int(m.group(4)), ts(m.group(5)) if m.group(5) else None
+            r["upto"] = m.end()
+    # A release whose push to the site failed, pushed by a later publish (the
+    # explanations' own, or one by hand), went out: on 27 October the page
+    # kept showing the release failed after the site had it.
+    for r in runs:
+        if (r["step"] == "publish" and r.get("rc") and "upto" in r
+                and _PUSH_FAILED.search(text, r["at"], r["upto"])
+                and _PUSH_OK.search(text, r["upto"])):
+            r["rc"] = 0
     out = []
     for r in runs:
         if not start <= r["start"] <= now:
@@ -332,27 +345,25 @@ def snapshot(cfg: Config, now: float | None = None) -> dict:
         except Exception:  # noqa: BLE001 -- a table this database has not made yet
             return 0
 
+    # Stated and proved as the day's News entry counts them (kb/day.py), so
+    # the page's numbers at the release are the entry's; what else Lean
+    # accepted is counted beside them.
+    # No try: a count that fails stops the push, and `aftd check` reports the
+    # page stale, where a zero would pass for a quiet day.
+    from .kb import day as kbday
+    made = (kbday.counts(store, start_ev.get("day", day), t0, start_ev["seq0"])
+            if "seq0" in start_ev else {})
     today = {
-        # By the order of proof, not the last update: the release's explanations
-        # touch the day before's theorems after 20:00.
-        "proved": (q("SELECT COUNT(*) FROM nodes WHERE status='proved' AND proved_seq > ?",
-                     start_ev["seq0"]) if "seq0" in start_ev else
-                   q("SELECT COUNT(*) FROM nodes WHERE status='proved' AND updated_at >= ?", t0)),
-        "stated": q("SELECT COUNT(*) FROM nodes WHERE created_at >= ?", t0),
-        # Research-level: a result whose blog post Claude Code approved (kb/research.py).
+        **{k: made.get(k, 0) for k in ("proved", "proved_other", "stated", "stated_other")},
         # Research-level results: one per blog post approved since the day
         # began, however many theorems it holds (kb/research.py results_count).
         "research": q("SELECT COUNT(DISTINCT COALESCE(json_extract(meta, '$.blog'), name)) "
                       "FROM nodes WHERE "
                       "CAST(json_extract(meta, '$.blog_approved') AS REAL) >= ?", t0),
-        # A question posed here: since 26 October a list entry of AFTD's own
-        # (origin proposed), which the proposing lane pitches and the Referee
-        # adopts; before, an original statement added with the axis it moves a
-        # known result along (kb/questions.py), not a step toward a list entry.
-        "posed": q("SELECT COUNT(*) FROM open_problems WHERE found_at >= ? AND origin = 'proposed'", t0)
-                 + q("SELECT COUNT(*) FROM nodes WHERE created_at >= ? AND depth = 0 AND "
-                     "json_extract(meta, '$.provenance') = 'original' AND "
-                     "json_extract(meta, '$.axis') IS NOT NULL", t0),
+        # Questions of AFTD's own adopted onto the list (origin proposed): the
+        # proposing lane pitches them, the Referee adopts them. The News entry's
+        # "new question(s) of AFTD's own were adopted".
+        "adopted": q("SELECT COUNT(*) FROM open_problems WHERE found_at >= ? AND origin = 'proposed'", t0),
         # Listed: the open problems papers pose.
         "problems": q("SELECT COUNT(*) FROM open_problems WHERE found_at >= ? AND origin = 'stated'", t0),
         "results": q("SELECT COUNT(*) FROM paper_results WHERE found_at >= ?", t0),
