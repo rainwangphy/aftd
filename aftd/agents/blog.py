@@ -120,10 +120,11 @@ class Story:
     problem: Any = None  # the OpenProblem, when there is one
     titles: dict[str, str] = field(default_factory=dict)  # arXiv id -> title
     authors: set[str] = field(default_factory=set)
+    part: int = 1  # a later post on the same entry and day: -2, -3, ...
 
     @property
     def slug(self) -> str:
-        return f"{self.day}-{slugify(self.key)}"
+        return f"{self.day}-{slugify(self.key)}" + (f"-{self.part}" if self.part > 1 else "")
 
     def names(self) -> set[str]:
         return {n.name for n in self.theorems + self.deps + self.earlier}
@@ -680,7 +681,18 @@ def draft_all(cfg: Config, store: Store, llm, *, days: int | None = None, log=pr
     for story in gather(store, days=cfg.blog_days if days is None else days):
         if not budget_ok():
             break
-        if load(cfg, story.slug) is not None:
+        # A post already has this slug: either it holds these results (drafted,
+        # but their marks were lost) or it came before them, on the same entry
+        # and day -- then they get a post of their own, never silence.
+        names = {n.name for n in story.theorems}
+        old = load(cfg, story.slug)
+        while old is not None and not names <= set(old.theorems):
+            story.part += 1
+            old = load(cfg, story.slug)
+        if old is not None:
+            for n in story.theorems:
+                n = store.by_name(n.name) or n
+                store.update(n.id, meta={**n.meta, "blog": old.slug})
             continue
         post = BlogWriter(cfg, llm, store, log=log).write(story)
         save_draft(cfg, post)

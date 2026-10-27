@@ -134,7 +134,7 @@ def main() -> int:
     print("3. drafts, approval")
     cfg.blog_days = 7
     real = blog.BlogWriter.write
-    blog.BlogWriter.write = lambda self, s: (setattr(self, "_x", 1), post if s.key == p.ref
+    blog.BlogWriter.write = lambda self, s: (setattr(self, "_x", 1), post if s.slug == post.slug
                                              else blog.Post(slug=s.slug, date=s.day, key=s.key,
                                                             theorems=[n.name for n in s.theorems],
                                                             issues=["unfixed"]))[1]
@@ -145,6 +145,17 @@ def main() -> int:
         check("its theorems are marked, so a story is drafted once",
               store.by_name("op_one_answer").meta.get("blog") == post.slug
               and blog.draft_all(cfg, store, None, log=lambda *_: None) == [])
+        late = node("op_one_later", informal="A later answer.")
+        problems.link(p.id, "op_one_later", "statement")
+        made = blog.draft_all(cfg, store, None, log=lambda *_: None)
+        check("a later result on an entry with a post that day gets its own post",
+              [m.slug for m in made] == [post.slug + "-2"]
+              and store.by_name(late.name).meta.get("blog") == post.slug + "-2",
+              str([m.slug for m in made]))
+        store.update(late.id, meta={})
+        check("a result already in a post is marked, not drafted again",
+              blog.draft_all(cfg, store, None, log=lambda *_: None) == []
+              and store.by_name(late.name).meta.get("blog") == post.slug + "-2")
     finally:
         blog.BlogWriter.write = real
     d = blog.load(cfg, post.slug)
