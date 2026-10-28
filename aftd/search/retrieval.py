@@ -162,16 +162,17 @@ class Retrieval:
         return "\n".join(h.format() for h in hits)
 
     def mathlib_ls(self, subdir: str = "") -> str:
+        root = self._root.resolve()
         base = (self._root / subdir).resolve()
         try:
-            base.relative_to(self._root.resolve())
+            base.relative_to(root)
         except ValueError:
             return "Refused: path escapes the Mathlib source tree."
         if not base.is_dir():
             return f"Not a directory: {subdir}"
         entries = sorted(base.iterdir(), key=lambda p: (p.is_file(), p.name))
         return "\n".join(
-            f"{'  ' if p.is_file() else 'd '}Mathlib/" f"{p.relative_to(self._root)}"
+            f"{'  ' if p.is_file() else 'd '}Mathlib/" f"{p.relative_to(root)}"
             for p in entries
         )
 
