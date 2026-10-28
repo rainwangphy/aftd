@@ -626,7 +626,14 @@ def cmd_add(args, cfg: Config) -> int:
     are checked through the statements they serve. `--roundtrip` runs it on
     every new item, `--no-roundtrip` on none.
     """
-    items = json.loads(_read_arg(args.spec if args.spec.startswith("@") else "@" + args.spec))
+    try:
+        items = json.loads(_read_arg(args.spec if args.spec.startswith("@") else "@" + args.spec))
+    except json.JSONDecodeError as exc:
+        _p(f"invalid add spec JSON: {exc}")
+        return 1
+    if not isinstance(items, list) or not all(isinstance(item, dict) for item in items):
+        _p("add spec must be a JSON list of objects")
+        return 1
     return _add_items(items, args, cfg)
 
 
