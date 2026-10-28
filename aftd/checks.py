@@ -101,7 +101,7 @@ def check_research_posts(cfg: Config, store, now: float) -> list[str]:
         "SELECT node_id, MIN(ts) FROM events WHERE kind='node_proved' "
         "AND node_id IS NOT NULL GROUP BY node_id"))
     out = []
-    for st in gather(store, days=cfg.blog_days, now=now):
+    for st in gather(store, days=cfg.blog_days, now=now, publish_at=cfg.daemon_publish):
         waiting = [n for n in st.theorems if not n.meta.get("blog")]
         if not waiting:
             continue

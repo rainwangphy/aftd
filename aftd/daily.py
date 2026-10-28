@@ -227,6 +227,49 @@ def day_items(store, cfg, day: str, log: Callable[[str], None] = lambda m: None)
         inbox.add("pose", "pose", title="the day's research questions", from_agent="daily",
                   why="pose questions from the knowledge base and the day's papers")
 
+# Set by `Daily.publish_site` for the publish.py it runs, which then leaves the
+# outcome to it; a publish.py run by hand records its own (`record_hand_publish`).
+PUBLISH_RECORDED_ENV = "AFTD_PUBLISH_RECORDED"
+
+
+def publish_outcome(cfg: Config, store, day: str, ok: bool, out: str) -> None:
+    """After a push to the site: a failed one goes to Claude Code's inbox,
+    urgent, to be repaired that evening (on 22, 27 and 28 October the site
+    stopped on its own CI and nobody looked until the user did); one that went
+    through closes what waits."""
+    if not cfg.claude_code:
+        return
+    from .kb.inbox import Inbox
+    inbox = Inbox(store)
+    waiting = [it for it in inbox.items() if it.kind == "publish"]
+    if ok:
+        for it in waiting:
+            inbox.close(it, "done", f"a later publish went through ({day})")
+        return
+    if waiting:  # one item for the site until it is out, whatever the day
+        return
+    why = next((ln.strip() for ln in out.splitlines() if "failed" in ln.lower()),
+               "see logs/daily.log")
+    inbox.add("publish", f"publish-{day}", title=f"the {day} publish failed",
+              why=why[:280], tried=out[-1500:], from_agent="daily", urgent=True)
+
+
+def record_hand_publish(cfg: Config, ok: bool, out: str, now: float | None = None) -> None:
+    """A publish.py --push not run by the day's release (by hand, or by Claude
+    Code repairing a failed one): its outcome goes in logs/daily.log as the
+    release's does, which the status page and the publish check read -- on 28
+    October a repaired site still showed the release failed -- and to the inbox."""
+    from .daemon import window_day
+    from .kb import Store
+
+    now = time.time() if now is None else now
+    stamp = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(now))
+    with open(cfg.log_dir / "daily.log", "a") as f:
+        f.write(f"=== {stamp} publish by hand (scripts/publish.py --push)\n"
+                f"daily: publish {'ok' if ok else 'failed'}\n")
+    publish_outcome(cfg, Store(cfg.db_path), window_day(now, cfg.daemon_publish), ok, out)
+
+
 class Daily:
     def __init__(self, cfg: Config, *, log: Callable[[str], None] | None = None,
                  publish: bool = True, commit: bool = True, scout: bool = True,
@@ -1481,24 +1524,10 @@ class Daily:
         r = subprocess.run(
             [sys.executable, str(self.root / "scripts" / "publish.py"), "--push"],
             capture_output=True, text=True, cwd=self.root,
+            # This run records the outcome itself (below), not publish.py.
+            env={**os.environ, PUBLISH_RECORDED_ENV: "1"},
         )
         out = (r.stdout + r.stderr).strip()
         self.report.published = "ok" if r.returncode == 0 else "failed"
         self.log("daily: publish " + self.report.published + "\n" + out[-3000:])
-        self._publish_item(r.returncode == 0, out)
-
-    def _publish_item(self, ok: bool, out: str) -> None:
-        """A failed publish goes to Claude Code's inbox, urgent; one that went
-        through closes what is waiting."""
-        if not self.cfg.claude_code:
-            return
-        from .kb.inbox import Inbox
-        inbox = Inbox(self.store)
-        if ok:
-            for it in inbox.items():
-                if it.kind == "publish":
-                    inbox.close(it, "done", f"a later publish went through ({self.day})")
-            return
-        why = next((ln.strip() for ln in out.splitlines() if "failed" in ln.lower()), "see logs/daily.log")
-        inbox.add("publish", f"publish-{self.day}", title=f"the {self.day} publish failed",
-                  why=why[:280], tried=out[-1500:], from_agent="daily", urgent=True)
+        publish_outcome(self.cfg, self.store, self.day, r.returncode == 0, out)

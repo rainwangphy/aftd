@@ -197,9 +197,15 @@ class Story:
 
 
 def gather(store: Store, *, days: int = 7, now: float | None = None,
-           include_posted: bool = False) -> list[Story]:
+           include_posted: bool = False, publish_at: str = "20:00") -> list[Story]:
     """The stories with no post yet: research-level results first proved in
-    the last `days` days, grouped by the entry, else the paper, they bear on."""
+    the last `days` days, grouped by the entry, else the paper, they bear on.
+    A story's day (its slug's, and its draft's date) is the release its last
+    result was proved for -- proved after `publish_at`, the next day's; the
+    post is dated again when approved (`approve`), by the release that
+    announces it. On 28 October two results announced that day had posts
+    dated the 27th."""
+    from ..daemon import window_day
     from ..kb import OpenProblems
     from ..kb.research import problem_links, research_note
 
@@ -230,7 +236,7 @@ def gather(store: Store, *, days: int = 7, now: float | None = None,
     for key, items in groups.items():
         items.sort(key=lambda x: (x[0].proved_seq, x[0].name))
         theorems = [n for n, _, _ in items]
-        st = Story(key=key, day=dt.date.fromtimestamp(max(t for _, t, _ in items)).isoformat(),
+        st = Story(key=key, day=window_day(max(t for _, t, _ in items), publish_at),
                    theorems=theorems, notes={n.name: why for n, _, why in items})
         if key.startswith("OP-"):
             st.problem = problems.get(key)
@@ -613,6 +619,13 @@ def approve(cfg: Config, store: Store, post: Post, by: str, llm=None, log=print,
         issues.append("not proved in the knowledgebase: " + ", ".join(unproved))
     if issues:
         raise ValueError("; ".join(issues))
+    from ..daemon import window_day
+
+    # Dated by the release that announces it: the News lists a result once its
+    # post is approved (daily.py, `blog_approved`), so a post approved after
+    # the 20:00 publish is the next day's, however early its result was proved.
+    now = time.time()
+    post.date = window_day(now, cfg.daemon_publish)
     post.status, post.reviewed_by, post.issues = "approved", by, []
     post.zh = {}
     if llm is not None and cfg.blog_chinese:
@@ -622,7 +635,7 @@ def approve(cfg: Config, store: Store, post: Post, by: str, llm=None, log=print,
     save_draft(cfg, post)
     for name in post.theorems:
         if (n := store.by_name(name)) is not None:
-            store.update(n.id, meta={**n.meta, "blog_approved": time.time(),
+            store.update(n.id, meta={**n.meta, "blog_approved": now,
                                      "tier": post.tier, "tier_why": post.tier_why})
     return _write_public(cfg, post)
 
@@ -678,7 +691,8 @@ def draft_all(cfg: Config, store: Store, llm, *, days: int | None = None, log=pr
     issues, for the review to fix or drop. Without Claude Code a post that
     passed is approved at once."""
     posts = []
-    for story in gather(store, days=cfg.blog_days if days is None else days):
+    for story in gather(store, days=cfg.blog_days if days is None else days,
+                        publish_at=cfg.daemon_publish):
         if not budget_ok():
             break
         # A post already has this slug: either it holds these results (drafted,

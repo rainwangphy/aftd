@@ -42,6 +42,7 @@ from __future__ import annotations
 import argparse
 import filecmp
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -621,6 +622,7 @@ def main() -> int:
     args = ap.parse_args()
 
     from aftd.config import Config
+    from aftd.daily import PUBLISH_RECORDED_ENV, record_hand_publish
     from snapshot import snapshot
 
     target = Path(args.to).resolve()
@@ -636,6 +638,10 @@ def main() -> int:
     except RuntimeError:
         pass
     cfg = Config.load(args.config)
+    # A real push not run by the day's release records its outcome where the
+    # release's is kept (logs/daily.log, the inbox): see record_hand_publish.
+    record = (args.push and not args.no_commit
+              and not os.environ.get(PUBLISH_RECORDED_ENV))
     traces: dict[str, dict] = {}
     snap = snapshot(cfg, Path(args.funding), traces=traces)
     try:
@@ -650,7 +656,15 @@ def main() -> int:
         )
     except PublishError as err:
         print(f"publish: {err}", file=sys.stderr)
+        if record:
+            record_hand_publish(cfg, False, f"publish: {err}")
         return 1
+    except Exception as err:  # a git failure, say: still recorded as failed
+        if record:
+            record_hand_publish(cfg, False, f"publish failed: {type(err).__name__}: {err}")
+        raise
+    if record:
+        record_hand_publish(cfg, True, "")
     return 0
 
 

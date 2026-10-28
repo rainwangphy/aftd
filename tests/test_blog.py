@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import sys
 import tempfile
+import datetime as dt
 import time
 import types
 from pathlib import Path
@@ -104,6 +105,18 @@ def main() -> int:
           == "Three agents" and "Ada Lovelace" in st.authors)
     check("its material shows the entry and the Lean statement",
           "Is there an answer?" in st.render() and "theorem op_one_answer" in st.render())
+    # Dated as the News dates it: proved after the 20:00 publish, the next day's.
+    from aftd.daemon import window_day
+    ids = [n.id for n in st.theorems]
+    proved = max(t for (t,) in store.conn.execute(
+        "SELECT ts FROM events WHERE kind='node_proved' AND node_id IN (%s)"
+        % ",".join("?" * len(ids)), ids))
+    check("a story's day is the release its result was proved for",
+          st.day == window_day(proved, "20:00"), st.day)
+    late = time.mktime(dt.datetime(2026, 10, 27, 21, 13).timetuple())
+    check("a result proved at 21:13 on the 27th belongs to the 28th's release",
+          window_day(late, "20:00") == "2026-10-28"
+          and window_day(late - 2 * 3600, "20:00") == "2026-10-27")
 
     print("2. the writer's checks")
     bad = {**GOOD, "proof": "By `made_up_lemma`, as Ada Lovelace showed in arXiv:2601.99999, "
@@ -188,6 +201,11 @@ def main() -> int:
     check("the reviewer's tier goes on the site and on the theorem",
           pub["tier"] == "low" and pub["tier_why"] == "One case of the family."
           and store.by_name("op_one_answer").meta.get("tier") == "low", str(pub.get("tier")))
+    from aftd.daemon import window_day as _wd
+    approved_at = float(store.by_name("op_one_answer").meta["blog_approved"])
+    check("an approved post is dated by the release that announces it",
+          pub["date"] == _wd(approved_at, cfg.daemon_publish)
+          == blog.load(cfg, post.slug).date, pub["date"])
     check("approval adds the checked Chinese version", pub.get("zh", {}).get("proof") == zh["proof"],
           str(pub.get("zh"))[:200])
     check("approved: on the site, without the checks' bookkeeping",

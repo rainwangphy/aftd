@@ -72,7 +72,9 @@ no `stating start`/`done`, no list to choose from (your item is the one
   wrote the text, by "When the code breaks" below -- and the text already
   written (`platform/...`, committed alone). Then publish: `python3
   scripts/publish.py --push --force`, the one publication you make yourself.
-  Close it with the commit hashes.
+  It records its outcome in `logs/daily.log` for the status page and closes
+  this item when it goes through; if it does not, keep fixing or return the
+  item with why. Note the commit hashes in your summary.
 
 Everywhere: only Lean decides; statements are faithful; provenance is kept;
 no researchers' names; no `sorry`, `axiom` or `native_decide`; do not commit
