@@ -18,7 +18,7 @@ in lanes, each its own process:
 - the scheduler lane (`scheduler_lane`) keeps the clock and nothing else, no
   model and no Lean, so no stuck call or proof can hold it up: the day's
   items for Claude Code's inbox, the scout's readings (`read_at`), Claude
-  Code's sessions every hour (scripts/inbox_cc.sh) and, at `daemon_publish`
+  Code's sessions every half hour (scripts/inbox_cc.sh) and, at `daemon_publish`
   (20:00), the publication -- News, commit, push, site, explanations and on
   a Sunday the weekly report -- in a process of its own;
 - the proposing lane (`proposing_lane`) raises new questions: a few times a
@@ -142,13 +142,16 @@ def due_jobs(cfg: Config, done: dict, now: float | None = None) -> list[tuple[st
     """The scheduler's jobs due at `now` and not yet `done`: (key, value to
     mark it done with, script, what). The scout's reading at each of
     `read_at`, once a day; the blog drafts and Claude Code's inbox
-    (scripts/inbox_cc.sh) once an hour, from half past."""
+    (scripts/inbox_cc.sh) every half hour, on the hour and at half past."""
     t = time.localtime(now if now is not None else time.time())
     date, hm, hour = (time.strftime(f, t) for f in ("%Y-%m-%d", "%H:%M", "%Y-%m-%d %H"))
     out = [(f"read {at}", date, "scripts/daily_read.sh", f"the {at} reading")
            for at in cfg.read_at if hm >= at and done.get(f"read {at}") != date]
-    if t.tm_min >= 30 and done.get("inbox") != hour:
-        out.append(("inbox", hour, "scripts/inbox_cc.sh", "the blog drafts and Claude Code's inbox"))
+    # Every half hour (the user, 2026-10-28): hourly, a Codex session that
+    # stopped at 15:47 left its deep items waiting until 16:30.
+    half = f"{hour}:{'30' if t.tm_min >= 30 else '00'}"
+    if done.get("inbox") != half:
+        out.append(("inbox", half, "scripts/inbox_cc.sh", "the blog drafts and Claude Code's inbox"))
     if cfg.status_minutes > 0:
         slot = f"{hour}:{t.tm_min // cfg.status_minutes}"
         if done.get("status") != slot:
@@ -671,7 +674,7 @@ class Daemon:
         """The scheduler lane: no model and no Lean, only the day's clock, so
         nothing a prover does can hold it up. Once a day it puts the day's
         research in Claude Code's inbox (daily.day_items); at each of
-        `read_at` it starts the scout's reading; every hour at half past, the
+        `read_at` it starts the scout's reading; every half hour, the
         blog drafts and Claude Code's sessions (scripts/inbox_cc.sh); at
         `daemon_publish` the publication, in a process of its own. Then it
         starts again as a fresh process, with the day's code. What it did is

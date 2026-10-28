@@ -575,14 +575,14 @@ python3 -m aftd blog draft --days 7      # draft manually (normally done by the 
 | gemini | The cheap-model Prover proves one after another from the ready queue, and the Manager splits what it cannot prove; if splitting does not help, it goes to the frontier agents' inbox |
 | deepseek | Proves likewise, with deepseek-flash, runs only during DeepSeek's off-peak pricing hours, with its own budget cap |
 | formalize | Writes the open problem list and paper results as Lean statements; what it cannot write goes to the inbox |
-| scheduler | Keeps only the clock, calls no model and runs no Lean: reads papers once a day at 10:30 (`read_at`), opens frontier-agent sessions at half past every hour (`scripts/inbox_cc.sh`), and publishes at 20:00 (news, commit, push, website, explanations; plus the weekly report on Sundays) |
+| scheduler | Keeps only the clock, calls no model and runs no Lean: reads papers once a day at 10:30 (`read_at`), opens frontier-agent sessions every half hour (`scripts/inbox_cc.sh`), and publishes at 20:00 (news, commit, push, website, explanations; plus the weekly report on Sundays) |
 
 Each lane has a daily spending cap (`daemon_cost_usd` etc., recorded on disk and not reset by a restart), and runs at the lowest priority on the
 `daemon_cores` cores that are idlest on the machine. Work after 20:00 counts toward the next day; each lane restarts with that day's code after finishing the item in hand.
 
 **The frontier agents' inbox (`aftd/kb/inbox.py`).** What the agents cannot do (entries for which two attempts did not produce a faithful statement,
 statements still unprovable after splitting, new questions approved by the Referee, blogs awaiting review, the day's research threads and question posing) is each an item in the inbox,
-with what the agents tried and why it was handed up. `scripts/inbox_cc.sh` opens sessions every hour, at most `cc_parallel`
+with what the agents tried and why it was handed up. `scripts/inbox_cc.sh` opens sessions every half hour, at most `cc_parallel`
 at once, with the k-th slot using the k-th agent in `cc_agents`:
 
 - **Claude Code** (`claude -p`) does everything in the inbox during `cc_hours` (11:30–19:30), and only urgent items at other times;

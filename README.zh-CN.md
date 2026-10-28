@@ -575,7 +575,7 @@ python3 -m aftd blog draft --days 7      # 手动起草（平时由 explain 步�
 | gemini | 便宜模型的 Prover 从就绪队列一条接一条地证，Manager 拆它证不出的；拆了还不行就交给前沿 agent 的 inbox |
 | deepseek | 同样证明，用 deepseek-flash，只在 DeepSeek 的低价时段跑，自己的预算上限 |
 | formalize | 把开放问题清单和论文结果写成 Lean 陈述；写不出来的交上 inbox |
-| scheduler | 只管时钟，不调模型也不跑 Lean：每天 10:30 读一次论文（`read_at`）、每小时半点开前沿 agent 的 session（`scripts/inbox_cc.sh`）、20:00 发布（新闻、提交、推送、网站、解释；周日加周报） |
+| scheduler | 只管时钟，不调模型也不跑 Lean：每天 10:30 读一次论文（`read_at`）、每半小时开前沿 agent 的 session（`scripts/inbox_cc.sh`）、20:00 发布（新闻、提交、推送、网站、解释；周日加周报） |
 
 每条 lane 有每日花费上限（`daemon_cost_usd` 等，记在磁盘上，重启不清零），以最低优先级跑在
 机器上最闲的 `daemon_cores` 个核上。20:00 以后的工作算第二天的；每条 lane 做完手上这条后
@@ -583,7 +583,7 @@ python3 -m aftd blog draft --days 7      # 手动起草（平时由 explain 步�
 
 **前沿 agent 的 inbox（`aftd/kb/inbox.py`）。** agents 做不了的——两次没写出忠实陈述的条目、
 拆了还证不出的命题、Referee 批准的新问题、要审的博客、当天的研究线和出题——都是 inbox 里的一项，
-附上 agents 试过什么、为什么交上来。`scripts/inbox_cc.sh` 每小时开 session，最多 `cc_parallel`
+附上 agents 试过什么、为什么交上来。`scripts/inbox_cc.sh` 每半小时开 session，最多 `cc_parallel`
 个同时跑，第 k 个槽位用 `cc_agents` 里的第 k 个 agent：
 
 - **Claude Code**（`claude -p`）在 `cc_hours`（11:30–19:30）里做 inbox 的全部，其他时间只做紧急项；

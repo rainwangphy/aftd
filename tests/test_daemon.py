@@ -190,14 +190,18 @@ def main() -> int:
     cfg.read_at = ["10:30", "12:30"]
     cfg.status_minutes = 0
     cfg.checks_hourly = False
-    check("nothing due at 10:00", due_jobs(cfg, {}, at("10:00")) == [])
+    check("only the inbox at 10:00", [j[0] for j in due_jobs(cfg, {}, at("10:00"))] == ["inbox"])
     jobs = due_jobs(cfg, {}, at("10:35"))
     check("the 10:30 reading and the hour's inbox at 10:35",
           [j[0] for j in jobs] == ["read 10:30", "inbox"], str(jobs))
     done = {k: v for k, v, _, _ in jobs}
     check("each once", due_jobs(cfg, done, at("10:50")) == [])
-    check("the inbox again the next hour, from half past",
-          due_jobs(cfg, done, at("11:20")) == [] and [j[0] for j in due_jobs(cfg, done, at("11:31"))] == ["inbox"])
+    check("the inbox again every half hour",
+          [j[0] for j in due_jobs(cfg, done, at("11:05"))] == ["inbox"]
+          and [j[0] for j in due_jobs(cfg, done, at("11:31"))] == ["inbox"])
+    done11 = {**done, "inbox": due_jobs(cfg, done, at("11:05"))[0][1]}
+    check("once per half hour", due_jobs(cfg, done11, at("11:20")) == []
+          and [j[0] for j in due_jobs(cfg, done11, at("11:30"))] == ["inbox"])
     check("the second reading at 12:30",
           "read 12:30" in [j[0] for j in due_jobs(cfg, done, at("12:40"))])
     cfg.checks_hourly = True
