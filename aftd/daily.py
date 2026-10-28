@@ -1155,8 +1155,8 @@ class Daily:
                 ref = f" ({src if len(src) <= 140 else src[:139].rsplit(' ', 1)[0] + '…'})"
             return f"`{name}`{ref}: {text}"
 
-        # Only arXiv sources are links: an adopted question's source is "knowledge
-        # base" and a book's is its title, and both became arxiv.org/abs/<text>
+        # Only arXiv sources are links: an adopted question's source is
+        # "knowledgebase" and a book's is its title, and both became arxiv.org/abs/<text>
         # links until 2026-10-27, when the first made the publish fail.
         sources = []
         for ref in r.formalized:

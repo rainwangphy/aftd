@@ -112,7 +112,9 @@ class Candidates:
             f"Evidence: {m['evidence']}" if m.get("evidence") else "") if x)
         p = OpenProblems(self.store).add(
             title=c.name.replace("_", " "), statement=c.question, origin="proposed",
-            source="knowledge base", rationale=rationale or "raised from the knowledge base",
+            # The site's name, one word: "knowledge base" on a public page fails
+            # its naming check (the publish of 2026-10-28 stopped on it).
+            source="knowledgebase", rationale=rationale or "raised from the knowledgebase",
             topic=c.topic, tractability=tractability, interest=interest,
             found_by=f"proposer, adopted by {by}",
             meta={"candidate" if priority else "listed_from": c.ref, **{k: m[k] for k in ("axis", "baseline", "delta",
