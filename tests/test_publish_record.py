@@ -73,9 +73,10 @@ def test_a_publish_by_hand_is_marked_at_its_time() -> None:
 
         states = lambda: [(r["state"], bool(r.get("point")))  # noqa: E731
                           for r in _runs(cfg, start, start + 3 * 3600)]
-        # By hand and failing again: a red point at 21:20, the item stays.
+        # By hand and failing again: no mark (only the day's first publish
+        # that goes through is one), and the item stays.
         record_hand_publish(cfg, False, OUT, now=at("2026-10-28 21:20:00"))
-        assert states() == [("failed", False), ("failed", True)], states()
+        assert states() == [("failed", False)], states()
         assert check_publish(cfg, store, start + 3600)
         assert [i.kind for i in Inbox(store).items()] == ["publish"]
 
@@ -84,7 +85,7 @@ def test_a_publish_by_hand_is_marked_at_its_time() -> None:
         assert log.endswith("=== 2026-10-28 21:31:00 publish by hand (scripts/publish.py --push)\n"
                             "daily: publish ok\n"), log[-200:]
         # The release stays failed at 20:00; the site went out at 21:31, marked there.
-        assert states() == [("failed", False), ("failed", True), ("done", True)], states()
+        assert states() == [("failed", False), ("done", True)], states()
         assert _runs(cfg, start, start + 3 * 3600)[-1]["start"] == at("2026-10-28 21:31:00")
         assert check_publish(cfg, store, start + 3600) == []
         assert Inbox(store).items() == []

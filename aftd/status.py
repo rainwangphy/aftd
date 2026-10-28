@@ -194,17 +194,21 @@ _STEP_PROC = {"read": "^zsh scripts/daily.sh --step read",
               "publish": "^zsh scripts/daily.sh --step (publish|weekly|explain)"}
 
 
-# A publish to the site run outside the release (by hand, or by Claude Code
-# repairing a failed one: daily.py record_hand_publish), with its outcome.
-_HAND_PUBLISH = re.compile(r"^=== (\S+ \S+) publish by hand[^\n]*\ndaily: publish (ok|failed)$", re.M)
+# The publishes to the site that went through after the release's own: by
+# hand (or by Claude Code repairing a failed one: daily.py
+# record_hand_publish), timed by its header; and the explanations' publish,
+# timed by its step's exit line.
+_HAND_OK = re.compile(r"^=== (\S+ \S+) publish by hand[^\n]*\ndaily: publish ok$", re.M)
+_EXPLAIN = re.compile(r"^=== \S+ \S+ step explain$(.*?)^driver: step explain exited \d+ at (\S+ \S+)$",
+                      re.M | re.S)
 
 
 def _runs(cfg: Config, start: float, now: float) -> list[dict]:
     """The readings and releases begun since `start` (daily.log), each with
     its state: `running`, `done` or `failed` (by its exit line, which carries
-    the time it ended), or `stopped` (no exit line and no process: killed);
-    and the publishes to the site made by hand, each a point (`point`) at the
-    time it was made, `done` or `failed`."""
+    the time it ended), or `stopped` (no exit line and no process: killed).
+    A release that failed is followed by a point (`point`, `done`) where the
+    day's results first reached the site after all, if they did."""
     try:
         text = (cfg.log_dir / "daily.log").read_text(errors="replace")[-400000:]
     except OSError:
@@ -219,13 +223,24 @@ def _runs(cfg: Config, start: float, now: float) -> list[dict]:
         elif (r := last.pop(m.group(3), None)) is not None:  # the driver echoes it again
             r["rc"], r["end"] = int(m.group(4)), ts(m.group(5)) if m.group(5) else None
             r["upto"] = m.end()
-    # A release that failed stays failed where it ran; the publish that got the
-    # site out is marked at its own time (the user, 2026-10-28: the release of
-    # 20:00 had been redrawn as done, and the 22:18 publish did not show).
-    for m in _HAND_PUBLISH.finditer(text):
-        t = ts(m.group(1))
-        runs.append({"step": "publish", "start": t, "end": t, "point": True,
-                     "rc": 0 if m.group(2) == "ok" else 1})
+    # A release that failed stays failed where it ran, and the first publish
+    # after it that went through is marked at its own time: the day's results
+    # reached the site then. Later publishes, small repairs, are not marked
+    # (the user, 2026-10-28: the 20:00 release had been redrawn as done, and
+    # the 21:44 publish that got the day out did not show).
+    oks = sorted([ts(m.group(1)) for m in _HAND_OK.finditer(text)]
+                 + [ts(m.group(2)) for m in _EXPLAIN.finditer(text)
+                    if re.search(r"^daily: publish ok$", m.group(1), re.M)])
+    releases = sorted((r for r in runs if r["step"] == "publish"), key=lambda r: r["start"])
+    for i, r in enumerate(releases):
+        # Went out itself, or still going: nothing to mark. Killed (no exit
+        # line, no process) counts as failed.
+        if r.get("rc") == 0 or ("rc" not in r and _pgrep(_STEP_PROC["publish"])):
+            continue
+        nxt = releases[i + 1]["start"] if i + 1 < len(releases) else float("inf")
+        t = next((t for t in oks if r["start"] <= t < nxt), None)
+        if t is not None:
+            runs.append({"step": "publish", "start": t, "end": t, "point": True, "rc": 0})
     runs.sort(key=lambda r: r["start"])
     out = []
     for r in runs:

@@ -82,25 +82,39 @@ driver: step publish exited 0
 """
 
 
-def test_a_publish_by_hand_is_marked_at_its_time() -> None:
+def test_the_days_first_publish_is_marked_at_its_time() -> None:
     assert [r["state"] for r in runs_of(FAILED)] == ["failed"]
-    # The release stays failed where it ran; the publish that got the site
-    # out is a point at its own time, 22:18 (the user, 2026-10-28).
-    again = (FAILED + "=== 2026-10-27 21:20:00 publish by hand (scripts/publish.py --push)\n"
-             "daily: publish failed\n"
-             "=== 2026-10-27 22:18:13 publish by hand (scripts/publish.py --push)\n"
-             "daily: publish ok\n")
-    runs = runs_of(again)
-    assert [(r["state"], bool(r.get("point"))) for r in runs] == [
-        ("failed", False), ("failed", True), ("done", True)], runs
-    at = lambda s: time.mktime(time.strptime(s, "%Y-%m-%d %H:%M:%S"))  # noqa: E731
-    assert runs[2]["start"] == runs[2]["end"] == at("2026-10-27 22:18:13")
+    pts = lambda log: [(r["state"], bool(r.get("point")), time.strftime("%H:%M", time.localtime(r["start"])))  # noqa: E731
+                       for r in runs_of(log)]
+    hand = lambda t, ok: (f"=== 2026-10-27 {t} publish by hand (scripts/publish.py --push)\n"  # noqa: E731
+                          f"daily: publish {'ok' if ok else 'failed'}\n")
+    # The release stays failed at 20:00; the day's results first reached the
+    # site at 21:44 -- marked there, and only there: the failed try before it
+    # and the small publishes after it are not (the user, 2026-10-28).
+    log = FAILED + hand("21:20:00", False) + hand("21:44:49", True) + hand("22:18:13", True)
+    assert pts(log) == [("failed", False, "20:00"), ("done", True, "21:44")], pts(log)
+    # Logged out of order (a line added later): the earliest publish counts.
+    log = FAILED + hand("22:18:13", True) + hand("21:44:49", True)
+    assert pts(log) == [("failed", False, "20:00"), ("done", True, "21:44")], pts(log)
+    # The explanations' own publish went through: marked where that step ended.
+    explain = ("=== 2026-10-27 20:03:53 step explain (daemon)\n=== 2026-10-27 20:03:53 step explain\n"
+               "driver: explaining\ndaily: publish ok\n"
+               "driver: step explain exited 0 at 2026-10-27 21:18:47\ndriver: step explain exited 0\n")
+    log = FAILED.replace("=== 2026-10-27 20:03:53 step explain\n", "") + explain + hand("22:18:13", True)
+    assert pts(log) == [("failed", False, "20:00"), ("done", True, "21:18")], pts(log)
+    # The explanations' publish failed too: the first by hand is the mark.
+    log = FAILED.replace("=== 2026-10-27 20:03:53 step explain\n", "") \
+        + explain.replace("daily: publish ok", "daily: publish failed") + hand("21:44:49", True)
+    assert pts(log) == [("failed", False, "20:00"), ("done", True, "21:44")], pts(log)
     # The older hand-written form, without the command, counts too.
-    assert [r["state"] for r in runs_of(
-        FAILED + "=== 2026-10-27 20:31:00 publish by hand\ndaily: publish ok\n")] == ["failed", "done"]
-    # A bare outcome line with no hand-publish header is no publish of its own.
+    assert pts(FAILED + "=== 2026-10-27 20:31:00 publish by hand\ndaily: publish ok\n") == [
+        ("failed", False, "20:00"), ("done", True, "20:31")]
+    # A release that went out: no mark, whatever is published after it.
+    ok = FAILED.replace("daily: publish failed", "daily: publish ok").replace("exited 1", "exited 0")
+    assert pts(ok + hand("21:44:49", True)) == [("done", False, "20:00")]
+    # A bare outcome line with no header is no publish of its own.
     other = FAILED.replace("daily: publish failed\n", "daily: commit/push failed: x\n")
-    assert [r["state"] for r in runs_of(other + "daily: publish ok\n")] == ["failed"]
+    assert pts(other + "daily: publish ok\n") == [("failed", False, "20:00")]
 
 
 def test_the_page_marks_the_point_at_its_minute() -> None:
@@ -121,6 +135,6 @@ def test_the_page_marks_the_point_at_its_minute() -> None:
 
 if __name__ == "__main__":
     test_counts_as_the_news_entry()
-    test_a_publish_by_hand_is_marked_at_its_time()
+    test_the_days_first_publish_is_marked_at_its_time()
     test_the_page_marks_the_point_at_its_minute()
     print("ALL PASSED")
