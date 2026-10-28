@@ -1883,6 +1883,9 @@ HOW_TO = {
               "`aftd inbox done IN-n --note ...`.",
     "pose": "Pose the day's questions: scripts/daily_claude_pose.md. Then `aftd inbox done "
             "IN-n --note ...`.",
+    "publish": "The site's publish failed: repair it by the `publish` rule of "
+               "scripts/claude_inbox.md, publish, then `aftd inbox done IN-n --note "
+               "<commits>`.",
 }
 
 

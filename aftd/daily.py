@@ -1485,3 +1485,20 @@ class Daily:
         out = (r.stdout + r.stderr).strip()
         self.report.published = "ok" if r.returncode == 0 else "failed"
         self.log("daily: publish " + self.report.published + "\n" + out[-3000:])
+        self._publish_item(r.returncode == 0, out)
+
+    def _publish_item(self, ok: bool, out: str) -> None:
+        """A failed publish goes to Claude Code's inbox, urgent; one that went
+        through closes what is waiting."""
+        if not self.cfg.claude_code:
+            return
+        from .kb.inbox import Inbox
+        inbox = Inbox(self.store)
+        if ok:
+            for it in inbox.items():
+                if it.kind == "publish":
+                    inbox.close(it, "done", f"a later publish went through ({self.day})")
+            return
+        why = next((ln.strip() for ln in out.splitlines() if "failed" in ln.lower()), "see logs/daily.log")
+        inbox.add("publish", f"publish-{self.day}", title=f"the {self.day} publish failed",
+                  why=why[:280], tried=out[-1500:], from_agent="daily", urgent=True)

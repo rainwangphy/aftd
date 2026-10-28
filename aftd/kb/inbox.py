@@ -54,7 +54,11 @@ CREATE INDEX IF NOT EXISTS idx_inbox_status ON inbox(status, kind);
 
 # What comes up. Items are worked urgent first (a post's review: the news
 # waits for it), then by what each is worth (`worth`), whatever its kind.
-KINDS = ("review_post", "state", "prove", "review_question", "thread", "pose", "deep")
+# A failed publish (`publish`, urgent) is Claude Code's to repair the same
+# evening: on 22, 27 and 28 October the site stopped on its own CI and nobody
+# looked until the user did.
+KINDS = ("review_post", "state", "prove", "review_question", "thread", "pose", "deep",
+         "publish")
 DEEP_ROLES = ("statement", "partial")  # the open-problem roles the deep queue takes
 LEASE_HOURS = 6.0
 
@@ -354,6 +358,8 @@ def takes(agent: str, it: Item) -> bool:
     lane): no agent reviews its own questions."""
     if it.kind == "deep":
         return agent == "codex"
+    if it.kind == "publish":
+        return agent == "claude"
     return not (it.kind == "review_question" and agent == "codex")
 
 

@@ -65,6 +65,14 @@ no `stating start`/`done`, no list to choose from (your item is the one
 - `pose`: the posing part of `scripts/daily_claude_pose.md`.
 - `deep` (Codex's sessions only): `scripts/codex_deep.md`, hours on one open
   problem's main statement.
+- `publish`: the site's publish failed; `tried` has its output, the rest is
+  in `logs/daily.log`. Find what the public CI refused (`python3
+  scripts/publish.py --no-commit` shows it; then `--push --force`, since that
+  leaves its changes staged). Fix the cause where it is made -- the code that
+  wrote the text, by "When the code breaks" below -- and the text already
+  written (`platform/...`, committed alone). Then publish: `python3
+  scripts/publish.py --push --force`, the one publication you make yourself.
+  Close it with the commit hashes.
 
 Everywhere: only Lean decides; statements are faithful; provenance is kept;
 no researchers' names; no `sorry`, `axiom` or `native_decide`; do not commit
