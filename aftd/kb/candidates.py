@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS question_candidates (
     name        TEXT NOT NULL,
     topic       TEXT NOT NULL DEFAULT '',
     question    TEXT NOT NULL,              -- the question, in English, as pitched
-    status      TEXT NOT NULL DEFAULT 'pending',  -- pending | adopted | dropped
+    status      TEXT NOT NULL DEFAULT 'pending',  -- pending | adopted | listed | dropped
     note        TEXT NOT NULL DEFAULT '',   -- why dropped; or the list entry it became
     created_at  REAL NOT NULL,
     decided_at  REAL NOT NULL DEFAULT 0,
@@ -99,8 +99,11 @@ class Candidates:
             x.execute("UPDATE question_candidates SET status=?, note=?, decided_at=? WHERE id=?",
                       (status, note.strip(), time.time(), c.id))
 
-    def adopt(self, c: Candidate, by: str, interest: int = 3, tractability: int = 3) -> OpenProblem:
-        """The question joins the open-problem list, raised from the knowledge base."""
+    def adopt(self, c: Candidate, by: str, interest: int = 3, tractability: int = 3,
+              priority: bool = True) -> OpenProblem:
+        """The question joins the open-problem list, raised from the knowledge base.
+        Adopted (`priority`), it is formalized ahead of the list's other entries;
+        listed, it is a plain entry, taken in their order."""
         m = c.meta
         rationale = " ".join(x for x in (
             m.get("rationale", ""),
@@ -112,10 +115,10 @@ class Candidates:
             source="knowledge base", rationale=rationale or "raised from the knowledge base",
             topic=c.topic, tractability=tractability, interest=interest,
             found_by=f"proposer, adopted by {by}",
-            meta={"candidate": c.ref, **{k: m[k] for k in ("axis", "baseline", "delta",
+            meta={"candidate" if priority else "listed_from": c.ref, **{k: m[k] for k in ("axis", "baseline", "delta",
                                                           "pattern", "evidence_ids", "review")
                                        if k in m}})
-        self._decide(c, "adopted", p.ref)
+        self._decide(c, "adopted" if priority else "listed", p.ref)
         return p
 
     def drop(self, c: Candidate, why: str) -> None:

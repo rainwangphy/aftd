@@ -75,7 +75,9 @@ it is not dropped for being hard, it goes to a long-term queue.
    `no_computation` (a reason) replaces `evidence_ids` only when no
    computation bears on the question. The Referee scores each at once and
    says why; read its critique. One that passes joins the open-problem list
-   at once and is the first to be stated in Lean. One that does not may be
+   at once: with a high score (LISTED in the reply means it fell short of
+   that) it is the first to be stated in Lean, otherwise it waits on the list
+   as a plain entry. Significance and novelty count most. One that does not may be
    revised and pitched again under a new name, if the critique can be
    answered; do not re-pitch it unchanged.
 

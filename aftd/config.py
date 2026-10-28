@@ -328,6 +328,12 @@ class Config:
     # Whether Claude Code reviews what the Referee passes. Off (the user,
     # 2026-10-26: "如果referee认为可以接那就接"): the Referee's pass adopts it.
     propose_review: bool = False
+    # A passed question at or above this score (the same 1..5 scale as
+    # question_min_score) is formalized ahead of the list; one between the two
+    # goes on the open-problem list as a plain entry (the user, 2026-10-28: all
+    # 20 of Codex's first questions passed, at 3.1 to 3.7, so the floor alone
+    # did not rank them).
+    question_priority_score: float = 3.5
     # A lane that only keeps the clock (daemon.py `schedule`): the day's inbox
     # items, the scout's readings at `read_at`, Claude Code's sessions hourly,
     # the publication. Off, the gemini lane publishes and cron does the rest.

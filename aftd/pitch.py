@@ -189,13 +189,23 @@ def _decide(cfg, store, memory, cands, inbox, it, r: Review, by, log) -> int:
     score = combine(r.scores, WEIGHTS)
     hard = int(r.scores.get("tractability", 3) or 3) <= 2
     ok = not vetoes and score >= cfg.question_min_score
-    outcome = "to_review" if ok else ("vetoed" if vetoes else "below_floor")
+    # Passed but below the priority score: a plain list entry, not reviewed,
+    # and not counted against the day's `propose_max_candidates`.
+    listed = ok and score < cfg.question_priority_score
+    outcome = ("listed" if listed else "to_review") if ok else ("vetoed" if vetoes else "below_floor")
     meta = {k: it[k] for k in ("source", "kb_basis", "pattern", "rationale", "evidence",
                                "evidence_ids", "cited", "plan", "statement", "baseline",
                                "axis", "delta") if it.get(k)}
     meta.update(by=by, review=r.to_meta(), decision_score=round(score, 3), hard=hard)
     ref = ""
-    if ok:
+    if listed:
+        c = cands.add(name=it["name"], topic=it["topic"], question=it["question"], meta=meta)
+        sc = lambda d: min(5, max(1, int(r.scores.get(d, 3) or 3)))  # noqa: E731
+        p = cands.adopt(c, by=f"the referee ({by}'s question)", priority=False,
+                        interest=max(sc("significance"), sc("depth")),
+                        tractability=sc("tractability"))
+        ref = f"{c.ref} -> {p.ref}"
+    elif ok:
         c = cands.add(name=it["name"], topic=it["topic"], question=it["question"], meta=meta)
         ref = c.ref
         if cfg.claude_code and cfg.propose_review:
@@ -220,8 +230,10 @@ def _decide(cfg, store, memory, cands, inbox, it, r: Review, by, log) -> int:
         log(f"could not record {it['name']} in memory: {e}")
     store.log("referee", "review", None, name=r.name, topic=it["topic"], by=by, **r.to_meta())
     store.log(by, "pitch", None, name=it["name"], topic=it["topic"], source=it["source"],
-              pattern=it["pattern"], outcome=outcome, candidate=ref, score=round(score, 3))
-    verdict = (f"PASSED -> {ref}" if ok else
+              pattern=it["pattern"], outcome=outcome, score=round(score, 3),
+              **({"listed": ref} if listed else {"candidate": ref}))
+    verdict = (f"LISTED -> {ref} (score {score:.2f} < {cfg.question_priority_score})" if listed
+               else f"PASSED -> {ref}" if ok else
                f"NOT PASSED ({'vetoed: ' + ', '.join(vetoes) if vetoes else f'score {score:.2f} < {cfg.question_min_score}'})")
     log(f"{verdict}\n  {r.line()}")
-    return int(ok)
+    return int(ok and not listed)

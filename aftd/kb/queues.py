@@ -142,18 +142,20 @@ def rebalance(store, cfg, day: str, now: float | None = None,
 def pitch_line(store, now: float) -> str:
     """The new questions of the last day: pitched, passed by the Referee,
     and Claude Code's decisions on the candidates."""
-    pitched = passed = 0
+    pitched = passed = listed = 0
     for (p,) in store.conn.execute(
             "SELECT payload FROM events WHERE kind='pitch' AND ts>=?", (now - DAY,)):
         pitched += 1
         passed += bool(json.loads(p).get("candidate"))
+        listed += bool(json.loads(p).get("listed"))
     try:
         decided = dict(store.conn.execute(
             "SELECT status, count(*) FROM question_candidates WHERE decided_at>=? GROUP BY status",
             (now - DAY,)).fetchall())
     except Exception:  # an old store without the table
         decided = {}
-    return (f"New questions, last 24 h: {pitched} pitched, {passed} passed by the Referee; "
+    return (f"New questions, last 24 h: {pitched} pitched, {passed} passed by the Referee, "
+            f"{listed} more put on the list as plain entries; "
             f"{decided.get('adopted', 0)} adopted, {decided.get('dropped', 0)} dropped.")
 
 
