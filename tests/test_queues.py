@@ -75,6 +75,12 @@ def main() -> int:
     check("a statement Claude Code keeps is an item of its inbox",
           meta["assigned_prover"] == "claude" and inbox.pending("prove", "kept_now") is not None
           and inbox.pending("prove", "proved_now") is None)
+    meta3: dict = {}
+    kept = _assign_prover(meta3, {"prover": "claude", "informal": "New."}, "not_added_yet",
+                          store, cfg, DAY, file_item=False)
+    check("a new statement is filed only once it is in the knowledge base",
+          kept and meta3["assigned_prover"] == "claude"
+          and inbox.pending("prove", "not_added_yet") is None)
 
     # --------------------------------------------------------- the section
     ops.add(title="Old entry", statement="s " * 20, origin="stated", topic="graph_theory")

@@ -770,7 +770,10 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
                     continue
                 if args.daily:
                     meta["daily"] = day
-                _assign_prover(meta, it, name, store, cfg, day)
+                # Filed only once the statement is in the knowledge base: on
+                # 2026-10-28 a refused add left an inbox item for a node that
+                # never existed.
+                keep = _assign_prover(meta, it, name, store, cfg, day, file_item=False)
                 if it.get("thread"):
                     why = _thread_refusal(it["thread"], store)
                     if why:
@@ -815,6 +818,8 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
                     failures += 1
                     continue
                 node = res.node
+                if keep and node.kind == "theorem":
+                    _file_kept(it, name, store)
                 if problem is not None:
                     ops.link(problem.id, name, role)
                 if result is not None:
@@ -903,22 +908,32 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
     return 1 if failures else 0
 
 
-def _assign_prover(meta: dict, it: dict, name: str, store: Store, cfg: Config, day: str) -> None:
+def _assign_prover(meta: dict, it: dict, name: str, store: Store, cfg: Config, day: str,
+                   file_item: bool = True) -> bool:
     """`"prover"` of an item. One Claude Code keeps is an item of its inbox
-    (aftd/kb/inbox.py), until it proves or returns it."""
+    (aftd/kb/inbox.py), until it proves or returns it. With `file_item` off,
+    only whether it is kept is returned: a new statement is filed once it is
+    in the knowledge base (`_file_kept`)."""
     who = it.get("prover")
     if who not in ("agents", "claude"):
-        return
-    if (who == "claude" and meta.get("assigned_prover") != "claude"
-            and not it.get("proof")):
-        from .kb.inbox import Inbox
-
+        return False
+    keep = (who == "claude" and meta.get("assigned_prover") != "claude"
+            and not it.get("proof"))
+    if keep:
         meta["kept_on"] = day
-        Inbox(store).add("prove", name, title=str(it.get("informal") or "")[:200],
-                         why="kept by Claude Code to prove itself"
-                         + (f" ({it['thread']})" if it.get("thread") else ""),
-                         from_agent="claude")
+        if file_item:
+            _file_kept(it, name, store)
     meta["assigned_prover"] = who
+    return keep
+
+
+def _file_kept(it: dict, name: str, store: Store) -> None:
+    from .kb.inbox import Inbox
+
+    Inbox(store).add("prove", name, title=str(it.get("informal") or "")[:200],
+                     why="kept by Claude Code to prove itself"
+                     + (f" ({it['thread']})" if it.get("thread") else ""),
+                     from_agent="claude")
 
 
 def _thread_refusal(ref: str, store: Store) -> str:
