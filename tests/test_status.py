@@ -82,16 +82,45 @@ driver: step publish exited 0
 """
 
 
-def test_a_release_pushed_again_is_done() -> None:
+def test_a_publish_by_hand_is_marked_at_its_time() -> None:
     assert [r["state"] for r in runs_of(FAILED)] == ["failed"]
-    again = FAILED + "=== 2026-10-27 20:31:00 publish by hand\ndaily: publish ok\n"
-    assert [r["state"] for r in runs_of(again)] == ["done"]
-    # A release that failed before its push stays failed, whatever came after.
+    # The release stays failed where it ran; the publish that got the site
+    # out is a point at its own time, 22:18 (the user, 2026-10-28).
+    again = (FAILED + "=== 2026-10-27 21:20:00 publish by hand (scripts/publish.py --push)\n"
+             "daily: publish failed\n"
+             "=== 2026-10-27 22:18:13 publish by hand (scripts/publish.py --push)\n"
+             "daily: publish ok\n")
+    runs = runs_of(again)
+    assert [(r["state"], bool(r.get("point"))) for r in runs] == [
+        ("failed", False), ("failed", True), ("done", True)], runs
+    at = lambda s: time.mktime(time.strptime(s, "%Y-%m-%d %H:%M:%S"))  # noqa: E731
+    assert runs[2]["start"] == runs[2]["end"] == at("2026-10-27 22:18:13")
+    # The older hand-written form, without the command, counts too.
+    assert [r["state"] for r in runs_of(
+        FAILED + "=== 2026-10-27 20:31:00 publish by hand\ndaily: publish ok\n")] == ["failed", "done"]
+    # A bare outcome line with no hand-publish header is no publish of its own.
     other = FAILED.replace("daily: publish failed\n", "daily: commit/push failed: x\n")
     assert [r["state"] for r in runs_of(other + "daily: publish ok\n")] == ["failed"]
 
 
+def test_the_page_marks_the_point_at_its_minute() -> None:
+    from aftd.status import _events
+    with tempfile.TemporaryDirectory(prefix="aftd-status-") as t:
+        cfg = Config()
+        cfg.log_dir = Path(t)
+        cfg.read_at = []
+        start = time.mktime(time.strptime(f"{DAY} 20:00:00", "%Y-%m-%d %H:%M:%S"))
+        runs = [{"step": "publish", "start": start, "end": start + 270, "state": "failed"},
+                {"step": "publish", "start": start + 8293, "end": start + 8293, "state": "done",
+                 "point": True}]
+        ev = _events(cfg, start, start + 9000, runs)
+        assert ev[0]["state"] == "failed" and "point" not in ev[0]
+        assert ev[1] == {"min": 138.2, "kind": "publish", "state": "done", "end": 138.2,
+                         "label": "release", "point": True}, ev[1]
+
+
 if __name__ == "__main__":
     test_counts_as_the_news_entry()
-    test_a_release_pushed_again_is_done()
+    test_a_publish_by_hand_is_marked_at_its_time()
+    test_the_page_marks_the_point_at_its_minute()
     print("ALL PASSED")

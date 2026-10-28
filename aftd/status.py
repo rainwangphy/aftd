@@ -194,14 +194,17 @@ _STEP_PROC = {"read": "^zsh scripts/daily.sh --step read",
               "publish": "^zsh scripts/daily.sh --step (publish|weekly|explain)"}
 
 
-_PUSH_FAILED = re.compile(r"^daily: publish failed$", re.M)
-_PUSH_OK = re.compile(r"^daily: publish ok$", re.M)
+# A publish to the site run outside the release (by hand, or by Claude Code
+# repairing a failed one: daily.py record_hand_publish), with its outcome.
+_HAND_PUBLISH = re.compile(r"^=== (\S+ \S+) publish by hand[^\n]*\ndaily: publish (ok|failed)$", re.M)
 
 
 def _runs(cfg: Config, start: float, now: float) -> list[dict]:
     """The readings and releases begun since `start` (daily.log), each with
     its state: `running`, `done` or `failed` (by its exit line, which carries
-    the time it ended), or `stopped` (no exit line and no process: killed)."""
+    the time it ended), or `stopped` (no exit line and no process: killed);
+    and the publishes to the site made by hand, each a point (`point`) at the
+    time it was made, `done` or `failed`."""
     try:
         text = (cfg.log_dir / "daily.log").read_text(errors="replace")[-400000:]
     except OSError:
@@ -216,14 +219,14 @@ def _runs(cfg: Config, start: float, now: float) -> list[dict]:
         elif (r := last.pop(m.group(3), None)) is not None:  # the driver echoes it again
             r["rc"], r["end"] = int(m.group(4)), ts(m.group(5)) if m.group(5) else None
             r["upto"] = m.end()
-    # A release whose push to the site failed, pushed by a later publish (the
-    # explanations' own, or one by hand), went out: on 27 October the page
-    # kept showing the release failed after the site had it.
-    for r in runs:
-        if (r["step"] == "publish" and r.get("rc") and "upto" in r
-                and _PUSH_FAILED.search(text, r["at"], r["upto"])
-                and _PUSH_OK.search(text, r["upto"])):
-            r["rc"] = 0
+    # A release that failed stays failed where it ran; the publish that got the
+    # site out is marked at its own time (the user, 2026-10-28: the release of
+    # 20:00 had been redrawn as done, and the 22:18 publish did not show).
+    for m in _HAND_PUBLISH.finditer(text):
+        t = ts(m.group(1))
+        runs.append({"step": "publish", "start": t, "end": t, "point": True,
+                     "rc": 0 if m.group(2) == "ok" else 1})
+    runs.sort(key=lambda r: r["start"])
     out = []
     for r in runs:
         if not start <= r["start"] <= now:
@@ -246,7 +249,8 @@ def _events(cfg: Config, start: float, now: float, runs: list[dict]) -> list[dic
     mins = lambda t: round((t - start) / 60, 1)  # noqa: E731
     out = [{"min": mins(r["start"]), "kind": r["step"], "state": r["state"],
             "end": mins(r["end"]) if r.get("end") else None,
-            "label": "reading" if r["step"] == "read" else "release"} for r in runs]
+            "label": "reading" if r["step"] == "read" else "release",
+            **({"point": True} if r.get("point") else {})} for r in runs]
     day = time.strftime("%Y-%m-%d", time.localtime(start + 86400))
     slots = [time.mktime(time.strptime(f"{day} {at}", "%Y-%m-%d %H:%M")) for at in cfg.read_at]
     for i, t in enumerate(slots):

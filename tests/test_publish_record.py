@@ -61,7 +61,7 @@ def test_a_failed_release_is_an_urgent_item_for_claude_code() -> None:
         assert inbox.items() == [] and inbox.get(items[0].id).status == "done"
 
 
-def test_a_publish_by_hand_marks_the_release_done() -> None:
+def test_a_publish_by_hand_is_marked_at_its_time() -> None:
     with tempfile.TemporaryDirectory() as t:
         cfg = setup(Path(t))
         (cfg.log_dir / "daily.log").write_text(FAILED_RELEASE)
@@ -71,9 +71,11 @@ def test_a_publish_by_hand_marks_the_release_done() -> None:
         assert [r["state"] for r in _runs(cfg, start, start + 3 * 3600)] == ["failed"]
         assert check_publish(cfg, store, start + 3600)
 
-        # By hand and failing again: still failed everywhere, the item stays.
+        states = lambda: [(r["state"], bool(r.get("point")))  # noqa: E731
+                          for r in _runs(cfg, start, start + 3 * 3600)]
+        # By hand and failing again: a red point at 21:20, the item stays.
         record_hand_publish(cfg, False, OUT, now=at("2026-10-28 21:20:00"))
-        assert [r["state"] for r in _runs(cfg, start, start + 3 * 3600)] == ["failed"]
+        assert states() == [("failed", False), ("failed", True)], states()
         assert check_publish(cfg, store, start + 3600)
         assert [i.kind for i in Inbox(store).items()] == ["publish"]
 
@@ -81,7 +83,9 @@ def test_a_publish_by_hand_marks_the_release_done() -> None:
         log = (cfg.log_dir / "daily.log").read_text()
         assert log.endswith("=== 2026-10-28 21:31:00 publish by hand (scripts/publish.py --push)\n"
                             "daily: publish ok\n"), log[-200:]
-        assert [r["state"] for r in _runs(cfg, start, start + 3 * 3600)] == ["done"]
+        # The release stays failed at 20:00; the site went out at 21:31, marked there.
+        assert states() == [("failed", False), ("failed", True), ("done", True)], states()
+        assert _runs(cfg, start, start + 3 * 3600)[-1]["start"] == at("2026-10-28 21:31:00")
         assert check_publish(cfg, store, start + 3600) == []
         assert Inbox(store).items() == []
 
@@ -115,6 +119,6 @@ def test_the_release_leaves_the_record_to_itself() -> None:
 
 if __name__ == "__main__":
     test_a_failed_release_is_an_urgent_item_for_claude_code()
-    test_a_publish_by_hand_marks_the_release_done()
+    test_a_publish_by_hand_is_marked_at_its_time()
     test_the_release_leaves_the_record_to_itself()
     print("ALL PASSED")
