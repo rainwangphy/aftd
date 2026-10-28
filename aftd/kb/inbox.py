@@ -172,6 +172,18 @@ class Inbox:
             c.execute("UPDATE inbox SET status='open', taken_by='' WHERE status='taken' "
                       "AND taken_at < ?", (time.time() - LEASE_HOURS * 3600,))
 
+    def release_left(self, by: str, since: float) -> list[str]:
+        """Put back what `by` took at or after `since` and left taken: a session
+        that died (Codex "at capacity", 28 October) held its items until the
+        lease ran out, a campaign's for six hours. One session per agent at a
+        time, as `cc_agents` names each once, so they are that session's."""
+        with self.store.tx() as c:
+            rows = c.execute("SELECT id FROM inbox WHERE status='taken' AND taken_by=? "
+                             "AND taken_at >= ?", (by, since)).fetchall()
+            c.execute("UPDATE inbox SET status='open', taken_by='' WHERE status='taken' "
+                      "AND taken_by=? AND taken_at >= ?", (by, since))
+        return [f"IN-{i}" for (i,) in rows]
+
     def close_settled(self) -> list[Item]:
         """Close the open items settled some other way meanwhile (an agent's
         lane proved the statement, say), so what is counted as waiting is

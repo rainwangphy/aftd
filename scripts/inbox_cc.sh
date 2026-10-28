@@ -125,6 +125,11 @@ touch "logs/.inbox-cc.$SLOT.start"
   "${PIN[@]}" timeout --kill-after=5m "$(( ${MINUTES:-180} + 15 ))m" "${RUN[@]}" </dev/null 2>&1 \
     | tee "$OUT"
   rc=${pipestatus[1]}; print "=== $(date '+%Y-%m-%d %H:%M:%S') $AFTD_FRONTIER session $SLOT exited $rc"
+  # What it took and did not close goes back now, not when the lease runs out.
+  "$AFTD_PYTHON" -c "import sys; from aftd.config import Config; from aftd.kb.store import Store
+from aftd.kb.inbox import Inbox
+left = Inbox(Store(Config.load().db_path)).release_left(sys.argv[1], float(sys.argv[2]))
+left and print('=== put back, left taken:', ' '.join(left))" "$AFTD_FRONTIER" "$START"
   # A session that hit the usage limit still exits 0: that agent waits an hour.
   # Its own output only: the other slot's session writes to the log too.
   if tail -n 40 "$OUT" | grep -qi "hit your .*limit"; then
