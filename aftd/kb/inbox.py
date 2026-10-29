@@ -205,21 +205,29 @@ class Inbox:
         settled meanwhile some other way is closed on the way, not handed out.
         A `deep` item is Codex's alone, and Codex takes one before any other
         item but an urgent one."""
-        items = [it for it in self.items("open") if takes(agent, it)]
-        if agent == "codex":
-            items.sort(key=lambda it: (not it.urgent, it.kind != "deep"))
-        for it in items:
-            if urgent_only and not it.urgent:
-                return None
-            if why := resolution(self.store, it.kind, it.ref):
-                self.close(it, "done", f"settled elsewhere: {why}")
-                continue
+        for it in self._takeable(urgent_only, agent):
             with self.store.tx() as c:
                 took = c.execute("UPDATE inbox SET status='taken', taken_by=?, taken_at=? "
                                  "WHERE id=? AND status='open'", (by, time.time(), it.id)).rowcount
             if took:
                 return self.get(it.id)
         return None
+
+    def peek(self, urgent_only: bool = False, agent: str = "claude") -> Item | None:
+        """The item `next` would hand `agent` now, left open."""
+        return next(iter(self._takeable(urgent_only, agent)), None)
+
+    def _takeable(self, urgent_only: bool, agent: str):
+        items = [it for it in self.items("open") if takes(agent, it)]
+        if agent == "codex":
+            items.sort(key=lambda it: (not it.urgent, it.kind != "deep"))
+        for it in items:
+            if urgent_only and not it.urgent:
+                return
+            if why := resolution(self.store, it.kind, it.ref):
+                self.close(it, "done", f"settled elsewhere: {why}")
+                continue
+            yield it
 
     def close(self, it: Item, status: str, note: str) -> None:
         """`done`, `returned` with why (back to the agents or left as it is),
@@ -361,6 +369,28 @@ def takes(agent: str, it: Item) -> bool:
     if it.kind == "publish":
         return agent == "claude"
     return not (it.kind == "review_question" and agent == "codex")
+
+
+def stuck_proof(store, cfg, it: Item | None) -> bool:
+    """Whether `it` is a proof the agents are stuck on: a statement to prove
+    (`prove`, `deep`) whose proving lane gave up (status `stuck`), or a
+    campaign that has had its `codex_deep_sessions` without being settled."""
+    if it is None or it.kind not in ("prove", "deep"):
+        return False
+    if it.meta.get("campaign") and it.meta.get("session", 0) >= cfg.codex_deep_sessions:
+        return True
+    n = store.by_name(it.ref)
+    return n is not None and n.status == "stuck"
+
+
+def codex_model(store, cfg) -> str:
+    """The model for the Codex session about to start: `codex_stuck_model` when
+    the item it will take first is a stuck proof (`stuck_proof`), `codex_model`
+    otherwise (the user, 2026-10-29: "只在证明stuck的时候用astra 其他的时候都还是sol")."""
+    if not cfg.codex_stuck_model:
+        return cfg.codex_model
+    it = Inbox(store).peek(urgent_only=not in_hours(agent_hours(cfg, "codex")), agent="codex")
+    return cfg.codex_stuck_model if stuck_proof(store, cfg, it) else cfg.codex_model
 
 
 def agent_hours(cfg, agent: str = "claude") -> str:

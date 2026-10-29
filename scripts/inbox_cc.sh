@@ -15,6 +15,7 @@
 #   CLAUDE_CONFIG_DIR where Claude Code keeps its login, if not ~/.claude
 #   AFTD_CODEX        the Codex CLI, if not `codex` on PATH; its model and
 #                     effort are `codex_model`, `codex_effort` in the config
+#                     (`codex_stuck_model` for a session on a stuck proof)
 #
 # Codex runs in its workspace-write sandbox, network on, with `--approve-for-me`: what
 # needs more is put to Codex's automatic reviewer, and the commands in
@@ -88,7 +89,10 @@ PIN=()
 PROMPT="$(cat scripts/claude_inbox.md)"
 if [[ $AGENT == codex ]]; then
   export AFTD_FRONTIER="Codex"
-  MODEL="$("$AFTD_PYTHON" -c "from aftd.config import Config; print(Config.load().codex_model)" 2>/dev/null)"
+  # `codex_stuck_model` when its first item is a proof the agents are stuck on.
+  MODEL="$("$AFTD_PYTHON" -c "from aftd.config import Config; from aftd.kb.store import Store
+from aftd.kb.inbox import codex_model; c = Config.load(); print(codex_model(Store(c.db_path), c))" 2>/dev/null)"
+  [[ -n "$MODEL" ]] || MODEL="$("$AFTD_PYTHON" -c "from aftd.config import Config; print(Config.load().codex_model)" 2>/dev/null)"
   EFFORT="$("$AFTD_PYTHON" -c "from aftd.config import Config; print(Config.load().codex_effort)" 2>/dev/null)"
   # Lean's generated IR can live in an external cache through this symlink.
   LEAN_IR_DIR="${PWD}/lean/.lake/build/ir"
@@ -113,7 +117,7 @@ OUT="logs/.inbox-cc.$SLOT.out"
 START=$(date +%s)
 touch "logs/.inbox-cc.$SLOT.start"
 {
-  print "=== $(date '+%Y-%m-%d %H:%M:%S') $AFTD_FRONTIER session $SLOT: $WHY"
+  print "=== $(date '+%Y-%m-%d %H:%M:%S') $AFTD_FRONTIER session $SLOT${MODEL:+ ($MODEL)}: $WHY"
   # Merge what was pushed elsewhere, only when no other session is at work here.
   (( BUSY == 0 )) && "$AFTD_PYTHON" -m aftd.gitsync
   # A slot still free: whether the backlog wants another session is checked

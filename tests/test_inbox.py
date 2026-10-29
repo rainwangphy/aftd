@@ -309,6 +309,28 @@ def main() -> int:
     check("a statement proved meanwhile is closed", [x.ref for x in closed] == ["settled_lemma"]
           and inbox.pending("prove", "settled_lemma") is None)
 
+    print("10. Codex's model: the stuck one only for a stuck proof")
+    cfg2 = Config()
+    cfg2.db_path = tmp / "kb2.sqlite3"
+    cfg2.codex_model, cfg2.codex_stuck_model, cfg2.codex_deep_sessions = "sol", "astra", 3
+    store2 = Store(cfg2.db_path)
+    box = ib.Inbox(store2)
+    check("nothing waiting: the usual model", ib.codex_model(store2, cfg2) == "sol")
+    m = store2.add_node(name="main_open", kind="theorem", topic="graphs",
+                        statement="theorem main_open : True", informal="x", status="stated")
+    box.add("deep", "main_open", why="campaign", meta={"campaign": True, "session": 1})
+    check("a campaign's early session: the usual model", ib.codex_model(store2, cfg2) == "sol")
+    check("peek leaves it open", box.pending("deep", "main_open").status == "open")
+    store2.update(m.id, status="stuck")
+    check("the proving lane gave up on it: the stuck model", ib.codex_model(store2, cfg2) == "astra")
+    store2.update(m.id, status="stated")
+    store2.conn.execute("UPDATE inbox SET meta=? WHERE ref='main_open'",
+                        ('{"campaign": true, "session": 3}',))
+    store2.conn.commit()
+    check("a campaign past its sessions: the stuck model", ib.codex_model(store2, cfg2) == "astra")
+    cfg2.codex_stuck_model = ""
+    check("no stuck model set: the usual model", ib.codex_model(store2, cfg2) == "sol")
+
     print("\nALL PASSED" if not FAILS else f"\n{FAILS} FAILURE(S)")
     return 1 if FAILS else 0
 

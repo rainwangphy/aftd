@@ -272,6 +272,9 @@ class Config:
     # one of each. An agent at its usage limit or not installed leaves its slots idle.
     cc_agents: list = field(default_factory=lambda: ["claude"])
     codex_model: str = ""  # Codex's model and reasoning effort; "": its own config.toml
+    # The model for a Codex session whose first item is a proof the agents are
+    # stuck on (kb/inbox.py `stuck_proof`); "": `codex_model` for every session.
+    codex_stuck_model: str = ""
     codex_hours: str = "always"  # Codex's hours, as `cc_hours` for Claude Code: its own quota
     codex_session_minutes: int = 300  # as `cc_session_minutes`: a deep item takes hours
     # Codex's deep queue (inbox kind `deep`, Codex's alone, before its other
