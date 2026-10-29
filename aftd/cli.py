@@ -1345,9 +1345,11 @@ def cmd_audit(args, cfg: Config) -> int:
         env.ensure_ready()
     rt = RoundTrip(cfg, make_llm(cfg, log=_p), store, log=_p, env=env)
     if args.name:
-        nodes = [n for n in (store.by_name(args.name),) if n]
-        if not nodes:
-            _p(f"no node named {args.name}")
+        names = [x for x in args.name.split(",") if x]
+        nodes = [n for n in map(store.by_name, names) if n]
+        if len(nodes) < len(names):
+            missing = set(names) - {n.name for n in nodes}
+            _p(f"no node named {', '.join(sorted(missing))}")
             return 1
     else:
         candidates = store.nodes(
@@ -1473,7 +1475,7 @@ def cmd_interpret(args, cfg: Config) -> int:
             [f"## `{n.name}`", "", n.informal.strip(), "", it.to_markdown(n.source())]
         )
         docs.append(doc)
-        if args.verbose or args.name:
+        if args.verbose or (args.name and len(nodes) == 1):
             _p("")
             _p(doc)
         if fresh and args.write:
@@ -2291,7 +2293,7 @@ def build_parser() -> argparse.ArgumentParser:
         "interpret",
         help="explain proved theorems in words, next to the Lean that proves them",
     )
-    p.add_argument("--name", help="one node, by name")
+    p.add_argument("--name", help="one node by name, or several, comma-separated")
     p.add_argument("--topic")
     p.add_argument("--domain")
     p.add_argument("--limit", type=int, default=50)

@@ -164,6 +164,21 @@ def main() -> int:
     check("an unexplained tactic is caught",
           any("line(s) 4, 5" in i for i in issues), str(issues))
 
+    lazy = Interpretation(name="x", summary="Test summary.", steps=[
+        Step(s.start_line, s.end_line, "test", "test") for s in it.steps])
+    issues = check_grounding(lazy, src, cov)
+    check("a placeholder summary is caught", any("placeholder" in i and "summary" in i
+                                                  for i in issues), str(issues))
+    check("a placeholder step is caught", any(i.startswith("step 1 is a placeholder")
+                                               for i in issues), str(issues))
+    echo = Interpretation(name="x", summary=GOOD["summary"], steps=[
+        Step(s.start_line, s.end_line, "sum_filter_fst", "sum_filter_fst") for s in it.steps])
+    check("an explanation that repeats its claim is caught",
+          any("only repeats" in i for i in check_grounding(echo, src, cov)))
+    check("a real summary that mentions testing is not",
+          not any("placeholder" in i for i in check_grounding(Interpretation(
+              name="x", summary="Testing every case shows the bound.", steps=it.steps), src, cov)))
+
     order = Interpretation(name="x", summary="s", steps=[
         Step(4, 5, "a", "b"), Step(3, 3, "c", "d")])
     check("steps out of order are caught",

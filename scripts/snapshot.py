@@ -64,7 +64,7 @@ def explanation(n) -> dict | None:
     version of the source, so a stale one never reaches the site.
     """
     it = Interpretation.of(n)
-    if it is None:
+    if it is None or not it.steps:
         return None
     src = n.source().rstrip("\n").split("\n")
     shown = n.source().strip().split("\n")  # the snapshot's `source`

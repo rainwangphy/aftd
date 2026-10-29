@@ -600,6 +600,13 @@ def stored_trace(store: Store, node: Node) -> dict | None:
     return store.get_trace(node.id, source_hash(node.source()))
 
 
+# What a model leaves in a field when it tries the tool out: on 29 October 157
+# stored explanations (6%) read "test" or "Test summary." and passed every
+# other check, so they were kept and published.
+_PLACEHOLDER = re.compile(
+    r"\s*(test(ing)?( summary)?|todo|tbd|placeholder|rest of the proof|everything else"
+    r"|lorem ipsum.*|\.\.\.|…|n/?a)\s*[.!]?\s*$", re.I)
+
 def check_grounding(
     it: Interpretation,
     source: str,
@@ -616,6 +623,9 @@ def check_grounding(
     n = source.count("\n") + 1
     if not it.summary.strip():
         issues.append("the proof sketch (`summary`) is empty")
+    elif _PLACEHOLDER.match(it.summary):
+        issues.append(f"the proof sketch (`summary`) is a placeholder ({it.summary.strip()!r}): "
+                      "write the real argument")
     if not it.steps:
         issues.append("there are no steps")
         return issues
@@ -628,6 +638,10 @@ def check_grounding(
             )
         if not s.claim or not s.explanation:
             issues.append(f"step {i} is missing its claim or its explanation")
+        elif _PLACEHOLDER.match(s.claim) or _PLACEHOLDER.match(s.explanation):
+            issues.append(f"step {i} is a placeholder: say what it shows and how")
+        elif s.claim.strip() == s.explanation.strip():
+            issues.append(f"step {i}'s explanation only repeats its claim: say how it is shown")
     starts = [s.start_line for s in it.steps]
     if starts != sorted(starts):
         issues.append("the steps are not in source order")
@@ -969,7 +983,10 @@ class Interpreter(Agent):
             f"{len(it.issues)} check(s)"
         )
         if self._submissions >= max(1, self.cfg.interpreter_max_rounds):
-            # Out of submissions: keep it, with its failures on display.
+            # Out of submissions: keep it, with its failures on display -- but
+            # not placeholder text, which would be shown as the explanation.
+            if any("placeholder" in x for x in it.issues):
+                it.summary, it.steps = "", []
             return ToolOutcome(
                 "Recorded with unresolved issues.", done=True, result=it
             )
