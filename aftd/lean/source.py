@@ -10,6 +10,18 @@ from __future__ import annotations
 import re
 import unicodedata
 
+
+def prepend_helpers(source: str, helpers: str = "") -> str:
+    """Keep a target's local context, including callers that already copied it."""
+    prefix = (helpers or "").strip()
+    if not prefix:
+        return source
+    text = (source or "").strip()
+    if text == prefix or text.startswith(prefix + "\n"):
+        return text
+    return f"{prefix}\n\n{text}" if text else prefix
+
+
 _IDENT_SPLIT = re.compile(r"[^A-Za-z0-9']+")
 
 # Declaration kinds that introduce a *concept* rather than assert something about

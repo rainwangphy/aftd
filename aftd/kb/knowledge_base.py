@@ -22,7 +22,7 @@ from ..lean import (
     name_overreach,
     rename_declaration,
 )
-from ..lean.source import module_suffix, negation_prop, type_fingerprint
+from ..lean.source import module_suffix, negation_prop, prepend_helpers, type_fingerprint
 from .curriculum import install as install_curriculum
 from .memory import FINAL, Memory, classify_reason
 from .store import _DECL_KEYWORD, BODYLESS_KINDS, Node, Store, join_body
@@ -777,7 +777,13 @@ class KnowledgeBase:
     # -------------------------------------------------------------- proving
     def verify_proof(self, node: Node, proof: str, helpers: str = "") -> CheckResult:
         """Elaborate a candidate proof against the current environment."""
-        return self.check_source(node.statement, proof, helpers)
+        context = helpers.strip() or (node.meta.get("helpers") or "")
+        return self.check_source(node.statement, proof, context)
+
+    @staticmethod
+    def proof_helpers(node: Node, helpers: str = "") -> str:
+        """Stored definitions remain part of the target when a prover adds lemmas."""
+        return prepend_helpers(helpers, node.meta.get("helpers") or "")
 
     def check_source(
         self, statement: str, proof: str, helpers: str = "", timeout: int | None = None
@@ -1384,6 +1390,15 @@ class KnowledgeBase:
         grows from ten theorems to a thousand.
         """
         parts: list[str] = []
+        if node.meta.get("helpers"):
+            parts.append("### Local Lean context stored with this target")
+            parts.append(
+                "These definitions and commands are part of the target, not missing "
+                "global declarations. The target's Lean tools and proof submission "
+                "prepend them automatically; submit only additional helper lemmas. "
+                "Separately stored lemmas still need their own declared dependencies."
+            )
+            parts.append(f"```lean\n{node.meta['helpers'].strip()}\n```")
         if node.meta.get("open_problem"):
             parts.append(OPEN_PROBLEM_NOTE)
         deps = self.store.direct_deps(node.id)

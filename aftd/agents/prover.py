@@ -90,10 +90,11 @@ class Prover(Agent):
                                 if computing(self.cfg) else "")
 
     def tools(self) -> list[Tool]:
+        helpers = (self.node.meta.get("helpers") or "") if self.node else ""
         return [
             *retrieval_tools(self.retrieval),
-            lean_check_tool(self.kb.env),
-            check_statement_tool(self.kb.env),
+            lean_check_tool(self.kb.env, helpers),
+            check_statement_tool(self.kb.env, helpers),
             memory_search_tool(self.kb.memory),
             *memory_ask_tools(self, topic=self.node.topic if self.node else ""),
             experiment_tool(
@@ -235,7 +236,7 @@ class Prover(Agent):
     def _submit(self, a: dict) -> ToolOutcome:
         assert self.node is not None
         proof = a.get("proof", "")
-        helpers = a.get("helper_lemmas", "") or ""
+        helpers = self.kb.proof_helpers(self.node, a.get("helper_lemmas", "") or "")
         if not proof.strip():
             return ToolOutcome("Empty proof.", is_error=True)
         self.debrief["candidate"] = (f"{helpers.strip()}\n\n" if helpers.strip() else "") + proof.strip()

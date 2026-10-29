@@ -151,14 +151,15 @@ class Manager(Agent):
         return MANAGER_SYSTEM
 
     def tools(self) -> list[Tool]:
+        helpers = (self._parent.meta.get("helpers") or "") if self._parent else ""
         return [
             *retrieval_tools(self.retrieval),
             # Read-only: triage is where a statement's fidelity to the field is
             # judged, and that needs the sources. Filling the corpus is the
             # Proposer's job, not a side effect of reviewing.
             *literature_tools(self.corpus, allow_fetch=False),
-            lean_check_tool(self.kb.env),
-            check_statement_tool(self.kb.env),
+            lean_check_tool(self.kb.env, helpers),
+            check_statement_tool(self.kb.env, helpers),
             memory_search_tool(self.kb.memory),
             *memory_ask_tools(self, topic=self._default_topic),
             Tool(

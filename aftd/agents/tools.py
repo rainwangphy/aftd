@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from ..kb.store import join_body
 from ..lean import LeanEnv, banned_constructs, declared_names
+from ..lean.source import prepend_helpers
 from ..sandbox import Engine, engine, run_python, sage_configured, unavailable
 from ..search import Corpus, Retrieval, fetch_arxiv
 from .base import Tool, ToolOutcome
@@ -254,12 +255,12 @@ def literature_tools(corpus: Corpus, *, allow_fetch: bool = True) -> list[Tool]:
     return tools
 
 
-def lean_check_tool(env: LeanEnv) -> Tool:
+def lean_check_tool(env: LeanEnv, helpers: str = "") -> Tool:
     def run(a: dict) -> ToolOutcome:
         code = a.get("code", "")
         if not code.strip():
             return ToolOutcome("Empty code.", is_error=True)
-        res = env.elaborate(code, allow_sorry=True)
+        res = env.elaborate(prepend_helpers(code, helpers), allow_sorry=True)
         head = (
             f"elaborated in {res.elapsed:.2f}s -- "
             f"{'no errors' if res.ok else 'ERRORS'}\n"
@@ -295,12 +296,12 @@ def compose_decl(statement: str, body: str = "") -> str:
     return f"{statement} := {body}"
 
 
-def check_statement_tool(env: LeanEnv) -> Tool:
+def check_statement_tool(env: LeanEnv, helpers: str = "") -> Tool:
     def run(a: dict) -> ToolOutcome:
         name = (a.get("name") or "").strip()
         statement = a.get("statement", "")
         body = a.get("body", "")
-        src = compose_decl(statement, body)
+        src = prepend_helpers(compose_decl(statement, body), helpers)
         bad = banned_constructs(src)
         if bad:
             return ToolOutcome("Rejected: " + "; ".join(bad), is_error=True)
