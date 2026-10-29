@@ -1345,11 +1345,9 @@ def cmd_audit(args, cfg: Config) -> int:
         env.ensure_ready()
     rt = RoundTrip(cfg, make_llm(cfg, log=_p), store, log=_p, env=env)
     if args.name:
-        names = [x for x in args.name.split(",") if x]
-        nodes = [n for n in map(store.by_name, names) if n]
-        if len(nodes) < len(names):
-            missing = set(names) - {n.name for n in nodes}
-            _p(f"no node named {', '.join(sorted(missing))}")
+        nodes = [n for n in (store.by_name(args.name),) if n]
+        if not nodes:
+            _p(f"no node named {args.name}")
             return 1
     else:
         candidates = store.nodes(
@@ -1423,9 +1421,11 @@ def cmd_interpret(args, cfg: Config) -> int:
         return cmd_weekly(args, cfg)
     store = Store(cfg.db_path)
     if args.name:
-        nodes = [n for n in (store.by_name(args.name),) if n]
-        if not nodes:
-            _p(f"no node named {args.name}")
+        names = [x for x in args.name.split(",") if x]
+        nodes = [n for n in map(store.by_name, names) if n]
+        if len(nodes) < len(names):
+            missing = set(names) - {n.name for n in nodes}
+            _p(f"no node named {', '.join(sorted(missing))}")
             return 1
     else:
         nodes = store.nodes(
