@@ -24,6 +24,7 @@ what is open and where help is wanted. Rejected nodes are left out.
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 import re
 import sys
@@ -316,15 +317,22 @@ def snapshot(cfg: Config, funding_path: Path, traces: dict | None = None) -> dic
 
 
 def write(snap: dict, out: Path) -> None:
+    """`out` gzipped when it ends in .gz: the snapshot passed GitHub's 100 MB
+    file limit on 29 October, and gzip takes it to an eighth. No timestamp in
+    the gzip header, so an unchanged snapshot is the same bytes."""
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(
-        json.dumps(snap, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
-    )
+    text = (json.dumps(snap, ensure_ascii=False, indent=1) + "\n").encode("utf-8")
+    out.write_bytes(gzip.compress(text, compresslevel=9, mtime=0) if out.suffix == ".gz" else text)
+
+
+def read(data: bytes) -> dict:
+    """A snapshot as `write` left it, gzipped or not."""
+    return json.loads(gzip.decompress(data) if data[:2] == b"\x1f\x8b" else data)
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--out", default=str(ROOT / "platform" / "web" / "data" / "kb.json"))
+    ap.add_argument("--out", default=str(ROOT / "platform" / "web" / "data" / "kb.json.gz"))
     ap.add_argument("--config", default=None)
     ap.add_argument("--funding", default=str(ROOT / "funding.json"))
     ap.add_argument("--traces", default=None,

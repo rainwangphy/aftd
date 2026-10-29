@@ -13,7 +13,7 @@ never edited by hand. One command puts three things there:
     lean/            -> lean/: lakefile, toolchain, manifest, AFTD.lean,
                         AFTD/Prelude.lean, AFTD/Tactic/NumBounds.lean,
                         AFTD/Kb/**
-    the database     -> web/data/kb.json, a fresh snapshot (scripts/snapshot.py)
+    the database     -> web/data/kb.json.gz, a fresh snapshot (scripts/snapshot.py)
 
 A file under a mirrored path that no longer exists here is deleted there: a
 renamed declaration must not leave its old module behind to be built and
@@ -56,7 +56,8 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "scripts"))
 
 DEFAULT_TARGET = ROOT.parent / "aftd-platform"
-SNAPSHOT = "web/data/kb.json"
+SNAPSHOT = "web/data/kb.json.gz"
+OLD_SNAPSHOT = "web/data/kb.json"  # before 29 October, uncompressed
 # One file per proved theorem: Lean's goals at each tactic (snapshot.write_traces).
 TRACES = "web/data/traces"
 
@@ -261,7 +262,7 @@ def message(old: dict | None, new: dict, changes: Changes) -> str:
     added = [d for d in new["declarations"] if d["name"] not in before]
     after = {d["name"] for d in new["declarations"]}
     removed = sorted(before - after)
-    data = {SNAPSHOT, "lean/AFTD.lean"}
+    data = {SNAPSHOT, OLD_SNAPSHOT, "lean/AFTD.lean"}
     modules = [p for p in changes.all() if p.startswith("lean/AFTD/Kb/")]
     traces = [p for p in changes.all() if p.startswith(TRACES + "/")]
     other = [p for p in changes.all()
@@ -556,12 +557,15 @@ def _sync_and_commit(target: Path, snap: dict, src_root: Path, commit: bool,
     # "Before" is what was last committed there, not whatever is lying in the
     # working tree: the message describes the commit, and with --force the
     # working tree may hold edits nobody made through here.
+    from snapshot import read, write, write_traces  # the one format, so it never forks
+
     old = None
     if has_head(target):
-        try:
-            old = json.loads(git(target, "show", f"HEAD:{SNAPSHOT}"))
-        except RuntimeError:
-            old = None
+        for path in (SNAPSHOT, OLD_SNAPSHOT):
+            r = subprocess.run(["git", "show", f"HEAD:{path}"], cwd=target, capture_output=True)
+            if r.returncode == 0:
+                old = read(r.stdout)
+                break
     # A snapshot is stamped when it is taken, so one taken from an unchanged
     # database differs from the last only by its stamp. Keep the old stamp
     # then, or every publish would commit a new timestamp and nothing else.
@@ -572,9 +576,8 @@ def _sync_and_commit(target: Path, snap: dict, src_root: Path, commit: bool,
     # were held back by sync, so they wait for the next publish, and so does
     # anything that depends on them.
     snap = defer_late(snap, src_root, target, log)
-    from snapshot import write, write_traces  # the one writer, so the format never forks
-
     write(snap, target / SNAPSHOT)
+    (target / OLD_SNAPSHOT).unlink(missing_ok=True)
     if traces is not None:
         write_traces(traces, target / TRACES)
 

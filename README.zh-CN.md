@@ -321,7 +321,7 @@ agent 的实现只在本仓库，不公开。
 |---|---|
 | `platform/**`（网站、表单、workflow、README、programme） | 仓库根目录 |
 | `lean/` 的 lakefile、toolchain、manifest、`AFTD.lean`、`Prelude.lean`、`AFTD/Kb/**` | `lean/` |
-| 数据库 → `scripts/snapshot.py` | `web/data/kb.json` |
+| 数据库 → `scripts/snapshot.py` | `web/data/kb.json.gz` |
 
 发布只有一条命令：
 

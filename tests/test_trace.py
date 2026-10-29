@@ -289,7 +289,7 @@ def main() -> int:
 
     from publish import TRACES, Changes, message, publish
     from test_publish import decl, git, put, snap as psnap, source_tree
-    ch = Changes(added=[f"{TRACES}/bar.json", f"{TRACES}/baz.json", "web/data/kb.json"])
+    ch = Changes(added=[f"{TRACES}/bar.json", f"{TRACES}/baz.json", "web/data/kb.json.gz"])
     msg = message(psnap(decl("alpha")), psnap(decl("alpha")), ch)
     check("trace files are not listed as site files",
           "Site and repository files" not in msg and "2 proof traces" in msg, msg)

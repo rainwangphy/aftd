@@ -10,6 +10,7 @@ reviewed.
 
 from __future__ import annotations
 
+import gzip
 import json
 import subprocess
 import sys
@@ -175,7 +176,7 @@ def main() -> int:
               {"README.md", "web/build.py", ".github/workflows/site.yml"} <= files, str(files))
         check("the Lean project lands under lean/",
               {"lean/AFTD.lean", "lean/lakefile.toml", "lean/AFTD/Kb/Tcs/Alpha.lean"} <= files, str(files))
-        check("the snapshot is written for the site", "web/data/kb.json" in files, str(files))
+        check("the snapshot is written for the site", "web/data/kb.json.gz" in files, str(files))
         check("scratch, build output, caches and previews stay private",
               not any(("Scratch" in f or ".lake" in f or "__pycache__" in f) for f in files), str(files))
         check("a file added there by hand survives", "LICENSE" in files)
@@ -216,7 +217,7 @@ def main() -> int:
         publish(target, snap(decl("alpha", used_by=["orphan"]), decl("gamma"), decl("orphan"),
                              decl("beyond", deps=["orphan"])),
                 src_root=src, site_checks=False, log=said.append)
-        kb = json.loads((target / "web/data/kb.json").read_text())
+        kb = json.loads(gzip.decompress((target / "web/data/kb.json.gz").read_bytes()))
         names = [d["name"] for d in kb["declarations"]]
         check("so does its declaration, and what depends on it",
               names == ["alpha", "gamma"] and kb["totals"]["declarations"] == 2, str(names))

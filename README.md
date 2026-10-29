@@ -323,7 +323,7 @@ The agent implementation exists only in this repository and is not public.
 |---|---|
 | `platform/**` (website, forms, workflows, README, programme) | repository root |
 | `lean/` lakefile, toolchain, manifest, `AFTD.lean`, `Prelude.lean`, `AFTD/Kb/**` | `lean/` |
-| database → `scripts/snapshot.py` | `web/data/kb.json` |
+| database → `scripts/snapshot.py` | `web/data/kb.json.gz` |
 
 Publishing takes one command:
 
