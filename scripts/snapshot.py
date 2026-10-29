@@ -66,20 +66,28 @@ def explanation(n) -> dict | None:
     if it is None:
         return None
     src = n.source().rstrip("\n").split("\n")
+    shown = n.source().strip().split("\n")  # the snapshot's `source`
+    steps = []
+    for s in it.steps:
+        a, b = max(0, s.start_line - 1), s.end_line
+        code = "\n".join(src[a:b])
+        step = {
+            "claim": s.claim,
+            "explanation": s.explanation,
+            "lemmas": list(s.lemmas),
+            "automation": bool(s.automation),
+            # Where those lines are in `source`, so the page can point at them.
+            "lines": [s.start_line, s.end_line],
+        }
+        # The lines themselves only when `source` would not give them back
+        # (platform/web/build.py `step_code`): on 29 October the copies were
+        # 26 MB of a kb.json past GitHub's 100 MB limit, and the push failed.
+        if "\n".join(shown[a:b]) != code:
+            step["code"] = code
+        steps.append(step)
     return {
         "summary": it.summary,
-        "steps": [
-            {
-                "claim": s.claim,
-                "explanation": s.explanation,
-                "lemmas": list(s.lemmas),
-                "automation": bool(s.automation),
-                "code": "\n".join(src[max(0, s.start_line - 1) : s.end_line]),
-                # Where those lines are in `source`, so the page can point at them.
-                "lines": [s.start_line, s.end_line],
-            }
-            for s in it.steps
-        ],
+        "steps": steps,
         "glossary": dict(it.glossary),
         "caveats": list(it.caveats) + [f"Unresolved check: {x}" for x in it.issues],
         "disclaimer": it.disclaimer(),
