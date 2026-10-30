@@ -133,8 +133,21 @@ def test_the_page_marks_the_point_at_its_minute() -> None:
                          "label": "release", "point": True}, ev[1]
 
 
+def test_a_queued_reading_ends_after_the_one_it_waited_for() -> None:
+    # 30 October: a reading begun by hand at 12:38 waited on the read lock for
+    # the 10:30 one; the exit at 12:58 is the 10:30 reading's.
+    log = ("=== 2026-10-27 20:30:00 step read\ndriver: reading (agents)\n"
+           "=== 2026-10-27 21:38:00 step read\ndriver: reading (agents)\n"
+           "driver: step read exited 0 at 2026-10-27 21:58:00\n")
+    got = [(time.strftime("%H:%M", time.localtime(r["start"])), r.get("rc"),
+            r.get("end") and time.strftime("%H:%M", time.localtime(r["end"])))
+           for r in runs_of(log)]
+    assert got == [("20:30", 0, "21:58"), ("21:38", None, None)], got
+
+
 if __name__ == "__main__":
     test_counts_as_the_news_entry()
     test_the_days_first_publish_is_marked_at_its_time()
     test_the_page_marks_the_point_at_its_minute()
+    test_a_queued_reading_ends_after_the_one_it_waited_for()
     print("ALL PASSED")

@@ -214,13 +214,23 @@ def _runs(cfg: Config, start: float, now: float) -> list[dict]:
     except OSError:
         text = ""
     ts = lambda s: time.mktime(time.strptime(s, "%Y-%m-%d %H:%M:%S"))  # noqa: E731
-    runs, last = [], {}
+    runs, open_ = [], {"read": [], "publish": []}
     for m in re.finditer(r"^=== (\S+ \S+) step (read|publish)$"
                          r"|^driver: step (read|publish) exited (\d+)(?: at (\S+ \S+))?", text, re.M):
         if m.group(1):
-            last[m.group(2)] = r = {"step": m.group(2), "start": ts(m.group(1)), "at": m.start()}
+            r = {"step": m.group(2), "start": ts(m.group(1)), "at": m.start()}
+            open_[m.group(2)].append(r)
             runs.append(r)
-        elif (r := last.pop(m.group(3), None)) is not None:  # the driver echoes it again
+        elif q := open_[m.group(3)]:
+            # Readings queue on one lock (scripts/daily.sh), so an exit ends the
+            # oldest still open: on 30 October a reading begun at 12:38 waited
+            # for the 10:30 one, and was drawn as the one that ended. A release
+            # ends the newest, and the driver's echo of its exit finds none.
+            if m.group(3) == "read":
+                r = q.pop(0)
+            else:
+                r = q.pop()
+                q.clear()
             r["rc"], r["end"] = int(m.group(4)), ts(m.group(5)) if m.group(5) else None
             r["upto"] = m.end()
     # A release that failed stays failed where it ran, and the first publish
