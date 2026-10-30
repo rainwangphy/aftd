@@ -32,6 +32,14 @@ be a theorem someone would cite: a family, an exact value for all n, a
 characterization, a bridge between two results. A hard question is welcome:
 it is not dropped for being hard, it goes to a long-term queue.
 
+Spread across the areas. The questions so far are almost all economics and
+algorithms; theoretical physics is wanted too -- quantum information,
+mathematical physics, statistical mechanics, classical and quantum mechanics.
+The knowledge base holds thousands of physics declarations (PhysLib,
+QuantumInfo) that nobody has asked a question of yet, and the scout now reads
+math-ph, quant-ph and cond-mat.stat-mech. When a session has several pitches,
+make at least one a physics question, held to the same bar.
+
 ## How
 
 1. Read `.claude/skills/pose-research-questions/SKILL.md`: the patterns, the
