@@ -1468,6 +1468,7 @@ class Daily:
             rel = "lean/" + module_of(n.name, dom).replace(".", "/") + ".lean"
             if (self.root / rel).is_file():
                 files.append(rel)
+        files += [rel for rel in self.proved_pending() if rel not in files]
         for rel in (str(NEWS_PATH), str(self.cfg.open_problems_md.relative_to(self.root))
                     if self.cfg.open_problems_md else ""):
             if rel and (self.root / rel).is_file():
@@ -1486,6 +1487,26 @@ class Daily:
         msg = (f"Daily reading {self.day}: {len(self.report.proved)} proved, "
                f"{len(self.report.open)} open\n\n" + self.report.summary() + "\n")
         self._commit(files, msg)
+
+    def proved_pending(self) -> list[str]:
+        """The modules of proved nodes that git has not got as they stand:
+        untracked, or rewritten since. `made_today` misses a lemma posed one
+        day and proved the next, one made after the publish, and the
+        sessions' (Codex, Claude Code) -- 131 modules from 21 to 30 October,
+        and the root import file with them. A proved node's module is
+        finished work, whoever made it, so committing it takes nothing from
+        a session still at work."""
+        pending = {line[3:] for line in self._git(
+            "status", "--porcelain", "--untracked-files=all", "--", "lean/AFTD/Kb").splitlines()
+            if line[:2] in ("??", " M", "M ", "MM")}
+        if not pending:
+            return []
+        rows = self.store.conn.execute(
+            "SELECT n.name, t.domain FROM nodes n LEFT JOIN topics t ON t.name = n.topic"
+            " WHERE n.status = 'proved'")
+        mods = ("lean/" + module_of(name, dom or "").replace(".", "/") + ".lean"
+                for name, dom in rows)
+        return sorted(rel for rel in set(mods) if rel in pending)
 
     def commit_reports(self) -> None:
         """Commit the week's (and month's) report and its News item, alone."""

@@ -446,6 +446,43 @@ def test_blog_paths_commit_a_dropped_post() -> None:
         assert sorted(got) == [f"platform/web/blog/{n}.json" for n in ("dropped", "kept", "new")], got
 
 
+def test_proved_pending_commits_every_proved_module() -> None:
+    """A proved node's module is committed whoever made it and whenever:
+    untracked or rewritten, never a statement still open."""
+    import sqlite3
+    import subprocess
+    from types import SimpleNamespace
+
+    with tempfile.TemporaryDirectory(prefix="aftd-daily-pending-") as t:
+        tmp = Path(t)
+        kb = tmp / "lean" / "AFTD" / "Kb" / "Tcs"
+        kb.mkdir(parents=True)
+        (kb / "OldLemma.lean").write_text("-- v1\n")
+        git = ["git", "-C", str(tmp), "-c", "user.name=t", "-c", "user.email=t@t"]
+        subprocess.run(git[:3] + ["init", "-q"], check=True)
+        subprocess.run(git + ["add", "."], check=True)
+        subprocess.run(git + ["commit", "-qm", "kb"], check=True)
+        (kb / "OldLemma.lean").write_text("-- v2\n")
+        for name in ("YesterdaysLemma", "OpenStatement", "Committed"):
+            (kb / f"{name}.lean").write_text("--\n")
+        subprocess.run(git + ["add", str(kb / "Committed.lean")], check=True)
+        subprocess.run(git + ["commit", "-qm", "c"], check=True)
+        conn = sqlite3.connect(":memory:")
+        conn.executescript(
+            "CREATE TABLE topics (name TEXT, domain TEXT);"
+            "CREATE TABLE nodes (name TEXT, topic TEXT, status TEXT);"
+            "INSERT INTO topics VALUES ('graphs', 'tcs');"
+            "INSERT INTO nodes VALUES ('old_lemma', 'graphs', 'proved'),"
+            " ('yesterdays_lemma', 'graphs', 'proved'), ('open_statement', 'graphs', 'stated'),"
+            " ('committed', 'graphs', 'proved');")
+        cfg = Config()
+        cfg.root = tmp
+        d = Daily(cfg, log=lambda m: None, day="2026-10-30")
+        d.store = SimpleNamespace(conn=conn)
+        got = d.proved_pending()
+        assert got == [f"lean/AFTD/Kb/Tcs/{n}.lean" for n in ("OldLemma", "YesterdaysLemma")], got
+
+
 def test_main():
     """So pytest runs the script too (it has no test functions of its own)."""
     assert main() == 0
