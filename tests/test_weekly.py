@@ -265,6 +265,8 @@ def main() -> int:
     bad = issues(fields=[{**good["fields"][0], "results": [efx]}])
     check("a month need not cover every announcement: its weeks did",
           not any("An earlier result announced" in x for x in bad), str(bad))
+    check("a month does not want every research-level result a card of its own",
+          not any("give it a result of its own" in x for x in bad), str(bad))
     m.period = "week"
     check("a month is short: fewer results and words than a week",
           weekly.PERIODS["month"].max_results < weekly.PERIODS["week"].max_results

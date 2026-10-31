@@ -1080,10 +1080,19 @@ def check_report(rep: WeeklyReport, m: Material) -> list[str]:
         elif papers and r["source"] and r["source"] != papers[0]:
             issues.append(f"{where}: its theorems come from {papers[0]}, not {r['source']}")
     mains = {r["main"] for r in results}
-    for t in m.theorems:
-        if t.research and t.name not in mains:
-            issues.append(f"{t.name} is a research-level result: give it a result of its "
-                          f"own, with it as `main`")
+    research = [t.name for t in m.theorems if t.research]
+    if period.cover_all:
+        for name in research:
+            if name not in mains:
+                issues.append(f"{name} is a research-level result: give it a result of its "
+                              f"own, with it as `main`")
+    # A month has more research-level results than it has room for (2026-10:
+    # 20 against 8): its results are research-level ones, the most important.
+    elif len(mains & set(research)) < min(period.max_results, len(research)):
+        want = min(period.max_results, len(research))
+        issues.append(f"{len(mains & set(research))} of the results have a research-level "
+                      f"theorem as `main`; {want} should: the {m.noun}'s results are its "
+                      f"most important research-level ones")
     hl = sum(1 for r in results if r["highlight"])
     if not 1 <= hl <= MAX_HIGHLIGHTS:
         issues.append(f"{hl} highlights: mark between 1 and {MAX_HIGHLIGHTS}")
