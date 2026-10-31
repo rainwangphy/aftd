@@ -1432,7 +1432,8 @@ class Daily:
             e for e in data["entries"]
             if not (e.get("kind") == "daily" and e.get("date") == self.day)
         ]
-        data["entries"].insert(0, entry)
+        from .agents.weekly import site_words
+        data["entries"].insert(0, site_words(entry))
         path.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
     def blog_paths(self) -> list[str]:

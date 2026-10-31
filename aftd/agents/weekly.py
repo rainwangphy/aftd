@@ -317,6 +317,24 @@ def _announcement_ids(a: dict) -> set[str]:
     return _arxiv(a.get("body", "")) | _arxiv(json.dumps(a.get("links") or []))
 
 
+_KB_WORDS = re.compile(r"\b(k)nowledge[\s-]+(base)", re.I)
+
+
+def site_words(obj: Any) -> Any:
+    """`obj` with "knowledge base" written as the site's word, "knowledgebase".
+
+    The site's CI rejects the two-word name on any public page, and the agents'
+    prose uses it freely: the publish of 2026-10-31 stopped on a blog post's
+    "the knowledge base had refutations"."""
+    if isinstance(obj, str):
+        return _KB_WORDS.sub(lambda m: m.group(1) + "nowledge" + m.group(2).lower(), obj)
+    if isinstance(obj, list):
+        return [site_words(x) for x in obj]
+    if isinstance(obj, dict):
+        return {k: site_words(v) for k, v in obj.items()}
+    return obj
+
+
 def _clean(n: Node) -> bool:
     axioms = [a.strip() for a in (n.axioms or "").split(",") if a.strip()]
     return all(a in TRUSTED_AXIOMS for a in axioms)
@@ -1718,12 +1736,13 @@ def save(root: Path, rep: WeeklyReport, *, today: dt.date | None = None) -> list
             "outcomes": OUTCOMES}
     if rep.zh:
         page |= {"zh_disclaimer": rep.zh_disclaimer(), "zh_outcomes": ZH_OUTCOMES}
-    path.write_text(json.dumps(page, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(site_words(page), ensure_ascii=False, indent=1) + "\n",
+                    encoding="utf-8")
     news = root / NEWS_PATH
     data = json.loads(news.read_text(encoding="utf-8"))
     p = rep.kind
     data["entries"] = [e for e in data["entries"]
                        if not (e.get("kind") == p.adjective and e.get(p.news_key) == rep.week)]
-    data["entries"].insert(0, rep.news_entry(today))
+    data["entries"].insert(0, site_words(rep.news_entry(today)))
     news.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     return [path, news]

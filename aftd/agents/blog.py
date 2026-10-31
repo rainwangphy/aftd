@@ -52,7 +52,8 @@ from ..kb.research import TIERS, tier_rules
 from .base import Agent, Tool, ToolOutcome
 from .interpreter import Interpretation, interpreter_spec
 from .prompts import BLOG_REVIEW_SYSTEM, BLOG_SYSTEM, BLOG_ZH_SYSTEM
-from .weekly import _ARXIV, _CJK, _HYPE, _ZH_HYPE, _clean, _source_of, _words, _zh_numbers
+from .weekly import (_ARXIV, _CJK, _HYPE, _ZH_HYPE, _clean, _source_of, _words, _zh_numbers,
+                     site_words)
 
 BLOG_DIR = Path("platform") / "web" / "blog"
 FORMAT = 2
@@ -643,7 +644,7 @@ def approve(cfg: Config, store: Store, post: Post, by: str, llm=None, log=print,
 def _write_public(cfg: Config, post: Post) -> Path:
     path = cfg.root / BLOG_DIR / f"{post.slug}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(post.public(), ensure_ascii=False, indent=1) + "\n",
+    path.write_text(json.dumps(site_words(post.public()), ensure_ascii=False, indent=1) + "\n",
                     encoding="utf-8")
     return path
 

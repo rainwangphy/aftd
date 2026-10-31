@@ -4,6 +4,7 @@ and no API key needed."""
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 import sys
 import tempfile
 import datetime as dt
@@ -212,6 +213,10 @@ def main() -> int:
           pub["status"] == "approved" and pub["reviewed_by"] == "Claude Code"
           and "authors" not in pub and "allowed" not in pub
           and blog.load(cfg, post.slug).status == "approved")
+    worded = blog._write_public(cfg, replace(blog.load(cfg, post.slug),
+                                             research=["the knowledge base had none"]))
+    check("the site gets its own word, knowledgebase, never the two-word name",
+          json.loads(worded.read_text())["research"] == ["the knowledgebase had none"])
     blog.set_tier(cfg, store, blog.load(cfg, post.slug), "medium", "All n, not one case.")
     check("an approved post is re-rated on the site and on the theorem",
           json.loads(path.read_text())["tier"] == "medium"
