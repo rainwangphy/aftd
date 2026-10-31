@@ -286,6 +286,18 @@ def main() -> int:
     check("a guessed expansion of a paper's abbreviation in the prose is caught",
           any("'Quick bounded free justified representation' for QBFJR" in x for x in bad),
           str(bad))
+    store.conn.execute("UPDATE nodes SET informal=? WHERE name='other_paper'",
+                       ("From elsewhere: the TCS bound holds.",))
+    store.conn.commit()
+    m3 = weekly.gather(store, news, MONDAY, now=dt.datetime(2026, 10, 5, 11))
+    rep2.summary = "It answers to coordinated switches."
+    bad = weekly.check_report(rep2, m3)
+    check("three words whose initials spell a three-letter abbreviation by chance pass",
+          not any("for TCS" in x for x in bad), str(bad))
+    rep2.summary = "The TCS (tight coordinated stability) bound fails."
+    bad = weekly.check_report(rep2, m3)
+    check("a three-letter abbreviation guessed beside the abbreviation is caught",
+          any("'tight coordinated stability' for TCS" in x for x in bad), str(bad))
     bad = issues(summary="A major result, and the first mechanism of its kind.")
     check("hype and priority claims are caught",
           any("'major'" in x and "'the first mechanism'" in x for x in bad), str(bad))

@@ -1151,16 +1151,25 @@ def check_report(rep: WeeklyReport, m: Material) -> list[str]:
     # An expansion is a claim too: words whose initials spell a paper's own
     # abbreviation ("bounded free justified representation" for BFJR) must be
     # the material's words, not a guess from the letters.
+    # Three initials match ordinary words by chance ("to coordinated switches"
+    # for TCS, "are now determined" for AND: the 2026-10 monthly report, over
+    # a month of material, never got past them), so a three-letter one counts
+    # only beside the abbreviation itself, in the same piece of text.
     guessed = set()
+    flat = " ".join(low.replace("-", " ").split())
     for abbr in abbreviations(corpus) - set(TERMS) - KNOWN_CAPS:
         letters = [c.lower() for c in abbr if c.isalpha()]
         if len(letters) < 3:
             continue
         pat = r"\b" + r"[\w']*[\s-]+".join(re.escape(c) for c in letters) + r"[\w']*"
-        for hit in re.finditer(pat, prose, re.I):
-            phrase = " ".join(hit.group(0).lower().replace("-", " ").split())
-            if phrase not in " ".join(low.replace("-", " ").split()):
-                guessed.add(f"{hit.group(0)!r} for {abbr}")
+        beside = re.compile(rf"(?<!\w){re.escape(abbr)}(?!\w)")
+        for piece in rep.prose():
+            if len(letters) == 3 and not beside.search(piece):
+                continue
+            for hit in re.finditer(pat, piece, re.I):
+                phrase = " ".join(hit.group(0).lower().replace("-", " ").split())
+                if phrase not in flat:
+                    guessed.add(f"{hit.group(0)!r} for {abbr}")
     if guessed:
         issues.append("expansions of abbreviations that the material does not give: "
                       + "; ".join(sorted(guessed)) + ". Use the abbreviation, or the "
