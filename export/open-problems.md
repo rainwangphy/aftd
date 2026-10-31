@@ -1,21 +1,10 @@
 # Open problems
 
-Generated 2026-10-30 20:00 from the knowledge base (`aftd problems export`). 793 entries; the scout has screened 3385 papers and read 330 in full.
+Generated 2026-10-31 20:00 from the knowledge base (`aftd problems export`). 793 entries; the scout has screened 3385 papers and read 330 in full.
 
 *stated*: the source poses it (the quote is checked against the text). *proposed*: raised by the scout from what the source proves. Only a Lean proof settles an entry here.
 
-## Open (419)
-
-### OP-776 · Explicit polynomial-order matrix hitting point for noncommutative ABPs in small characteristic
-
-- **topic** algebraic_complexity · **origin** proposed · **tractability** 3/5 · **interest** 4/5
-- **source** proposed here, building on arXiv:2610.37677, Sec. 4.1, after Prop. 4.1; the paper does not ask it — *Explicit matrix hitting points for noncommutative algebraic branching programs*
-
-Let m, S >= 1 be positive integers, and let F be a field of characteristic p > 0. Does there exist a deterministic polynomial-time constructible tuple of matrices T_1, ..., T_m in M_R(F) of order R = poly(m, S) such that for every polynomial f in F<x_1, ..., x_m> computed by an affine noncommutative algebraic branching program with at most S vertices, f(T_1, ..., T_m) = 0 if and only if f = 0, in the regime of small prime characteristic p <= binom((m+2)S, 2) (and in particular for p = 2)?
-
-*Why:* The paper constructs an explicit single hitting matrix tuple of order R = O(m^{3/2} S^2) for noncommutative ABPs with at most S vertices over fields of characteristic zero and characteristic p > binom(d,2) with d = (m+2)S. In Section 4.1, the author demonstrates that this specific construction fails in characteristic 2: at (m,S)=(2,3) modulo 2, the construction maps the nonzero polynomial x_1^2 to the zero matrix of order 312. Constructing an explicit polynomial-order hitting tuple for ncABPs over fields of small characteristic p <= binom(d,2) (and particularly characteristic 2) remains open.
-
-*In Lean:* In Lean 4, formalize noncommutative algebraic branching programs as directed acyclic graphs with edge labels in affine linear forms over a free algebra FreeAlgebra F (Fin m). A hitting point of order R is a tuple of matrices T : Fin m -> Matrix (Fin R) (Fin R) F such that for every ncABP of size at most S, evaluation at T is zero if and only if the polynomial computed by the ABP is zero. For small fixed parameters such as m=2, S=3 and p=2, the existence of such a hitting tuple of a given order R can be decided by finite field polynomial evaluation or SAT/SMT search.
+## Open (410)
 
 ### OP-777 · Optimal matrix order for single-query noncommutative ABP hitting points
 
@@ -297,15 +286,6 @@ where $\mathsf{H}_{\mu}^{+}(f) = \sum_{S \subseteq [n], S \neq \varnothing} \wid
 
 *In Lean:* Stated using Mathlib's probability and discrete Fourier analysis: define product measures mu on the discrete hypercube {-1, 1}^n with marginal biases q_i in (0, 1). Define the normalized Fourier-Walsh basis with respect to mu, the spectral entropy H_mu^+(f) = sum_{S != empty} \hat{f}_mu(S)^2 log(prod_{i in S} 4 q_i (1 - q_i) / \hat{f}_mu(S)^2), total influence I_mu(f) = sum_i Inf_i^mu(f), and variance Var_mu(f). The question is whether there exists a constant C > 0 such that every LTF f satisfies H_mu^+(f) <= C * (I_mu(f) - Var_mu(f)). For any fixed n and small rational weights, this is verifiable by global numerical optimization / certification.
 
-### OP-729 · torus degree n sub two exact anf spectrum classification
-
-- **topic** circuits · **origin** proposed · **tractability** 2/5 · **interest** 4/5
-- **source** proposed here, building on knowledgebase; the paper does not ask it
-
-For every n>=2 and every Boolean function f:{0,1}^n->{0,1}, is the optimal degree-(n-2) torus approximation error determined exactly by its top two algebraic-normal-form layers as follows? Write the unique multilinear F_2 polynomial of f as sum_(S subset [n]) a_S product_(i in S) x_i, with a_S in F_2. Put b=a_[n] and k=|{i:a_([n] minus {i})=1}|. Let E_(n-2)(f)=inf_(real multilinear P,deg P<=n-2) max_x dist(P(x)-f(x)/2,Z), using ordinary total degree over the reals and allowing arbitrary integer lifts. The proposed exact formula is: E_(n-2)(f)=1/(2*binomial(n,floor(n/2))) if b=1; E_(n-2)(f)=0 if b=0,k=0; and E_(n-2)(f)=2^(h-n)/binomial(h,floor(h/2)) if b=0,k>=1, where h=min(k-1,n-k). Does this formula hold for all f and all n, with the infimum attained by a rational-coefficient polynomial? This asks for the entire error spectrum and its algebraic classification, rather than only the AND function or symmetric approximants.
-
-*Why:* Torus approximation is used to study the behavior of modular gates, and precise high-degree cases are benchmarks for lower-bound and integer-lift methods. The knowledge base constructs the degree-(n-1) approximation, whose optimal error is controlled by one parity bit. At degree n-2 the orthogonal complement has dimension n+1 and the n+1 integer-residue constraints must be satisfied together; the single alternating-sum argument no longer decides optimality. A full formula for arbitrary Boolean functions would expose the next structural invariant of the approximation problem, including a nonmonotone dependence on the number k of next-to-top ANF coefficients. The general dual LP criterion of Krishan--Vishwanathan does not optimize these coupled lattice residues. Even if each fixed-lift LP is elementary, proving that no other integer lift improves the proposed error across every n is an infinite lattice minimization problem, not a direct API corollary. It moves explicitApproximant_torusDistance along new_setting: Classify optimal error for every Boolean function one degree below the known universal explicit approximation. The formula detects all top-two-layer ANF patterns and predicts which functions are harder than AND; it is not a single finite input size or a constant improvement.. Evidence: Mixed-integer optimization of the full n+1 coupled residue constraints agrees with the formula for every top-layer orbit at n=2..8 and all tested orbits at n=9. All n<=8 instances and all but one n=9 instance were solved to numerical global optimality; n=9,k=7 found the predicted feasible error but timed out with a lower-bound gap and is not counted as an optimum. For b=1, the errors were 1/4,1/6,1/12,1/20,1/40,1/70,1/140,1/252 at n=2..9. For b=0, the errors peak near intermediate k and return to 2^(-n) at k=n; at n=8, k=1..8 gives 1/256,1/128,1/128,1/96,1/96,1/128,1/128,1/256. The optimization uses floating-point LP/MIP arithmetic, with reported residuals near machine precision; these are conjecture-generating computations, not formal proofs.
-
 ### OP-278 · Separation of Majority from ACC0
 
 - **topic** circuits · **origin** stated · **tractability** 1/5 · **interest** 5/5
@@ -344,15 +324,6 @@ For every even integer $d \ge 12$, does there exist a nonconstant smooth profile
 *Why:* The algebraic reduction of the boundary value problem at the light cone to the resonance polynomial applies only to odd dimensions d ≥ 11, where the resonant Frobenius term is logarithmic. In even dimensions, non-integer powers appear whose coefficients cannot be determined purely algebraically at the light cone, leaving the existence of the third profile open for all even d ≥ 12.
 
 *In Lean:* Stated using Mathlib's calculus and ODE library: existence of a function u : ℝ → ℝ that is C^∞ on [0, 1], satisfies the second-order ODE y^2(1 - y^2)u''(y) + ((d - 3)y - 2y^3)u'(y) + (d - 2)u(y)(1 - u(y)^2) = 0 for y ∈ (0, 1), satisfies boundary regularity u(0) = 0, and is not identically equal to u_+, u_-, -u_+, or -u_-. This involves solving a two-point singular connection problem between y = 0 and y = 1. Small cases are not directly decidable by finite discrete computation.
-
-### OP-719 · yang mills additional profile universal large dimension limit
-
-- **topic** classical_fields · **origin** proposed · **tractability** 1/5 · **interest** 4/5
-- **source** proposed here, building on knowledgebase; the paper does not ask it
-
-Do the additional smooth self-similar Yang-Mills profiles have a universal large-dimension limit distinct from both explicit branches? Precisely, for m>=12 and d=2m+5, let P_m be the rational resonance polynomial defined by recurrence (2.3) and normalization (2.5) of Bizoń--Kluszczyński, and let S_m(z)=P_m(z)/((z-z_-(d))(z-z_+(d))), where z_± are the explicit squared endpoint values in their Eq. (3.1). Put Z_m={z in (0,1):S_m(z)=0}; the paper guarantees that this is a nonempty finite set, disjoint from the two explicit roots. Is there one constant C_* in (12.94,12.95) and constants A<infinity and m_0 such that |m(1-z)-C_*|<=A/m for every m>=m_0 and every z in Z_m? Determine C_* by a dimension-independent analytic characterization. In the equivalent profile formulation, if u_{m,z} is the unique origin-regular smooth profile corresponding to z, normalized by u_{m,z}(0)=1 and u_{m,z}(1)=sqrt(z), does sup_{z in Z_m} sup_{0<=y<=1} |(2m+5)(1-u_{m,z}(y))-C_* y^2| tend to zero? The requested asymptotic is uniform over all additional profiles and does not assume their conjectured uniqueness at each dimension.
-
-*Why:* Researchers studying supercritical Yang-Mills blowup now know an additional smooth profile exists in every high odd dimension, but have no formula or asymptotic description of it. A uniform limiting profile and a selection rule for C_* would explain how this branch differs from the explicit solutions and provide quantitative input for its dynamical analysis. The existing endpoint-sign and simplicity arguments prove existence without locating the extra roots. Naively dropping the highest derivative in the large-dimension ODE leaves a free amplitude and therefore does not select C_*. The computations point to a third amplitude near 12.942, whereas the two explicit branches have amplitudes 6±2*sqrt(3). This is an asymptotic description of an entire PDE profile family, beyond an isolated root count or an improved searched constant. It moves Bizoń--Kluszczyński, arXiv:2610.36784, Proposition 1.1, Corollary 1.2, and Proposition 3.1 along new_setting: Identify the universal singular-perturbation scaling and limiting shape of the newly established additional branch as d tends to infinity; this is separate from the papers' questions on root count, even dimensions, and stability.. Evidence: Exact rational recurrence and Sturm isolation found one root of S_m in (0,1) for every m=3..25 and m=30,35,40,50,60. Independent 70/110-digit numerical recurrences reproduce the exact cases and continue the scaled root through m=500. Independent 60/90-digit recurrences give m(1-z)=12.7951470955 at m=750, 12.8316056840 at 1000, 12.8682473311 at 1500, and 12.8866372140 at 2000; the independent precisions agree to about 64 decimal places. The differences fit convergence at order 1/m to a constant near 12.942. These are numerical evidence for the endpoint scaling, not a proof of convergence or numerical verification of the uniform profile assertion.
 
 ### OP-210 · Surjectivity of Grundy values of trees in the Game of Arrows
 
@@ -617,32 +588,6 @@ Let $k_1, m_1, k_2, m_2$ be integers satisfying $2 \le k_1 < m_1 \le k_2 < m_2$.
 *Why:* The paper completely characterizes single-element inflection sets {(k, m)}, proving that every single-element set is admissible, and is vanishing if and only if m ≥ 2k + 1. It also gives an example of an inadmissible two-element set, namely {(3, 6), (6, 10)}. However, it leaves open the full characterization of which multi-element sets I are admissible, starting with two-element sets.
 
 *In Lean:* Given a set of pairs `I : Finset (ℕ × ℕ)`, define `IsAdmissible I : Prop := ∃ (n : ℕ) (σ : Equiv.Perm (Fin n)), InflectionSet σ = I`, where `InflectionSet σ` is the set of pairs `(m, p)` with `2 ≤ m < p ≤ n - 1` such that `σ'' m * σ'' p < 0` and `σ'' ℓ = 0` for all `m < ℓ < p`. For concrete small sets of pairs `I`, existence of witnesses for bounded `n` is decidable by exhaustive search.
-
-### OP-744 · Existence of a non-transitive cycle of length at least 12 for 11-sided dice
-
-- **topic** combinatorics · **origin** stated · **tractability** 4/5 · **interest** 3/5
-- **source** arXiv:2610.40321, Sec. 3, after case n=10 — *Computer-Assisted Results for \(n\)-Sided Non-Transitive Dice Taking Face Values in \([n]\)*
-
-Let $n = 11$. A non-standard 11-sided die is a non-decreasing 11-tuple $\mathbf{x} = (x_1, \dots, x_{11}) \in \{1, \dots, 11\}^{11}$. Let $G_{11}$ be the directed graph whose vertices are all $\binom{21}{11} = 352,716$ such dice, with a directed edge $\mathbf{x} \to \mathbf{y}$ if and only if the beat score $\sum_{i=1}^{11} \sum_{j=1}^{11} \mathbf{1}_{\{x_i > y_j\}}$ equals $(11^2 + 1) / 2 = 61$. Does $G_{11}$ contain a directed simple cycle of length at least 12?
-
-> Continuing onto cases $n=11$ and $n=12$ was considerably more time consuming. The graph $G_{11}$ has $352,716$ vertices and the graph $G_{12}$ has $1,352,078$ . Since the search space is growing relatively quickly, we surmise both these graphs contain non-transitive cycles in some SCC of length at least $12$ and $13$ , respectively.
-
-*Why:* The paper computationally settles the cases n = 7, 8, 9, 10 by exhibiting directed cycles of lengths 14, 29, 10, and 110 respectively, but leaves n = 11 and n = 12 unresolved due to the computational search time over the 352,716-vertex and 1,352,078-vertex graphs.
-
-*In Lean:* Construct the finite directed graph `G 11` on the type `Die 11` of non-decreasing 11-tuples from `Fin 11`, which has $\binom{21}{11} = 352,716$ vertices, with edges defined by `beatScore x y = 61`. The existence of a directed cycle of length at least 12 is decidable, and any specific witness sequence of at least 12 dice forming a simple cycle can be checked by `decide` in Lean.
-
-### OP-786 · Minimum Average Pairwise Hamming Distance for Density 1/16 Subsets of the Hypercube
-
-- **topic** combinatorics · **origin** stated · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2610.40486, Sec. 3, after Eq. (1) — *Average pairwise Hamming distance of a subset in a hypercube*
-
-Let $n \ge 4$ be an integer. For any subset $\mathcal{F} \subseteq \{0,1\}^n$ of cardinality $|\mathcal{F}| = 2^{n-4}$, is the average pairwise Hamming distance $\frac{1}{|\mathcal{F}|^2} \sum_{x \in \mathcal{F}} \sum_{y \in \mathcal{F}} d_H(x, y) \ge \frac{n-4}{2}$, with equality attained if and only if $\mathcal{F}$ is an $(n-4)$-dimensional subcube of $\{0,1\}^n$?
-
-> We believe the same technique should also lead to the following result for the density $\frac{1}{16}$ case: for $\mathcal{F}\subset\{0,1\}^{n}$ and $|\mathcal{F}|=2^{n-4}$ , the average pairwise Hamming distance of $\mathcal{F}$ is at least $\frac{n-4}{2}$ .
-
-*Why:* The Ahlswede-Katona problem asks for the minimum average pairwise Hamming distance of subsets of {0,1}^n of given size. It is settled for densities 1/2 (by Althöfer-Sillke 1992), 1/4 (by Fu-Wei-Yeung 2001), and 1/8 (this paper). Density 1/16 is the remaining power-of-two density where subcubes could be optimal, as counterexamples to subcube optimality exist for density 1/32 (e.g. dimension 19).
-
-*In Lean:* In Lean, define the hypercube as `Fin n → Bool` with Hamming distance `d_H x y = (Finset.univ.filter (fun i => x i ≠ y i)).card`. For a subset `F : Finset (Fin n → Bool)` with `F.card = 2^(n-4)`, the average pairwise Hamming distance is `(∑ x ∈ F, ∑ y ∈ F, (d_H x y : ℝ)) / (F.card : ℝ)^2`. The conjecture states that this average distance is at least `(n - 4 : ℝ) / 2`. Small values of `n` (e.g. `n = 4, 5`) can be checked by finite exhaustive search or linear programming.
 
 ### OP-200 · Erdos Matching Conjecture for Uniform Hypergraphs with Small Matching Number
 
@@ -2189,19 +2134,6 @@ Let $\mathsf{D}(C_3 \oplus C_2^r)$ denote the Davenport constant of the abelian 
 
 *In Lean:* Small cases like r = 5, 6, 7 are decidable by finite computation (`decide`) over zero-sum-free multisets in C_3 x (ZMod 2)^r. The general question relates to computing nu(d) = min {|supp \hat{f}| : f : (ZMod 2)^d -> ZMod 3, f^{-1}(0) = {0}}, which can be formalized using character sums / Walsh-Fourier transform over Fin d -> ZMod 2.
 
-### OP-746 · Global GCD Agreement for Permutations Avoiding Short Cycles
-
-- **topic** elementary_number_theory · **origin** stated · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2610.40342, Question 14.10 — *A p-adic Valuation Calculus for Permutations with Restricted Cycle Lengths*
-
-For integers $r \ge 1$ and $n \ge r+2$, let $g_r(n) = \gcd_{S \supseteq \{1, \dots, r\}} a_S(n)$ denote the gcd of the number $a_S(n)$ of permutations of $\{1, \dots, n\}$ having no cycle lengths in $S$, over all sets $S \subseteq \mathbb{N}$ containing $\{1, \dots, r\}$. Let $G_r(n) = \gcd_{k > r} a_{\{1, \dots, r, k\}}(n)$ denote the gcd restricted to the one-parameter family of excluded sets $\{1, \dots, r, k\}$. (1) For $r = 3$, do $g_3(n)$ and $G_3(n)$ differ if and only if $n \ge 111$ and $n \equiv 30 \pmod{81}$? (2) For every $r \ge 4$ and every $n \ge r+2$, is $g_r(n) = G_r(n)$?
-
-> Do they differ for every $n\equiv 30\pmod{81}$ with $n\geq 111$ and for no other $n$ ? Is $g_{r}(n)=G_{r}(n)$ for every $r\geq 4$ and every $n\geq r+2$ ? What is the exponent of each prime $p\leq r$ in $g_{r}(n)/(n-1)_{r}$ for $r\geq 3$ ?
-
-*Why:* The paper finds that $g_3(111) = G_3(111)/3$, disproving that the one-parameter family always determines the global gcd over all excluded sets containing {1,...,r}, and checks that the two gcds differ on $n = 111 + 81j$ for $j \le 9$ while agreeing for all $r \ge 4$ on tested ranges.
-
-*In Lean:* In Lean 4, restricted cycle permutations can be counted by filtering `Equiv.Perm (Fin n)` by the condition that cycle lengths avoid $S$. The gcds over finite families are expressible via `Finset.gcd`. Each finite instance for fixed $r, n$ is certifiable by integer arithmetic.
-
 ### OP-552 · Fixed offset between capture point and pre-period for four-periodic modular quadratic recurrence
 
 - **topic** elementary_number_theory · **origin** stated · **tractability** 3/5 · **interest** 3/5
@@ -2772,17 +2704,6 @@ A Hylland–Zeckhauser (HZ) market has $n$ agents and $n$ goods, each good with 
 *Why:* The HZ scheme is the canonical pricing-based mechanism for one-sided matching with cardinal utilities. arXiv:2004.01348 shows equilibria can be irrational and puts the problem in FIXP; 'Computational Hardness of the Hylland-Zeckhauser Scheme' (arXiv:2107.05746) proves PPAD-hardness of computing approximate equilibria (even with 4-valued utilities), settling the approximate case, but leaves exact FIXP-completeness and the 3-valued-utility case open. 'Hardness of approximate Hylland-Zeckhauser equilibria' (arXiv:2606.00951, 2026) extends approximate hardness conditionally. The exact case remains open; few natural market problems are known to be FIXP-complete.
 
 *In Lean:* The complexity claim (FIXP-hardness) has no Mathlib infrastructure and would stay informal. Formalizable companions: definition of HZ equilibrium over ℝ for `Fin n` agents/goods; existence theorem (via Brouwer/Kakutani, not yet in Mathlib in usable form); the explicit 4-agent instance whose equilibria are all irrational (verifiable algebraically).
-
-### OP-771 · Existence of a diameter-two graph with mutual-visibility chromatic number 4
-
-- **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 4/5
-- **source** proposed here, building on arXiv:2610.39430, Sec. 4, question (1); the paper does not ask it — *Diameter-two graphs whose mutual-visibility chromatic number equals their chromatic number*
-
-Does there exist a finite connected simple graph $G$ of diameter 2 such that $\chi_\mu(G) = \chi(G) = 4$, where $\chi_\mu(G)$ is the mutual-visibility chromatic number (the minimum number of mutual-visibility sets partitioning $V(G)$) and $\chi(G)$ is the chromatic number?
-
-*Why:* The paper constructs an infinite family of diameter-two graphs G with chi_mu(G) = chi(G) = 3 and asks whether such graphs exist for all k >= 4. The base case k = 4 is the first open case: a positive construction would provide candidates or structural insights towards higher k, while a negative answer would disprove the general conjecture.
-
-*In Lean:* Expressed in Lean 4 with Mathlib's SimpleGraph as: `∃ (V : Type) [Fintype V] (G : SimpleGraph V) [DecidableRel G.Adj], G.Connected ∧ G.diam = 2 ∧ mutual_visibility_chromatic_number G = 4 ∧ chromatic_number G = 4`. For any candidate graph on moderate order n, the condition chi_mu(G) >= 4 is decidable by exhaustive search over all partitions into 3 sets (or by SAT encoding of the diameter-2 condition that every partition into 3 sets has an intra-set non-adjacent pair with all common neighbours in the same set).
 
 ### OP-114 · Hamilton cycle threshold for digraph connectivity in terms of two-cycle independence number
 
@@ -4800,17 +4721,6 @@ For any parameter alpha in (0, pi/2), let |GHZ_alpha> = cos(alpha) |000> + sin(a
 
 *In Lean:* Formalizable in Lean 4 as an optimization problem over SO(3) x SO(3) and a finite set of 256 index quadruples (mu, nu, mu', nu') in {0, 1, 2, 3}^4. The correlation vectors tau_{mu nu} are explicit trigonometric functions of alpha and the Euler angles of the frames. The lower bound >= sqrt(1 + sin^2(2*alpha)) is established analytically; verifying the exact equality reduces to proving that for all orthonormal frames, Lambda(tau_{mu nu}, tau_{mu' nu'}) <= 1 + sin^2(2*alpha), a polynomial optimization over compact semialgebraic sets tractable via sum-of-squares or interval arithmetic.
 
-### OP-757 · Minimum CNOT count to achieve optimal shadow norm in two-sided locally randomized classical shadows
-
-- **topic** quantum · **origin** stated · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2610.04621, Sec. V, fifth paragraph — *Exact Clifford Optimality for Two-Sided Locally Randomized Classical Shadows*
-
-In the two-sided locally randomized classical shadow architecture on k qubits, a middle Clifford unitary U in Cliff(k) achieves the optimal squared shadow norm C_k^{opt} = 9^k / s_k (where s_k = (3 * 5^k + 3^k - 6) / 4 for odd k and s_k = (3 * 5^k - 3^k + 2) / 4 for even k) if and only if its integer score S_k(U) = sum_{P in {X,Y,Z}^{\otimes k}} 3^{k - Size(U P U^\dagger)} equals s_k. With all-to-all connectivity, the dual-axis circuit U_* = exp(i * pi * X^{\otimes k} / 4) * exp(i * pi * Z^{\otimes k} / 4) can be implemented with at most 3k - 6 CNOT gates for even k >= 4 and 3k - 5 CNOT gates for odd k >= 3, while on a nearest-neighbor 1D chain it can be implemented with 4k - 6 CNOT gates for k >= 2. What is the minimum CNOT count of a k-qubit Clifford circuit that achieves S_k(U) = s_k, under (1) all-to-all connectivity, and (2) nearest-neighbor 1D chain connectivity, for each k >= 3?
-
-> Within the two-sided architecture, the exact optimum gives a benchmark for any Clifford circuit. Turning it into an experimental advantage raises two open questions: the minimum CNOT count needed to reach it, with all-to-all connectivity and on a nearest-neighbor chain, and the best balance between CNOT count and shot count under two-qubit gate noise.
-
-*In Lean:* Represent k-qubit Clifford circuits as words in single-qubit Cliffords and two-qubit CNOT gates on allowable pairs of qubits (all pairs for all-to-all, or adjacent pairs in a 1D chain). The score S_k(U) is purely combinatorial on the binary symplectic representation M in Sp(2k, F_2). For small fixed k (e.g., k = 3, 4), the exact minimum CNOT count is finite and decidable by exhaustive search or SAT/SMT synthesis over Clifford circuits.
-
 ### OP-756 · Optimality of the dual-axis rotation circuit over all unitaries for all block sizes
 
 - **topic** quantum · **origin** stated · **tractability** 2/5 · **interest** 5/5
@@ -4962,17 +4872,6 @@ A Condorcet domain on the alternative set $[n]=\{1,\dots,n\}$ is a set $D$ of li
 
 *In Lean:* Linear orders on `Fin n` as `Equiv.Perm (Fin n)` (rank functions). `IsCondorcetDomain (D : Finset (Equiv.Perm (Fin n))) : Prop` via the never-condition on every 3-subset (decidable). Define `f n := (Finset.univ.filter IsCondorcetDomain).sup Finset.card` (noncomputable in practice for n=9). Open: `f 9 = ?`; partial statements `492 ≤ f 9` (by explicit certificate) are checkable with `decide`/`native_decide` on an explicit domain.
 
-### OP-737 · Operational Capacity Characterization of Thermally Reachable States for Degenerate Hamiltonians
-
-- **topic** submodular · **origin** stated · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2610.35433, Sec. Discussion, p. 5 — *Population Capacity and the Geometry of Thermomajorization*
-
-Let H = \sum_{k=1}^m E_k \Pi_k be a finite-dimensional Hamiltonian on \mathcal{H} = \bigoplus_{k=1}^m \mathcal{H}_k with distinct energy eigenvalues E_1 < ... < E_m and eigenspace dimensions g_k = \dim \mathcal{H}_k \ge 1 (with at least one g_k > 1). Let \gamma_H = \sum_{k=1}^m \frac{e^{-\beta E_k}}{Z} \Pi_k be the Gibbs state at inverse temperature \beta > 0. Consider the set \mathcal{L}_{\mathrm{TO}}(\rho) of states reachable from a block-diagonal state \rho = \sum_{k=1}^m \Pi_k \rho \Pi_k under the closure of thermal operations. For each subset S \subseteq \{1, ..., m\} of energy levels, define the block population capacity C_\rho(S) = \max_{\rho' \in \mathcal{L}_{\mathrm{TO}}(\rho)} \mathrm{Tr}\bigl(\rho' \sum_{k \in S} \Pi_k\bigr). Is C_\rho necessarily a submodular rank function on 2^{\{1,...,m\}}, and does the set of reachable block population vectors \vec{p}' = (\mathrm{Tr}(\rho'\Pi_1), ..., \mathrm{Tr}(\rho'\Pi_m)) coincide exactly with the base polytope B(C_\rho) = \{\vec{z} \in \mathbb{R}^m : \sum_{k \in S} z_k \le C_\rho(S)\ \forall S \subseteq \{1,...,m\},\ \sum_{k=1}^m z_k = 1\}?
-
-> Another natural direction is to determine whether operational capacity profiles can similarly characterize reachable states and support constructive optimization for degenerate energy blocks or other resource theories.
-
-*In Lean:* Stated in Lean using Mathlib's finite probability simplex (vectors in `Fin m -> ℝ`), submodular set functions (`Finset (Fin m) -> ℝ`), and base polytopes of polymatroids. For small dimensions (e.g. m=2, 3 with degenerate blocks), checking whether C_rho is submodular and whether extreme points of B(C_rho) are thermally reachable can be computed via semidefinite programming or linear programming over majorization polytopes.
-
 ### OP-96 · Polynomial-Time (8/17)-Approximation for Submodular Maximization under a Matroid Constraint
 
 - **topic** submodular · **origin** proposed · **tractability** 2/5 · **interest** 4/5
@@ -5010,7 +4909,7 @@ Characterize the class of functions $f: \mathbb{Z}^n \to \mathbb{R} \cup \{+\inf
 
 *In Lean:* Stated using a type for lattice functions `f : (Fin n → ℤ) → WithTop ℝ`. Define integral convexity via the Moriguchi et al. midpoint condition `∀ x y, f x + f y ≥ 2 * localConvexExtension f ((x + y)/2)`. Define L-extendability as the existence of a extension `g : (Fin n → (1/2 : ℝ) * ℤ) → WithTop ℝ` satisfying 1/2 UJ convexity. The problem asks for an exact predicate `P (f : (Fin n → ℤ) → WithTop ℝ) : Prop` characterizing L-extendability among integrally convex functions.
 
-## Formalized (a Lean statement exists, not yet settled) (161)
+## Formalized (a Lean statement exists, not yet settled) (169)
 
 ### OP-100 · Maximal secant variety order testable by linear flattenings in even dimensions
 
@@ -5024,6 +4923,19 @@ Let $n \ge 4$ be an even integer. For a nonzero linear map $L : (\mathbb{C}^n)^{
 *In Lean:* Can be stated in Lean by defining the tensor space `(Fin n → ℂ) ⊗[ℂ] (Fin n → ℂ) ⊗[ℂ] (Fin n → ℂ)`, the evaluation of linear flattenings into `Matrix (Fin u) (Fin v) ℂ`, the maximum rank on elementary tensors, and the optimal potency $\Pi(n)$. For a fixed small even dimension such as $n=4$, determining whether $\Pi(4) > 6$ or $\Pi(4) = 6$ translates into whether there exists a linear flattening achieving potency exceeding 6, which can be investigated via representation theory of $\mathrm{SL}_4^{\times 3}$ and invariant theory.
 
 *Nodes:* `op100_linear_flattening_potency_gt_six_dimension_four` (partial), `linear_flattening_testable_antitone` (partial), `linear_flattening_testable_tensor_rank_gt` (partial), `op100_linear_flattening_potency_gt_even` (statement)
+
+### OP-776 · Explicit polynomial-order matrix hitting point for noncommutative ABPs in small characteristic
+
+- **topic** algebraic_complexity · **origin** proposed · **tractability** 3/5 · **interest** 4/5
+- **source** proposed here, building on arXiv:2610.37677, Sec. 4.1, after Prop. 4.1; the paper does not ask it — *Explicit matrix hitting points for noncommutative algebraic branching programs*
+
+Let m, S >= 1 be positive integers, and let F be a field of characteristic p > 0. Does there exist a deterministic polynomial-time constructible tuple of matrices T_1, ..., T_m in M_R(F) of order R = poly(m, S) such that for every polynomial f in F<x_1, ..., x_m> computed by an affine noncommutative algebraic branching program with at most S vertices, f(T_1, ..., T_m) = 0 if and only if f = 0, in the regime of small prime characteristic p <= binom((m+2)S, 2) (and in particular for p = 2)?
+
+*Why:* The paper constructs an explicit single hitting matrix tuple of order R = O(m^{3/2} S^2) for noncommutative ABPs with at most S vertices over fields of characteristic zero and characteristic p > binom(d,2) with d = (m+2)S. In Section 4.1, the author demonstrates that this specific construction fails in characteristic 2: at (m,S)=(2,3) modulo 2, the construction maps the nonzero polynomial x_1^2 to the zero matrix of order 312. Constructing an explicit polynomial-order hitting tuple for ncABPs over fields of small characteristic p <= binom(d,2) (and particularly characteristic 2) remains open.
+
+*In Lean:* In Lean 4, formalize noncommutative algebraic branching programs as directed acyclic graphs with edge labels in affine linear forms over a free algebra FreeAlgebra F (Fin m). A hitting point of order R is a tuple of matrices T : Fin m -> Matrix (Fin R) (Fin R) F such that for every ncABP of size at most S, evaluation at T is zero if and only if the polynomial computed by the ABP is zero. For small fixed parameters such as m=2, S=3 and p=2, the existence of such a hitting tuple of a given order R can be decided by finite field polynomial evaluation or SAT/SMT search.
+
+*Nodes:* `op_776_explicit_polynomial_hitting_small_char` (statement), `op_776_char_two_hitting_point` (partial), `op_776_large_characteristic_hitting_point` (partial)
 
 ### OP-1 · Existence of a 22-multiplication algorithm for 3x3 matrix multiplication over ℤ
 
@@ -5175,6 +5087,28 @@ For every n>=3, is the following sharp bound and equality characterization true?
 *Why:* This would give an exact extremal function and all extremizers for an infinite natural automata class, while sharply distinguishing a fixed binary alphabet from the recent five-letter Pell-growth construction: the proposed binary exponential base is two with a precise linear prefactor. The paper's alphabet-insensitive Catalan-style upper bound does not yield it, and merging its five letters introduces forbidden IDA patterns, so its lower construction does not transfer. The older binary chain result does not cover dense forward-transition automata. The data changed the initial question: the unary ceiling 2^(n-2) already fails on three states, whereas exhaustive searches discover 5,12,28 and only the two alphabet-swapped extremizers. Searches of memory, the OP/candidate lists, Mathlib and the older primary literature did not reveal this bound or characterization. This is distinct from OP-148's unrestricted-alphabet asymptotic-base problem. Evidence: Complete count-vector orbit enumeration of every eligible binary upper-triangular model gives exact maxima 2,5,12,28 for n=2,3,4,5. At n=5, 44,691,280 finite trim transition pairs were checked after lossless one-letter finiteness pruning; only the two alphabet-swapped complete-forward models attained 28. Searches of another 14,328 finite mutations at n=6..12 found no bound violation or unresolved count-vector cap. Explicit counts and finite-ambiguity checks for the proposed extremizer agree with the formula at sampled sizes through 100.
 
 *Nodes:* `binary_singleton_scc_degree_upper_bound` (partial), `binary_extremizer_has_singleton_sccs` (partial), `binary_extremizer_is_trim` (partial), `binary_extremizer_degree_lower_bound` (partial), `binary_singleton_scc_ambiguity_sharp_envelope_and_extremizers` (statement)
+
+### OP-729 · torus degree n sub two exact anf spectrum classification
+
+- **topic** circuits · **origin** proposed · **tractability** 2/5 · **interest** 4/5
+- **source** proposed here, building on knowledgebase; the paper does not ask it
+
+For every n>=2 and every Boolean function f:{0,1}^n->{0,1}, is the optimal degree-(n-2) torus approximation error determined exactly by its top two algebraic-normal-form layers as follows? Write the unique multilinear F_2 polynomial of f as sum_(S subset [n]) a_S product_(i in S) x_i, with a_S in F_2. Put b=a_[n] and k=|{i:a_([n] minus {i})=1}|. Let E_(n-2)(f)=inf_(real multilinear P,deg P<=n-2) max_x dist(P(x)-f(x)/2,Z), using ordinary total degree over the reals and allowing arbitrary integer lifts. The proposed exact formula is: E_(n-2)(f)=1/(2*binomial(n,floor(n/2))) if b=1; E_(n-2)(f)=0 if b=0,k=0; and E_(n-2)(f)=2^(h-n)/binomial(h,floor(h/2)) if b=0,k>=1, where h=min(k-1,n-k). Does this formula hold for all f and all n, with the infimum attained by a rational-coefficient polynomial? This asks for the entire error spectrum and its algebraic classification, rather than only the AND function or symmetric approximants.
+
+*Why:* Torus approximation is used to study the behavior of modular gates, and precise high-degree cases are benchmarks for lower-bound and integer-lift methods. The knowledge base constructs the degree-(n-1) approximation, whose optimal error is controlled by one parity bit. At degree n-2 the orthogonal complement has dimension n+1 and the n+1 integer-residue constraints must be satisfied together; the single alternating-sum argument no longer decides optimality. A full formula for arbitrary Boolean functions would expose the next structural invariant of the approximation problem, including a nonmonotone dependence on the number k of next-to-top ANF coefficients. The general dual LP criterion of Krishan--Vishwanathan does not optimize these coupled lattice residues. Even if each fixed-lift LP is elementary, proving that no other integer lift improves the proposed error across every n is an infinite lattice minimization problem, not a direct API corollary. It moves explicitApproximant_torusDistance along new_setting: Classify optimal error for every Boolean function one degree below the known universal explicit approximation. The formula detects all top-two-layer ANF patterns and predicts which functions are harder than AND; it is not a single finite input size or a constant improvement.. Evidence: Mixed-integer optimization of the full n+1 coupled residue constraints agrees with the formula for every top-layer orbit at n=2..8 and all tested orbits at n=9. All n<=8 instances and all but one n=9 instance were solved to numerical global optimality; n=9,k=7 found the predicted feasible error but timed out with a lower-bound gap and is not counted as an optimum. For b=1, the errors were 1/4,1/6,1/12,1/20,1/40,1/70,1/140,1/252 at n=2..9. For b=0, the errors peak near intermediate k and return to 2^(-n) at k=n; at n=8, k=1..8 gives 1/256,1/128,1/128,1/96,1/96,1/128,1/128,1/256. The optimization uses floating-point LP/MIP arithmetic, with reported residuals near machine precision; these are conjecture-generating computations, not formal proofs.
+
+*Nodes:* `op_729_torus_degree_n_sub_two_exact_anf_spectrum` (statement), `optimalTorusError_degree_sub_two_zero_of_top_layers_zero` (partial), `op_729_case_n_two` (partial), `hasRationalTorusApproximation_predicted` (partial), `op_729_rational_approximant_of_top_layers_zero` (partial), `op_729_and3_has_rational_torus_approximation` (partial), `op_729_case_n_three` (partial), `op_729_exact_anf_spectrum_classification` (statement)
+
+### OP-719 · yang mills additional profile universal large dimension limit
+
+- **topic** classical_fields · **origin** proposed · **tractability** 1/5 · **interest** 4/5
+- **source** proposed here, building on knowledgebase; the paper does not ask it
+
+Do the additional smooth self-similar Yang-Mills profiles have a universal large-dimension limit distinct from both explicit branches? Precisely, for m>=12 and d=2m+5, let P_m be the rational resonance polynomial defined by recurrence (2.3) and normalization (2.5) of Bizoń--Kluszczyński, and let S_m(z)=P_m(z)/((z-z_-(d))(z-z_+(d))), where z_± are the explicit squared endpoint values in their Eq. (3.1). Put Z_m={z in (0,1):S_m(z)=0}; the paper guarantees that this is a nonempty finite set, disjoint from the two explicit roots. Is there one constant C_* in (12.94,12.95) and constants A<infinity and m_0 such that |m(1-z)-C_*|<=A/m for every m>=m_0 and every z in Z_m? Determine C_* by a dimension-independent analytic characterization. In the equivalent profile formulation, if u_{m,z} is the unique origin-regular smooth profile corresponding to z, normalized by u_{m,z}(0)=1 and u_{m,z}(1)=sqrt(z), does sup_{z in Z_m} sup_{0<=y<=1} |(2m+5)(1-u_{m,z}(y))-C_* y^2| tend to zero? The requested asymptotic is uniform over all additional profiles and does not assume their conjectured uniqueness at each dimension.
+
+*Why:* Researchers studying supercritical Yang-Mills blowup now know an additional smooth profile exists in every high odd dimension, but have no formula or asymptotic description of it. A uniform limiting profile and a selection rule for C_* would explain how this branch differs from the explicit solutions and provide quantitative input for its dynamical analysis. The existing endpoint-sign and simplicity arguments prove existence without locating the extra roots. Naively dropping the highest derivative in the large-dimension ODE leaves a free amplitude and therefore does not select C_*. The computations point to a third amplitude near 12.942, whereas the two explicit branches have amplitudes 6±2*sqrt(3). This is an asymptotic description of an entire PDE profile family, beyond an isolated root count or an improved searched constant. It moves Bizoń--Kluszczyński, arXiv:2610.36784, Proposition 1.1, Corollary 1.2, and Proposition 3.1 along new_setting: Identify the universal singular-perturbation scaling and limiting shape of the newly established additional branch as d tends to infinity; this is separate from the papers' questions on root count, even dimensions, and stability.. Evidence: Exact rational recurrence and Sturm isolation found one root of S_m in (0,1) for every m=3..25 and m=30,35,40,50,60. Independent 70/110-digit numerical recurrences reproduce the exact cases and continue the scaled root through m=500. Independent 60/90-digit recurrences give m(1-z)=12.7951470955 at m=750, 12.8316056840 at 1000, 12.8682473311 at 1500, and 12.8866372140 at 2000; the independent precisions agree to about 64 decimal places. The differences fit convergence at order 1/m to a constant near 12.942. These are numerical evidence for the endpoint scaling, not a proof of convergence or numerical verification of the uniform profile assertion.
+
+*Nodes:* `yang_mills_residual_endpoint_signs` (partial), `yang_mills_residual_has_root` (partial), `yang_mills_residual_root_m3` (partial), `yang_mills_additional_root_distinct_explicit` (partial), `yang_mills_additional_profile_universal_large_dimension_limit` (statement)
 
 ### OP-211 · Eventual parity of Grundy values for three-legged spiders
 
@@ -5496,6 +5430,21 @@ Let $n \ge 6$ be an even integer that is not a power of 2, and let $C_n^3 = (\ma
 
 *Nodes:* `harborth_bound_equality_rank_three` (statement), `harborth_bound_equality_rank_three_six` (partial), `harborth_bound_equality_rank_three_implies_six` (partial)
 
+### OP-786 · Minimum Average Pairwise Hamming Distance for Density 1/16 Subsets of the Hypercube
+
+- **topic** combinatorics · **origin** stated · **tractability** 3/5 · **interest** 4/5
+- **source** arXiv:2610.40486, Sec. 3, after Eq. (1) — *Average pairwise Hamming distance of a subset in a hypercube*
+
+Let $n \ge 4$ be an integer. For any subset $\mathcal{F} \subseteq \{0,1\}^n$ of cardinality $|\mathcal{F}| = 2^{n-4}$, is the average pairwise Hamming distance $\frac{1}{|\mathcal{F}|^2} \sum_{x \in \mathcal{F}} \sum_{y \in \mathcal{F}} d_H(x, y) \ge \frac{n-4}{2}$, with equality attained if and only if $\mathcal{F}$ is an $(n-4)$-dimensional subcube of $\{0,1\}^n$?
+
+> We believe the same technique should also lead to the following result for the density $\frac{1}{16}$ case: for $\mathcal{F}\subset\{0,1\}^{n}$ and $|\mathcal{F}|=2^{n-4}$ , the average pairwise Hamming distance of $\mathcal{F}$ is at least $\frac{n-4}{2}$ .
+
+*Why:* The Ahlswede-Katona problem asks for the minimum average pairwise Hamming distance of subsets of {0,1}^n of given size. It is settled for densities 1/2 (by Althöfer-Sillke 1992), 1/4 (by Fu-Wei-Yeung 2001), and 1/8 (this paper). Density 1/16 is the remaining power-of-two density where subcubes could be optimal, as counterexamples to subcube optimality exist for density 1/32 (e.g. dimension 19).
+
+*In Lean:* In Lean, define the hypercube as `Fin n → Bool` with Hamming distance `d_H x y = (Finset.univ.filter (fun i => x i ≠ y i)).card`. For a subset `F : Finset (Fin n → Bool)` with `F.card = 2^(n-4)`, the average pairwise Hamming distance is `(∑ x ∈ F, ∑ y ∈ F, (d_H x y : ℝ)) / (F.card : ℝ)^2`. The conjecture states that this average distance is at least `(n - 4 : ℝ) / 2`. Small values of `n` (e.g. `n = 4, 5`) can be checked by finite exhaustive search or linear programming.
+
+*Nodes:* `min_avg_pairwise_hamming_dist_density_one_sixteenth` (statement), `min_avg_pairwise_hamming_dist_density_one_sixteenth_n_eq_four` (partial), `min_avg_pairwise_hamming_dist_density_one_sixteenth_n_eq_five` (partial), `subcube_avg_pairwise_hamming_dist` (partial)
+
 ### OP-392 · Adjacency of consecutive binary necklaces under binary reflected Gray order for primes
 
 - **topic** combinatorics · **origin** stated · **tractability** 2/5 · **interest** 5/5
@@ -5762,6 +5711,21 @@ Let $m \ge 2$ be an integer. Let $B_m = \llbracket -m, m \rrbracket^2 = \{ (x, y
 *In Lean:* Can be formalized using Mathlib's `Multiset (Fin 2 → ℤ)`. Define `IsZeroSum (s : Multiset (Fin 2 → ℤ)) : Prop := s.sum = 0`, and `IsMinimalZeroSum (s : Multiset (Fin 2 → ℤ)) : Prop := s ≠ 0 ∧ IsZeroSum s ∧ ∀ t < s, t ≠ 0 → ¬ IsZeroSum t`. The box is `box m := Finset.Icc (-m) m ×ˢ Finset.Icc (-m) m`. The Davenport constant `davenportConst (X : Finset (Fin 2 → ℤ))` is the supremum of `Multiset.card s` over minimal zero-sum sequences with `∀ x ∈ s, x ∈ X`. The function `q(m)` is the smallest prime `p` with `¬ (p ∣ m)`. Finite instances for small `m` (e.g. m=2, 3) are decidable by bounded combinatorial search using `decide`.
 
 *Nodes:* `davenport_constant_int_box_two_eq` (statement), `davenport_constant_int_box_two_ge` (partial)
+
+### OP-746 · Global GCD Agreement for Permutations Avoiding Short Cycles
+
+- **topic** elementary_number_theory · **origin** stated · **tractability** 3/5 · **interest** 4/5
+- **source** arXiv:2610.40342, Question 14.10 — *A p-adic Valuation Calculus for Permutations with Restricted Cycle Lengths*
+
+For integers $r \ge 1$ and $n \ge r+2$, let $g_r(n) = \gcd_{S \supseteq \{1, \dots, r\}} a_S(n)$ denote the gcd of the number $a_S(n)$ of permutations of $\{1, \dots, n\}$ having no cycle lengths in $S$, over all sets $S \subseteq \mathbb{N}$ containing $\{1, \dots, r\}$. Let $G_r(n) = \gcd_{k > r} a_{\{1, \dots, r, k\}}(n)$ denote the gcd restricted to the one-parameter family of excluded sets $\{1, \dots, r, k\}$. (1) For $r = 3$, do $g_3(n)$ and $G_3(n)$ differ if and only if $n \ge 111$ and $n \equiv 30 \pmod{81}$? (2) For every $r \ge 4$ and every $n \ge r+2$, is $g_r(n) = G_r(n)$?
+
+> Do they differ for every $n\equiv 30\pmod{81}$ with $n\geq 111$ and for no other $n$ ? Is $g_{r}(n)=G_{r}(n)$ for every $r\geq 4$ and every $n\geq r+2$ ? What is the exponent of each prime $p\leq r$ in $g_{r}(n)/(n-1)_{r}$ for $r\geq 3$ ?
+
+*Why:* The paper finds that $g_3(111) = G_3(111)/3$, disproving that the one-parameter family always determines the global gcd over all excluded sets containing {1,...,r}, and checks that the two gcds differ on $n = 111 + 81j$ for $j \le 9$ while agreeing for all $r \ge 4$ on tested ranges.
+
+*In Lean:* In Lean 4, restricted cycle permutations can be counted by filtering `Equiv.Perm (Fin n)` by the condition that cycle lengths avoid $S$. The gcds over finite families are expressible via `Finset.gcd`. Each finite instance for fixed $r, n$ is certifiable by integer arithmetic.
+
+*Nodes:* `restricted_cycle_global_gcd_dvd_one_param_gcd` (partial), `restricted_cycle_global_gcd_eq_one_param_gcd_3_5` (partial), `global_gcd_agreement_short_cycles` (statement)
 
 ### OP-282 · Optimality of Defect Bound for Seven-Rectangle Mondrian Dissections
 
@@ -6353,6 +6317,19 @@ Let G be a connected simple graph on n ≥ 2 vertices, and let G ⊙ K_1 be the 
 
 *Nodes:* `corona_k1_maximal_geodesic_endpoints` (partial), `corona_k1_exists_edge_geodesic_transversal` (partial), `edge_geodesic_transversal_number_corona_k1_le` (partial), `edge_geodesic_transversal_number_corona_k1_card_two` (partial), `edge_geodesic_transversal_number_corona_k1` (statement)
 
+### OP-771 · Existence of a diameter-two graph with mutual-visibility chromatic number 4
+
+- **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 4/5
+- **source** proposed here, building on arXiv:2610.39430, Sec. 4, question (1); the paper does not ask it — *Diameter-two graphs whose mutual-visibility chromatic number equals their chromatic number*
+
+Does there exist a finite connected simple graph $G$ of diameter 2 such that $\chi_\mu(G) = \chi(G) = 4$, where $\chi_\mu(G)$ is the mutual-visibility chromatic number (the minimum number of mutual-visibility sets partitioning $V(G)$) and $\chi(G)$ is the chromatic number?
+
+*Why:* The paper constructs an infinite family of diameter-two graphs G with chi_mu(G) = chi(G) = 3 and asks whether such graphs exist for all k >= 4. The base case k = 4 is the first open case: a positive construction would provide candidates or structural insights towards higher k, while a negative answer would disprove the general conjecture.
+
+*In Lean:* Expressed in Lean 4 with Mathlib's SimpleGraph as: `∃ (V : Type) [Fintype V] (G : SimpleGraph V) [DecidableRel G.Adj], G.Connected ∧ G.diam = 2 ∧ mutual_visibility_chromatic_number G = 4 ∧ chromatic_number G = 4`. For any candidate graph on moderate order n, the condition chi_mu(G) >= 4 is decidable by exhaustive search over all partitions into 3 sets (or by SAT encoding of the diameter-2 condition that every partition into 3 sets has an intra-set non-adjacent pair with all common neighbours in the same set).
+
+*Nodes:* `graph_mutual_visibility_chromatic_number_le_chromatic_number_of_diam_two` (partial), `exists_diameter_two_graph_mutual_visibility_chromatic_number_three` (partial), `exists_diameter_two_graph_mutual_visibility_chromatic_number_four` (statement)
+
 ### OP-309 · Rich-neighbor 5-edge-coloring of connected subcubic graphs other than K4
 
 - **topic** graphs · **origin** stated · **tractability** 2/5 · **interest** 5/5
@@ -6839,7 +6816,7 @@ Is the exact set of subadditive power-divergence mutual informations characteriz
 
 *Why:* Information theorists use standard power divergences to compare noisy observations, but the knowledge base only contains isolated failures and an unresolved sufficient range. An exact classification would identify when independent sensor observations obey a universal dimension-free information inequality. Memory experiments 2845 and 2943--2946 found a boundary near 0.618 but did not identify or state its exact value. The new computations locate it at the root beta^2+beta-1=0 to ten decimal places with independent very high precision. The recent sufficient differential criterion in Abin--Gohari does not apply to any pure-power generator in (0,1); substituting g(t)=t^beta cannot establish the proposed positive range. The known Markov/Theta identity offers a route to a new generator-specific concavity argument, but no such argument is currently in the knowledge base. The target is a classification of an entire standard divergence family, not merely a searched improvement of a numerical constant. It moves mutual_hellinger_information_not_subadditive along stronger_result: Replace isolated refutations at beta=1/4,1/2 and the parked sufficient-range conjecture beta>=2/3 with an exact all-alphabet characterization and a binary obstruction for every excluded exponent. This is not a re-pitch of the existing beta>=2/3 statement.. Evidence: In the positive binary family p_X=(10^(-L),1-10^(-L)) with conditionally iid Bernoulli observations of probabilities a and 10^(-L), the last violating exponent approaches 0.6152857935657 for a=10^(-2), 0.6180063510168 for a=10^(-4), and 0.6180339859860 for a=10^(-8). At L=200,a=10^(-12), independent 750/1000-digit evaluation gives a negative subadditivity slack -4.6999e-234 at beta=.6180339887 and a positive slack 4.7722e-234 at beta=.6180339888. The precisions agree to over 500 relative digits. No violation above the proposed cutoff was found in asymmetric binary exponent grids or in 2,000 skewed and weak-channel samples across 2x2x2,3x2x2,3x3x3,4x3x2,6x3x3 alphabets, tested at beta_*, .619, 2/3 and .8. The numerical evidence does not establish the universal positive assertion.
 
-*Nodes:* `mutual_power_divergence_subadditivity_iff_golden_ratio_exponent` (statement), `mutual_power_divergence_subadditive_of_golden_ratio_le` (partial), `mutual_power_divergence_subadditive_at_golden_ratio` (partial), `mutual_power_divergence_not_subadditive_of_lt_golden_ratio` (partial), `power_divergence_exists_binary_counterexample_of_lt_golden_ratio` (partial)
+*Nodes:* `mutual_power_divergence_subadditivity_iff_golden_ratio_exponent` (statement), `mutual_power_divergence_subadditive_of_golden_ratio_le` (partial), `mutual_power_divergence_subadditive_at_golden_ratio` (partial), `mutual_power_divergence_not_subadditive_of_lt_golden_ratio` (partial), `power_divergence_exists_binary_counterexample_of_lt_golden_ratio` (partial), `mutual_power_divergence_binary_subadditive_imp_golden_ratio_le` (partial), `mutual_power_divergence_subadditive_imp_golden_ratio_le` (partial), `mutual_power_divergence_subadditive_imp_quadratic_nonneg` (partial), `op_726_power_divergence_subadditivity_iff_golden_ratio` (statement)
 
 ### OP-486 · Maximum number of vertices of a polygon with semidefinite rank at most four
 
@@ -7108,6 +7085,19 @@ Does there exist an integer $n \in \{39, 40, 41, 42, 43, 44, 45, 46\}$ and a CSS
 
 *Nodes:* `op_159_css_ccz_gap_39_to_46_exists` (statement), `op_159_css_ccz_not_exists_le_38` (partial), `op_159_css_ccz_stabilizer_rank_ge_six` (partial), `op_159_css_quasi_transversal_ccz_39_to_46_exists` (statement), `op_159_css_ccz_no_code_s_zero` (partial), `op_159_css_ccz_no_code_s_one` (partial)
 
+### OP-757 · Minimum CNOT count to achieve optimal shadow norm in two-sided locally randomized classical shadows
+
+- **topic** quantum · **origin** stated · **tractability** 3/5 · **interest** 4/5
+- **source** arXiv:2610.04621, Sec. V, fifth paragraph — *Exact Clifford Optimality for Two-Sided Locally Randomized Classical Shadows*
+
+In the two-sided locally randomized classical shadow architecture on k qubits, a middle Clifford unitary U in Cliff(k) achieves the optimal squared shadow norm C_k^{opt} = 9^k / s_k (where s_k = (3 * 5^k + 3^k - 6) / 4 for odd k and s_k = (3 * 5^k - 3^k + 2) / 4 for even k) if and only if its integer score S_k(U) = sum_{P in {X,Y,Z}^{\otimes k}} 3^{k - Size(U P U^\dagger)} equals s_k. With all-to-all connectivity, the dual-axis circuit U_* = exp(i * pi * X^{\otimes k} / 4) * exp(i * pi * Z^{\otimes k} / 4) can be implemented with at most 3k - 6 CNOT gates for even k >= 4 and 3k - 5 CNOT gates for odd k >= 3, while on a nearest-neighbor 1D chain it can be implemented with 4k - 6 CNOT gates for k >= 2. What is the minimum CNOT count of a k-qubit Clifford circuit that achieves S_k(U) = s_k, under (1) all-to-all connectivity, and (2) nearest-neighbor 1D chain connectivity, for each k >= 3?
+
+> Within the two-sided architecture, the exact optimum gives a benchmark for any Clifford circuit. Turning it into an experimental advantage raises two open questions: the minimum CNOT count needed to reach it, with all-to-all connectivity and on a nearest-neighbor chain, and the best balance between CNOT count and shot count under two-qubit gate noise.
+
+*In Lean:* Represent k-qubit Clifford circuits as words in single-qubit Cliffords and two-qubit CNOT gates on allowable pairs of qubits (all pairs for all-to-all, or adjacent pairs in a 1D chain). The score S_k(U) is purely combinatorial on the binary symplectic representation M in Sp(2k, F_2). For small fixed k (e.g., k = 3, 4), the exact minimum CNOT count is finite and decidable by exhaustive search or SAT/SMT synthesis over Clifford circuits.
+
+*Nodes:* `op_757_all_to_all_cnot_lower_bound` (statement), `op_757_all_to_all_cnot_three_exists` (partial), `op_757_1d_chain_cnot_three_le_five` (partial), `op_757_cnot_two_exists` (partial)
+
 ### OP-651 · cyclic cubic phase min t count eq two n add five
 
 - **topic** quantum · **origin** proposed · **tractability** 2/5 · **interest** 5/5
@@ -7172,6 +7162,19 @@ Let $N$ be a finite nonempty set of $n$ voters and $C$ a finite set of candidate
 *In Lean:* Voters `Fin n`, candidates `Fin m`, profile `P : Fin n → (Fin m ≃ Fin m)` (position ranking) or `Fin n → LinearOrder (Fin m)`. Define `IsCWS P S : Prop := ∀ a ∉ S, 2 * (Finset.univ.filter fun v => ∀ b ∈ S, prefers P v a b).card < n`. Conjecture: `∀ n m (P : Profile n m), 0 < n → ∃ S : Finset (Fin m), S.card ≤ 3 ∧ IsCWS P S`. The known lower bound is a decidable finite certificate (an explicit election where every 2-set fails), well suited to `decide`/`native_decide`.
 
 *Nodes:* `condorcet_dimension_le_three_of_le_four` (partial), `condorcet_dimension_le_three` (statement), `condorcet_mutual_bad_outsiders_partition` (partial), `condorcet_obstruction_selector_two_coloring` (partial), `condorcet_ordering_certificate_excludes_common_obstruction` (partial), `condorcet_winning_family_of_ordering_certificates` (partial)
+
+### OP-737 · Operational Capacity Characterization of Thermally Reachable States for Degenerate Hamiltonians
+
+- **topic** submodular · **origin** stated · **tractability** 3/5 · **interest** 4/5
+- **source** arXiv:2610.35433, Sec. Discussion, p. 5 — *Population Capacity and the Geometry of Thermomajorization*
+
+Let H = \sum_{k=1}^m E_k \Pi_k be a finite-dimensional Hamiltonian on \mathcal{H} = \bigoplus_{k=1}^m \mathcal{H}_k with distinct energy eigenvalues E_1 < ... < E_m and eigenspace dimensions g_k = \dim \mathcal{H}_k \ge 1 (with at least one g_k > 1). Let \gamma_H = \sum_{k=1}^m \frac{e^{-\beta E_k}}{Z} \Pi_k be the Gibbs state at inverse temperature \beta > 0. Consider the set \mathcal{L}_{\mathrm{TO}}(\rho) of states reachable from a block-diagonal state \rho = \sum_{k=1}^m \Pi_k \rho \Pi_k under the closure of thermal operations. For each subset S \subseteq \{1, ..., m\} of energy levels, define the block population capacity C_\rho(S) = \max_{\rho' \in \mathcal{L}_{\mathrm{TO}}(\rho)} \mathrm{Tr}\bigl(\rho' \sum_{k \in S} \Pi_k\bigr). Is C_\rho necessarily a submodular rank function on 2^{\{1,...,m\}}, and does the set of reachable block population vectors \vec{p}' = (\mathrm{Tr}(\rho'\Pi_1), ..., \mathrm{Tr}(\rho'\Pi_m)) coincide exactly with the base polytope B(C_\rho) = \{\vec{z} \in \mathbb{R}^m : \sum_{k \in S} z_k \le C_\rho(S)\ \forall S \subseteq \{1,...,m\},\ \sum_{k=1}^m z_k = 1\}?
+
+> Another natural direction is to determine whether operational capacity profiles can similarly characterize reachable states and support constructive optimization for degenerate energy blocks or other resource theories.
+
+*In Lean:* Stated in Lean using Mathlib's finite probability simplex (vectors in `Fin m -> ℝ`), submodular set functions (`Finset (Fin m) -> ℝ`), and base polytopes of polymatroids. For small dimensions (e.g. m=2, 3 with degenerate blocks), checking whether C_rho is submodular and whether extreme points of B(C_rho) are thermally reachable can be computed via semidefinite programming or linear programming over majorization polytopes.
+
+*Nodes:* `op_737_block_capacity_submodular_and_base_polytope` (statement), `thermally_reachable_subset_base_polytope` (partial), `op_737_two_level_submodular` (partial), `op_737_two_level_base_polytope` (partial)
 
 ### OP-97 · Existence of a Strongly Symmetric Matroid Instance with Symmetry Gap Strictly Below 8/17
 
@@ -7242,7 +7245,7 @@ Let RM(7,14) denote the binary Reed-Muller code of length 2^14 = 16384 and order
 
 *Note:* arXiv:2610.36687: "No word of $\operatorname{RM}(7,14)$ has weight in $\mathcal{T}$ ." Settles OP-455 negatively: no codeword in RM(7,14) has weight in {322, 326, 330, 334}.
 
-## Settled in Lean (37)
+## Settled in Lean (38)
 
 ### OP-63 · Is the deterministic lower bound for finding minimal elements of a poset tight?
 
@@ -7321,6 +7324,21 @@ For every integer k ≥ 5, let λ=(k,k-1,…,4,3,3). Is the number LT(λ) of Lat
 *In Lean:* For k ≥ 5, latin_tableaux_count (latin_double_three_tail_shape k) = 9 * 4^(k-3). The existing YoungDiagram and Latin tableau definitions are used; the family has row lengths max(3,k-i) for i<k-1.
 
 *Nodes:* `latin_double_three_tail_count_formula` (statement), `latin_double_three_tail_four_extensions` (partial), `latin_double_three_tail_shape` (definition)
+
+### OP-744 · Existence of a non-transitive cycle of length at least 12 for 11-sided dice
+
+- **topic** combinatorics · **origin** stated · **tractability** 4/5 · **interest** 3/5
+- **source** arXiv:2610.40321, Sec. 3, after case n=10 — *Computer-Assisted Results for \(n\)-Sided Non-Transitive Dice Taking Face Values in \([n]\)*
+
+Let $n = 11$. A non-standard 11-sided die is a non-decreasing 11-tuple $\mathbf{x} = (x_1, \dots, x_{11}) \in \{1, \dots, 11\}^{11}$. Let $G_{11}$ be the directed graph whose vertices are all $\binom{21}{11} = 352,716$ such dice, with a directed edge $\mathbf{x} \to \mathbf{y}$ if and only if the beat score $\sum_{i=1}^{11} \sum_{j=1}^{11} \mathbf{1}_{\{x_i > y_j\}}$ equals $(11^2 + 1) / 2 = 61$. Does $G_{11}$ contain a directed simple cycle of length at least 12?
+
+> Continuing onto cases $n=11$ and $n=12$ was considerably more time consuming. The graph $G_{11}$ has $352,716$ vertices and the graph $G_{12}$ has $1,352,078$ . Since the search space is growing relatively quickly, we surmise both these graphs contain non-transitive cycles in some SCC of length at least $12$ and $13$ , respectively.
+
+*Why:* The paper computationally settles the cases n = 7, 8, 9, 10 by exhibiting directed cycles of lengths 14, 29, 10, and 110 respectively, but leaves n = 11 and n = 12 unresolved due to the computational search time over the 352,716-vertex and 1,352,078-vertex graphs.
+
+*In Lean:* Construct the finite directed graph `G 11` on the type `Die 11` of non-decreasing 11-tuples from `Fin 11`, which has $\binom{21}{11} = 352,716$ vertices, with edges defined by `beatScore x y = 61`. The existence of a directed cycle of length at least 12 is decidable, and any specific witness sequence of at least 12 dice forming a simple cycle can be checked by `decide` in Lean.
+
+*Nodes:* `op744_dice11_has_directed_cycle_ge_twelve` (statement), `op744_dice6_has_cycle_six` (partial), `op744_dice3_no_cycle_three` (partial), `op744_dice7_has_cycle_fourteen` (partial)
 
 ### OP-89 · Existence of an optimal coloring that is a strong equilibrium in unweighted Max-k-Cut games
 
