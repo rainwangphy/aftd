@@ -205,6 +205,10 @@ class Agent:
 
             if not reply.tool_uses:
                 if reply.stop_reason == "max_tokens":
+                    # Logged: the 2026-10 monthly report spent all 12 turns here,
+                    # thinking, and its failure said only "turn budget exhausted".
+                    self.log(f"{self.name}: turn {turn + 1} cut off at max_tokens "
+                             f"({self.spec.max_tokens}) before any tool call")
                     messages.append(
                         {
                             "role": "user",

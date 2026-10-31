@@ -7,6 +7,7 @@ import json
 import sys
 import tempfile
 import types
+from dataclasses import replace
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -260,6 +261,14 @@ def main() -> int:
     bad = issues(fields=[{**good["fields"][0], "results": [efx]}])
     check("an uncovered announcement is caught",
           any("An earlier result announced" in x for x in bad), str(bad))
+    m.period = "month"
+    bad = issues(fields=[{**good["fields"][0], "results": [efx]}])
+    check("a month need not cover every announcement: its weeks did",
+          not any("An earlier result announced" in x for x in bad), str(bad))
+    m.period = "week"
+    check("a month is short: fewer results and words than a week",
+          weekly.PERIODS["month"].max_results < weekly.PERIODS["week"].max_results
+          and weekly.PERIODS["month"].max_words < weekly.PERIODS["week"].max_words)
     bad = issues(summary="Ada Lovelace asked this.")
     check("a researcher's name is caught", any("Ada Lovelace" in x for x in bad), str(bad))
     bad = issues(summary="Smith et al. asked this.")
@@ -323,9 +332,10 @@ def main() -> int:
     bad = issues(fields=card(answer=" ".join(["word"] * 60)))
     check("a card past its word limit is caught",
           any("answer has 60 words" in x for x in bad), str(bad))
-    weekly.MAX_WORDS, keep = 20, weekly.MAX_WORDS
+    keep = weekly.PERIODS["week"]
+    weekly.PERIODS["week"] = replace(keep, max_words=20)
     bad = issues()
-    weekly.MAX_WORDS = keep
+    weekly.PERIODS["week"] = keep
     check("a report past the ten-minute length is caught",
           any("ten-minute" in x for x in bad), str(bad))
     bad = issues(fields=[{**good["fields"][0], "name": "Algebra"}])

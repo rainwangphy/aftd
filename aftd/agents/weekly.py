@@ -66,7 +66,7 @@ import datetime as dt
 import json
 import math
 import re
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -91,20 +91,24 @@ class Period:
     adjective: str  # "weekly", "monthly"
     directory: Path  # where the site reads the reports
     news_key: str  # the News entry's key for the label: "week", "month"
+    max_results: int
+    max_words: int  # the prose; the glossary is for looking up, not reading through
+    cover_all: bool  # every announcement of the period gets a result
 
 
+# A ten-minute read: about 200 words a minute for technical prose.
+WORDS_PER_MINUTE = 200
+# The month is short (user, 2026-10-31: "月报不用写那么长"): its weeks' reports
+# hold the rest. A full-length month also never got written: the 2026-10
+# writer spent every turn's 32k output tokens thinking over 300k of material.
 PERIODS = {
-    "week": Period("week", "week", "weekly", WEEKLY_DIR, "week"),
-    "month": Period("month", "month", "monthly", MONTHLY_DIR, "month"),
+    "week": Period("week", "week", "weekly", WEEKLY_DIR, "week", 24, 2800, True),
+    "month": Period("month", "month", "monthly", MONTHLY_DIR, "month", 8, 900, False),
 }
 FORMAT = 3  # the report layout below; the site reads 2 and 3
 
 MAX_PER_GROUP = 40  # theorems listed per source in the prompt
 
-# A ten-minute read: about 200 words a minute for technical prose.
-WORDS_PER_MINUTE = 200
-MAX_WORDS = 2800  # the prose; the glossary is for looking up, not reading through
-MAX_RESULTS = 24
 MAX_HIGHLIGHTS = 5
 MAX_OUTLOOK = 5
 # Words per field of the report. A card that runs past these is a paragraph
@@ -571,8 +575,11 @@ def render_material(m: Material, language: str) -> str:
     ]
     if m.period != "week":
         parts.append(f"This is a {p.adjective} report: wherever your instructions say "
-                     f"week, read {w}. It summarises the whole {w}; with more results "
-                     f"than a week, merge the minor ones and keep to the same limits.")
+                     f"week, read {w}. Keep it short: at most {p.max_results} results, "
+                     f"the {w}'s most important (research-level ones first), and at most "
+                     f"{p.max_words} words. The weekly reports already list the rest, so "
+                     f"leave the minor results out rather than merging them in, and not "
+                     f"every announcement needs a result of its own.")
     parts += [
         "",
         f"### The {w}'s numbers (computed; printed with the report)",
@@ -597,7 +604,8 @@ def render_material(m: Material, language: str) -> str:
               for t in research] or ["(none)"]
     parts += ["", "### Fields (use exactly these names for `fields[].name`)"]
     parts += [f"- {f}" for f in m.fields()]
-    parts += ["", f"### Announcements published this {w} (cover every one)"]
+    parts += ["", f"### Announcements published this {w}"
+              + (" (cover every one)" if p.cover_all else "")]
     if not m.announcements:
         parts.append("(none)")
     for i, a in enumerate(m.announcements, 1):
@@ -1019,8 +1027,10 @@ def check_report(rep: WeeklyReport, m: Material) -> list[str]:
     results = rep.results()
     if not results:
         issues.append("there are no results")
-    if len(results) > MAX_RESULTS:
-        issues.append(f"{len(results)} results: at most {MAX_RESULTS}; merge the minor ones")
+    period = PERIODS[m.period]
+    if len(results) > period.max_results:
+        issues.append(f"{len(results)} results: at most {period.max_results}; "
+                      + ("merge the minor ones" if period.cover_all else "keep the most important"))
     for i, r in enumerate(results, 1):
         where = f"result {i} ({r['headline'][:50]!r})"
         for k in ("headline", "plain", "before", "answer", "why"):
@@ -1097,8 +1107,9 @@ def check_report(rep: WeeklyReport, m: Material) -> list[str]:
             issues.append(f"glossary term {g['term']!r}: the material never expands it as "
                           f"{label!r}; give the expansion the material uses, or start with "
                           f"the term itself ('{g['term']}: ...')")
-    if rep.words() > MAX_WORDS:
-        issues.append(f"{rep.words()} words: at most {MAX_WORDS}, a ten-minute read")
+    if rep.words() > period.max_words:
+        issues.append(f"{rep.words()} words: at most {period.max_words}"
+                      + (", a ten-minute read" if period.cover_all else ""))
 
     prose = "\n".join(rep.prose())
     if "`" in prose:
@@ -1150,7 +1161,7 @@ def check_report(rep: WeeklyReport, m: Material) -> list[str]:
     if unknown:
         issues.append("arXiv numbers that are not in the material: " + ", ".join(unknown))
     covered = set(rep.declarations())
-    for a in m.announcements:
+    for a in m.announcements if period.cover_all else []:
         decls = [x for x in a.get("declarations") or [] if x in allowed]
         if decls and not covered & set(decls):
             issues.append(f"the announcement {a.get('title', '')[:80]!r} is not covered: "
@@ -1439,6 +1450,10 @@ class WeeklyReporter(Agent):
             generated=dt.date.today().isoformat(), stats=m.stats(),
         )
         self._m, self._rep = m, rep
+        if m.period == "month":
+            # High thinking over a month's material fills the whole output budget
+            # before the tool call (2026-10: 30.7k of 32k tokens, every turn).
+            self.spec = replace(self.spec, effort="medium")
         # Room for a cut-off or a nudge between submissions, not only the
         # submissions themselves: W43 stopped after 3 of 5.
         run = self.run(render_material(m, self.language),
