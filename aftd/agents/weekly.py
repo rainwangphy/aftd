@@ -1361,9 +1361,15 @@ class WeeklyReviewer(Agent):
         prompt = ("### The report's results\n\n" + "\n".join(cards)
                   + "\n\n### The material\n\n" + self._corpus)
         self._found = []
-        self.run(prompt, max_turns=3)
+        if m.period == "month":  # as the writer: high thinking fills the output
+            self.spec = replace(self.spec, effort="medium")
+        run = self.run(prompt, max_turns=3)
         results = rep.results()
         out = []
+        if not run.ok and not self._found:
+            # Not a pass: a review cut off every turn found nothing because it
+            # said nothing (2026-10's monthly review, turn 1 cut off at 32k).
+            return [f"the review did not finish ({run.reason}); submit again"]
         for p in self._found:
             k = p.get("result")
             head = (results[k - 1]["headline"][:60] if isinstance(k, int) and 0 < k <= len(results)
@@ -1451,7 +1457,7 @@ class WeeklyReporter(Agent):
         if not rep.issues:
             return ToolOutcome("Accepted.", done=True, result=rep)
         self.log(f"weekly: submission {rep.rounds} failed {len(rep.issues)} check(s)")
-        if rep.rounds >= max(1, self.cfg.weekly_max_rounds):
+        if rep.rounds >= self._max_rounds():
             return ToolOutcome("Recorded with unresolved issues.", done=True, result=rep)
         return ToolOutcome(
             "Refused -- the report failed these checks:\n"
@@ -1460,6 +1466,12 @@ class WeeklyReporter(Agent):
             "whole report.",
             is_error=True,
         )
+
+    def _max_rounds(self) -> int:
+        # A month's material is four weeks': each fix of a card the review
+        # refuses risks a new slip, and 2026-10 ended five rounds two cards short.
+        extra = 3 if self._m is not None and self._m.period == "month" else 0
+        return max(1, self.cfg.weekly_max_rounds) + extra
 
     def write(self, m: Material) -> WeeklyReport:
         rep = WeeklyReport(
@@ -1475,7 +1487,7 @@ class WeeklyReporter(Agent):
         # Room for a cut-off or a nudge between submissions, not only the
         # submissions themselves: W43 stopped after 3 of 5.
         run = self.run(render_material(m, self.language),
-                       max_turns=2 * self.cfg.weekly_max_rounds + 2)
+                       max_turns=2 * self._max_rounds() + 2)
         if not run.ok and not rep.fields:
             rep.issues = [f"no report was submitted ({run.reason})"]
         elif not run.ok:

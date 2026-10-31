@@ -435,6 +435,16 @@ def main() -> int:
     review_prompt = json.dumps(llm.calls[1][0]["content"], default=str)
     check("the reviewer sees every card and the material",
           "Result 1. [disproved]" in review_prompt and "Chores and EFX" in review_prompt)
+
+    class CutOff:
+        """Every reply cut off at max_tokens, before any tool call."""
+        def call(self, **kw):
+            msg = types.SimpleNamespace(content=[], stop_reason="max_tokens", usage=None)
+            return types.SimpleNamespace(message=msg, text="", tool_uses=[],
+                                         stop_reason="max_tokens", usage=None)
+    unfinished = weekly.WeeklyReviewer(cfg, CutOff(), store, log=lambda *_: None).review(rev, m)
+    check("a review cut off before it reports is not a pass",
+          any("did not finish" in x for x in unfinished), str(unfinished))
     cfg.weekly_review = False
 
     print("4b. the Chinese version")
