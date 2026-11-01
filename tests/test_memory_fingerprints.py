@@ -40,6 +40,10 @@ def test_fingerprint_migration_keeps_verdicts_and_attempts(tmp_path, monkeypatch
         assert old == source.statement_fingerprint("theorem", SECOND)
         node = store.add_node(name="first", kind="theorem", topic="fair_division",
                               statement=FIRST, status="stated", meta={"fingerprint": old})
+        retry = store.add_node(name="retry", kind="theorem", topic="fair_division",
+                               statement="theorem retry : True", status="stated",
+                               meta={"fingerprint": "current", "fingerprint_version": 2,
+                                     "retry_of": old})
         memory.record_attempt(kind="prove", outcome="failed", node=node, approach="earlier route")
         memory.record_verdict(verdict="false_claimed", node=node, evidence="earlier evidence")
         monkeypatch.setattr(source, "bound_names", fixed)
@@ -52,6 +56,7 @@ def test_fingerprint_migration_keeps_verdicts_and_attempts(tmp_path, monkeypatch
         assert migrated.live_duplicate(source.statement_fingerprint("theorem", SECOND)) is None
         assert migrated.get(new)["verdict"] == "false_claimed"
         assert migrated.get(new)["evidence"] == "earlier evidence"
+        assert store.get(retry.id).meta["retry_of"] == new
         assert migrated.attempts(fingerprint=new)[0]["approach"] == "earlier route"
         assert migrated.check(fingerprint=new, strength="agents").allowed is False
         assert migrated.check(fingerprint=source.statement_fingerprint("theorem", SECOND),

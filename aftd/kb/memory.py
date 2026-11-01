@@ -209,6 +209,8 @@ class Memory:
                 c.execute("UPDATE statement_memory SET fingerprint=?, canonical=? WHERE fingerprint=?",
                           (new, canonical_statement(statement, body), old))
                 c.execute("UPDATE attempts SET fingerprint=? WHERE fingerprint=?", (new, old))
+                c.execute("UPDATE nodes SET meta=json_set(meta, '$.retry_of', ?) "
+                          "WHERE json_extract(meta, '$.retry_of')=?", (new, old))
 
     def live_duplicate(self, fingerprint: str, elab_fp: str = "") -> Node | None:
         """A node not retired whose statement is this one."""
