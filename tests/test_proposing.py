@@ -145,6 +145,12 @@ def main() -> int:
     state.write_text(json.dumps({"day": "2026-10-26", "starts": [1.0, 2.0, 3.0]}))
     (cfg.log_dir / ".inbox-cc.limited.codex").touch()
     check("not while Codex is at its limit", "usage limit" in propose_due(cfg, day, state))
+    from aftd.daemon import propose_unstart
+    t0 = time.time()
+    state.write_text(json.dumps({"day": day, "starts": [t0 - 9 * 3600, t0 - 2]}))
+    check("a session that failed at once does not count",
+          propose_unstart(t0, cfg) and json.loads(state.read_text())["starts"] == [t0 - 9 * 3600])
+    check("and nothing else is taken out", not propose_unstart(t0, cfg))
 
     print("5. the stating queue: adopted questions, then a list entry per two results")
     c = Candidates(store)

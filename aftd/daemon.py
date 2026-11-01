@@ -199,6 +199,28 @@ def propose_due(cfg: Config, day: str, state: Path, now: float | None = None) ->
     return f"start session {len(starts) + 1} of {cfg.propose_sessions}"
 
 
+def propose_unstart(started: float, cfg: Config | None = None) -> bool:
+    """A session that never got going (Codex out of credits or at capacity,
+    exiting within minutes; scripts/propose.sh) does not count as one of the
+    day's: its start, recorded a moment before `started`, is taken out of
+    state/proposing.json. On 1 November both night sessions went so."""
+    cfg = cfg or Config.load()
+    state = cfg.db_path.parent / "proposing.json"
+    try:
+        done = json.loads(state.read_text())
+    except (OSError, ValueError):
+        return False
+    starts = done.get("starts", [])
+    keep = [t for t in starts if not started - 300 <= t <= started + 5]
+    if len(keep) == len(starts):
+        return False
+    done["starts"] = keep
+    tmp = state.with_suffix(".tmp")
+    tmp.write_text(json.dumps(done, indent=1))
+    tmp.replace(state)
+    return True
+
+
 SIGNALS_LOG = "daemon-signals.log"
 _KILLERS = re.compile(r"\b(kill|pkill|killall)\b|\baftd\b.*\bdaemon\s+(stop|start)")
 

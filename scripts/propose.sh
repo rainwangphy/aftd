@@ -43,15 +43,24 @@ else
        --allowedTools "Bash" "Read" "Glob" "Grep" "WebSearch" "WebFetch" "Write")
 fi
 LOG="logs/propose-$AFTD_DAY.log"
+START=$(date +%s)
 OUT="logs/.propose.out"
 {
   print "=== $(date '+%Y-%m-%d %H:%M:%S') proposing session ($AGENT, ${MINUTES:-90} min)"
   "${PIN[@]}" timeout --kill-after=5m "$(( ${MINUTES:-90} + 10 ))m" "${RUN[@]}" </dev/null 2>&1 \
     | tee "$OUT"
-  print "=== $(date '+%Y-%m-%d %H:%M:%S') proposing session exited ${pipestatus[1]}"
+  RC=${pipestatus[1]}
+  print "=== $(date '+%Y-%m-%d %H:%M:%S') proposing session exited $RC"
   # At its usage limit: the agent's other sessions wait an hour too (inbox_cc.sh).
   if tail -n 40 "$OUT" | grep -qi "hit your .*limit"; then
     touch "logs/.inbox-cc.limited.$AGENT"
     print "=== $AGENT's usage limit: none of its sessions for an hour"
+  fi
+  # Failed within minutes (out of credits, at capacity): not one of the day's
+  # sessions (aftd/daemon.py `propose_unstart`); the lane waits an hour, as at a limit.
+  if (( RC != 0 && $(date +%s) - START < 600 )); then
+    "$AFTD_PYTHON" -c "from aftd.daemon import propose_unstart; propose_unstart($START)" \
+      && touch "logs/.inbox-cc.limited.$AGENT"
+    print "=== failed at once: does not count as one of the day's sessions; retry in an hour"
   fi
 } >> "$LOG" 2>&1
