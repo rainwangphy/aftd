@@ -275,6 +275,11 @@ class Config:
     # The model for a Codex session whose first item is a proof the agents are
     # stuck on (kb/inbox.py `stuck_proof`); "": `codex_model` for every session.
     codex_stuck_model: str = ""
+    # Codex gives up a proof the agents are stuck on instead of working it (the
+    # user, 2026-11-01: "卡住的证明就放弃就行了"): a stuck deep item is returned
+    # unworked, a stuck `prove` item left for Claude Code, and a campaign past
+    # `codex_deep_sessions` is not filled again. Overrides `codex_stuck_model`.
+    codex_give_up_stuck: bool = False
     codex_hours: str = "always"  # Codex's hours, as `cc_hours` for Claude Code: its own quota
     codex_session_minutes: int = 300  # as `cc_session_minutes`: a deep item takes hours
     # Codex's deep queue (inbox kind `deep`, Codex's alone, before its other

@@ -331,6 +331,29 @@ def main() -> int:
     cfg2.codex_stuck_model = ""
     check("no stuck model set: the usual model", ib.codex_model(store2, cfg2) == "sol")
 
+    print("11. Codex gives up a stuck proof (codex_give_up_stuck)")
+    cfg2.codex_stuck_model, cfg2.codex_give_up_stuck = "astra", True
+    check("giving up: never the stuck model", ib.codex_model(store2, cfg2) == "sol")
+    check("a campaign past its sessions is not handed to Codex",
+          box.next(by="Codex", agent="codex", cfg=cfg2) is None)
+    gone = store2.conn.execute("SELECT status FROM inbox WHERE ref='main_open'").fetchone()[0]
+    check("and is returned unworked", gone == "returned")
+    store2.add_node(name="stuck_lemma", kind="theorem", topic="graphs",
+                    statement="theorem stuck_lemma : True", informal="x", status="stuck")
+    box.add("prove", "stuck_lemma", why="handed up")
+    check("a stuck prove item: Codex skips it", box.next(by="Codex", agent="codex", cfg=cfg2) is None)
+    check("and Claude Code still takes it",
+          (x := box.next(by="Claude Code", cfg=cfg2)) is not None and x.ref == "stuck_lemma")
+    cfg2.codex_campaign = ["main_open"]
+    for _ in range(3):
+        box.add("deep", "main_open", why="old", meta={"campaign": True})
+        store2.conn.execute("UPDATE inbox SET status='returned', taken_at=1 WHERE ref='main_open'")
+        store2.conn.commit()
+    check("a campaign past its sessions is not filled again",
+          ib.campaign_fill(store2, cfg2, box) == [])
+    cfg2.codex_give_up_stuck = False
+    check("not giving up: filled again", ib.campaign_fill(store2, cfg2, box) == ["main_open"])
+
     print("\nALL PASSED" if not FAILS else f"\n{FAILS} FAILURE(S)")
     return 1 if FAILS else 0
 

@@ -200,12 +200,14 @@ class Inbox:
                 closed.append(it)
         return closed
 
-    def next(self, by: str, urgent_only: bool = False, agent: str = "claude") -> Item | None:
+    def next(self, by: str, urgent_only: bool = False, agent: str = "claude",
+             cfg=None) -> Item | None:
         """Take the first open item (`urgent_only`: only an urgent one). One
         settled meanwhile some other way is closed on the way, not handed out.
         A `deep` item is Codex's alone, and Codex takes one before any other
-        item but an urgent one."""
-        for it in self._takeable(urgent_only, agent):
+        item but an urgent one. With `cfg.codex_give_up_stuck`, Codex is not
+        handed a stuck proof (`give_up`)."""
+        for it in self._takeable(urgent_only, agent, cfg):
             with self.store.tx() as c:
                 took = c.execute("UPDATE inbox SET status='taken', taken_by=?, taken_at=? "
                                  "WHERE id=? AND status='open'", (by, time.time(), it.id)).rowcount
@@ -213,11 +215,11 @@ class Inbox:
                 return self.get(it.id)
         return None
 
-    def peek(self, urgent_only: bool = False, agent: str = "claude") -> Item | None:
+    def peek(self, urgent_only: bool = False, agent: str = "claude", cfg=None) -> Item | None:
         """The item `next` would hand `agent` now, left open."""
-        return next(iter(self._takeable(urgent_only, agent)), None)
+        return next(iter(self._takeable(urgent_only, agent, cfg)), None)
 
-    def _takeable(self, urgent_only: bool, agent: str):
+    def _takeable(self, urgent_only: bool, agent: str, cfg=None):
         items = [it for it in self.items("open") if takes(agent, it)]
         if agent == "codex":
             items.sort(key=lambda it: (not it.urgent, it.kind != "deep"))
@@ -226,6 +228,8 @@ class Inbox:
                 return
             if why := resolution(self.store, it.kind, it.ref):
                 self.close(it, "done", f"settled elsewhere: {why}")
+                continue
+            if give_up(self.store, cfg, it, agent):
                 continue
             yield it
 
@@ -383,11 +387,25 @@ def stuck_proof(store, cfg, it: Item | None) -> bool:
     return n is not None and n.status == "stuck"
 
 
+def give_up(store, cfg, it: Item, agent: str) -> bool:
+    """Whether Codex gives `it` up (`cfg.codex_give_up_stuck`): a stuck proof.
+    A deep item, Codex's alone, is returned unworked; a `prove` item stays
+    open for Claude Code."""
+    if agent != "codex" or cfg is None or not cfg.codex_give_up_stuck \
+            or not stuck_proof(store, cfg, it):
+        return False
+    if it.kind == "deep":
+        it.taken_by = "Codex"
+        Inbox(store).close(it, "returned", "given up unworked: the agents are stuck on it "
+                                           "(codex_give_up_stuck)")
+    return True
+
+
 def codex_model(store, cfg) -> str:
     """The model for the Codex session about to start: `codex_stuck_model` when
     the item it will take first is a stuck proof (`stuck_proof`), `codex_model`
     otherwise (the user, 2026-10-29: "只在证明stuck的时候用astra 其他的时候都还是sol")."""
-    if not cfg.codex_stuck_model:
+    if not cfg.codex_stuck_model or cfg.codex_give_up_stuck:
         return cfg.codex_model
     it = Inbox(store).peek(urgent_only=not in_hours(agent_hours(cfg, "codex")), agent="codex")
     return cfg.codex_stuck_model if stuck_proof(store, cfg, it) else cfg.codex_model
@@ -500,6 +518,8 @@ def campaign_fill(store, cfg, inbox: "Inbox") -> list[str]:
             continue
         k = store.conn.execute("SELECT count(*) FROM inbox WHERE kind='deep' AND ref=? "
                                "AND taken_at > 0", (name,)).fetchone()[0]
+        if cfg.codex_give_up_stuck and k >= cfg.codex_deep_sessions:
+            continue  # stuck: given up (`give_up`)
         from .campaign import BLUEPRINT_DIR, blueprint_path
         missing = "" if blueprint_path(cfg, name).exists() else \
             "; there is none yet: write it first, from the notes and the knowledge base"

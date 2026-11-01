@@ -1774,7 +1774,8 @@ def cmd_inbox(args, cfg: Config) -> int:
         # Out of the agent's hours a session is for the urgent items only.
         from .kb.inbox import agent_hours, in_hours
         it = inbox.next(by=args.by, urgent_only=args.urgent
-                        or not in_hours(agent_hours(cfg, args.agent)), agent=args.agent)
+                        or not in_hours(agent_hours(cfg, args.agent)), agent=args.agent,
+                        cfg=cfg)
         if it is None:
             _p("nothing waiting" + (" that is urgent" if args.urgent else ""))
             return 1
