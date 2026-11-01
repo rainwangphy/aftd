@@ -310,6 +310,21 @@ def _group_names(text: str) -> list[str]:
     return names
 
 
+def _outer_group_names(text: str) -> list[str]:
+    """Names in the outer binder groups, not ascriptions inside their types."""
+    names, depth = [], 0
+    for i, ch in enumerate(text):
+        if ch in _OPENERS:
+            if depth == 0 and (m := _GROUP.match(text, i)):
+                words = m.group(1).split()
+                if words and all(_SIMPLE_IDENT.match(w) for w in words):
+                    names.extend(w for w in words if w != "_")
+            depth += 1
+        elif ch in _CLOSERS:
+            depth -= 1
+    return names
+
+
 def bound_names(statement: str) -> list[str]:
     """Every variable a declaration binds, in order of first appearance.
 
@@ -319,7 +334,7 @@ def bound_names(statement: str) -> list[str]:
     quantifier, lambda or big operator introduces.
     """
     region = _binder_region(statement)
-    names = _group_names(region)
+    names = _outer_group_names(region)
     for m in _BINDER_INTRO.finditer(statement):
         chunk = m.group(1)
         if _GROUP.search(chunk):

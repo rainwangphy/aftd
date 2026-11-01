@@ -33,7 +33,7 @@ import time
 from dataclasses import dataclass
 from typing import Any, Iterable, Sequence
 
-from ..lean.source import DEFINITION_KINDS, canonical_statement, statement_fingerprint
+from ..lean.source import DEFINITION_KINDS, _binder_region, canonical_statement, statement_fingerprint
 from .store import Node, Store
 
 # Never tried again automatically: the statement itself is the problem.
@@ -153,23 +153,62 @@ class Memory:
         )
 
     def _fill_node_fingerprints(self) -> None:
-        """Give every node its fingerprint, once. Pure text, no Lean.
+        """Give nodes current fingerprints and carry older memory along.
 
         Written straight to the row rather than through `Store.update`, which
         would bump `updated_at` -- and the daily report reads that as "worked
-        on today".
+        on today. Version 2 stops treating ascriptions inside binder types as
+        binders. Re-key verdicts and attempts as well as nodes, so that fixing
+        a false duplicate does not let a real duplicate evade memory.
         """
-        rows = self.conn.execute(
-            "SELECT * FROM nodes WHERE json_extract(meta, '$.fingerprint') IS NULL"
-        ).fetchall()
-        if not rows:
-            return
         with self.store.tx() as c:
+            # Read and write under the same lock: another lane may otherwise
+            # update a node's metadata between our read and the migration.
+            if not c.in_transaction:
+                c.execute("BEGIN IMMEDIATE")
+            rows = c.execute(
+                "SELECT * FROM nodes WHERE COALESCE(json_extract(meta, '$.fingerprint_version'), 0) < 2"
+            ).fetchall()
+            verdicts = c.execute("SELECT * FROM statement_memory").fetchall()
             for r in rows:
                 n = Node.from_row(r)
                 meta = dict(n.meta)
-                meta["fingerprint"] = self.node_fp(n)
+                old = meta.get("fingerprint", "")
+                new = self.fingerprint_of(n.kind, n.statement,
+                                          n.proof if n.kind in DEFINITION_KINDS else "")
+                meta["fingerprint"] = new
+                meta["fingerprint_version"] = 2
                 c.execute("UPDATE nodes SET meta=? WHERE id=?", (json.dumps(meta), n.id))
+                if old and old != new:
+                    c.execute("UPDATE attempts SET fingerprint=? WHERE fingerprint=? AND "
+                              "(node_id=? OR (node_id IS NULL AND name=?))",
+                              (new, old, n.id, n.name))
+            for r in verdicts:
+                old, kind, statement = r["fingerprint"], r["kind"], r["statement"]
+                body = ""
+                if kind in DEFINITION_KINDS:
+                    # A definition's body participates in its fingerprint.
+                    # It is not stored in statement_memory, but its node has it.
+                    node = c.execute("SELECT proof FROM nodes WHERE kind=? AND statement=? "
+                                     "LIMIT 1", (kind, statement)).fetchone()
+                    if node is None:
+                        # With an explicit result type, the stored canonical
+                        # prefix tells us whether the binder-region change
+                        # affected this definition. An unaffected verdict can
+                        # keep its fingerprint without recovering its body.
+                        if (_binder_region(statement) != statement and
+                                r["canonical"].startswith(canonical_statement(statement))):
+                            continue
+                        raise RuntimeError("cannot migrate a definition verdict without its body")
+                    body = node["proof"]
+                new = self.fingerprint_of(kind, statement, body)
+                if old == new:
+                    continue
+                if c.execute("SELECT 1 FROM statement_memory WHERE fingerprint=?", (new,)).fetchone():
+                    raise RuntimeError("cannot migrate colliding statement-memory fingerprints")
+                c.execute("UPDATE statement_memory SET fingerprint=?, canonical=? WHERE fingerprint=?",
+                          (new, canonical_statement(statement, body), old))
+                c.execute("UPDATE attempts SET fingerprint=? WHERE fingerprint=?", (new, old))
 
     def live_duplicate(self, fingerprint: str, elab_fp: str = "") -> Node | None:
         """A node not retired whose statement is this one."""
