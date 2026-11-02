@@ -61,6 +61,10 @@ class Agent:
     """Base class. Subclasses provide a name, a system prompt and a tool set."""
 
     name = "agent"
+    # Replies cut off at max_tokens before any tool call, per call, before the
+    # agent gives up. 2026-11-02: a DeepSeek prover spent two hours on one
+    # statement, 17 replies of 48000 tokens of thinking and nothing submitted.
+    max_cutoffs = 3
 
     def __init__(
         self,
@@ -169,6 +173,7 @@ class Agent:
         # cannot find out any other way.
         self.tool_calls = calls
         nudges = 0
+        cutoffs = 0
         last_text = ""
         # The turn budget is a hard cap, so it has to be *visible*: a model that
         # does not know it is running out keeps surveying and submits nothing,
@@ -209,6 +214,17 @@ class Agent:
                     # thinking, and its failure said only "turn budget exhausted".
                     self.log(f"{self.name}: turn {turn + 1} cut off at max_tokens "
                              f"({self.spec.max_tokens}) before any tool call")
+                    cutoffs += 1
+                    if cutoffs >= self.max_cutoffs:
+                        self._debrief(messages, node_id, calls)
+                        return AgentRun(
+                            False,
+                            reason=f"cut off at max_tokens {cutoffs} times",
+                            turns=turn + 1,
+                            tool_calls=calls,
+                            text=last_text,
+                            elapsed=time.time() - t0,
+                        )
                     messages.append(
                         {
                             "role": "user",
