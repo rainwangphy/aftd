@@ -39,7 +39,10 @@ Spend your time where the agents failed. Return an item rather than sink the
 session into it: when a statement is false, say so and refute it; when it is
 true but out of reach for you too, return it with what you learned. Return
 only what you worked on: a published result you only outlined is released,
-not returned. You need
+not returned. A statement to prove goes back only after a real try -- a proof
+submitted (`aftd add`), a computation that bears on it (`aftd compute`), or a
+misstated one retired; a script run outside `aftd compute` does not count, and
+`return` refuses until one is recorded. You need
 not empty the inbox. Memory keeps every item handed up as open until it is
 done -- one you return stays open there, with your note -- and `aftd memory
 open` lists them all. What you return is listed for the user in the day's

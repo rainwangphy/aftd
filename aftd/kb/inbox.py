@@ -24,6 +24,7 @@ its old fallback.
 from __future__ import annotations
 
 import json
+import os
 import time
 from dataclasses import dataclass, field
 from typing import Any
@@ -241,7 +242,7 @@ class Inbox:
             c.execute("UPDATE inbox SET status=?, note=?, closed_at=? WHERE id=?",
                       (status, note.strip(), time.time(), it.id))
         self.store.log("inbox", status, None, item=it.id, kind=it.kind, ref=it.ref,
-                       note=note[:300])
+                       note=note[:300], model=os.environ.get("AFTD_MODEL", ""))
         # Returned is not resolved: memory keeps it open, with why.
         record_handed_up(self.store, item_kind=it.kind, ref=it.ref,
                          outcome="resolved" if status == "done" else "open",
@@ -373,6 +374,63 @@ def takes(agent: str, it: Item) -> bool:
     if it.kind == "publish":
         return agent == "claude"
     return not (it.kind == "review_question" and agent == "codex")
+
+
+def attempts_since(store, t0: float, agent: str | None = None) -> int:
+    """What the frontier agent of this session recorded since `t0`: Lean
+    submissions (`aftd add`), computations (`aftd compute`), retirements --
+    rows of `attempts` under its operator name (cli.py OPERATOR)."""
+    agent = agent or f"operator:{os.environ.get('AFTD_AGENT', '') or 'claude'}"
+    return store.conn.execute("SELECT count(*) FROM attempts WHERE agent=? AND ts>=?",
+                              (agent, t0)).fetchone()[0]
+
+
+def stats(store, since: float, log_dir=None) -> list[dict]:
+    """Per frontier agent, model and kind, the items its sessions closed since
+    `since`: done, returned, threaded; how many were returned with nothing
+    tried (no row of `attempts` while it was held); minutes held (median).
+    The model is the one `Inbox.close` recorded, or else the one in the header
+    of the session that held it (logs/inbox-cc-<day>.log)."""
+    import glob
+    import re
+    from pathlib import Path
+
+    heads: list[tuple[float, str, str]] = []  # (start, agent, model)
+    for f in sorted(glob.glob(str(Path(log_dir or "logs") / "inbox-cc-*.log"))):
+        for m in re.finditer(r"^=== (\S+ \S+) (Codex|Claude Code) session \d+ \(([^)]+)\):",
+                             Path(f).read_text(errors="replace"), re.M):
+            try:
+                heads.append((time.mktime(time.strptime(m[1], "%Y-%m-%d %H:%M:%S")), m[2], m[3]))
+            except ValueError:
+                pass
+    heads.sort()
+    models = {}
+    for (payload,) in store.conn.execute("SELECT payload FROM events WHERE agent='inbox' "
+                                         "AND ts>=? AND payload LIKE '%\"model\"%'", (since,)):
+        d = json.loads(payload or "{}")
+        if d.get("model"):
+            models[d.get("item")] = d["model"]
+    rows = store.conn.execute("SELECT id, kind, status, taken_by, taken_at, closed_at FROM inbox "
+                              "WHERE closed_at>=? AND taken_at>0 AND taken_by!='' "
+                              "AND status IN ('done','returned','threaded')", (since,)).fetchall()
+    out: dict[tuple, dict] = {}
+    for iid, kind, status, by, t0, t1 in rows:
+        model = models.get(iid) or next((m for t, a, m in reversed(heads)
+                                         if a == by and t <= t0), "?")
+        key = (by, model, kind)
+        r = out.setdefault(key, {"by": by, "model": model, "kind": kind, "done": 0,
+                                 "returned": 0, "threaded": 0, "untried": 0, "minutes": []})
+        r[status] += 1
+        agent = "operator:" + ("codex" if by == "Codex" else "claude")
+        if status == "returned" and not store.conn.execute(
+                "SELECT 1 FROM attempts WHERE agent=? AND ts BETWEEN ? AND ? LIMIT 1",
+                (agent, t0, t1)).fetchone():
+            r["untried"] += 1
+        r["minutes"].append(round((t1 - t0) / 60, 1))
+    for r in out.values():
+        m = sorted(r.pop("minutes"))
+        r["median_minutes"] = m[len(m) // 2] if m else 0
+    return sorted(out.values(), key=lambda r: (r["by"], r["model"], r["kind"]))
 
 
 def stuck_proof(store, cfg, it: Item | None) -> bool:

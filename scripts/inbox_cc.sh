@@ -94,6 +94,7 @@ if [[ $AGENT == codex ]]; then
 from aftd.kb.inbox import codex_model; c = Config.load(); print(codex_model(Store(c.db_path), c))" 2>/dev/null)"
   [[ -n "$MODEL" ]] || MODEL="$("$AFTD_PYTHON" -c "from aftd.config import Config; print(Config.load().codex_model)" 2>/dev/null)"
   EFFORT="$("$AFTD_PYTHON" -c "from aftd.config import Config; print(Config.load().codex_effort)" 2>/dev/null)"
+  export AFTD_MODEL="$MODEL"  # recorded with each item it closes (`aftd inbox stats`)
   # Lean's generated IR can live in an external cache through this symlink.
   LEAN_IR_DIR="${PWD}/lean/.lake/build/ir"
   LEAN_WRITE=()
@@ -110,6 +111,7 @@ from aftd.kb.inbox import codex_model; c = Config.load(); print(codex_model(Stor
 \`ps -p \$PID\` or its log, not \`kill -0\`.")
 else
   export AFTD_FRONTIER="Claude Code"
+  export AFTD_MODEL="${AFTD_CLAUDE_MODEL:-opus}"
   RUN=("$CLAUDE" -p "$PROMPT" --model "${AFTD_CLAUDE_MODEL:-opus}"
        --allowedTools "Bash" "Read" "Edit" "Write" "Glob" "Grep")
 fi

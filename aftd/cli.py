@@ -1759,6 +1759,15 @@ def cmd_inbox(args, cfg: Config) -> int:
             _p(it.card() if args.verbose else it.one_line())
         _p(f"({len(items)} item(s) waiting)")
         return 0
+    if args.action == "stats":
+        from .kb.inbox import stats
+        rows = stats(store, time.time() - args.days * 86400, cfg.log_dir)
+        _p(f"Items closed by the frontier sessions, last {args.days:g} day(s):")
+        _p(f"  {'who':12} {'model':16} {'kind':16} done ret thr untried  median min")
+        for r in rows:
+            _p(f"  {r['by']:12} {r['model']:16} {r['kind']:16} {r['done']:4} {r['returned']:3} "
+               f"{r['threaded']:3} {r['untried']:7}  {r['median_minutes']:10}")
+        return 0
     if args.action == "deepen":
         from .kb.inbox import deep_fill
         added = deep_fill(store, cfg)
@@ -1834,6 +1843,15 @@ def cmd_inbox(args, cfg: Config) -> int:
     # return: back to whoever had it, with why.
     if it.kind in ("review_post", "review_question"):
         _p("a review ends in a decision: `aftd blog approve|drop`, `aftd candidates adopt|drop`")
+        return 1
+    # A statement goes back to the agents only after a try (the user, 2026-11-02:
+    # 8 items returned in 20-35 s each, nothing tried, lost for the 14-day retry).
+    from .kb.inbox import attempts_since
+    if it.kind in ("prove", "deep") and it.taken_at and not attempts_since(store, it.taken_at):
+        _p(f"nothing tried on {it.tag} yet: before returning it, submit a proof attempt "
+           "(`aftd add`), run a computation that bears on it (`aftd compute`), or retire a "
+           "misstated statement (`aftd retire`). Not worked on: `aftd inbox release "
+           f"{it.tag} --note ...` puts it back for the next session.")
         return 1
     if it.kind == "prove" and (n := store.by_name(it.ref)) is not None and n.status != "proved":
         store.update(n.id, status="stated" if n.status == "stuck" else n.status,
@@ -2569,7 +2587,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("inbox", help="Claude Code's inbox: what the agents handed up")
     p.add_argument("action", nargs="?", default="list",
                    choices=["list", "next", "show", "done", "return", "thread", "release",
-                            "reopen", "due", "deepen"])
+                            "reopen", "due", "deepen", "stats"])
     p.add_argument("ident", nargs="?", default="",
                    help="IN-n (show, done, return, thread, release, reopen)")
     p.add_argument("--note", default="",
@@ -2577,6 +2595,7 @@ def build_parser() -> argparse.ArgumentParser:
                         "release, reopen: what the next session should know")
     p.add_argument("--urgent", action="store_true", help="next: only an urgent item")
     p.add_argument("--busy", type=int, default=0, help="due: sessions already running")
+    p.add_argument("--days", type=float, default=7, help="stats: how far back")
     p.add_argument("--agent", default=os.environ.get("AFTD_AGENT", "claude"),
                    choices=["claude", "codex"], help="due, next: whose hours apply")
     p.add_argument("--by", default=os.environ.get("AFTD_FRONTIER", "Claude Code"),

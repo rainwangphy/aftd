@@ -354,6 +354,38 @@ def main() -> int:
     cfg2.codex_give_up_stuck = False
     check("not giving up: filled again", ib.campaign_fill(store2, cfg2, box) == ["main_open"])
 
+    print("12. a statement goes back only after a try; stats per model")
+    import os
+    from aftd import cli
+    os.environ["AFTD_AGENT"], os.environ["AFTD_MODEL"] = "codex", "terra"
+    cfg2.root = tmp
+    store2.add_node(name="try_me", kind="theorem", topic="graphs",
+                    statement="theorem try_me : True", informal="x", status="stated")
+    box.add("prove", "try_me", why="handed up")
+    t = box.next(by="Codex", agent="codex", cfg=cfg2)
+
+    def run2(action, ident, note=""):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc = cli.cmd_inbox(types.SimpleNamespace(action=action, ident=ident, note=note,
+                                                     urgent=False, by="x", verbose=False,
+                                                     days=7), cfg2)
+        return rc, out.getvalue()
+    rc, out = run2("return", t.tag, "looks hard")
+    check("nothing tried: return refused", rc == 1 and "nothing tried" in out, out)
+    store2.conn.execute("INSERT INTO attempts (ts, agent, kind, outcome) VALUES (?,?,?,?)",
+                        (time.time(), "operator:codex", "experiment", "ok"))
+    store2.conn.commit()
+    rc, out = run2("return", t.tag, "n <= 9 checked; general case open")
+    check("after a computation: returned", rc == 0, out)
+    rows = ib.stats(store2, 0)
+    r = [x for x in rows if x["model"] == "terra" and x["kind"] == t.kind]
+    check("stats count it under its model, as tried",
+          len(r) == 1 and r[0]["returned"] == 1 and r[0]["untried"] == 0, str(rows))
+    rc, out = run2("stats", "")
+    check("the stats table prints", rc == 0 and "terra" in out, out)
+    del os.environ["AFTD_AGENT"], os.environ["AFTD_MODEL"]
+
     print("\nALL PASSED" if not FAILS else f"\n{FAILS} FAILURE(S)")
     return 1 if FAILS else 0
 
