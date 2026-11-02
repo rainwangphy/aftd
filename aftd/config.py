@@ -481,6 +481,12 @@ class Config:
     # existing result closes goes in proved, by that result, instead of being
     # proved again (11-02: near-copies such as `hash_unit_first_truncated_probe_
     # cost_maximum`, "exactly unit_first_fixed_offset_mean_probe_maximum").
+    # Before a statement goes up to the frontier agents, the verifier's model
+    # says whether it is worth a session (agents/handup_triage.py): an open
+    # problem's crux is parked instead (65 of the 161 returned in the week to
+    # 2 November were the open problem itself); a question its source poses
+    # as open, or one suspected false, goes up flagged.
+    handup_triage: bool = True
     reuse_probe: bool = True
     reuse_probe_candidates: int = 6
     reuse_probe_heartbeats: int = 20000

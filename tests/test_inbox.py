@@ -120,8 +120,14 @@ def main() -> int:
     n = store.add_node(name="hard_one", kind="theorem", topic="graphs",
                        statement="theorem hard_one : True", status="stuck")
     logs: list[str] = []
+    verdict = ["worth_it", ""]
+    rejected: list = []
     fake = types.SimpleNamespace(cfg=cfg, store=store, log=logs.append,
-                                 kb=types.SimpleNamespace(memory=types.SimpleNamespace(
+                                 _triage_hand_up=lambda node, tried: tuple(verdict),
+                                 kb=types.SimpleNamespace(
+                                     reject=lambda node, why: rejected.append((node.name, why)) or True,
+                                     memory=types.SimpleNamespace(
+                                     record_attempt=lambda **kw: None,
                                      attempts=lambda **kw: [{"kind": "prove", "outcome": "failed",
                                                              "approach": "induction on n"}])))
     check("handed up", Orchestrator._hand_up_proof(fake, store.get(n.id), "out of reach"))
@@ -132,6 +138,28 @@ def main() -> int:
     check("the item says what was tried", it is not None and "induction on n" in it.tried, str(it))
     check("only once: returned, it is retired as before",
           not Orchestrator._hand_up_proof(fake, store.get(n.id), "again"))
+    crux = store.add_node(name="the_crux", kind="theorem", topic="graphs",
+                          statement="theorem the_crux : True", status="stuck")
+    verdict[:] = ["open_crux", "settling it settles OP-9"]
+    check("triage: an open problem's crux is not handed up, it is parked with why",
+          Orchestrator._hand_up_proof(fake, store.get(crux.id), "out of reach")
+          and inbox.pending("prove", "the_crux") is None
+          and rejected == [("the_crux", "not handed up (open crux): settling it settles OP-9")],
+          str(rejected))
+    sus = store.add_node(name="suspect", kind="theorem", topic="graphs",
+                         statement="theorem suspect : True", status="stuck")
+    verdict[:] = ["likely_false", "n = 2 fails."]
+    Orchestrator._hand_up_proof(fake, store.get(sus.id), "out of reach")
+    it2 = inbox.pending("prove", "suspect")
+    check("one suspected false goes up flagged", it2 is not None and "suspects it is false" in it2.why)
+    posed = store.add_node(name="posed_q", kind="theorem", topic="graphs",
+                           statement="theorem posed_q : True", status="stuck")
+    verdict[:] = ["posed_open", "Sec. 6 asks it."]
+    Orchestrator._hand_up_proof(fake, store.get(posed.id), "out of reach")
+    it3 = inbox.pending("prove", "posed_q")
+    check("one its source poses as open still goes up, as a research question",
+          it3 is not None and "research question" in it3.why)
+    verdict[:] = ["worth_it", ""]
     cfg.claude_code = False
     n2 = store.add_node(name="hard_two", kind="theorem", topic="graphs",
                         statement="theorem hard_two : True", status="stuck")

@@ -463,6 +463,25 @@ class Orchestrator:
             past = self.kb.memory.attempts(node_id=node.id, kinds=("prove", "decompose"))[-4:]
             tried = "; ".join(f"{a['kind']} -> {a['outcome']}: {(a['approach'] or '')[:200]}"
                               for a in past)
+        verdict, reason = self._triage_hand_up(node, tried)
+        # Only a crux is parked: a question its source poses as open is what the
+        # frontier is for (backtest, 2 November: 2 of 12 statements it settled
+        # were `posed_open`; no settled one was called a crux).
+        if verdict == "open_crux":
+            # Not worth a frontier session (agents/handup_triage.py): parked, or
+            # retired, with why -- as a returned item would have been.
+            self.kb.memory.record_attempt(kind="triage", outcome="parked", node=node,
+                                          agent="handup_triage", channel="decision",
+                                          failure_class=verdict, approach=reason[:500])
+            done = self.kb.reject(node, f"not handed up ({verdict.replace('_', ' ')}): {reason}")
+            self.log(f"  {node.name}: not handed up -- {verdict}: {reason[:120]}"
+                     + ("" if done else " (parked)"))
+            return True
+        if verdict == "likely_false":
+            why = f"{why}. Triage suspects it is false: {reason} Compute small cases first."
+        elif verdict == "posed_open":
+            why = (f"{why}. Triage: its source poses this as open, it does not prove it ({reason}) "
+                   "-- a research question, not a transcription.")
         Inbox(self.store).add("prove", node.name, title=node.informal[:200], why=why,
                               tried=tried, from_agent="prover",
                               priority=float(node.meta.get("value") or 0))
@@ -471,6 +490,35 @@ class Orchestrator:
         self.store.update(node.id, status="stated", meta=meta)
         self.log(f"  {node.name}: handed up to Claude Code -- {why[:120]}")
         return True
+
+    def _triage_hand_up(self, node: Node, tried: str) -> tuple[str, str]:
+        """The cheap model's verdict on a statement about to be handed up, with
+        the open problem it serves (its own, or the nearest one among the
+        statements it is a lemma of). `worth_it` when triage is off."""
+        if not self.cfg.handup_triage:
+            return "worth_it", ""
+        from .agents.handup_triage import HandUpTriage
+        from .kb.open_problems import OpenProblems
+        op_text, seen, frontier = "", {node.id}, [node]
+        for _ in range(6):
+            nxt = []
+            for n in frontier:
+                pid = n.meta.get("open_problem_id")
+                if pid and (p := OpenProblems(self.store).get(pid)) is not None:
+                    op_text = f"{p.ref}: {p.title}\n\n{p.statement}"
+                    break
+                for d in self.store.dependents(n.id):
+                    if d.id not in seen:
+                        seen.add(d.id)
+                        nxt.append(d)
+            if op_text or not nxt:
+                break
+            frontier = nxt
+        t = HandUpTriage(self.cfg, self.cfg.verifier, self.llm, self.log)
+        return t.judge(statement=node.statement, informal=node.informal,
+                       provenance=node.meta.get("provenance", ""),
+                       source=node.meta.get("source", "") or node.meta.get("quote", ""),
+                       open_problem=op_text, tried=tried)
 
     def run_manager_decompose(self, node: Node, escalation: dict | None) -> None:
         splits = int(node.meta.get("decompositions", 0))
