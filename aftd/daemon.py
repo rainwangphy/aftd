@@ -158,6 +158,10 @@ def due_jobs(cfg: Config, done: dict, now: float | None = None) -> list[tuple[st
             out.append(("status", slot, "scripts/status_push.sh", "the status page"))
     if cfg.checks_hourly and t.tm_min >= 15 and done.get("checks") != hour:
         out.append(("checks", hour, "scripts/checks.sh", "the consistency checks"))
+    if cfg.long_compute_parallel > 0:
+        slot = f"{hour}:{t.tm_min // 10}"
+        if done.get("jobs") != slot:
+            out.append(("jobs", slot, "scripts/jobs.sh", "the long computations"))
     if cfg.reuse_sweep_hours > 0:
         slot = f"{date} {t.tm_hour // max(1, int(cfg.reuse_sweep_hours))}"
         if t.tm_min >= 40 and done.get("reuse") != slot:

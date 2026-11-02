@@ -72,7 +72,14 @@ more and say what you checked; a result already known is not top.
    structure of extremal examples, a search for a counterexample when the
    evidence is thin (`$AFTD_PYTHON -m aftd compute script.py --question
    "..."`). A computed counterexample is a result: state it and refute the
-   statement in Lean.
+   statement in Lean. A search that needs more than a few minutes -- SAT,
+   ILP, an enumeration over many cases -- goes in the background:
+   `aftd compute script.py --question "..." --about NAME --long HOURS` queues
+   it (up to a day, several cores) and you go on; it is recorded as an
+   experiment when it ends. Start every session with `aftd jobs list --about
+   NAME`: what the last ones queued has finished or is still running. Write
+   the script to print its findings and progress as it goes, so a run cut
+   off at its hours still says how far it got.
 2. Choose a route and split it into lemmas. State them with `aftd add` (as in
    `scripts/daily_claude_state.md`); give the ones the agents can finish to
    them (`"prover": "agents"`) -- their lanes prove those while you work on

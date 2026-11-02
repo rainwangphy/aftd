@@ -238,6 +238,14 @@ class Config:
     compute_timeout: float = 120.0  # wall-clock seconds per run
     compute_mem_mb: int = 8192
     compute_threads: int = 4
+    # Long computations (kb/jobs.py): `aftd compute --long HOURS` queues one;
+    # the scheduler starts at most `long_compute_parallel` at once, each with
+    # `long_compute_threads` threads and `long_compute_mem_mb`, for at most
+    # `long_compute_max_hours`. 0 parallel: off.
+    long_compute_parallel: int = 0
+    long_compute_threads: int = 8
+    long_compute_mem_mb: int = 32768
+    long_compute_max_hours: float = 24.0
     # SageMath, in an environment of its own (it pins its own versions of
     # everything): the interpreter of that environment. Empty: no Sage. A run
     # asks for it (`engine: "sage"`, `aftd compute --sage`) and gets this

@@ -1652,6 +1652,23 @@ def cmd_compute(args, cfg: Config) -> int:
     from .kb.memory import Memory
     from .sandbox import Engine, engine, run_python
 
+    if getattr(args, "long", 0):
+        # Queued, not run here: the scheduler starts it (kb/jobs.py).
+        from .kb.jobs import Jobs
+        if cfg.long_compute_parallel <= 0:
+            _p("long computations are off (`long_compute_parallel` is 0)")
+            return 1
+        hours = min(args.long, cfg.long_compute_max_hours)
+        job = Jobs(Store(cfg.db_path)).queue(
+            code=Path(args.script).read_text(), question=args.question, hours=hours,
+            threads=min(args.threads or cfg.long_compute_threads, cfg.long_compute_threads),
+            about=args.about or "", agent=args.agent, sage=bool(getattr(args, "sage", False)),
+            topic=args.topic or "", channel=args.channel,
+            **({"thread": args.thread.upper()} if getattr(args, "thread", "") else {}))
+        _p(f"queued as {job.ref} ({hours:g} h, {job.threads} threads): it starts within ten "
+           f"minutes and is recorded as an experiment when it ends; "
+           f"`aftd jobs show {job.ref}`, `aftd jobs list --about {args.about or 'NAME'}`")
+        return 0
     eng = engine(cfg, "sage" if getattr(args, "sage", False) else "python", args.timeout)
     if not isinstance(eng, Engine):
         _p(f"cannot compute: {eng}")
@@ -1674,6 +1691,36 @@ def cmd_compute(args, cfg: Config) -> int:
     )
     _p(f"recorded as experiment {aid}")
     return 0 if res.ok else 1
+
+
+def cmd_jobs(args, cfg: Config) -> int:
+    """Long computations (kb/jobs.py)."""
+    from .kb import jobs as jb
+    store = Store(cfg.db_path)
+    if args.action == "run":
+        for ref in jb.run_due(cfg, store):
+            _p(f"started {ref}")
+        return 0
+    if args.action == "exec":
+        j = jb.execute(cfg, store, args.ref)
+        _p(j.one_line() if j else f"no job {args.ref}")
+        return 0 if j and j.status == "done" else 1
+    if args.action == "show":
+        j = jb.Jobs(store).get(args.ref)
+        if j is None:
+            _p(f"no job {args.ref}")
+            return 1
+        _p(j.one_line())
+        if j.meta.get("error"):
+            _p(f"error: {j.meta['error']}")
+        if j.meta.get("tail"):
+            _p("output (end):\n" + j.meta["tail"])
+        return 0
+    rows = jb.Jobs(store).all(about=args.about)
+    for j in rows[-40:]:
+        _p(j.one_line())
+    _p(f"({len(rows)} job(s))")
+    return 0
 
 
 def cmd_candidates(args, cfg: Config) -> int:
@@ -2559,7 +2606,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--threads", type=int, default=0)
     p.add_argument("--thread", default="", metavar="RT-n",
                    help="the research thread the computation is for")
+    p.add_argument("--long", type=float, default=0, metavar="HOURS",
+                   help="queue it as a long job of up to HOURS, run in the background "
+                        "(long_compute_*); the session goes on")
     p.set_defaults(fn=cmd_compute)
+
+    p = sub.add_parser("jobs", help="long computations: list, show, run (the scheduler), exec")
+    p.add_argument("action", nargs="?", default="list", choices=["list", "show", "run", "exec"])
+    p.add_argument("ref", nargs="?", default="", help="J-n (show, exec)")
+    p.add_argument("--about", default="", help="list: the statement they concern")
+    p.set_defaults(fn=cmd_jobs)
 
     p = sub.add_parser(
         "thread",
