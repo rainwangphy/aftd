@@ -1681,6 +1681,16 @@ def cmd_candidates(args, cfg: Config) -> int:
     list, or drop it with why."""
     from .kb.candidates import Candidates
 
+    if args.action == "outcomes":
+        from .agents.blog import all_posts
+        from .kb import outcomes as oc
+        store = Store(cfg.db_path)
+        if args.write:
+            path = oc.write(cfg, store, all_posts(cfg), day=time.strftime("%Y-%m-%d"))
+            _p(f"wrote {path}")
+        else:
+            _p(oc.report(oc.outcomes(store, all_posts(cfg)), day=time.strftime("%Y-%m-%d")))
+        return 0
     if args.action == "pitch":
         from .pitch import pitch
 
@@ -2604,7 +2614,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(fn=cmd_inbox)
 
     p = sub.add_parser("candidates", help="the agents' questions waiting for review")
-    p.add_argument("action", nargs="?", default="list", choices=["list", "adopt", "drop", "pitch"])
+    p.add_argument("action", nargs="?", default="list",
+                   choices=["list", "adopt", "drop", "pitch", "outcomes"])
     p.add_argument("ref", nargs="?", default="",
                    help="QC-n (adopt, drop); pitch: a JSON file of questions (scripts/codex_propose.md)")
     p.add_argument("--by", default=os.environ.get("AFTD_AGENT", "codex"),
@@ -2613,6 +2624,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--interest", type=int, default=3, help="adopt: 1..5")
     p.add_argument("--tractability", type=int, default=3, help="adopt: 1..5")
     p.add_argument("--all", action="store_true", help="list: decided ones too")
+    p.add_argument("--write", action="store_true",
+                   help="outcomes: write state/question_outcomes.md instead of printing")
     p.add_argument("-v", "--verbose", action="store_true")
     p.set_defaults(fn=cmd_candidates)
 

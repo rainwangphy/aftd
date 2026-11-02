@@ -25,6 +25,8 @@ export AFTD_SESSION_END=$(( $(date +%s) + ${MINUTES:-90} * 60 ))
 CORES="$("$AFTD_PYTHON" -m aftd daemon cores 2>/dev/null)"
 PIN=()
 [[ -n "$CORES" ]] && command -v taskset >/dev/null && PIN=(taskset -c "$CORES" nice -n 19)
+# What became of the questions raised so far, for the session to read first.
+"$AFTD_PYTHON" -m aftd candidates outcomes --write >/dev/null 2>&1
 PROMPT="$(cat scripts/codex_propose.md)"
 if [[ $AGENT == codex ]]; then
   CODEX="${AFTD_CODEX:-$(command -v codex)}"

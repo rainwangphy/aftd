@@ -198,6 +198,22 @@ def main() -> int:
     check("rated by the Referee's scores", op.tractability == 1 and op.interest == 4,
           f"{op.tractability} {op.interest}")
 
+    print("8. what became of the questions raised")
+    from types import SimpleNamespace
+    from aftd.kb import outcomes as oc
+    ops = OpenProblems(store)
+    store.add_node(name="adopted_main", kind="theorem", topic="graphs",
+                   statement="theorem adopted_main : True", informal="x", status="proved")
+    ops.link(ops.get(adopted.ref).id, "adopted_main", role="statement")
+    post = SimpleNamespace(status="approved", problem={"ref": adopted.ref}, tier="medium")
+    rows = oc.outcomes(store, [post], now=time.time() + 5 * 86400)
+    mine = [o for o in rows if o.op == adopted.ref]
+    check("an adopted question settled in Lean, with its post",
+          len(mine) == 1 and mine[0].stage == "settled" and mine[0].posts == ["medium"], str(mine))
+    md = oc.report(rows)
+    check("the report groups by source and lists what paid off",
+          "## By source" in md and adopted.ref in md and "medium" in md, md)
+
     print(f"\n{'all passed' if not FAILS else f'{FAILS} FAILED'}")
     return 1 if FAILS else 0
 

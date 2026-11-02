@@ -43,7 +43,12 @@ make at least one a physics question, held to the same bar.
 ## How
 
 1. Read `.claude/skills/pose-research-questions/SKILL.md`: the patterns, the
-   computing, and what the Referee vetoes.
+   computing, and what the Referee vetoes. Then `state/question_outcomes.md`:
+   what became of the questions raised so far, by source and pattern -- how
+   many were stated, got a partial result, were settled or made a research
+   post. The Referee passes nearly everything, so this is the real feedback:
+   lean towards the kinds that paid off, and when a kind keeps stalling, ask
+   it more sharply or ask something else.
 2. Look around. Some ways in:
    - `$AFTD_PYTHON -m aftd status` (topics and their coverage),
      `$AFTD_PYTHON -m aftd nodes --topic T --status proved -v`,
