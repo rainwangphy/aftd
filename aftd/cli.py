@@ -1748,6 +1748,20 @@ def _close_inbox(store, kind: str, ref: str, note: str) -> None:
         _p(f"  {it.tag} closed")
 
 
+def cmd_reuse(args, cfg: Config) -> int:
+    """Try each theorem proved in the last `--hours` on the statements still
+    to prove that read most like it (kb/knowledge_base.py `reuse_sweep`)."""
+    store = Store(cfg.db_path)
+    kb = KnowledgeBase.open(cfg, store, log=lambda m: _p("   " + m))
+    kb.env.ensure_ready()
+    t0 = time.time()
+    hits = kb.reuse_sweep(time.time() - args.hours * 3600, max_tries=args.max_tries)
+    for name, lemma in hits:
+        _p(f"proved {name} by {lemma}")
+    _p(f"reuse sweep: {len(hits)} proved, {time.time() - t0:.0f} s")
+    return 0
+
+
 def cmd_campaign(args, cfg: Config) -> int:
     from .kb.campaign import report, write_postmortems
     store = Store(cfg.db_path)
@@ -2600,6 +2614,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("action", nargs="?", default="show", choices=["show", "postmortem"],
                    help="postmortem: write one for each campaign given up that has none")
     p.set_defaults(fn=cmd_campaign)
+
+    p = sub.add_parser("reuse", help="try the theorems proved lately on similar statements "
+                       "still to prove")
+    p.add_argument("--hours", type=float, default=3.0)
+    p.add_argument("--max-tries", type=int, default=60)
+    p.set_defaults(fn=cmd_reuse)
 
     p = sub.add_parser("inbox", help="Claude Code's inbox: what the agents handed up")
     p.add_argument("action", nargs="?", default="list",

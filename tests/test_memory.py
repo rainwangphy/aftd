@@ -246,6 +246,31 @@ def main() -> int:
     r = add("lemma_triv", "theorem lemma_triv (n : ℕ) : n * 1 = n", origin="manager",
             meta={"provenance": "lemma"})
     check("a lemma is not probed", r.ok and r.node.status == "stated", r.reason)
+    env.probe = None
+    print("\n[7b] the reuse probe: an existing result closes a new lemma")
+    base = add("probe_cost_bound_base", "theorem probe_cost_bound_base (n k : ℕ) (h : k ≤ n) : "
+               "probe_cost n k ≤ probe_cost n n", origin="manager", meta={"provenance": "lemma"})
+    store.update(base.node.id, status="proved")
+    env.closes_by = lambda st, tac, hb=0: "probe_cost_bound_base" in tac and "≤ probe_cost n n" in st
+    r = add("probe_cost_bound_copy", "theorem probe_cost_bound_copy (n k : ℕ) (h : k < n + 1) : "
+            "probe_cost n k ≤ probe_cost n n", origin="manager", meta={"provenance": "lemma"})
+    check("a near-copy of a proved theorem goes in proved, by it",
+          r.ok and r.node.status == "proved" and r.node.meta.get("reused_from") == "probe_cost_bound_base",
+          f"{r.reason} {r.node.status if r.node else ''} {r.node.meta if r.node else ''}")
+    r = add("probe_cost_other", "theorem probe_cost_other (n k : ℕ) (h : k ≤ n) : "
+            "probe_cost n k ≤ 2 * probe_cost n k", origin="manager", meta={"provenance": "lemma"})
+    check("one it does not close stays to prove", r.ok and r.node.status == "stated", r.reason)
+    import time as _t
+    t0 = _t.time()
+    gen = add("probe_cost_twice_general", "theorem probe_cost_twice_general (n k : ℕ) : "
+              "probe_cost n k ≤ 2 * probe_cost n k", origin="manager", meta={"provenance": "lemma"})
+    env.closes_by = lambda st, tac, hb=0: "probe_cost_twice_general" in tac and "probe_cost_other" in st
+    store.update(gen.node.id, status="proved")
+    hits = kb.reuse_sweep(t0 - 1)
+    check("a theorem proved later closes the similar statement still to prove",
+          ("probe_cost_other", "probe_cost_twice_general") in hits
+          and store.by_name("probe_cost_other").status == "proved", str(hits))
+    del env.closes_by
     env.probe = ("duplicate_of", "Nat.le_succ", ":= by exact Nat.le_succ n")
     r = add("imp_dup", "theorem imp_dup (k : ℕ) : k ≤ k + 1 + 0", origin="operator:import",
             meta=dict(imp))

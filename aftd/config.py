@@ -466,6 +466,20 @@ class Config:
     # Bounded in heartbeats rather than seconds: a wall-clock timeout restarts
     # the REPL (minutes of `import Mathlib`), a heartbeat limit just fails.
     trivial_probe_heartbeats: int = 40000
+    # Every other new theorem (a lemma of a decomposition, a partial result of
+    # an open problem) is tried, once, against the most similar proved
+    # theorems of the knowledge base -- `exact`, `simpa using`, with its own
+    # definitions unfolded (kb/knowledge_base.py `_reuse_probe`): one that an
+    # existing result closes goes in proved, by that result, instead of being
+    # proved again (11-02: near-copies such as `hash_unit_first_truncated_probe_
+    # cost_maximum`, "exactly unit_first_fixed_offset_mean_probe_maximum").
+    reuse_probe: bool = True
+    reuse_probe_candidates: int = 6
+    reuse_probe_heartbeats: int = 20000
+    # Every `reuse_sweep_hours` the scheduler runs scripts/reuse_sweep.sh: the
+    # theorems proved since are tried on the similar statements still to
+    # prove (`aftd reuse`). 0: off.
+    reuse_sweep_hours: float = 0.0
     # Ask Lean how an `original` theorem relates to the baseline it names
     # (kb/questions.py): one or two bounded implication probes per statement.
     question_axis_probe: bool = True

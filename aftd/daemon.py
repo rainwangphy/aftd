@@ -158,6 +158,11 @@ def due_jobs(cfg: Config, done: dict, now: float | None = None) -> list[tuple[st
             out.append(("status", slot, "scripts/status_push.sh", "the status page"))
     if cfg.checks_hourly and t.tm_min >= 15 and done.get("checks") != hour:
         out.append(("checks", hour, "scripts/checks.sh", "the consistency checks"))
+    if cfg.reuse_sweep_hours > 0:
+        slot = f"{date} {t.tm_hour // max(1, int(cfg.reuse_sweep_hours))}"
+        if t.tm_min >= 40 and done.get("reuse") != slot:
+            out.append(("reuse", slot, "scripts/reuse_sweep.sh",
+                        "the reuse sweep: new proofs tried on similar statements"))
     if getattr(cfg, "campaign_autopick", False) and done.get("campaign pick") != date:
         from .kb import Store
         from .kb.campaign import pick_due

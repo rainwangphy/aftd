@@ -487,6 +487,17 @@ class LeanEnv:
     )
     _NOT_A_LEMMA = frozenset({"fun", "show", "by", "let", "have", "match", "if", "λ"})
 
+    def closes_by(self, statement: str, tactic: str, heartbeats: int = 20000) -> bool:
+        """Whether `by <tactic>` proves the statement within the heartbeat
+        limit, `#print axioms` vouching for it (kb/knowledge_base.py `_reuse_probe`)."""
+        name = f"_aftd_reuse_{uuid.uuid4().hex[:10]}"
+        decl = rename_declaration(statement.strip().rstrip(":=").rstrip(), name)
+        if name not in decl:
+            return False
+        res = self.elaborate(f"set_option maxHeartbeats {int(heartbeats)} in\n{decl} := by {tactic}",
+                             check_axioms=[name])
+        return bool(res.verified and name in res.axioms)
+
     def trivial_probe(self, statement: str, heartbeats: int = 40000) -> tuple[str, str, str] | None:
         """(verdict, detail, proof) when automation closes the statement outright.
 

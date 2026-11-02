@@ -423,6 +423,19 @@ class KnowledgeBase:
             status=status,
             deps=[d.name for d in dep_nodes],
         )
+        # Not in a batch build (`defer_offline`): its caller settles each node once.
+        if verify and probe is None and not is_definition and not meta.get("lean_from") \
+                and not meta.get("refutes") and self._queued is None:
+            fresh = self.store.get(node.id) or node
+            if fresh.status != "proved" and (hit := self._reuse_probe(fresh)) is not None:
+                lemma, proof = hit
+                if self.accept_proof(fresh, proof):
+                    self.store.update(fresh.id, meta=dict(self.store.get(fresh.id).meta,
+                                                          reused_from=lemma))
+                    self.memory.record_attempt(
+                        kind="prove", outcome="proved", node=fresh, agent="reuse_probe",
+                        approach=f"an existing result closes it: {lemma} ({proof})")
+                    return AddResult(True, node=self.store.get(node.id))
         if verify and probe is not None:
             # A trivial transcription of the literature: in, and proved now.
             fresh = self.store.get(node.id) or node
@@ -502,6 +515,99 @@ class KnowledgeBase:
             self.log(f"kb: elaborated-type fingerprint failed: {e}")
             return ""
         return type_fingerprint(text) if text else ""
+
+    def _reuse_candidates(self, node: Node, k: int) -> list[str]:
+        """The proved theorems whose statements share the most identifiers
+        with `node`'s (Jaccard on tokens), same topic first; at least 0.3."""
+        from .memory import _similarity, _tokens
+        mine = _tokens(node.statement) - {node.name.lower()}
+        scored = []
+        for n in self.store.nodes(status="proved"):
+            if n.kind in DEFINITION_KINDS or n.name == node.name or n.meta.get("lean_from"):
+                continue
+            sim = _similarity(mine, _tokens(n.statement) - {n.name.lower()})
+            if sim >= 0.3:
+                scored.append((sim + (0.05 if n.topic == node.topic else 0), n.name))
+        scored.sort(reverse=True)
+        return [name for _, name in scored[:k]]
+
+    def reuse_sweep(self, since: float, max_tries: int = 60) -> list[tuple[str, str]]:
+        """The other direction of `_reuse_probe`: each theorem proved since
+        `since` is tried on the statements still to prove that read most like
+        it (similarity at least 0.5, `max_tries` in all, most similar first).
+        One it closes is proved by it now. Returns (statement, lemma) pairs."""
+        from .memory import _similarity, _tokens
+        new = [n for n in self.store.nodes(status="proved")
+               if n.updated_at >= since and n.kind not in DEFINITION_KINDS
+               and not n.meta.get("lean_from")]
+        if not new:
+            return []
+        todo = [n for n in self.store.nodes(status="stated") + self.store.nodes(status="stuck")
+                if n.kind not in DEFINITION_KINDS and not n.meta.get("lean_from")
+                and not n.meta.get("refutes")]
+        toks = {n.name: _tokens(n.statement) - {n.name.lower()} for n in new + todo}
+        pairs = sorted(((_similarity(toks[t.name], toks[x.name]), t, x)
+                        for t in todo for x in new), key=lambda p: -p[0])
+        out, tried = [], 0
+        for sim, t, x in pairs:
+            if sim < 0.5 or tried >= max_tries:
+                break
+            if any(o[0] == t.name for o in out):
+                continue
+            tried += 1
+            hit = self._reuse_probe(t, [x.name])
+            if hit is None:
+                continue
+            fresh = self.store.get(t.id)
+            if fresh is None or fresh.status == "proved" or not self.accept_proof(fresh, hit[1]):
+                continue
+            self.store.update(t.id, meta=dict(self.store.get(t.id).meta, reused_from=x.name))
+            self.memory.record_attempt(kind="prove", outcome="proved", node=fresh,
+                                       agent="reuse_probe",
+                                       approach=f"a result proved since closes it: {x.name} ({hit[1]})")
+            out.append((t.name, x.name))
+        return out
+
+    def _reuse_probe(self, node: Node, cands: list[str] | None = None) -> tuple[str, str] | None:
+        """(lemma, proof) when an existing proved theorem closes `node` at
+        once, by `exact`, `simpa using`, or either with the knowledge base's
+        definitions it mentions unfolded; None otherwise. Bounded by
+        heartbeats; believed only when `#print axioms` vouches for it."""
+        fn = getattr(self.env, "closes_by", None)
+        if not self.cfg.reuse_probe or fn is None or node.kind in DEFINITION_KINDS:
+            return None
+        cands = cands or self._reuse_candidates(node, self.cfg.reuse_probe_candidates)
+        if not cands:
+            return None
+        from .memory import _tokens
+        defs = [n.name for n in self.store.nodes(status="proved")
+                if n.kind in DEFINITION_KINDS and n.name.lower() in _tokens(node.statement)][:8]
+        unfold = f"simp only [{', '.join(defs)}] at *; " if defs else ""
+
+        def tactic(lemmas: list[str]) -> str:
+            # The statement's binders are in context: the lemma is applied to
+            # them, its hypotheses closed from theirs.
+            alts = [a for x in lemmas for a in (
+                f"exact {x}", f"(apply {x} <;> assumption)", f"(apply {x} <;> simp_all)",
+                f"simpa using {x}")]
+            if unfold:
+                alts.append(f"({unfold}first | " + " | ".join(alts) + ")")
+            return "first | " + " | ".join(alts)
+
+        def closes(lemmas: list[str]) -> bool:
+            try:
+                return fn(node.statement, tactic(lemmas), self.cfg.reuse_probe_heartbeats)
+            except Exception as e:
+                self.log(f"kb: reuse probe failed: {e}")
+                return False
+
+        # One try with all of them; only on a hit, which one it was.
+        if not closes(cands):
+            return None
+        for lemma in cands:
+            if closes([lemma]):
+                return lemma, f":= by {tactic([lemma])}"
+        return None
 
     def _triviality(
         self, name: str, kind: str, topic: str, statement: str, informal: str,
