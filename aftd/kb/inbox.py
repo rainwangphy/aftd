@@ -225,7 +225,9 @@ class Inbox:
         if agent == "codex":
             items.sort(key=lambda it: (not it.urgent, it.kind != "deep"))
         for it in items:
-            if urgent_only and not it.urgent:
+            # A deep item counts as urgent for Codex, as in `session_due`: out
+            # of its hours a session started for one must be able to take it.
+            if urgent_only and not (it.urgent or (agent == "codex" and it.kind == "deep")):
                 return
             if why := resolution(self.store, it.kind, it.ref):
                 self.close(it, "done", f"settled elsewhere: {why}")
