@@ -438,11 +438,13 @@ def stats(store, since: float, log_dir=None) -> list[dict]:
 def stuck_proof(store, cfg, it: Item | None) -> bool:
     """Whether `it` is a proof the agents are stuck on: a statement to prove
     (`prove`, `deep`) whose proving lane gave up (status `stuck`), or a
-    campaign that has had its `codex_deep_sessions` without being settled."""
+    campaign that has had its `codex_deep_sessions` without being settled.
+    A campaign goal is an open problem the proving lane parks as `stuck`, so
+    only its session count says it is stuck."""
     if it is None or it.kind not in ("prove", "deep"):
         return False
-    if it.meta.get("campaign") and it.meta.get("session", 0) >= cfg.codex_deep_sessions:
-        return True
+    if it.meta.get("campaign"):
+        return it.meta.get("session", 0) >= cfg.codex_deep_sessions
     n = store.by_name(it.ref)
     return n is not None and n.status == "stuck"
 

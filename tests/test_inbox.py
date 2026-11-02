@@ -350,7 +350,8 @@ def main() -> int:
     check("a campaign's early session: the usual model", ib.codex_model(store2, cfg2) == "sol")
     check("peek leaves it open", box.pending("deep", "main_open").status == "open")
     store2.update(m.id, status="stuck")
-    check("the proving lane gave up on it: the stuck model", ib.codex_model(store2, cfg2) == "astra")
+    check("a campaign goal the proving lane parked: still the usual model",
+          ib.codex_model(store2, cfg2) == "sol")
     store2.update(m.id, status="stated")
     store2.conn.execute("UPDATE inbox SET meta=? WHERE ref='main_open'",
                         ('{"campaign": true, "session": 3}',))
@@ -372,6 +373,13 @@ def main() -> int:
     check("a stuck prove item: Codex skips it", box.next(by="Codex", agent="codex", cfg=cfg2) is None)
     check("and Claude Code still takes it",
           (x := box.next(by="Claude Code", cfg=cfg2)) is not None and x.ref == "stuck_lemma")
+    box.close(x, "returned", "")
+    store2.add_node(name="parked_goal", kind="theorem", topic="graphs",
+                    statement="theorem parked_goal : True", informal="x", status="stuck")
+    box.add("deep", "parked_goal", why="campaign", meta={"campaign": True, "session": 1})
+    check("a campaign goal parked as stuck, early in its sessions: Codex works it",
+          (x := box.next(by="Codex", agent="codex", cfg=cfg2)) is not None
+          and x.ref == "parked_goal")
     cfg2.codex_campaign = ["main_open"]
     for _ in range(3):
         box.add("deep", "main_open", why="old", meta={"campaign": True})
