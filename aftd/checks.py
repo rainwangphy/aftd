@@ -251,6 +251,10 @@ def check_campaigns(cfg: Config, store, now: float) -> list[str]:
             out.append(f"campaign {c.name} is not in the knowledge base")
         elif c.status in ("proved", "rejected"):
             out.append(f"campaign {c.name} is settled ({c.status}): choose the next one")
+        elif cfg.codex_give_up_stuck and c.sessions >= cfg.codex_deep_sessions:
+            # Given up (kb/inbox.py `give_up`): its last item was returned unworked.
+            out.append(f"campaign {c.name} given up after {c.sessions} session(s) "
+                       f"(codex_give_up_stuck): choose the next one or take it out")
         elif c.blueprint is None:
             if c.last_closed:
                 out.append(f"campaign {c.name} has no blueprint after {c.sessions} session(s)")

@@ -205,6 +205,12 @@ def main() -> int:
     found = checks.check_campaigns(cfg, store5, now)
     check("a session that left it stale is reported",
           any("conj_a: its last session" in f for f in found), str(found))
+    cfg.codex_give_up_stuck, cfg.codex_deep_sessions = True, 2
+    found = checks.check_campaigns(cfg, store5, now)
+    check("a campaign given up is reported as such, not as a stale blueprint",
+          any("conj_a given up after 2" in f for f in found)
+          and not any("conj_a: its last session" in f for f in found), str(found))
+    cfg.codex_give_up_stuck = False
     check("the report names what is not proved",
           "not proved: lemma_a2" in campaign.report(store5, cfg, now))
     print("\nALL PASSED" if not FAILS else f"\n{FAILS} FAILURE(S)")
