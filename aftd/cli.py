@@ -1748,6 +1748,17 @@ def _close_inbox(store, kind: str, ref: str, note: str) -> None:
         _p(f"  {it.tag} closed")
 
 
+def cmd_literature_audit(args, cfg: Config) -> int:
+    """The literature audit counted from the records (kb/lit_audit.py)."""
+    from .kb import lit_audit
+    store = Store(cfg.db_path)
+    if args.write:
+        _p(f"wrote {lit_audit.write(cfg, store)}")
+    else:
+        _p(lit_audit.report(store, time.strftime("%Y-%m-%d")))
+    return 0
+
+
 def cmd_reuse(args, cfg: Config) -> int:
     """Try each theorem proved in the last `--hours` on the statements still
     to prove that read most like it (kb/knowledge_base.py `reuse_sweep`)."""
@@ -2614,6 +2625,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("action", nargs="?", default="show", choices=["show", "postmortem"],
                    help="postmortem: write one for each campaign given up that has none")
     p.set_defaults(fn=cmd_campaign)
+
+    p = sub.add_parser("literature-audit", help="what Lean made of the papers read: "
+                       "results stated, proved, refuted (errata)")
+    p.add_argument("--write", action="store_true", help="write state/literature-audit.md")
+    p.set_defaults(fn=cmd_literature_audit)
 
     p = sub.add_parser("reuse", help="try the theorems proved lately on similar statements "
                        "still to prove")
