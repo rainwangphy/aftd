@@ -47,9 +47,11 @@ schema first).
 - The web: lists of open problems in the fields above, recent surveys,
   erdosproblems.com's recently active problems.
 
-The current campaign, `simple_graph_equivalence_covering_number_cycle_power_two_pow_even_not_dvd`
-(RT-1, OP-205, the general case of arXiv:2610.15635), stays one of the three.
-Judge it by the same rule and say plainly whether it reaches top if settled.
+Start from what was tried: `$AFTD_PYTHON -m aftd campaign` (the campaigns so
+far and where each stands) and the post-mortems
+`state/campaigns/*.postmortem.md` of those given up -- where each stuck and
+what it left proved. A campaign given up comes back only with a route its
+post-mortem does not record as failed; say which step that route changes.
 
 ## What to write
 
@@ -66,5 +68,5 @@ Shortlist broadly (30+), then read closely. Write
 - your estimate: the chance a campaign of a few weeks settles it, and the
   chance it at least proves a publishable partial result.
 
-End with the two you would add next to OP-205 and why. Do not add anything
+End with the two you would start next and why. Do not add anything
 to the knowledge base or the config; the operator chooses.

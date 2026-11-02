@@ -280,6 +280,12 @@ class Config:
     # unworked, a stuck `prove` item left for Claude Code, and a campaign past
     # `codex_deep_sessions` is not filled again. Overrides `codex_stuck_model`.
     codex_give_up_stuck: bool = False
+    # With no campaign still worked (all settled or given up), the scheduler
+    # runs scripts/campaign_pick.sh once per `campaign_pick_days`: post-mortems
+    # of the ones given up, then a Codex session ranking the next candidates
+    # in state/campaigns/candidates-<day>.md, for the operator to choose from.
+    campaign_autopick: bool = False
+    campaign_pick_days: float = 7.0
     codex_hours: str = "always"  # Codex's hours, as `cc_hours` for Claude Code: its own quota
     codex_session_minutes: int = 300  # as `cc_session_minutes`: a deep item takes hours
     # Codex's deep queue (inbox kind `deep`, Codex's alone, before its other

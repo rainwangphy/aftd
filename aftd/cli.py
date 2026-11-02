@@ -1749,8 +1749,13 @@ def _close_inbox(store, kind: str, ref: str, note: str) -> None:
 
 
 def cmd_campaign(args, cfg: Config) -> int:
-    from .kb.campaign import report
-    print(report(Store(cfg.db_path), cfg))
+    from .kb.campaign import report, write_postmortems
+    store = Store(cfg.db_path)
+    if args.action == "postmortem":
+        for path in write_postmortems(store, cfg):
+            print(f"wrote {path}")
+        return 0
+    print(report(store, cfg))
     return 0
 
 
@@ -2592,6 +2597,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("campaign", help="the campaigns for a top-tier result: sessions, "
                        "blueprints, their lemmas")
+    p.add_argument("action", nargs="?", default="show", choices=["show", "postmortem"],
+                   help="postmortem: write one for each campaign given up that has none")
     p.set_defaults(fn=cmd_campaign)
 
     p = sub.add_parser("inbox", help="Claude Code's inbox: what the agents handed up")

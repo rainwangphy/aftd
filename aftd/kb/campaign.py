@@ -83,6 +83,83 @@ def campaigns(store, cfg) -> list[Campaign]:
     return out
 
 
+def given_up(c: Campaign, cfg) -> bool:
+    """Ended without a result: past `codex_deep_sessions` with
+    `codex_give_up_stuck` on (kb/inbox.py `campaign_fill` adds no more)."""
+    return bool(cfg.codex_give_up_stuck) and c.sessions >= cfg.codex_deep_sessions \
+        and c.status not in ("proved", "rejected")
+
+
+def active(store, cfg) -> list[Campaign]:
+    """The campaigns still worked: in the KB, not settled, not given up."""
+    return [c for c in campaigns(store, cfg)
+            if c.status and c.status not in ("proved", "rejected") and not given_up(c, cfg)]
+
+
+def postmortem_path(cfg, name: str) -> Path:
+    return Path(cfg.root) / BLUEPRINT_DIR / f"{name}.postmortem.md"
+
+
+def postmortem(store, cfg, c: Campaign) -> str:
+    """What a campaign given up leaves for whoever picks the next one, or
+    reopens it: its sessions, the lemmas of its blueprint by status, and the
+    notes of its last sessions (where it stuck, what to try next)."""
+    rows = store.conn.execute(
+        "SELECT taken_at, closed_at, note FROM inbox WHERE kind='deep' AND ref=? "
+        "AND taken_at > 0 ORDER BY taken_at", (c.name,)).fetchall()
+    day = lambda t: time.strftime("%Y-%m-%d", time.localtime(t)) if t else "?"
+    out = [f"# Post-mortem: `{c.name}`", "",
+           f"Given up {day(c.last_closed)} after {c.sessions} Codex session(s), "
+           f"{max(0.0, c.hours):.0f} h, {day(rows[0][0]) if rows else '?'} to {day(c.last_closed)}; "
+           f"the main statement is {c.status or 'not in the knowledge base'}. "
+           f"Blueprint: {BLUEPRINT_DIR}/{c.name}.md.", ""]
+    if c.lemmas:
+        k = c.counts()
+        out += ["## Lemmas of the blueprint", "",
+                ", ".join(f"{v} {st}" for st, v in sorted(k.items())) + ".", ""]
+        proved = [x for x, st in c.lemmas.items() if st == "proved"]
+        left = [x for x, st in c.lemmas.items() if st not in ("proved", "rejected")]
+        if proved:
+            out += ["Proved, for reuse: " + ", ".join(f"`{x}`" for x in proved[:40])
+                    + (f" (+{len(proved) - 40})" if len(proved) > 40 else ""), ""]
+        if left:
+            out += ["Not proved: " + ", ".join(f"`{x}`" for x in left[:40])
+                    + (f" (+{len(left) - 40})" if len(left) > 40 else ""), ""]
+    out += ["## The last sessions' notes", ""]
+    for t0, t1, note in rows[-3:]:
+        out += [f"### {day(t0)}", "", (note or "(no note)").strip()[:3000], ""]
+    out += ["## Reopening it", "",
+            "Only with a route the notes above do not already record as failed: say which "
+            "step it changes, and put the campaign back in `codex_campaign` with "
+            "`codex_deep_sessions` raised or its sessions reset.", ""]
+    return "\n".join(out)
+
+
+def write_postmortems(store, cfg) -> list[Path]:
+    """A post-mortem for each campaign given up that has none yet."""
+    out = []
+    for c in campaigns(store, cfg):
+        p = postmortem_path(cfg, c.name)
+        if given_up(c, cfg) and not p.exists():
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(postmortem(store, cfg, c), encoding="utf-8")
+            out.append(p)
+    return out
+
+
+def pick_due(store, cfg, now: float | None = None) -> str:
+    """Why a campaign pick (scripts/campaign_pick.sh) should run now, or "":
+    with `campaign_autopick` on, no campaign is still worked and no
+    candidates file was written in the last `campaign_pick_days`."""
+    if not getattr(cfg, "campaign_autopick", False) or active(store, cfg):
+        return ""
+    now = time.time() if now is None else now
+    d = Path(cfg.root) / BLUEPRINT_DIR
+    recent = [f for f in d.glob("candidates-*.md")
+              if now - f.stat().st_mtime < cfg.campaign_pick_days * 86400] if d.is_dir() else []
+    return "" if recent else "no campaign is worked: choose the next ones"
+
+
 def report(store, cfg, now: float | None = None) -> str:
     now = time.time() if now is None else now
     cs = campaigns(store, cfg)
@@ -90,7 +167,8 @@ def report(store, cfg, now: float | None = None) -> str:
         return "no campaign (`codex_campaign` is empty)"
     lines = []
     for c in cs:
-        lines.append(f"{c.name}  [{c.status or 'not in the KB'}]")
+        lines.append(f"{c.name}  [{c.status or 'not in the KB'}"
+                     f"{', given up' if given_up(c, cfg) else ''}]")
         lines.append(f"  sessions: {c.sessions} ({c.hours:.0f} h)"
                      + (f", the last ended {(now - c.last_closed) / 3600:.0f} h ago" if c.last_closed else ""))
         if c.blueprint is None:

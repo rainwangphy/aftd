@@ -1,8 +1,9 @@
 #!/bin/zsh
 # One Codex session that chooses the problems AFTD campaigns on
 # (scripts/codex_campaign_pick.md); it writes
-# state/campaigns/candidates-<day>.md and nothing else. Run by hand, in the
-# background: `setsid -f zsh scripts/campaign_pick.sh </dev/null`.
+# state/campaigns/candidates-<day>.md and nothing else. The scheduler runs it
+# when no campaign is worked any more (`campaign_autopick`, kb/campaign.py
+# `pick_due`); by hand, in the background: `setsid -f zsh scripts/campaign_pick.sh </dev/null`.
 #
 #   AFTD_PYTHON, AFTD_CODEX as in scripts/inbox_cc.sh
 #   FORMAL_CONJECTURES  a checkout of google-deepmind/formal-conjectures
@@ -18,6 +19,8 @@ CODEX="${AFTD_CODEX:-$(command -v codex)}"
 [[ -x "$CODEX" ]] || { print "campaign pick: no codex"; exit 1 }
 MODEL="$(conf codex_model)"; EFFORT="$(conf codex_effort)"
 LOG="logs/campaign-pick-$AFTD_DAY.log"
+# The post-mortems of the campaigns given up, for the session to start from.
+"$AFTD_PYTHON" -m aftd campaign postmortem >> "$LOG" 2>&1
 {
   print "=== $(date '+%Y-%m-%d %H:%M:%S') campaign pick (codex, $MINUTES min)"
   timeout --kill-after=5m "${MINUTES}m" "$CODEX" --search exec --approve-for-me \

@@ -158,6 +158,12 @@ def due_jobs(cfg: Config, done: dict, now: float | None = None) -> list[tuple[st
             out.append(("status", slot, "scripts/status_push.sh", "the status page"))
     if cfg.checks_hourly and t.tm_min >= 15 and done.get("checks") != hour:
         out.append(("checks", hour, "scripts/checks.sh", "the consistency checks"))
+    if getattr(cfg, "campaign_autopick", False) and done.get("campaign pick") != date:
+        from .kb import Store
+        from .kb.campaign import pick_due
+        if pick_due(Store(cfg.db_path), cfg, now):
+            out.append(("campaign pick", date, "scripts/campaign_pick.sh",
+                        "the next campaigns' candidates"))
     return out
 
 

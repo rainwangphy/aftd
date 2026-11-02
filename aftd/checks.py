@@ -244,8 +244,14 @@ def check_backups(cfg: Config, store, now: float) -> list[str]:
 
 def check_campaigns(cfg: Config, store, now: float) -> list[str]:
     """Each campaign has a blueprint, and its last session left it current."""
-    from .kb.campaign import campaigns
+    from .kb.campaign import BLUEPRINT_DIR, active, campaigns
     out = []
+    if cfg.codex_campaign and not active(store, cfg):
+        d = Path(cfg.root) / BLUEPRINT_DIR
+        picks = sorted(d.glob("candidates-*.md")) if d.is_dir() else []
+        out.append("no campaign is worked any more"
+                   + (f": the candidates in {BLUEPRINT_DIR}/{picks[-1].name} wait for the "
+                      "operator's choice" if picks else ""))
     for c in campaigns(store, cfg):
         if not c.status:
             out.append(f"campaign {c.name} is not in the knowledge base")

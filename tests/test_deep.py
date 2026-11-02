@@ -210,6 +210,23 @@ def main() -> int:
     check("a campaign given up is reported as such, not as a stale blueprint",
           any("conj_a given up after 2" in f for f in found)
           and not any("conj_a: its last session" in f for f in found), str(found))
+    from aftd.kb.campaign import active, pick_due, postmortem_path, write_postmortems
+    cfg.campaign_autopick = True
+    check("a campaign given up is not active", "conj_a" not in [c.name for c in active(store5, cfg)])
+    written = write_postmortems(store5, cfg)
+    pm = postmortem_path(cfg, "conj_a")
+    check("its post-mortem is written once, with its lemmas and last notes",
+          pm in written and "lemma_a1" in pm.read_text() and "### " in pm.read_text()
+          and not write_postmortems(store5, cfg),
+          pm.read_text() if pm.exists() else "none")
+    cfg.codex_campaign = ["conj_a"]
+    check("nothing worked: a pick is due", pick_due(store5, cfg) != "")
+    (pm.parent / "candidates-2026-11-02.md").write_text("# picks\n")
+    check("not again within campaign_pick_days", pick_due(store5, cfg) == "")
+    found = checks.check_campaigns(cfg, store5, now)
+    check("the checks say the candidates wait for the operator",
+          any("candidates-2026-11-02.md wait" in f for f in found), str(found))
+    cfg.campaign_autopick = False
     cfg.codex_give_up_stuck = False
     check("the report names what is not proved",
           "not proved: lemma_a2" in campaign.report(store5, cfg, now))
