@@ -110,7 +110,45 @@ exit 0
         assert "inbox due" not in made, made  # and no session was started
 
 
+def test_codex_due_beside_a_claude_session() -> None:
+    """A Claude Code session at work does not count against Codex: its deep
+    items are Codex's alone (2 November: IN-477 waited behind one)."""
+    import fcntl
+
+    with tempfile.TemporaryDirectory(prefix="aftd-inbox-launcher-") as tmp:
+        case = Path(tmp)
+        root = case / "checkout"
+        (root / "scripts").mkdir(parents=True)
+        (root / "logs").mkdir()
+        shutil.copy(ROOT / "scripts/inbox_cc.sh", root / "scripts/inbox_cc.sh")
+        (root / "scripts/claude_inbox.md").write_text("You are Claude Code.\n")
+        commands = case / "bin"
+        commands.mkdir()
+        executable(commands / "pgrep", "exit 1\n")
+        calls = case / "calls"
+        executable(commands / "aftd-python", f"""
+echo "$*" >> '{calls}'
+case "$*" in
+  *cc_parallel*) echo 2 ;;
+  *cc_agents*) echo claude codex ;;
+  *'inbox due'*) exit 1 ;;
+esac
+exit 0
+""")
+        executable(commands / "codex", "exit 0\n")
+        env = dict(os.environ, AFTD_PYTHON=str(commands / "aftd-python"),
+                   AFTD_CODEX=str(commands / "codex"),
+                   PATH=str(commands) + os.pathsep + os.environ["PATH"])
+        with open(root / "logs/.inbox-cc.1.lock", "w") as slot:
+            fcntl.flock(slot, fcntl.LOCK_EX | fcntl.LOCK_NB)  # Claude Code's slot is at work
+            subprocess.run(["zsh", str(root / "scripts/inbox_cc.sh")], cwd=root,
+                           env=env, capture_output=True, text=True, timeout=15)
+        made = calls.read_text() if calls.exists() else ""
+        assert "inbox due --busy 0 --agent codex" in made, made
+
+
 if __name__ == "__main__":
+    test_codex_due_beside_a_claude_session()
     test_codex_can_write_lean_ir_cache()
     test_drafts_while_every_slot_is_busy()
     print("ALL PASSED")

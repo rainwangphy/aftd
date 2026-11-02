@@ -50,13 +50,14 @@ LOG="logs/inbox-cc-$AFTD_DAY.log"
 # before the slots are counted, so that busy sessions do not stop it (with
 # every slot taken, three results waited a day for their drafts, 27 October).
 ( flock -n 8 && "$AFTD_PYTHON" -m aftd blog draft ) 8>logs/.blog-draft.lock >> "$LOG" 2>&1
-BUSY=0; FREE=(); FDS=()
+BUSY=0; FREE=(); FDS=(); typeset -A BUSY_OF
 for k in $(seq 1 ${PARALLEL:-1}); do
   exec {fd}>"logs/.inbox-cc.$k.lock"
   if flock -n $fd; then
     if ready ${AGENTS[$(( (k - 1) % ${#AGENTS} + 1 ))]}; then FREE+=($k); FDS+=($fd); else exec {fd}>&-; fi
   else
     BUSY=$((BUSY + 1)); exec {fd}>&-
+    a=${AGENTS[$(( (k - 1) % ${#AGENTS} + 1 ))]}; BUSY_OF[$a]=$(( ${BUSY_OF[$a]:-0} + 1 ))
   fi
 done
 (( ${#FREE} )) || exit 0
@@ -67,7 +68,9 @@ done
 SLOT=""
 for i in $(seq 1 ${#FREE}); do
   k=${FREE[$i]}; a=${AGENTS[$(( (k - 1) % ${#AGENTS} + 1 ))]}
-  if [[ -z "$SLOT" ]] && WHY="$("$AFTD_PYTHON" -m aftd inbox due --busy $BUSY --agent $a 2>/dev/null)"; then
+  # Its own sessions only: a Claude Code session at work does not take
+  # Codex's deep items (2 November: IN-477 waited from 11:30 behind one).
+  if [[ -z "$SLOT" ]] && WHY="$("$AFTD_PYTHON" -m aftd inbox due --busy ${BUSY_OF[$a]:-0} --agent $a 2>/dev/null)"; then
     SLOT=$k; SLOTFD=${FDS[$i]}; AGENT=$a
   else
     fdc=${FDS[$i]}; exec {fdc}>&-
