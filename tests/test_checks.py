@@ -194,6 +194,27 @@ def main() -> int:
     b.write_text("2026-10-28 12:15:10 ERROR: kb backup failed or did not pass integrity_check\n")
     check("a failed one is reported", "failed" in " ".join(run("backups")), str(run("backups")))
 
+    import time
+    print("7b. disks, frontier sessions, returns")
+    check("a disk with room is fine", checks.check_disks(cfg, store, NOW) == []
+          or all("GiB free" in f for f in checks.check_disks(cfg, store, NOW)))
+    lt = lambda dt: time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(NOW - dt))
+    day = time.strftime("%Y-%m-%d", time.localtime(NOW))
+    lines = []
+    for k in range(4):
+        lines += [f"=== {lt(3600 * (k + 1))} Codex session 2 (terra): 1 item(s) waiting",
+                  f"=== {lt(3600 * (k + 1) - 10)} Codex session 2 exited 1"]
+    lines += [f"=== {lt(600)} Claude Code session 1: 3 item(s) waiting",
+              f"=== {lt(500)} Claude Code session 1 exited 0"]
+    (cfg.log_dir / f"inbox-cc-{day}.log").write_text("\n".join(lines) + "\n")
+    found = checks.check_frontier_sessions(cfg, store, NOW)
+    check("sessions that failed at once are counted, per agent",
+          len(found) == 1 and found[0].startswith("4 Codex sessions"), str(found))
+    for _ in range(3):
+        store.log("inbox", "reopened", None, item=77, kind="prove", ref="x", note="")
+    found = checks.check_returns(cfg, store, time.time())
+    check("an item put back three times is reported", any("IN-77" in f for f in found), str(found))
+
     print("8. reports")
     real = dict(checks.CHECKS)
     checks.CHECKS["broken"] = lambda *a: 1 / 0

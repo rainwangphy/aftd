@@ -270,6 +270,79 @@ def check_campaigns(cfg: Config, store, now: float) -> list[str]:
     return out
 
 
+DISK_MIN_FREE = 0.04  # of a disk's size; / was at 97% on 2 November
+QUICK_FAIL_MINUTES = 2.0  # a frontier session ending this soon did nothing
+RELEASE_LOOP = 3  # times an item went back to the queue unworked
+
+
+def check_disks(cfg: Config, store, now: float) -> list[str]:
+    """Room on the disks the knowledge base, Lean's build and the logs live on."""
+    import shutil
+    out, seen = [], set()
+    for p in (Path("/"), Path(cfg.db_path).parent, Path(cfg.root) / "lean", cfg.log_dir):
+        try:
+            p = p.resolve()
+            u = shutil.disk_usage(p)
+        except OSError:
+            continue
+        if u.total in seen:
+            continue
+        seen.add(u.total)
+        if u.free < DISK_MIN_FREE * u.total:
+            out.append(f"{p}: {u.free / 2**30:.0f} GiB free "
+                       f"({100 * u.used / (u.used + u.free):.0f}% used)")
+    return out
+
+
+def check_frontier_sessions(cfg: Config, store, now: float) -> list[str]:
+    """Frontier sessions that ran: in the last 24 h, those that exited within
+    minutes with an error (out of credits, a usage limit, at capacity) did no
+    work, though the inbox counts them as sessions."""
+    import re
+    heads, out = {}, []
+    quick: dict[str, list[str]] = {}
+    for day in {time.strftime("%Y-%m-%d", time.localtime(t)) for t in (now - 86400, now)}:
+        f = cfg.log_dir / f"inbox-cc-{day}.log"
+        if not f.exists():
+            continue
+        for m in re.finditer(r"^=== (\S+ \S+) (Codex|Claude Code) session (\d+)(.*)$",
+                             f.read_text(errors="replace"), re.M):
+            t = time.mktime(time.strptime(m[1], "%Y-%m-%d %H:%M:%S"))
+            key = (m[2], m[3])
+            ex = re.match(r" exited (\d+)", m[4])
+            if not ex:
+                heads[key] = t
+            elif key in heads and t > now - 86400:
+                if ex[1] != "0" and t - heads[key] < QUICK_FAIL_MINUTES * 60:
+                    quick.setdefault(m[2], []).append(m[1][11:16])
+                heads.pop(key)
+    for agent, times in quick.items():
+        if len(times) >= 3:
+            out.append(f"{len(times)} {agent} sessions in the last 24 h exited at once with an "
+                       f"error (last {times[-1]}): out of credits or at a limit? "
+                       f"logs/.inbox-cc.<slot>.out has the message")
+    return out
+
+
+def check_returns(cfg: Config, store, now: float) -> list[str]:
+    """Statements go back to the agents only after a try (cli.py `inbox
+    return`), and an item put back unworked again and again is noticed."""
+    from .kb.inbox import stats
+    out = []
+    untried = sum(r["untried"] for r in stats(store, now - 86400, cfg.log_dir)
+                  if r["kind"] in ("prove", "deep"))
+    if untried:
+        out.append(f"{untried} statement(s) returned in the last 24 h with nothing tried")
+    rows = store.conn.execute(
+        "SELECT json_extract(payload, '$.item') AS it, count(*) FROM events WHERE agent='inbox' "
+        "AND kind='reopened' AND ts>=? GROUP BY it HAVING count(*) >= ?",
+        (now - 3 * 86400, RELEASE_LOOP)).fetchall()
+    for it, k in rows:
+        out.append(f"IN-{it} went back to the queue unworked {k} times in 3 days: "
+                   "no session will work it; retire it, return it after a try, or route it")
+    return out
+
+
 CHECKS = {
     "lanes": check_lanes,
     "proving": check_proving,
@@ -282,6 +355,9 @@ CHECKS = {
     "publish": check_publish,
     "backups": check_backups,
     "campaigns": check_campaigns,
+    "disks": check_disks,
+    "frontier sessions": check_frontier_sessions,
+    "returns": check_returns,
 }
 
 
