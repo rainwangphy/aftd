@@ -60,9 +60,12 @@ class Candidate:
 
 
 class Candidates:
+    @property
+    def conn(self):  # the calling thread's connection (`Store.conn`)
+        return self.store.conn
+
     def __init__(self, store):
         self.store = store
-        self.conn = store.conn
         self.conn.executescript(SCHEMA)
         self.conn.commit()
 

@@ -70,9 +70,12 @@ class Job:
 
 
 class Jobs:
+    @property
+    def conn(self):  # the calling thread's connection (`Store.conn`)
+        return self.store.conn
+
     def __init__(self, store):
         self.store = store
-        self.conn = store.conn
         with store.tx() as c:
             c.executescript(SCHEMA)
 

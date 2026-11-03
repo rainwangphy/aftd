@@ -20,6 +20,7 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
+import threading
 import time
 import uuid
 from contextlib import contextmanager
@@ -288,16 +289,33 @@ class Store:
     def __init__(self, path: str | Path):
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        # Wait out a long writer rather than fail: on 2026-10-25 a lane's loop
-        # died on "database is locked" two minutes after the inbox started.
-        self.conn = sqlite3.connect(self.path, timeout=300, check_same_thread=False)
-        self.conn.row_factory = sqlite3.Row
-        self.conn.execute("PRAGMA journal_mode=WAL")
-        self.conn.execute("PRAGMA foreign_keys=ON")
+        # One connection per thread: the Prover's workers, the formalize
+        # workers, the recall prefetch and every LLM call's usage row write
+        # from their own threads, and one shared connection gave "another row
+        # available", "bad parameter or other API misuse" and a None row that
+        # ended a lane's loop (2026-11-03).
+        self._local = threading.local()
+        self._conns: list[sqlite3.Connection] = []
+        self._conns_lock = threading.Lock()
         self.conn.executescript(SCHEMA)
         self._migrate()
         self.conn.executescript(INDEXES)
         self.conn.commit()
+
+    @property
+    def conn(self) -> sqlite3.Connection:
+        c = getattr(self._local, "conn", None)
+        if c is None:
+            # Wait out a long writer rather than fail: on 2026-10-25 a lane's
+            # loop died on "database is locked" two minutes after the inbox started.
+            c = sqlite3.connect(self.path, timeout=300, check_same_thread=False)
+            c.row_factory = sqlite3.Row
+            c.execute("PRAGMA journal_mode=WAL")
+            c.execute("PRAGMA foreign_keys=ON")
+            self._local.conn = c
+            with self._conns_lock:
+                self._conns.append(c)
+        return c
 
     def _migrate(self) -> None:
         """Add columns introduced after a database was first created."""
@@ -340,7 +358,11 @@ class Store:
             yield self.conn
 
     def close(self) -> None:
-        self.conn.close()
+        with self._conns_lock:
+            conns, self._conns = self._conns, []
+        for c in conns:
+            c.close()
+        self._local = threading.local()
 
     def log(
         self, agent: str, event: str, node: str | None = None, **payload: Any

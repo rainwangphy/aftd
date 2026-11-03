@@ -136,10 +136,13 @@ def record_handed_up(store: Store, *, item_kind: str, ref: str, outcome: str, no
 
 
 class Memory:
+    @property
+    def conn(self):  # the calling thread's connection (`Store.conn`)
+        return self.store.conn
+
     def __init__(self, cfg, store: Store):
         self.cfg = cfg
         self.store = store
-        self.conn = store.conn
         self._fill_node_fingerprints()
 
     # -------------------------------------------------------- fingerprints
