@@ -95,6 +95,14 @@ def main() -> int:
     size_now = queues.snapshot(store, ops)[name]["size"]
     check("a queue grown three days running is an alert",
           (size_now > 4) == any("grew 3 days running" in a for a in alerts), str(alerts))
+    ops.add(title="Hard entry", statement="h " * 20, origin="stated", topic="graph_theory",
+            tractability=1)
+    full, lane = queues.snapshot(store, ops), queues.snapshot(store, ops, cfg=cfg)
+    check("with cfg, an entry below the floor is not waiting to be stated",
+          lane["list entries without a Lean statement"]["size"]
+          == full["list entries without a Lean statement"]["size"] - 1
+          and lane[queues.BELOW_BAR]["size"] >= 1, str(lane))
+    check("the queue below the bar may grow", queues.BELOW_BAR in queues.MAY_GROW)
     check("the agents' prove queue may grow: no alert", not any(grows in a for a in alerts), str(alerts))
     check("a phase that never ran is an alert", any("agents prove" in a and "ever" in a for a in alerts))
     check("Claude Code's inbox work is a phase", "Claude Code closes inbox items" in text, text)

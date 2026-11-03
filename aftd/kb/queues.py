@@ -22,7 +22,10 @@ GROWING_DAYS = 3
 # Queues allowed to grow: unproved statements pile up by design -- not every
 # one is expected to be proved, and the Prover picks the most worth proving.
 # Their size is still in the gaps file; only the alert is not raised.
-MAY_GROW = {"agents' prove queue"}
+# Listed below the stating bar: kept for a human, never stated by the agents,
+# so its growth is the scout's reading, not a backlog.
+BELOW_BAR = "listed, below the stating bar"
+MAY_GROW = {"agents' prove queue", BELOW_BAR}
 STALE_DAYS = 3
 
 # Phase -> SQL for the time it last did something.
@@ -58,8 +61,13 @@ def claude_kept(store) -> list:
             and not n.meta.get("parked")]
 
 
-def snapshot(store, problems, now: float | None = None) -> dict[str, dict[str, float]]:
-    """Each queue's size and its oldest item's age in days."""
+def snapshot(store, problems, now: float | None = None, cfg=None) -> dict[str, dict[str, float]]:
+    """Each queue's size and its oldest item's age in days.
+
+    With `cfg`, the two stating queues hold what the formalize lane takes
+    (daily.formalize: tractability at the floor, results still fresh); the
+    rest is one queue that may grow. On 2026-11-03, 454 of the 538 entries
+    "waiting" were below the floor and raised the alert every day."""
     now = now or time.time()
 
     def q(items: list[float]) -> dict[str, float]:
@@ -72,6 +80,15 @@ def snapshot(store, problems, now: float | None = None) -> dict[str, dict[str, f
         results = PaperResults(store).targets(max_tries=2)
     except Exception:  # an old store without the table
         results = []
+    below = []
+    if cfg is not None:
+        floor = cfg.daily_formalize_min_tractability
+        fresh = now - cfg.formalize_result_days * DAY
+        takes = lambda x: x.tractability >= floor and int(x.meta.get("formalize_tries", 0)) < 2  # noqa: E731
+        below = ([p.found_at for p in ops if not p.meta.get("candidate") and not takes(p)]
+                 + [r.found_at for r in results if not (takes(r) and r.found_at >= fresh)])
+        ops = [p for p in ops if p.meta.get("candidate") or takes(p)]
+        results = [r for r in results if takes(r) and r.found_at >= fresh]
     kept = claude_kept(store)
     agents = [n for n in store.ready_to_prove() if n.meta.get("assigned_prover") != "claude"]
     parked = [n for n in store.nodes(status=["stated", "stuck"]) if n.meta.get("parked")]
@@ -86,6 +103,7 @@ def snapshot(store, problems, now: float | None = None) -> dict[str, dict[str, f
         "kept by Claude Code, unproved": q([_kept_since(n) for n in kept]),
         "agents' prove queue": q([n.created_at for n in agents]),
         "parked open problems": q([n.updated_at for n in parked]),
+        **({BELOW_BAR: q(below)} if cfg is not None else {}),
     }
 
 
@@ -163,7 +181,7 @@ def section(store, problems, cfg, day: str, now: float | None = None,
             record: bool = True) -> tuple[list[str], list[str]]:
     """The gaps file's queue section, and its alerts (also for the log)."""
     now = now or time.time()
-    snap = snapshot(store, problems, now)
+    snap = snapshot(store, problems, now, cfg)
     past = history(store, day)
     if record:
         store.log("daily", "queues", None, day=day, queues=snap)

@@ -260,6 +260,7 @@ class Config:
     # --- the daily run (`aftd daily`, see daily.py) ---
     daily_formalize: int = 4  # list entries the Proposer formalizes per day
     daily_formalize_min_tractability: int = 3  # skip entries rated harder than this
+    formalize_workers: int = 1  # items the formalize lane states at once
     # The stating queue's order (daily.formalize, the user 2026-10-26): the
     # questions adopted from the proposing lane first, then a list entry for
     # every `formalize_results_per_entry` paper results. A paper result waits

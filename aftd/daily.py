@@ -558,15 +558,32 @@ class Daily:
         chunks = [stated[i:i + k] for i in range(0, len(stated), k)]
         items = raised + [it for e, rs in itertools.zip_longest(entries, chunks)
                           for it in [e, *(rs or [])] if it]
-        for it in items[: self.cfg.daily_formalize]:
+
+        def one(it) -> bool:
             why = self.over_budget(self.cfg.daily_formalize_share)
             if why:
                 self.report.stopped = why
-                return
+                return False
             if it.ref.startswith("PR-"):
                 self._formalize_result(it, results)
             else:
                 self._formalize_problem(it)
+            return True
+
+        items = items[: self.cfg.daily_formalize]
+        # An item is about an hour of model turns and little Lean, and the
+        # REPL and the builds take their locks: on 2026-11-03 one at a time
+        # stated ~22 a day while ~40 a day came in.
+        workers = max(1, min(self.cfg.formalize_workers, len(items)))
+        if workers == 1:
+            for it in items:
+                if not one(it):
+                    return
+            return
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            for f in [pool.submit(one, it) for it in items]:
+                f.result()
 
     def _stating_args(self, topic_name: str) -> dict:
         topic = next((t for t in self.store.topics() if t["name"] == topic_name), {})
