@@ -848,8 +848,17 @@ class Daily:
         return [n for n in self.made_today() if n.kind == "theorem"]
 
     def unexplained(self) -> list[Node]:
-        return [n for n in self.proved_today() if interpretable(n)
+        """Today's theorems without an explanation, then earlier days' left
+        unexplained: the step runs after the next day has begun, so one stopped
+        midway (3 November, 183 of 220) would otherwise never be taken up."""
+        todo = [n for n in self.proved_today() if interpretable(n)
                 and not n.meta.get("interpretation")]
+        since = self.t0 - self.cfg.explain_backlog_days * 86400
+        seen = {n.id for n in todo}
+        todo += [n for n in kbday.made_today(self.store, since, 0)
+                 if n.kind == "theorem" and n.id not in seen and n.updated_at >= since
+                 and interpretable(n) and not n.meta.get("interpretation")]
+        return todo
 
     def explain(self) -> None:
         todo = self.unexplained()

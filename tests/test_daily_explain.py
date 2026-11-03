@@ -67,7 +67,7 @@ class StubInterpreter:
         return StubIt()
 
 
-def run(compiled: bool, n_nodes: int, workers: int):
+def run(compiled: bool, n_nodes: int, workers: int, leftovers: int = 0):
     tmp = Path(tempfile.mkdtemp(prefix="aftd-explain-"))
     cfg = Config()
     cfg.root = tmp
@@ -78,11 +78,12 @@ def run(compiled: bool, n_nodes: int, workers: int):
         store.add_node(name=f"t{i}", kind="theorem", topic="t",
                        statement=f"theorem t{i} : True", proof=":= trivial",
                        status="proved", meta={"daily": "2026-10-06"})
-        for i in range(n_nodes)
+        for i in range(n_nodes + leftovers)
     ]
     day = Daily(cfg, log=lambda m: None, publish=False, commit=False, day="2026-10-06")
     day.store = store
-    day.proved_today = lambda: [store.get(n.id) for n in nodes]
+    day.t0 = time.time()
+    day.proved_today = lambda: [store.get(n.id) for n in nodes[:n_nodes]]
     day.build_root = lambda: compiled
     StubInterpreter.calls, StubInterpreter.threads, StubEnv.preludes = [], set(), []
     day.explain_leftovers()
@@ -125,6 +126,11 @@ def main() -> int:
 
     store, nodes, day = run(compiled=True, n_nodes=2, workers=3)
     check("no more workers than theorems", len(StubEnv.preludes) == 2, str(StubEnv.preludes))
+
+    # An earlier day's theorem the explain step never reached is taken up.
+    store, nodes, day = run(compiled=True, n_nodes=2, workers=1, leftovers=1)
+    check("an earlier day's leftover is explained too",
+          sorted(StubInterpreter.calls) == ["t0", "t1", "t2"], str(StubInterpreter.calls))
 
     print(f"\n{'ALL PASSED' if FAILS == 0 else f'{FAILS} FAILURE(S)'}")
     return 1 if FAILS else 0

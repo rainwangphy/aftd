@@ -150,6 +150,9 @@ class Config:
     # than replaying every proved node; otherwise one worker replays.
     explain_workers: int = 3
     explain_build_timeout: int = 1200
+    # Earlier days' theorems still unexplained (an explain step stopped
+    # midway) are taken up again for this many days.
+    explain_backlog_days: int = 7
     # How many times an explanation that fails the mechanical grounding check
     # (a cited line that does not exist, a tactic no step covers, a lemma the
     # proof never mentions) is sent back before it is kept with its failures.
