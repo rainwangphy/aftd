@@ -7,6 +7,7 @@ import json
 import os
 import shutil
 import signal
+import sqlite3
 import subprocess
 import sys
 import time
@@ -813,30 +814,52 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
                         _p(f"FAILED {name}: round trip\n{res.report()}")
                         failures += 1
                         continue
-                res = kb.add_declaration(
-                    name=name, kind=it.get("kind", "theorem"), topic=it.get("topic", ""),
-                    statement=it.get("statement", ""), body=it.get("body", ""),
-                    informal=it.get("informal", ""), doc=it.get("doc", ""),
-                    depends_on=it.get("depends_on") or [], interest=float(it.get("interest", 3)),
-                    origin=args.origin, meta=meta, override_memory=args.override_memory or "",
-                )
-                if not res.ok or res.node is None:
-                    _p(f"FAILED {name}: {res.reason}")
-                    failures += 1
-                    continue
-                node = res.node
-                if keep and node.kind == "theorem":
-                    _file_kept(it, name, store)
-                if problem is not None:
-                    ops.link(problem.id, name, role)
-                if result is not None:
-                    results.link(result.id, name)
-                if kb.queued(node.id):
-                    waiting[node.id] = (name, it, fresh)
-                    _p(f"added {name} [queued for the batch build]")
-                    continue
-                _p(f"added {name} [{node.status}]")
-            else:
+                try:
+                    res = kb.add_declaration(
+                        name=name, kind=it.get("kind", "theorem"), topic=it.get("topic", ""),
+                        statement=it.get("statement", ""), body=it.get("body", ""),
+                        informal=it.get("informal", ""), doc=it.get("doc", ""),
+                        depends_on=it.get("depends_on") or [], interest=float(it.get("interest", 3)),
+                        origin=args.origin, meta=meta, override_memory=args.override_memory or "",
+                    )
+                except sqlite3.IntegrityError as exc:
+                    # Another session may insert this name during Lean checking.
+                    if str(exc) != "UNIQUE constraint failed: nodes.name":
+                        raise
+                    node = store.by_name(name)
+                    if node is None:
+                        raise
+                    fresh = False
+                    _p(f"{name} was added meanwhile; using the existing node")
+                else:
+                    if not res.ok or res.node is None:
+                        # The other session may also win before the second
+                        # lookup inside add_declaration, without an exception.
+                        if res.reason != f"'{name}' is already a knowledge-base node":
+                            _p(f"FAILED {name}: {res.reason}")
+                            failures += 1
+                            continue
+                        node = store.by_name(name)
+                        if node is None:
+                            _p(f"FAILED {name}: {res.reason}")
+                            failures += 1
+                            continue
+                        fresh = False
+                        _p(f"{name} was added meanwhile; using the existing node")
+                    else:
+                        node = res.node
+                        if keep and node.kind == "theorem":
+                            _file_kept(it, name, store)
+                        if problem is not None:
+                            ops.link(problem.id, name, role)
+                        if result is not None:
+                            results.link(result.id, name)
+                        if kb.queued(node.id):
+                            waiting[node.id] = (name, it, fresh)
+                            _p(f"added {name} [queued for the batch build]")
+                            continue
+                        _p(f"added {name} [{node.status}]")
+            if not fresh:
                 meta = dict(node.meta)
                 if args.daily and not meta.get("daily") and it.get("proof"):
                     # Proved on the day's account: the day's report and commit include it.
