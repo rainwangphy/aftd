@@ -37,6 +37,19 @@ from .search import Corpus, Retrieval
 on_signal = None
 
 
+def _update_unless_proved(store: Store, node_id: str, **fields: Any) -> bool:
+    """Apply a stale attempt's outcome only while the target is unproved."""
+    if "meta" in fields:
+        fields["meta"] = json.dumps(fields["meta"])
+    fields["updated_at"] = time.time()
+    sets = ", ".join(f"{key}=?" for key in fields)
+    with store.tx() as c:
+        return bool(c.execute(
+            f"UPDATE nodes SET {sets} WHERE id=? AND status IN ('stated','proving','stuck')",
+            (*fields.values(), node_id),
+        ).rowcount)
+
+
 @dataclass
 class RunState:
     iteration: int = 0
@@ -352,26 +365,39 @@ class Orchestrator:
             self.log(f"  PROVED {node.name}  ({run.turns} turns, {run.elapsed:.0f}s)")
             return "proved"
 
+        # A different session may have accepted a proof while this prover was
+        # still working.  Its stale result must not undo that proof or trigger
+        # a decomposition of the now-solved statement.
+        current = self.store.get(node.id)
+        if current and current.status == "proved":
+            self.log(f"  {node.name}: another session already proved it")
+            return "proved"
+
         if kind == "decompose":
-            self.store.update(node.id, status="stuck")
+            if not _update_unless_proved(self.store, node.id, status="stuck"):
+                return "proved" if (self.store.get(node.id) or node).status == "proved" else "retry"
             self.log(f"  {node.name}: prover escalated -> manager decompose")
             self.run_manager_decompose(fresh, run.result)
             return "decomposed"
 
         if kind == "escalate":
             self._hand_up_proof(fresh, run.result.get("why", ""), run.result.get("tried", ""))
+            if (self.store.get(node.id) or node).status == "proved":
+                return "proved"
             return "escalated"
 
         if kind == "problem":
             if run.result.get("refuted_by"):
                 self.log(f"  {node.name}: REFUTED in Lean by {run.result['refuted_by']}")
                 return "disproved"
-            self.store.update(
+            if not _update_unless_proved(
+                self.store,
                 node.id,
                 status="stuck",
                 last_error=f"prover reported {run.result.get('problem')}: "
                 f"{run.result.get('explanation','')[:2000]}",
-            )
+            ):
+                return "proved" if (self.store.get(node.id) or node).status == "proved" else "retry"
             self.log(
                 f"  {node.name}: prover reported a problem "
                 f"({run.result.get('problem')})"
@@ -395,11 +421,13 @@ class Orchestrator:
         # Ran out of turns, or stopped without submitting.
         attempts = (self.store.get(node.id) or node).attempts
         if attempts >= self.cfg.prover_max_attempts:
-            self.store.update(node.id, status="stuck")
+            if not _update_unless_proved(self.store, node.id, status="stuck"):
+                return "proved" if (self.store.get(node.id) or node).status == "proved" else "retry"
             self.log(f"  {node.name}: {attempts} failed attempts -> manager decompose")
             self.run_manager_decompose(self.store.get(node.id) or fresh, None)
             return "stuck"
-        self.store.update(node.id, status="stated")
+        if not _update_unless_proved(self.store, node.id, status="stated"):
+            return "proved" if (self.store.get(node.id) or node).status == "proved" else "retry"
         self.log(f"  {node.name}: attempt failed ({run.reason}); will retry")
         return "retry"
 
@@ -456,7 +484,8 @@ class Orchestrator:
         (aftd/kb/inbox.py): their Prover leaves it alone while it waits. Once:
         one Claude Code returned is retired or parked as before. Without Claude
         Code, nothing is handed up."""
-        if not self.cfg.claude_code or node.meta.get("handed_up"):
+        current = self.store.get(node.id) or node
+        if current.status == "proved" or not self.cfg.claude_code or current.meta.get("handed_up"):
             return False
         from .kb.inbox import Inbox
         if not tried:
@@ -464,6 +493,8 @@ class Orchestrator:
             tried = "; ".join(f"{a['kind']} -> {a['outcome']}: {(a['approach'] or '')[:200]}"
                               for a in past)
         verdict, reason = self._triage_hand_up(node, tried)
+        if (self.store.get(node.id) or node).status == "proved":
+            return False
         # Only a crux is parked: a question its source poses as open is what the
         # frontier is for (backtest, 2 November: 2 of 12 statements it settled
         # were `posed_open`; no settled one was called a crux).
@@ -487,7 +518,8 @@ class Orchestrator:
                               priority=float(node.meta.get("value") or 0))
         meta = dict((self.store.get(node.id) or node).meta, assigned_prover="claude",
                     handed_up=time.time())
-        self.store.update(node.id, status="stated", meta=meta)
+        if not _update_unless_proved(self.store, node.id, status="stated", meta=meta):
+            return False
         self.log(f"  {node.name}: handed up to Claude Code -- {why[:120]}")
         return True
 
@@ -521,6 +553,8 @@ class Orchestrator:
                        open_problem=op_text, tried=tried)
 
     def run_manager_decompose(self, node: Node, escalation: dict | None) -> None:
+        if (self.store.get(node.id) or node).status == "proved":
+            return
         splits = int(node.meta.get("decompositions", 0))
         budget = int(node.meta.get("max_decompositions", self.cfg.max_decompositions))
         if splits >= budget or node.depth >= self.cfg.max_depth:
@@ -565,12 +599,13 @@ class Orchestrator:
         )
         meta = dict((self.store.get(node.id) or node).meta)
         meta["decompositions"] = splits + 1
-        self.store.update(node.id, meta=meta)
+        if not _update_unless_proved(self.store, node.id, meta=meta):
+            return
         fresh = self.store.get(node.id)
         if fresh and fresh.status == "stuck" and not fresh.meta.get("parked"):
             # The manager added lemmas but left the node stuck: put it back in the
             # queue -- `ready_to_prove` will hold it until the lemmas are proved.
-            self.store.update(node.id, status="stated", attempts=0)
+            _update_unless_proved(self.store, node.id, status="stated", attempts=0)
         added = (run.result or {}).get("added") or []
         self.log(
             f"  manager: {(run.result or {}).get('outcome','?')}; "
