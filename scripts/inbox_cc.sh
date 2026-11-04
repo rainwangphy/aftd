@@ -120,6 +120,9 @@ else
 fi
 OUT="logs/.inbox-cc.$SLOT.out"
 START=$(date +%s)
+# Carried by what the session starts, not exported: the other slot's session
+# (started below) must not carry it.
+TAG="inbox-cc-$SLOT-$START-$$"
 touch "logs/.inbox-cc.$SLOT.start"
 {
   print "=== $(date '+%Y-%m-%d %H:%M:%S') $AFTD_FRONTIER session $SLOT${MODEL:+ ($MODEL)}: $WHY"
@@ -131,9 +134,21 @@ touch "logs/.inbox-cc.$SLOT.start"
   if (( BUSY + 1 < ${PARALLEL:-1} )); then
     ( exec {SLOTFD}>&-; exec "${0:A}" ) </dev/null >/dev/null 2>&1 &!
   fi
-  "${PIN[@]}" timeout --kill-after=5m "$(( ${MINUTES:-180} + 15 ))m" "${RUN[@]}" </dev/null 2>&1 \
+  "${PIN[@]}" timeout --kill-after=5m "$(( ${MINUTES:-180} + 15 ))m" env AFTD_SESSION_TAG="$TAG" "${RUN[@]}" </dev/null 2>&1 \
     | tee "$OUT"
   rc=${pipestatus[1]}; print "=== $(date '+%Y-%m-%d %H:%M:%S') $AFTD_FRONTIER session $SLOT exited $rc"
+  # What the session left running ends with it: a search put in the background
+  # by hand, not queued with `aftd compute --long`, has no hours cap and nobody
+  # reads it (IN-407 on 31 October left three running for four days).
+  left=()
+  for e in /proc/<->/environ(N); do
+    grep -qzx "AFTD_SESSION_TAG=$TAG" "$e" 2>/dev/null && left+=(${${e:h}:t})
+  done
+  if (( $#left )); then
+    print "=== left running by the session, stopped:"
+    ps -o pid=,etime=,args= -p "${(j:,:)left}" | cut -c1-160
+    kill $left 2>/dev/null
+  fi
   # What it took and did not close goes back now, not when the lease runs out.
   "$AFTD_PYTHON" -c "import sys; from aftd.config import Config; from aftd.kb.store import Store
 from aftd.kb.inbox import Inbox
