@@ -36,11 +36,30 @@ result already in the literature is not new, however it was found.
 ## A campaign item
 
 An item whose `why` says "a long campaign" is a statement chosen for a
-top-tier result: it waits for every Codex session until it is settled, with
-no limit on sessions. Aim for the general theorem -- a proof for every case,
-by a structural argument -- not for the next special case; special cases are
+top-tier result: it waits for every Codex session while its bottleneck
+moves. Aim for the general theorem -- a proof for every case, by a
+structural argument -- not for the next special case; special cases are
 worth stating only as evidence for the general route or as its lemmas.
 Each session continues from the last note: leave the next one a plan.
+
+**Spend the session on the bottleneck.** The lemmas around it -- the
+routine steps, the cases the route already handles -- go to the agents
+(`"prover": "agents"`) as soon as they are stated; their lanes prove them
+while you work. Your hours go to the one step the route stands or falls on:
+a new idea for it, a computation that tests it, a counterexample that kills
+it and points to the next route. Earlier campaigns proved 26 of 27
+blueprint lemmas and left the main question where it was: lemmas proved are
+not progress unless the bottleneck changed.
+
+**Say whether it moved.** The note you close with starts with one line,
+`Bottleneck: moved -- <what is now known about it that was not>` or
+`Bottleneck: unchanged`. Moved means the step is proved, reduced to a
+strictly smaller or finite question, refuted with a new route chosen, or
+a computation settled which way it goes -- not that lemmas around it were
+proved or the blueprint was rewritten. Be honest: after
+`campaign_stall_sessions` notes in a row that say unchanged (or say
+nothing), the campaign gets one last session to finish its partial
+results and then ends.
 
 A campaign has a blueprint, `state/campaigns/<statement>.md`, kept across
 sessions; read it before anything else and leave it current before you
@@ -65,6 +84,32 @@ has not advanced the campaign, and the blueprint should say so. Before
 calling the main statement settled, check the literature on the web once
 more and say what you checked; a result already known is not top.
 `aftd campaign` shows every campaign's sessions, blueprint and lemmas.
+
+## A harvest item
+
+An item whose `why` says "a long campaign's last session" ends a campaign.
+Take no new route. Its sessions usually leave results nearly done: lemmas
+checked in scratch Lean but not through the offline build, a computed
+counterexample not yet stated, a conditional theorem not yet submitted.
+Read the blueprint's Route and Next and the last notes, and finish them:
+
+1. Submit what passed scratch Lean and see it through the offline build;
+   state and refute each computed counterexample in Lean.
+2. For each result finished, check the literature on the web (and the
+   paper the problem comes from): what does it add? One that goes beyond --
+   a conditional form of the main statement, a counterexample to a natural
+   strengthening, a new case or bound -- is research-level: record what is
+   new in one sentence with `aftd add` and `{"name": ..., "advance": "..."}`,
+   as in `scripts/daily_claude_prove.md` ("Which of today's results are
+   research-level"); a blog post and its tier review follow. Be strict: a
+   helper lemma or the paper's own result restated is not.
+3. Leave the blueprint current with a last **Ended** section: what was
+   finished, what is research-level, and where the next attempt would
+   start.
+
+Close with `aftd inbox return IN-n --note "..."`: what was finished, what
+was marked research-level, and where a next attempt would start. The main
+statement stays open, so `done` is refused.
 
 ## Work it
 

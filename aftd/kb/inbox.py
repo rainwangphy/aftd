@@ -441,13 +441,13 @@ def stats(store, since: float, log_dir=None) -> list[dict]:
 def stuck_proof(store, cfg, it: Item | None) -> bool:
     """Whether `it` is a proof the agents are stuck on: a statement to prove
     (`prove`, `deep`) whose proving lane gave up (status `stuck`), or a
-    campaign that has had its `codex_deep_sessions` without being settled.
-    A campaign goal is an open problem the proving lane parks as `stuck`, so
-    only its session count says it is stuck."""
+    campaign's item never: a campaign goal is an open problem the proving
+    lane parks as `stuck`, and `campaign_fill` queues it only while the
+    campaign still runs (kb/campaign.py `stalled`)."""
     if it is None or it.kind not in ("prove", "deep"):
         return False
     if it.meta.get("campaign"):
-        return it.meta.get("session", 0) >= cfg.codex_deep_sessions
+        return False
     n = store.by_name(it.ref)
     return n is not None and n.status == "stuck"
 
@@ -566,6 +566,13 @@ CAMPAIGN_WHY = (
     "general -- a structural proof for every case, not the next case alone -- and work it "
     "across sessions; each one starts from the last one's note. Check the literature on the "
     "web first and before claiming anything new: what is known, by whom, and how close.")
+CAMPAIGN_HARVEST = (
+    "a long campaign's last session (`campaign_harvest`): it ends, {why}, after {k} session(s). "
+    "Take no new route. Finish what its sessions left part-done -- the blueprint {path} "
+    "(Route, Next) and the last notes: lemmas checked only in scratch Lean through the offline "
+    "build, computed counterexamples stated and refuted in Lean -- then record what is new "
+    "beyond the literature as research-level (scripts/codex_deep.md, \"A harvest item\"). "
+    "Close it with `return`, the note listing what was finished and marked.")
 CAMPAIGN_BLUEPRINT = (
     " Its blueprint is {path}: read it first and leave it current (scripts/codex_deep.md"
     ", \"A campaign item\"){missing}.")
@@ -581,11 +588,18 @@ def campaign_fill(store, cfg, inbox: "Inbox") -> list[str]:
             continue
         if inbox.pending("deep", name) is not None:
             continue
-        k = store.conn.execute("SELECT count(*) FROM inbox WHERE kind='deep' AND ref=? "
-                               "AND taken_at > 0", (name,)).fetchone()[0]
-        if cfg.codex_give_up_stuck and k >= cfg.codex_deep_sessions:
-            continue  # stuck: given up (`give_up`)
-        from .campaign import BLUEPRINT_DIR, blueprint_path
+        from .campaign import BLUEPRINT_DIR, blueprint_path, campaigns, given_up, harvest_due, stalled
+        c = next(x for x in campaigns(store, cfg) if x.name == name)
+        if given_up(c, cfg):
+            continue
+        k = c.sessions
+        if harvest_due(c, cfg):
+            inbox.add("deep", name, title=n.informal[:200], from_agent="daily",
+                      priority=CAMPAIGN_WORTH, meta={"campaign": True, "harvest": True, "session": k},
+                      why=CAMPAIGN_HARVEST.format(why=stalled(c, cfg), k=k,
+                                                  path=f"{BLUEPRINT_DIR}/{name}.md"))
+            added.append(name)
+            continue
         missing = "" if blueprint_path(cfg, name).exists() else \
             "; there is none yet: write it first, from the notes and the knowledge base"
         inbox.add("deep", name, title=n.informal[:200], from_agent="daily",

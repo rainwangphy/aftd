@@ -356,17 +356,17 @@ def main() -> int:
     store2.conn.execute("UPDATE inbox SET meta=? WHERE ref='main_open'",
                         ('{"campaign": true, "session": 3}',))
     store2.conn.commit()
-    check("a campaign past its sessions: the stuck model", ib.codex_model(store2, cfg2) == "astra")
+    check("a campaign item is never a stuck proof: campaign_fill decides whether it runs",
+          ib.codex_model(store2, cfg2) == "sol")
     cfg2.codex_stuck_model = ""
     check("no stuck model set: the usual model", ib.codex_model(store2, cfg2) == "sol")
 
     print("11. Codex gives up a stuck proof (codex_give_up_stuck)")
     cfg2.codex_stuck_model, cfg2.codex_give_up_stuck = "astra", True
     check("giving up: never the stuck model", ib.codex_model(store2, cfg2) == "sol")
-    check("a campaign past its sessions is not handed to Codex",
-          box.next(by="Codex", agent="codex", cfg=cfg2) is None)
-    gone = store2.conn.execute("SELECT status FROM inbox WHERE ref='main_open'").fetchone()[0]
-    check("and is returned unworked", gone == "returned")
+    check("a campaign item queued is handed to Codex, whatever its session",
+          (x := box.next(by="Codex", agent="codex", cfg=cfg2)) is not None and x.ref == "main_open")
+    box.close(x, "returned", "Bottleneck: unchanged")
     store2.add_node(name="stuck_lemma", kind="theorem", topic="graphs",
                     statement="theorem stuck_lemma : True", informal="x", status="stuck")
     box.add("prove", "stuck_lemma", why="handed up")
@@ -385,7 +385,28 @@ def main() -> int:
         box.add("deep", "main_open", why="old", meta={"campaign": True})
         store2.conn.execute("UPDATE inbox SET status='returned', taken_at=1 WHERE ref='main_open'")
         store2.conn.commit()
-    check("a campaign past its sessions is not filled again",
+    from aftd.kb.campaign import bottleneck_mark
+    check("bottleneck marks are read from the notes",
+          [bottleneck_mark(x) for x in ("Bottleneck: moved -- reduced to n<=9",
+                                        "**Bottleneck:** unchanged", "no mark")]
+          == ["moved", "unchanged", ""])
+    store2.conn.execute("UPDATE inbox SET closed_at=2 WHERE ref='main_open'")
+    store2.conn.execute("UPDATE inbox SET note='Bottleneck: moved -- x', closed_at=3 WHERE ref='main_open' "
+                        "AND id=(SELECT max(id) FROM inbox WHERE ref='main_open')")
+    store2.conn.commit()
+    check("past its sessions but the bottleneck moved last time: filled again",
+          ib.campaign_fill(store2, cfg2, box) == ["main_open"])
+    store2.conn.execute("DELETE FROM inbox WHERE ref='main_open' AND status='open'")
+    store2.conn.execute("UPDATE inbox SET note='Bottleneck: unchanged', closed_at=2 "
+                        "WHERE ref='main_open'")
+    store2.conn.commit()
+    check("two sessions in a row unchanged: one harvest session is queued",
+          ib.campaign_fill(store2, cfg2, box) == ["main_open"]
+          and (h := box.pending("deep", "main_open")) is not None and h.meta.get("harvest")
+          and "last session" in h.why)
+    box.next(by="Codex", agent="codex", cfg=cfg2)
+    box.close(box.get(h.id), "returned", "finished two lemmas")
+    check("harvested: the campaign is not filled again",
           ib.campaign_fill(store2, cfg2, box) == [])
     cfg2.codex_give_up_stuck = False
     check("not giving up: filled again", ib.campaign_fill(store2, cfg2, box) == ["main_open"])

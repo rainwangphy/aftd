@@ -76,6 +76,16 @@ def next_peak(now: float | None = None) -> float:
     return t
 
 
+def next_off_peak(now: float | None = None) -> float:
+    """When off-peak hours next begin (now, if they are on)."""
+    t = time.time() if now is None else now
+    for _ in range(int(7 * 86400 / 60)):
+        if off_peak(t):
+            return t
+        t += 60
+    return t
+
+
 def price(model: str) -> tuple[float, float]:
     return lookup_price(PRICES, model, (0.28, 1.10))
 
@@ -321,9 +331,17 @@ class DeepSeekLLM:
         self.timeout = timeout
         self.log = log or (lambda m: None)
         self.on_usage = on_usage or (lambda agent, model, usage: None)
+        self.off_peak_only = bool(getattr(cfg, "deepseek_off_peak_only", False))
 
     # ------------------------------------------------------------- transport
     def _post(self, body: dict) -> dict:
+        if self.off_peak_only and not off_peak():
+            # The lane checks the hours between proofs only; one begun off-peak
+            # (2026-11-04: from 12:35, its Lean restarts slow) ran on into the peak.
+            until = next_off_peak()
+            self.log(f"deepseek: peak hours, waiting until "
+                     f"{time.strftime('%H:%M', time.localtime(until))} to call")
+            time.sleep(max(0.0, until - time.time()))
         return post_json(
             f"{API_ROOT}/chat/completions",
             body,

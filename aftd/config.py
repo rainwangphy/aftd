@@ -298,6 +298,15 @@ class Config:
     # in state/campaigns/candidates-<day>.md, for the operator to choose from.
     campaign_autopick: bool = False
     campaign_pick_days: float = 7.0
+    # A campaign runs while its bottleneck moves (the user, 2026-11-04, after
+    # seven campaigns with no top result): each session's note says
+    # "Bottleneck: moved" or "unchanged". Past `codex_deep_sessions`, it ends
+    # once its last `campaign_stall_sessions` notes all say unchanged (or say
+    # nothing), or at `campaign_max_sessions`; with `campaign_harvest`, one
+    # last session first finishes and reports its partial results.
+    campaign_stall_sessions: int = 2
+    campaign_max_sessions: int = 15
+    campaign_harvest: bool = True
     codex_hours: str = "always"  # Codex's hours, as `cc_hours` for Claude Code: its own quota
     codex_session_minutes: int = 300  # as `cc_session_minutes`: a deep item takes hours
     # Codex's deep queue (inbox kind `deep`, Codex's alone, before its other
@@ -332,6 +341,9 @@ class Config:
     daemon_idle_minutes: float = 10.0  # sleep when there is nothing to prove
     deepseek_lane: bool = True  # a second lane on DeepSeek, off-peak only
     deepseek_model: str = "deepseek-flash"
+    # Set by the DeepSeek lane (daemon.py): a call that falls in peak hours --
+    # a proof begun off-peak that runs on into a peak -- waits for off-peak.
+    deepseek_off_peak_only: bool = False
     deepseek_cost_usd: float = 10.0  # its cap per day, at the prices it pays
     deepseek_peak_margin_minutes: float = 20.0  # take nothing new this close to peak
     formalize_lane: bool = True  # a lane that only formalizes list entries, beside the proving

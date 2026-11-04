@@ -44,6 +44,8 @@ class Campaign:
     lemmas: dict[str, str] = field(default_factory=dict)  # name -> status
     open_items: int = 0              # prove items on its lemmas, waiting
     last_note: str = ""
+    marks: list[str] = field(default_factory=list)  # each closed session's bottleneck mark
+    harvested: bool = False          # its harvest session has ended
 
     def counts(self) -> dict[str, int]:
         out: dict[str, int] = {}
@@ -59,11 +61,14 @@ def campaigns(store, cfg) -> list[Campaign]:
         n = store.by_name(name)
         c.status = n.status if n else ""
         rows = store.conn.execute(
-            "SELECT taken_at, closed_at, note FROM inbox WHERE kind='deep' AND ref=? "
-            "AND taken_at > 0 ORDER BY taken_at", (name,)).fetchall()
+            "SELECT taken_at, closed_at, note, json_extract(meta,'$.harvest') FROM inbox "
+            "WHERE kind='deep' AND ref=? AND taken_at > 0 ORDER BY taken_at", (name,)).fetchall()
+        c.harvested = any(h and cl for _, cl, _, h in rows)
+        rows = [r[:3] for r in rows if not r[3]]
         c.sessions = len(rows)
         c.hours = sum(((cl or time.time()) - t) for t, cl, _ in rows) / 3600
         done = [r for r in rows if r[1]]
+        c.marks = [bottleneck_mark(r[2]) for r in done]
         if done:
             c.last_closed = done[-1][1] or 0.0
             c.last_note = (done[-1][2] or "").strip()
@@ -83,11 +88,42 @@ def campaigns(store, cfg) -> list[Campaign]:
     return out
 
 
+MARK = re.compile(r"bottleneck\W{0,3}:\W{0,3}(moved|unchanged)", re.I)
+
+
+def bottleneck_mark(note: str | None) -> str:
+    """"moved" or "unchanged", as a session's note says ("Bottleneck: moved --
+    ..."), "" when it does not say: counted as unchanged."""
+    m = MARK.search(note or "")
+    return m.group(1).lower() if m else ""
+
+
+def stalled(c: Campaign, cfg) -> str:
+    """Why a campaign should end, or "": with `codex_give_up_stuck` on and
+    the main statement unsettled, past `codex_deep_sessions` with the last
+    `campaign_stall_sessions` sessions leaving the bottleneck where it was,
+    or at `campaign_max_sessions`."""
+    if not cfg.codex_give_up_stuck or c.status in ("proved", "rejected"):
+        return ""
+    if c.sessions >= cfg.campaign_max_sessions:
+        return f"{c.sessions} sessions (campaign_max_sessions)"
+    k = max(1, cfg.campaign_stall_sessions)
+    if c.sessions >= cfg.codex_deep_sessions and len(c.marks) >= k \
+            and "moved" not in c.marks[-k:]:
+        return f"the bottleneck did not move in the last {k} session(s)"
+    return ""
+
+
+def harvest_due(c: Campaign, cfg) -> bool:
+    """Stalled, and the last session that finishes its partial results
+    (`campaign_harvest`) has not run yet."""
+    return bool(cfg.campaign_harvest) and not c.harvested and bool(stalled(c, cfg))
+
+
 def given_up(c: Campaign, cfg) -> bool:
-    """Ended without a result: past `codex_deep_sessions` with
-    `codex_give_up_stuck` on (kb/inbox.py `campaign_fill` adds no more)."""
-    return bool(cfg.codex_give_up_stuck) and c.sessions >= cfg.codex_deep_sessions \
-        and c.status not in ("proved", "rejected")
+    """Ended without a result: stalled (`stalled`) and harvested, if
+    `campaign_harvest` (kb/inbox.py `campaign_fill` adds no more)."""
+    return bool(stalled(c, cfg)) and (c.harvested or not cfg.campaign_harvest)
 
 
 def active(store, cfg) -> list[Campaign]:
@@ -111,7 +147,8 @@ def postmortem(store, cfg, c: Campaign) -> str:
     out = [f"# Post-mortem: `{c.name}`", "",
            f"Given up {day(c.last_closed)} after {c.sessions} Codex session(s), "
            f"{max(0.0, c.hours):.0f} h, {day(rows[0][0]) if rows else '?'} to {day(c.last_closed)}; "
-           f"the main statement is {c.status or 'not in the knowledge base'}. "
+           f"the main statement is {c.status or 'not in the knowledge base'}; "
+           f"ended because {stalled(c, cfg) or 'it was taken out'}. "
            f"Blueprint: {BLUEPRINT_DIR}/{c.name}.md.", ""]
     if c.lemmas:
         k = c.counts()
@@ -167,9 +204,10 @@ def report(store, cfg, now: float | None = None) -> str:
         return "no campaign (`codex_campaign` is empty)"
     lines = []
     for c in cs:
-        lines.append(f"{c.name}  [{c.status or 'not in the KB'}"
-                     f"{', given up' if given_up(c, cfg) else ''}]")
+        state = ", given up" if given_up(c, cfg) else ", harvesting" if harvest_due(c, cfg) else ""
+        lines.append(f"{c.name}  [{c.status or 'not in the KB'}{state}]")
         lines.append(f"  sessions: {c.sessions} ({c.hours:.0f} h)"
+                     + (f", bottleneck: {' '.join(m or '?' for m in c.marks[-5:])}" if c.marks else "")
                      + (f", the last ended {(now - c.last_closed) / 3600:.0f} h ago" if c.last_closed else ""))
         if c.blueprint is None:
             lines.append(f"  blueprint: none yet ({BLUEPRINT_DIR}/{c.name}.md)")

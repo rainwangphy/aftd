@@ -90,6 +90,9 @@ def test_campaign_pick_once_when_all_given_up():
         it = box.add("deep", "goal", why="campaign", meta={"campaign": True, "session": k})
         box.next(by="Codex", agent="codex")
         box.close(box.get(it.id), "returned", f"session {k + 1}")
+    it = box.add("deep", "goal", why="harvest", meta={"campaign": True, "harvest": True})
+    box.next(by="Codex", agent="codex")
+    box.close(box.get(it.id), "returned", "harvested")
     done, picks = {}, []
     for _, t in minutes():
         for key, value, _, _ in due_jobs(cfg, done, t):

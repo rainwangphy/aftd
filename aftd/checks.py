@@ -244,7 +244,7 @@ def check_backups(cfg: Config, store, now: float) -> list[str]:
 
 def check_campaigns(cfg: Config, store, now: float) -> list[str]:
     """Each campaign has a blueprint, and its last session left it current."""
-    from .kb.campaign import BLUEPRINT_DIR, active, campaigns
+    from .kb.campaign import BLUEPRINT_DIR, active, campaigns, given_up, harvest_due, stalled
     out = []
     if cfg.codex_campaign and not active(store, cfg):
         d = Path(cfg.root) / BLUEPRINT_DIR
@@ -257,10 +257,11 @@ def check_campaigns(cfg: Config, store, now: float) -> list[str]:
             out.append(f"campaign {c.name} is not in the knowledge base")
         elif c.status in ("proved", "rejected"):
             out.append(f"campaign {c.name} is settled ({c.status}): choose the next one")
-        elif cfg.codex_give_up_stuck and c.sessions >= cfg.codex_deep_sessions:
-            # Given up (kb/inbox.py `give_up`): its last item was returned unworked.
+        elif given_up(c, cfg):
             out.append(f"campaign {c.name} given up after {c.sessions} session(s) "
-                       f"(codex_give_up_stuck): choose the next one or take it out")
+                       f"({stalled(c, cfg)}): choose the next one or take it out")
+        elif harvest_due(c, cfg):
+            pass  # its last session, finishing the partial results, is queued
         elif c.blueprint is None:
             if c.last_closed:
                 out.append(f"campaign {c.name} has no blueprint after {c.sessions} session(s)")

@@ -29,6 +29,32 @@ So a problem qualifies only if all of these hold:
    A problem open for decades with no partial progress is not a campaign.
 4. **Lean-statable** in Mathlib today, faithfully, in at most ~40 lines.
 
+## Two kinds, and which to prefer
+
+The rule allows two kinds of top result, and they are not equally within
+reach. Seven campaigns so far (`aftd campaign`, the post-mortems) went to
+decades-old named problems -- Condorcet dimension, four-agent EFX, Tuza,
+Bermond-Thomassen, small quasi-kernels, R(3,10) -- each with a forecast of
+0.2-7% over weeks of sessions; each stalled at the same bottleneck the
+literature stalls at, with dozens of side lemmas proved and no top result.
+
+So rank first **the central conjecture of a recent paper** (2023 or later,
+by authors others cite or at a good venue): the main open question its
+abstract or introduction poses, not a side remark. Few people have worked
+on it, its authors' method stops at a visible point, and small cases are
+often not yet computed. At least three of the five best must be of this
+kind. At most one decades-old named problem, and only with a foothold its
+literature lacks (rule 3, made concrete).
+
+The campaign has a budget: it runs while each session moves its
+bottleneck and ends after two that do not (`campaign_stall_sessions`),
+about 3 h per session. Judge a candidate by what about ten such sessions
+can do, not by what a career could. Before ranking one, test the foothold
+in this session: compute its smallest open cases (`$AFTD_PYTHON -m aftd
+compute`), and say whether they support the conjecture and what they show
+about a proof. A candidate whose small cases you did not look at is not
+ranked.
+
 Prefer combinatorics, graph theory, number theory, discrete geometry,
 algorithmic game theory and theoretical computer science: what the
 knowledge base covers (`$AFTD_PYTHON -m aftd status`, `aftd problems`, and its open problems:
@@ -42,8 +68,10 @@ schema first).
   `@[category research open, AMS ...]`; `FormalConjectures/ErdosProblems/`
   holds about a thousand Erdős problems. Its statements are a start, not a
   proof of faithfulness: check each against the source.
-- The knowledge base's open problems with high interest, and the main
-  conjectures of the papers it read (not their side questions).
+- The main conjectures of the papers the knowledge base read (its open
+  problems, `role` statement, high interest; `papers/scout/`), and of
+  recent arXiv papers in its fields (search the last two years' listings
+  for "we conjecture", "main open problem", "we leave open").
 - The web: lists of open problems in the fields above, recent surveys,
   erdosproblems.com's recently active problems.
 
@@ -65,8 +93,11 @@ Shortlist broadly (30+), then read closely. Write
   could show, what route a campaign would try first;
 - a Lean statement (from formal-conjectures, adapted to plain Mathlib, or
   your own), and what is in the knowledge base already that it would use;
-- your estimate: the chance a campaign of a few weeks settles it, and the
-  chance it at least proves a publishable partial result.
+- the small cases you computed and what they show;
+- the bottleneck you expect: the one step a proof would stand on, and why
+  ten sessions could move it when the authors stopped there;
+- your estimate: the chance about ten sessions settle it, and the chance
+  they at least prove a publishable partial result.
 
 End with the two you would start next and why. Do not add anything
 to the knowledge base or the config; the operator chooses.

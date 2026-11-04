@@ -551,6 +551,7 @@ class Daemon:
             from .llm import deepseek as ds
 
             cfg.provider = "deepseek"
+            cfg.deepseek_off_peak_only = True
             for role in ("manager", "proposer", "prover", "verifier", "interpreter", "scout", "referee"):
                 spec = getattr(cfg, role, None)
                 if spec is not None:
