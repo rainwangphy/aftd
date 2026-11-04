@@ -24,6 +24,7 @@ import subprocess
 import threading
 import time
 import uuid
+from collections import deque
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -205,7 +206,7 @@ class LeanEnv:
             max_heartbeats=cfg.max_heartbeats,
             max_rec_depth=cfg.max_rec_depth,
             lean_options=cfg.lean_options,
-            preload=self.compiled_kb if compiled_log else None,
+            preload=(lambda: self.compiled_kb(compact_imports=True)) if compiled_log else None,
         )
 
     # ------------------------------------------------------------ bookkeeping
@@ -659,7 +660,46 @@ class LeanEnv:
         """Whether `module` has an `.olean`; Lean writes none for a module with an error."""
         return self.olean_path(module).exists()
 
-    def compiled_kb(self) -> tuple[list[tuple[str, str]], list[str]]:
+    def _preload_roots(self, modules: list[str]) -> list[str]:
+        """Direct imports whose transitive imports cover the verified modules.
+
+        Called under the build lock after the sources have built. If a header
+        cannot be read, or the import graph is cyclic, keep the full list.
+        """
+        selected = set(modules)
+        deps: dict[str, set[str]] = {}
+        try:
+            for module in modules:
+                imports: set[str] = set()
+                with self.module_source(module).open() as source:
+                    for line in source:
+                        line = line.strip()
+                        if not line:
+                            continue
+                        if not line.startswith("import "):
+                            break
+                        imports.update(line.split("--", 1)[0].split()[1:])
+                deps[module] = imports & selected
+        except OSError:
+            return modules
+
+        incoming = dict.fromkeys(modules, 0)
+        for imports in deps.values():
+            for dependency in imports:
+                incoming[dependency] += 1
+        roots = [module for module in modules if incoming[module] == 0]
+        queue = deque(roots)
+        visited = 0
+        while queue:
+            module = queue.popleft()
+            visited += 1
+            for dependency in deps[module]:
+                incoming[dependency] -= 1
+                if incoming[dependency] == 0:
+                    queue.append(dependency)
+        return roots if visited == len(modules) else modules
+
+    def compiled_kb(self, *, compact_imports: bool = False) -> tuple[list[tuple[str, str]], list[str]]:
         """What a fresh REPL session can import instead of replaying: the
         longest prefix of the replay log whose modules match the knowledge base
         and build. `lake build` brings their `.olean`s up to date first (it
@@ -684,7 +724,10 @@ class LeanEnv:
                     self.log(f"repl: the compiled knowledge base did not build; replaying it instead\n{out[-1500:]}")
                     return [], []
                 self.log(f"repl: {len(mods)} compiled modules up to date in {time.time() - t0:.0f}s")
-                return [(i, src) for i, src, _ in entries], mods
+                imports = self._preload_roots(mods) if compact_imports else mods
+                if len(imports) != len(mods):
+                    self.log(f"repl: importing {len(imports)} roots for {len(mods)} compiled modules")
+                return [(i, src) for i, src, _ in entries], imports
             finally:
                 self._repair_preload_imports = False
                 if not ok:
