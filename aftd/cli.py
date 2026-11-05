@@ -1675,15 +1675,25 @@ def cmd_compute(args, cfg: Config) -> int:
     from .kb.memory import Memory
     from .sandbox import Engine, engine, run_python
 
+    def read_script() -> str | None:
+        try:
+            return Path(args.script).read_text()
+        except (OSError, UnicodeError) as exc:
+            _p(f"cannot read compute script {args.script}: {exc}")
+            return None
+
     if getattr(args, "long", 0):
         # Queued, not run here: the scheduler starts it (kb/jobs.py).
         from .kb.jobs import Jobs
         if cfg.long_compute_parallel <= 0:
             _p("long computations are off (`long_compute_parallel` is 0)")
             return 1
+        code = read_script()
+        if code is None:
+            return 1
         hours = min(args.long, cfg.long_compute_max_hours)
         job = Jobs(Store(cfg.db_path)).queue(
-            code=Path(args.script).read_text(), question=args.question, hours=hours,
+            code=code, question=args.question, hours=hours,
             threads=min(args.threads or cfg.long_compute_threads, cfg.long_compute_threads),
             about=args.about or "", agent=args.agent, sage=bool(getattr(args, "sage", False)),
             topic=args.topic or "", channel=args.channel,
@@ -1696,7 +1706,9 @@ def cmd_compute(args, cfg: Config) -> int:
     if not isinstance(eng, Engine):
         _p(f"cannot compute: {eng}")
         return 1
-    code = Path(args.script).read_text()
+    code = read_script()
+    if code is None:
+        return 1
     res = run_python(code, python=eng.python, mem_mb=args.mem_mb or cfg.compute_mem_mb,
                      timeout=eng.timeout, threads=args.threads or cfg.compute_threads,
                      sage=eng.sage)
