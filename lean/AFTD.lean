@@ -515,6 +515,7 @@ import AFTD.Kb.GameTheoryEconomics.BayesianSingleItemAuctionWithPaymentIsAllocFe
 import AFTD.Kb.GameTheoryEconomics.BestColumn
 import AFTD.Kb.GameTheoryEconomics.BestColumnSpec
 import AFTD.Kb.GameTheoryEconomics.BigSimplex
+import AFTD.Kb.GameTheoryEconomics.BivaluedSharpLowerBoundCost
 import AFTD.Kb.GameTheoryEconomics.BivaluedTwoAgentEfxFamilyFeasible
 import AFTD.Kb.GameTheoryEconomics.BivaluedTwoAgentEfxFamilyFeasibleOfEnvyFreeSides
 import AFTD.Kb.GameTheoryEconomics.BivaluedTwoAgentFamilyFeasible
@@ -630,6 +631,10 @@ import AFTD.Kb.GameTheoryEconomics.ChoreInsertionAllocation
 import AFTD.Kb.GameTheoryEconomics.ChoreInsertionSlots
 import AFTD.Kb.GameTheoryEconomics.ChoreInsertionUpgradeRecourse
 import AFTD.Kb.GameTheoryEconomics.ChoreMaximinShare
+import AFTD.Kb.GameTheoryEconomics.ChoreOppositePair
+import AFTD.Kb.GameTheoryEconomics.ChoreOppositePairCard
+import AFTD.Kb.GameTheoryEconomics.ChoreRemainingSet
+import AFTD.Kb.GameTheoryEconomics.ChoreRemainingSetTwoMulEqEmpty
 import AFTD.Kb.GameTheoryEconomics.CircleLocalView
 import AFTD.Kb.GameTheoryEconomics.CircleMultiset
 import AFTD.Kb.GameTheoryEconomics.CircleProblemSolvable
@@ -1182,6 +1187,7 @@ import AFTD.Kb.GameTheoryEconomics.EnviedSubsetContainsAddedGood
 import AFTD.Kb.GameTheoryEconomics.EqualLengthProportionalCakeCuttingCutComplexityLb
 import AFTD.Kb.GameTheoryEconomics.EqualLengthProportionalCakePrefixVolume
 import AFTD.Kb.GameTheoryEconomics.EqualLengthProportionalCakeSuffixVolume
+import AFTD.Kb.GameTheoryEconomics.ExPostOneMmsChoreLotterySingleAgent
 import AFTD.Kb.GameTheoryEconomics.ExactCutoffFiltering
 import AFTD.Kb.GameTheoryEconomics.ExamplesImperfectInformationInfo
 import AFTD.Kb.GameTheoryEconomics.ExamplesImperfectInformationInstFintypeState
@@ -1591,6 +1597,9 @@ import AFTD.Kb.GameTheoryEconomics.HungerTransientTime
 import AFTD.Kb.GameTheoryEconomics.HungerTransientTimeEqZeroOfMemBasin
 import AFTD.Kb.GameTheoryEconomics.HungerZeroSumRecurrentTile
 import AFTD.Kb.GameTheoryEconomics.HungerZeroSumRecurrentTileSubsetZeroSum
+import AFTD.Kb.GameTheoryEconomics.IdoChoreOppositePairsCostBounds
+import AFTD.Kb.GameTheoryEconomics.IdoOppositePairCostLeFourThirds
+import AFTD.Kb.GameTheoryEconomics.IdoRemainingChoresCostLeOneThird
 import AFTD.Kb.GameTheoryEconomics.InRegularizedPluralityVetoCore
 import AFTD.Kb.GameTheoryEconomics.InRegularizedPluralityVetoCoreEmptyCoalition
 import AFTD.Kb.GameTheoryEconomics.InStdSimplex
@@ -1720,7 +1729,9 @@ import AFTD.Kb.GameTheoryEconomics.IsEjrCommitteeZero
 import AFTD.Kb.GameTheoryEconomics.IsEnvyFreeWithSubsidy
 import AFTD.Kb.GameTheoryEconomics.IsEnvyFreeWithSubsidyPermLe
 import AFTD.Kb.GameTheoryEconomics.IsEqualLengthAllocation
+import AFTD.Kb.GameTheoryEconomics.IsEqualMarginalLottery
 import AFTD.Kb.GameTheoryEconomics.IsExAnteProportionalChores
+import AFTD.Kb.GameTheoryEconomics.IsExAnteProportionalOfEqualMarginal
 import AFTD.Kb.GameTheoryEconomics.IsExPostAlphaMmsChores
 import AFTD.Kb.GameTheoryEconomics.IsExPostSafeProcurementFor
 import AFTD.Kb.GameTheoryEconomics.IsExactPrediction
@@ -1735,6 +1746,8 @@ import AFTD.Kb.GameTheoryEconomics.IsGuaranteedRoundRobinEf1Factor
 import AFTD.Kb.GameTheoryEconomics.IsGuaranteedSequenceEf1Factor
 import AFTD.Kb.GameTheoryEconomics.IsHareMonroeCommittee
 import AFTD.Kb.GameTheoryEconomics.IsHareValidAssignment
+import AFTD.Kb.GameTheoryEconomics.IsIdenticallyOrdered
+import AFTD.Kb.GameTheoryEconomics.IsIdenticallyOrderedZero
 import AFTD.Kb.GameTheoryEconomics.IsInternalPieceThread
 import AFTD.Kb.GameTheoryEconomics.IsIrreducibleMatrix
 import AFTD.Kb.GameTheoryEconomics.IsIrreducibleRealMatrix
@@ -1743,6 +1756,8 @@ import AFTD.Kb.GameTheoryEconomics.IsItemPreservingSwapBid
 import AFTD.Kb.GameTheoryEconomics.IsKKMCover
 import AFTD.Kb.GameTheoryEconomics.IsLeafPieceThread
 import AFTD.Kb.GameTheoryEconomics.IsLeximinEf1
+import AFTD.Kb.GameTheoryEconomics.IsLineDistancePreferenceProfile
+import AFTD.Kb.GameTheoryEconomics.IsLineDistancePreferenceProfileOfConstItems
 import AFTD.Kb.GameTheoryEconomics.IsLinearUtility
 import AFTD.Kb.GameTheoryEconomics.IsMatroidRankValuation
 import AFTD.Kb.GameTheoryEconomics.IsMaxcutOptimal
@@ -1795,6 +1810,7 @@ import AFTD.Kb.GameTheoryEconomics.IsRiskNeutral
 import AFTD.Kb.GameTheoryEconomics.IsRiskNeutralIsAffine
 import AFTD.Kb.GameTheoryEconomics.IsRoundRobinPickingSequence
 import AFTD.Kb.GameTheoryEconomics.IsRoundRobinSequence
+import AFTD.Kb.GameTheoryEconomics.IsScaledBivaluedChores
 import AFTD.Kb.GameTheoryEconomics.IsSenderOptimalScheme
 import AFTD.Kb.GameTheoryEconomics.IsSimpleGame
 import AFTD.Kb.GameTheoryEconomics.IsSingleHighProfile
@@ -1915,6 +1931,9 @@ import AFTD.Kb.GameTheoryEconomics.LexStreamOrderEmbeddingOfIntervals
 import AFTD.Kb.GameTheoryEconomics.LeximinEf1NotParetoOptimal
 import AFTD.Kb.GameTheoryEconomics.LeximinLt
 import AFTD.Kb.GameTheoryEconomics.LeximinProfile
+import AFTD.Kb.GameTheoryEconomics.LineMinMatchingCost
+import AFTD.Kb.GameTheoryEconomics.LineMinMatchingCostLe
+import AFTD.Kb.GameTheoryEconomics.LineMinMatchingCostNonneg
 import AFTD.Kb.GameTheoryEconomics.LinearOrderToTotalPreorder
 import AFTD.Kb.GameTheoryEconomics.ListArgMaxOn
 import AFTD.Kb.GameTheoryEconomics.ListArgMaxOnGe
@@ -2605,6 +2624,15 @@ import AFTD.Kb.GameTheoryEconomics.PrefixPotential
 import AFTD.Kb.GameTheoryEconomics.PrefixPotentialEqPotential
 import AFTD.Kb.GameTheoryEconomics.PrefixPotentialPos
 import AFTD.Kb.GameTheoryEconomics.PrefixSum
+import AFTD.Kb.GameTheoryEconomics.ProbabilisticSerialFractionalAssignment
+import AFTD.Kb.GameTheoryEconomics.ProbabilisticSerialFractionalAssignmentTwoSame
+import AFTD.Kb.GameTheoryEconomics.ProbabilisticSerialFractionalAssignmentTwoSameOne
+import AFTD.Kb.GameTheoryEconomics.ProbabilisticSerialFractionalAssignmentTwoSplit
+import AFTD.Kb.GameTheoryEconomics.ProbabilisticSerialFractionalAssignmentTwoSplitSwap
+import AFTD.Kb.GameTheoryEconomics.ProbabilisticSerialLineCost
+import AFTD.Kb.GameTheoryEconomics.ProbabilisticSerialLineCostTwoSame
+import AFTD.Kb.GameTheoryEconomics.ProbabilisticSerialLineDistortionLeTwoAgents
+import AFTD.Kb.GameTheoryEconomics.ProbabilisticSerialPhase
 import AFTD.Kb.GameTheoryEconomics.ProcurementAgentAllocation
 import AFTD.Kb.GameTheoryEconomics.ProcurementAgentUtility
 import AFTD.Kb.GameTheoryEconomics.ProcurementOthersBids
@@ -2648,6 +2676,8 @@ import AFTD.Kb.GameTheoryEconomics.PureVsPayoff
 import AFTD.Kb.GameTheoryEconomics.PureVsPayoffEmpiricalStrategy
 import AFTD.Kb.GameTheoryEconomics.PushTowardsZ
 import AFTD.Kb.GameTheoryEconomics.PushTowardsZContinuous
+import AFTD.Kb.GameTheoryEconomics.PutOrTakeAdmissibleTriples
+import AFTD.Kb.GameTheoryEconomics.PutOrTakeSquarePositions
 import AFTD.Kb.GameTheoryEconomics.QaCounterexampleForecasts
 import AFTD.Kb.GameTheoryEconomics.QaPoolTsallisThreeAux
 import AFTD.Kb.GameTheoryEconomics.QaPoolTsallisThreeOfKkt
@@ -3567,6 +3597,11 @@ import AFTD.Kb.NumberTheory.FrobeniusExtremalFamilyEvalEq
 import AFTD.Kb.NumberTheory.FrobeniusExtremalFamilyFrobeniusNumber
 import AFTD.Kb.NumberTheory.FrobeniusExtremalFamilyMemGenerator
 import AFTD.Kb.NumberTheory.FrobeniusExtremalFamilyNotMemZero
+import AFTD.Kb.NumberTheory.GoodSlopes
+import AFTD.Kb.NumberTheory.GoodSlopesGapTightMod15
+import AFTD.Kb.NumberTheory.GoodSlopesGapTightMod45
+import AFTD.Kb.NumberTheory.GoodSlopesMemIff
+import AFTD.Kb.NumberTheory.GoodSlopesReflThree
 import AFTD.Kb.NumberTheory.HalvingPartitionCount
 import AFTD.Kb.NumberTheory.HalvingPartitionCountTwoMul
 import AFTD.Kb.NumberTheory.HalvingPartitionCountTwoPow
@@ -3590,6 +3625,7 @@ import AFTD.Kb.NumberTheory.IntegerPositiveLineBoundaryDecomposition
 import AFTD.Kb.NumberTheory.IntegerPositiveLineBoundaryIndices
 import AFTD.Kb.NumberTheory.IntegerPrimitiveRayCoeffCoprime
 import AFTD.Kb.NumberTheory.IsCrystalWithComponents
+import AFTD.Kb.NumberTheory.IsExtremalPerm
 import AFTD.Kb.NumberTheory.IsHalvingPartition
 import AFTD.Kb.NumberTheory.IsIntersective
 import AFTD.Kb.NumberTheory.IsIntersectiveCompXAddC
@@ -4311,10 +4347,18 @@ import AFTD.Kb.Physics.ElectromagnetismFreeSpaceMu0Nonneg
 import AFTD.Kb.Physics.EnergyFilterCrossoverQuadFormNonneg
 import AFTD.Kb.Physics.EnergyFilterCrossoverUPos
 import AFTD.Kb.Physics.EnergyFilterDeltaLatticeSums
+import AFTD.Kb.Physics.EnergyFilterDeltaRenyiConstant
+import AFTD.Kb.Physics.EnergyFilterFourierEntropyConstant
+import AFTD.Kb.Physics.EnergyFilterFourierEntropyConstantDelta
+import AFTD.Kb.Physics.EnergyFilterFourierSymbol
 import AFTD.Kb.Physics.EnergyFilterIntegral1d
 import AFTD.Kb.Physics.EnergyFilterIntegral3d
 import AFTD.Kb.Physics.EnergyFilterLatticeS2
 import AFTD.Kb.Physics.EnergyFilterLatticeS4
+import AFTD.Kb.Physics.EnergyFilterReducedEntropy
+import AFTD.Kb.Physics.EnergyFilterRenyiConstant
+import AFTD.Kb.Physics.EnergyFilterRenyiMoment
+import AFTD.Kb.Physics.EnergyFilterRenyiMomentTwoEqPurity
 import AFTD.Kb.Physics.EnergyFilterSequenceLatticeS2
 import AFTD.Kb.Physics.EnergyFilterSequenceLatticeS4
 import AFTD.Kb.Physics.EnergyFilterSequencePurity
@@ -6732,6 +6776,7 @@ import AFTD.Kb.Tcs.AdditiveBasisThreshold
 import AFTD.Kb.Tcs.AdditiveBasisThresholdLeOfCardEq
 import AFTD.Kb.Tcs.AdditiveColoringBipartiteMaxDegreeAddOne
 import AFTD.Kb.Tcs.AdditiveColoringBoundByDegree
+import AFTD.Kb.Tcs.AdjacencyLambda2
 import AFTD.Kb.Tcs.AdjacencySpectralRadius
 import AFTD.Kb.Tcs.AdmissibleCardLeNatSqrt
 import AFTD.Kb.Tcs.AdmissibleCardSqAddFiveLe
@@ -6775,6 +6820,7 @@ import AFTD.Kb.Tcs.AmplyRegularSphereTwoCardMul
 import AFTD.Kb.Tcs.AnalyticAtComplexLaplaceIntegrand
 import AFTD.Kb.Tcs.AnalyticAtComplexLaplaceTransformOfMemInteriorConvergenceDomain
 import AFTD.Kb.Tcs.AnfCoeff
+import AFTD.Kb.Tcs.AntiRamseyK5LowerBoundNineteen
 import AFTD.Kb.Tcs.AnticommutingHermitianExpectationSqLeOne
 import AFTD.Kb.Tcs.AntipodalHellingerSignedDictatorEquality
 import AFTD.Kb.Tcs.AntitoneMulOfAntitoneNonneg
@@ -6853,6 +6899,10 @@ import AFTD.Kb.Tcs.BernoulliMgfBoundStep2
 import AFTD.Kb.Tcs.BestExpertLoss
 import AFTD.Kb.Tcs.BhCounting
 import AFTD.Kb.Tcs.BhUpperDensity
+import AFTD.Kb.Tcs.Bicirculant3465ColumnCycle
+import AFTD.Kb.Tcs.Bicirculant3465Graph
+import AFTD.Kb.Tcs.Bicirculant3465HamVertices
+import AFTD.Kb.Tcs.BicirculantCard
 import AFTD.Kb.Tcs.BicliqueExactForwardPairsSum
 import AFTD.Kb.Tcs.BicliqueIncidenceSum
 import AFTD.Kb.Tcs.BigIdx
@@ -6861,6 +6911,10 @@ import AFTD.Kb.Tcs.BinaryAffineQuadraticFourthDifference
 import AFTD.Kb.Tcs.BinaryBilinearQuarticRelationsDecomposable
 import AFTD.Kb.Tcs.BinaryBoolSign
 import AFTD.Kb.Tcs.BinaryBoolSignNot
+import AFTD.Kb.Tcs.BinaryCodeAvoidsOddDistCardLe
+import AFTD.Kb.Tcs.BinaryCodeOddForbiddenDistMaxSize
+import AFTD.Kb.Tcs.BinaryCodeParityClassAvoidsOddDist
+import AFTD.Kb.Tcs.BinaryCodeParityClassCard
 import AFTD.Kb.Tcs.BinaryEntropy
 import AFTD.Kb.Tcs.BinaryExtremizerHasSingletonSccs
 import AFTD.Kb.Tcs.BinaryExtremizerIsTrim
@@ -6907,6 +6961,7 @@ import AFTD.Kb.Tcs.BinarySixZeroSumGramRank
 import AFTD.Kb.Tcs.BinaryTreeNumLeavesLePowHeight
 import AFTD.Kb.Tcs.BipartiteAllPowersWellCoveredDiameterLeTwo
 import AFTD.Kb.Tcs.BipartiteCycleLengthLe
+import AFTD.Kb.Tcs.BipartiteExistsIndependentBipartiteComponentPartition
 import AFTD.Kb.Tcs.BipartiteHallStepIsVertexCover
 import AFTD.Kb.Tcs.BipartiteLinkTemplateThreeGraph
 import AFTD.Kb.Tcs.BipartiteLinkTemplateThreeGraphCard
@@ -7032,6 +7087,7 @@ import AFTD.Kb.Tcs.BoolThresholdMarginalSum
 import AFTD.Kb.Tcs.BoolThresholdPairSum
 import AFTD.Kb.Tcs.BoolWeightedMixtureThresholdDominates
 import AFTD.Kb.Tcs.BoolWeightedMixtureThresholdImplicationPairEq
+import AFTD.Kb.Tcs.BooleanAffineRestriction
 import AFTD.Kb.Tcs.BooleanAnalysisBoolCube
 import AFTD.Kb.Tcs.BooleanAnalysisBoolToSign
 import AFTD.Kb.Tcs.BooleanAnalysisBoolToSignFalse
@@ -7083,6 +7139,7 @@ import AFTD.Kb.Tcs.BooleanCircuitEvalDemorganAnd
 import AFTD.Kb.Tcs.BooleanCircuitEvalNotNot
 import AFTD.Kb.Tcs.BooleanCubeDistTwoPairs
 import AFTD.Kb.Tcs.BooleanCubeDistTwoPairsEmpty
+import AFTD.Kb.Tcs.BooleanDegree
 import AFTD.Kb.Tcs.BooleanDerivative
 import AFTD.Kb.Tcs.BooleanDerivativeAdd
 import AFTD.Kb.Tcs.BooleanDerivativeBentDimEightIsBalanced
@@ -7093,6 +7150,7 @@ import AFTD.Kb.Tcs.BooleanDerivativePeriodicKernel
 import AFTD.Kb.Tcs.BooleanDerivativeSigningFlat
 import AFTD.Kb.Tcs.BooleanDerivativeZero
 import AFTD.Kb.Tcs.BooleanPairing
+import AFTD.Kb.Tcs.BooleanTopForm
 import AFTD.Kb.Tcs.BooleanWeight
 import AFTD.Kb.Tcs.BorderedGoethalsSeidelCornerBlock
 import AFTD.Kb.Tcs.BorderedGoethalsSeidelCrossBlock
@@ -7106,6 +7164,7 @@ import AFTD.Kb.Tcs.BornologyIsBoundedContinuousSInf
 import AFTD.Kb.Tcs.BornologyIsBoundedContinuousSSup
 import AFTD.Kb.Tcs.BoruvkaRound
 import AFTD.Kb.Tcs.BoruvkaRoundContractionLe
+import AFTD.Kb.Tcs.BoxProdCompleteGraphAllPowersWellCovered
 import AFTD.Kb.Tcs.Bra
 import AFTD.Kb.Tcs.BraCoeFunEq
 import AFTD.Kb.Tcs.BraEqConj
@@ -7173,6 +7232,7 @@ import AFTD.Kb.Tcs.CardFilterProdSingleton
 import AFTD.Kb.Tcs.CardFilterSingletonProd
 import AFTD.Kb.Tcs.CardFilterSubsetLeOneOfCardEq
 import AFTD.Kb.Tcs.CardFilterSubsetLeSumCardFilterInsert
+import AFTD.Kb.Tcs.CardGeneralizedKneserGraphVerts
 import AFTD.Kb.Tcs.CardLeTwentyFiveOfRegularEightTriangleDistinct
 import AFTD.Kb.Tcs.CardLeTwentyNineOfRegularEightTriangleDistinct
 import AFTD.Kb.Tcs.CardPairsWithGap
@@ -7183,6 +7243,7 @@ import AFTD.Kb.Tcs.CardPowersetCardImageSumGe
 import AFTD.Kb.Tcs.CardSimpleGraph
 import AFTD.Kb.Tcs.CardTwoStackSortablePermEndingInZero
 import AFTD.Kb.Tcs.CartesianPowerGraph
+import AFTD.Kb.Tcs.CartesianProductCompleteGraphs
 import AFTD.Kb.Tcs.CategoricalProd
 import AFTD.Kb.Tcs.CaterpillarCardEqOfThirdPrincipalSpecializationEq
 import AFTD.Kb.Tcs.CauchyBinet
@@ -7327,6 +7388,8 @@ import AFTD.Kb.Tcs.CographIsDistanceHereditary
 import AFTD.Kb.Tcs.CollectionMinNonempty
 import AFTD.Kb.Tcs.CollisionEmbeddingPairCount
 import AFTD.Kb.Tcs.ColorableOfExistsIndepCover
+import AFTD.Kb.Tcs.ColoredRootedTree
+import AFTD.Kb.Tcs.ColoredTreeSubtree
 import AFTD.Kb.Tcs.ColoringReversal
 import AFTD.Kb.Tcs.ColoringReversalWeightAdd
 import AFTD.Kb.Tcs.ColorsUsed
@@ -7622,6 +7685,7 @@ import AFTD.Kb.Tcs.CompleteGraphOddLineGraphChromaticNumberEq
 import AFTD.Kb.Tcs.CompleteGraphOddLineGraphIndepSetCardLe
 import AFTD.Kb.Tcs.CompleteGraphOddLineGraphLeChromaticNumber
 import AFTD.Kb.Tcs.CompleteGraphOddRainbowMatchingThirdBound
+import AFTD.Kb.Tcs.CompleteGraphTwoAllPowersWellCovered
 import AFTD.Kb.Tcs.CompleteThreeRotationFaceCount
 import AFTD.Kb.Tcs.CompleteTwelveNoModuloSevenOrientation
 import AFTD.Kb.Tcs.ComplexCycleFourLaplacianSectorCostNonneg
@@ -7653,6 +7717,10 @@ import AFTD.Kb.Tcs.ContinuousLinearMapContinuousISup
 import AFTD.Kb.Tcs.ContinuousLinearMapKerMk
 import AFTD.Kb.Tcs.ContinuousLinearMapSupportEqSupEigenspaceNonzero
 import AFTD.Kb.Tcs.ContinuousOnComplexLaplaceTransformInteriorConvergenceDomain
+import AFTD.Kb.Tcs.CoordShiftEdgeCond
+import AFTD.Kb.Tcs.CoordShiftHypergraph
+import AFTD.Kb.Tcs.CoordShiftZ
+import AFTD.Kb.Tcs.CoordinateIndicatorIsBalanced
 import AFTD.Kb.Tcs.CopWinTwoOfDominatingPair
 import AFTD.Kb.Tcs.CoprimeDivisorProgressionGraph
 import AFTD.Kb.Tcs.CoprimeDivisorProgressionGraphDecidableAdj
@@ -8597,6 +8665,7 @@ import AFTD.Kb.Tcs.CycleCoverMutualReachSetoid
 import AFTD.Kb.Tcs.CycleCoverReverseReachable
 import AFTD.Kb.Tcs.CycleFiveAllPowersWellCovered
 import AFTD.Kb.Tcs.CycleFiveComplStronglyChromaticChoosable
+import AFTD.Kb.Tcs.CycleFiveHasWellCoveredPowers
 import AFTD.Kb.Tcs.CycleGapMerge
 import AFTD.Kb.Tcs.CycleGapMergePair
 import AFTD.Kb.Tcs.CycleGraphEightStrongOrientationDiameterLeSeven
@@ -8761,6 +8830,7 @@ import AFTD.Kb.Tcs.CyclePowerEightBlockGapOwnerTransferAt
 import AFTD.Kb.Tcs.CyclePowerEightBlockOverlapStabilizes
 import AFTD.Kb.Tcs.CyclePowerEightBlockStableOverlap
 import AFTD.Kb.Tcs.CyclePowerEightBlockVerticalDefectUpperHalf
+import AFTD.Kb.Tcs.CyclePowerEightLocalCountDefectImpossible
 import AFTD.Kb.Tcs.CyclePowerEightPeriodSixModelWithoutCounts
 import AFTD.Kb.Tcs.CyclePowerEightPeriodSixModelWithoutCountsValid
 import AFTD.Kb.Tcs.CyclePowerEndBlocks
@@ -9001,6 +9071,11 @@ import AFTD.Kb.Tcs.CyclicMatrixFourier
 import AFTD.Kb.Tcs.CyclicMatrixFourierComplAdjMatrix
 import AFTD.Kb.Tcs.CyclicMatrixFourierZeroZeroNeZero
 import AFTD.Kb.Tcs.CyclicMdsSubgroupRigidity
+import AFTD.Kb.Tcs.CyclicOrbitDenomNeZero
+import AFTD.Kb.Tcs.CyclicOrbitPolySubspace
+import AFTD.Kb.Tcs.CyclicOrbitPolySubspaceFractionalLinearScale
+import AFTD.Kb.Tcs.CyclicOrbitPolySubspaceOneMem
+import AFTD.Kb.Tcs.CyclicOrbitPolySubspacePowMem
 import AFTD.Kb.Tcs.CyclicRotateLeft
 import AFTD.Kb.Tcs.CyclicRotateLeftBijective
 import AFTD.Kb.Tcs.CyclicShift
@@ -9052,11 +9127,13 @@ import AFTD.Kb.Tcs.DegreeListKempeStepSymmetric
 import AFTD.Kb.Tcs.DegreeSpace
 import AFTD.Kb.Tcs.DeltaZero
 import AFTD.Kb.Tcs.DepthThreeAmcOfBoundedBias
+import AFTD.Kb.Tcs.DepthThreeAmcSeparationFromAsymptoticFamily
 import AFTD.Kb.Tcs.DepthThreeAmcSoundness
 import AFTD.Kb.Tcs.DfaStateComplexity
 import AFTD.Kb.Tcs.DfaStateComplexityEmpty
 import AFTD.Kb.Tcs.DiagTwoCounterMachineIsSymmetric
 import AFTD.Kb.Tcs.DiagTwoCounterMachineReachRelIff
+import AFTD.Kb.Tcs.DiamBoxProdCompleteGraph
 import AFTD.Kb.Tcs.DiamLeOneOfForallPowerWellCoveredOfDegreeEqOne
 import AFTD.Kb.Tcs.DiamondGraph
 import AFTD.Kb.Tcs.DiamondPoset
@@ -9214,6 +9291,7 @@ import AFTD.Kb.Tcs.DigraphMinimumQuasikernelIndependentOutneighborsBound
 import AFTD.Kb.Tcs.DigraphNonneighborKernelOrDominatingVertex
 import AFTD.Kb.Tcs.DigraphNonneighborhoodKernelConditionWitness
 import AFTD.Kb.Tcs.DigraphNonneighborhoodKernelNeighborhoodLift
+import AFTD.Kb.Tcs.DigraphNonneighborhoodKernelNoSecondLayerKernelCounterexample
 import AFTD.Kb.Tcs.DigraphNonneighborhoodKernelsWeightedHalfCover
 import AFTD.Kb.Tcs.DigraphNotIsQuasiKernelEmptyOfNonempty
 import AFTD.Kb.Tcs.DigraphOrientedArcMapMissingDirtyBudget
@@ -9466,9 +9544,11 @@ import AFTD.Kb.Tcs.EventuallyIntegrableComplexLaplaceIntegrandOfMemInteriorConve
 import AFTD.Kb.Tcs.ExistsAdjOfCompleteBipartiteOneIsContained
 import AFTD.Kb.Tcs.ExistsCompleteMappingStabilizingSylowTwoOfNormal
 import AFTD.Kb.Tcs.ExistsConferenceGraph
+import AFTD.Kb.Tcs.ExistsConnectedAllPowersWellCoveredDiamGe
 import AFTD.Kb.Tcs.ExistsCutInteriorPairDistThree
 import AFTD.Kb.Tcs.ExistsCycleLabelingCompleteGeEight
 import AFTD.Kb.Tcs.ExistsDiameterTwoGraphMutualVisibilityChromaticNumberThree
+import AFTD.Kb.Tcs.ExistsDisjointColorsFinset
 import AFTD.Kb.Tcs.ExistsDisjointFinsetsCard
 import AFTD.Kb.Tcs.ExistsDistEqThreeOfThreeLeDiam
 import AFTD.Kb.Tcs.ExistsDistThreeLlyCurvatureLeCutInterior
@@ -9491,6 +9571,9 @@ import AFTD.Kb.Tcs.ExistsNontrivialSolutionOfCardGt
 import AFTD.Kb.Tcs.ExistsNonzeroTwoFractionalStandardizedLaplacianFour
 import AFTD.Kb.Tcs.ExistsNotMemOfSumCardLt
 import AFTD.Kb.Tcs.ExistsNotNearRegularTournamentFour
+import AFTD.Kb.Tcs.ExistsPairDiffCoordsOfCardGt
+import AFTD.Kb.Tcs.ExistsPairSameFstOfCardGt
+import AFTD.Kb.Tcs.ExistsPairSameSndOfCardGt
 import AFTD.Kb.Tcs.ExistsPlanarAllPowersWellCoveredDiamEqThree
 import AFTD.Kb.Tcs.ExistsPlaneRotationSystemCompleteFour
 import AFTD.Kb.Tcs.ExistsPosetRamseyPropertyDiamond
@@ -9509,6 +9592,7 @@ import AFTD.Kb.Tcs.ExistsUnitHammingTriangleFreeCardEq
 import AFTD.Kb.Tcs.ExpNegLeLinear
 import AFTD.Kb.Tcs.ExpNegLeQuadratic
 import AFTD.Kb.Tcs.ExpTimeBounded
+import AFTD.Kb.Tcs.ExpectedOnlineValue
 import AFTD.Kb.Tcs.ExpectedUtilityDTD
 import AFTD.Kb.Tcs.ExpectedUtilityDUS
 import AFTD.Kb.Tcs.ExpectedUtilityDtdLeDus
@@ -9528,6 +9612,7 @@ import AFTD.Kb.Tcs.FactorialGeHalfPowHalf
 import AFTD.Kb.Tcs.FanRamseyBound
 import AFTD.Kb.Tcs.FanoFreeLocalForbidden
 import AFTD.Kb.Tcs.FanoPlane
+import AFTD.Kb.Tcs.FanoTripleIndicator
 import AFTD.Kb.Tcs.FibonacciAttractorBasis
 import AFTD.Kb.Tcs.FibonacciAttractorBasisSevenCard
 import AFTD.Kb.Tcs.FibonacciAttractorBasisSevenCoverageDistinct
@@ -9567,6 +9652,7 @@ import AFTD.Kb.Tcs.FiniteParentCollisionBudgetWithCover
 import AFTD.Kb.Tcs.FiniteParentCollisionIncidenceBudget
 import AFTD.Kb.Tcs.FinitePartitionPermutationOfFiberCard
 import AFTD.Kb.Tcs.FiniteProductOneSubLowerBoundByFibres
+import AFTD.Kb.Tcs.FiniteThreeSetStableMaximumPackingsCoverSupport
 import AFTD.Kb.Tcs.FiniteThreeWeightedSetsHalfCoverImpliesPairCover
 import AFTD.Kb.Tcs.FiniteTwoIncidenceCapacityAssignment
 import AFTD.Kb.Tcs.FiniteVertexFamilyEdgePackingCoverBridge
@@ -9609,6 +9695,7 @@ import AFTD.Kb.Tcs.FinsetSumCollisionPreserving
 import AFTD.Kb.Tcs.FinsetSumCollisionPreservingConstOfMinimal
 import AFTD.Kb.Tcs.FinsetSumEqThreeOfOff
 import AFTD.Kb.Tcs.FinsetTransversalNumber
+import AFTD.Kb.Tcs.FinsetTransversalNumberMono
 import AFTD.Kb.Tcs.FinsetUnorderedSumRepCount
 import AFTD.Kb.Tcs.FinsetVcDimLeOfNotContainsTrace
 import AFTD.Kb.Tcs.FiveDiamondCopyOfMonoLevelsSpan
@@ -9664,6 +9751,7 @@ import AFTD.Kb.Tcs.FourPointSetIntervalLength
 import AFTD.Kb.Tcs.FourSupports
 import AFTD.Kb.Tcs.FourVertexBalancedCostNonneg
 import AFTD.Kb.Tcs.FourVertexCycleCostPotential
+import AFTD.Kb.Tcs.FourierApproximationConstant
 import AFTD.Kb.Tcs.FourierCollisionDim
 import AFTD.Kb.Tcs.FourierCollisionDimNonneg
 import AFTD.Kb.Tcs.FourierRatio
@@ -9705,6 +9793,9 @@ import AFTD.Kb.Tcs.GenKServerUniformOneServerCompetitiveOne
 import AFTD.Kb.Tcs.GenKServerUniformOpt
 import AFTD.Kb.Tcs.GenKServerUniformOptSingleton
 import AFTD.Kb.Tcs.GenKServerUniformPathCost
+import AFTD.Kb.Tcs.GeneralizedKneserChromaticLeFourteen
+import AFTD.Kb.Tcs.GeneralizedKneserGraph
+import AFTD.Kb.Tcs.GeneralizedKneserGraphAdj
 import AFTD.Kb.Tcs.GeneralizedPerspectiveFunctionCfcRMulEq
 import AFTD.Kb.Tcs.GeneralizedPerspectiveFunctionCfcRSqEq
 import AFTD.Kb.Tcs.GeneralizedPerspectiveFunctionConjLeConj
@@ -9783,6 +9874,7 @@ import AFTD.Kb.Tcs.Graph11MutualVisibilityChromaticNumberEqThree
 import AFTD.Kb.Tcs.Graph11NotIsMutualVisibilityColorableTwo
 import AFTD.Kb.Tcs.GraphAdjTraceSeq
 import AFTD.Kb.Tcs.GraphAtMostOneBetween
+import AFTD.Kb.Tcs.GraphAverageDegree
 import AFTD.Kb.Tcs.GraphCol
 import AFTD.Kb.Tcs.GraphCollinearMiddleUnique
 import AFTD.Kb.Tcs.GraphConfigIsAlmostStacked
@@ -9791,14 +9883,19 @@ import AFTD.Kb.Tcs.GraphConfigStackable
 import AFTD.Kb.Tcs.GraphConfigStackableSingle
 import AFTD.Kb.Tcs.GraphCost
 import AFTD.Kb.Tcs.GraphCoverWitness
+import AFTD.Kb.Tcs.GraphCutDist
 import AFTD.Kb.Tcs.GraphDegreePosOfConnectedOfNe
 import AFTD.Kb.Tcs.GraphDistLeTwoOfEdiamLeTwo
+import AFTD.Kb.Tcs.GraphEdgeBoundary
 import AFTD.Kb.Tcs.GraphEdgeConnectivity
 import AFTD.Kb.Tcs.GraphEdgeConnectivityEqMinDegreeOfDiamTwo
 import AFTD.Kb.Tcs.GraphEdgeConnectivityLeMinDegree
 import AFTD.Kb.Tcs.GraphEdgePartitionCard
 import AFTD.Kb.Tcs.GraphEdgePartitionSpecialStructure
 import AFTD.Kb.Tcs.GraphEdgeVertexPartition
+import AFTD.Kb.Tcs.GraphEditCost
+import AFTD.Kb.Tcs.GraphEditCostNonneg
+import AFTD.Kb.Tcs.GraphEditCostPermutationDecompositionLeTwoMul
 import AFTD.Kb.Tcs.GraphHasNoIndepSix
 import AFTD.Kb.Tcs.GraphHomDensity
 import AFTD.Kb.Tcs.GraphIdleMeasure
@@ -9936,6 +10033,7 @@ import AFTD.Kb.Tcs.HasCleanHandshakeSeq
 import AFTD.Kb.Tcs.HasCleanHandshakeSeqMono
 import AFTD.Kb.Tcs.HasCleanHandshakeSeqSucc
 import AFTD.Kb.Tcs.HasConstantLevelCard
+import AFTD.Kb.Tcs.HasContiguousSubtrees
 import AFTD.Kb.Tcs.HasCopWinStrategy
 import AFTD.Kb.Tcs.HasDegreeLe
 import AFTD.Kb.Tcs.HasDepthThreeAmcBoundedBiasProof
@@ -9964,6 +10062,8 @@ import AFTD.Kb.Tcs.HasStrongElimination
 import AFTD.Kb.Tcs.HasStrongOrientationOfDiameterLe
 import AFTD.Kb.Tcs.HasStronglyCactusNfa
 import AFTD.Kb.Tcs.HasSymmetricChainDecomposition
+import AFTD.Kb.Tcs.HasThreeByThreeGrid
+import AFTD.Kb.Tcs.HasThreeColoredAntiRamsey
 import AFTD.Kb.Tcs.HasTorusApproximation
 import AFTD.Kb.Tcs.HasTorusApproximationOfHasRationalTorusApproximation
 import AFTD.Kb.Tcs.HasTreeDecompositionOfWidthLe
@@ -9994,6 +10094,7 @@ import AFTD.Kb.Tcs.HashProbeTailProbZero
 import AFTD.Kb.Tcs.HashProbeTailProbZeroOfLtStrict
 import AFTD.Kb.Tcs.HashProbeTailTwoEqAdjacentMean
 import AFTD.Kb.Tcs.HashTotalProbeCost
+import AFTD.Kb.Tcs.HeapFinalPerm
 import AFTD.Kb.Tcs.HedgeCumLoss
 import AFTD.Kb.Tcs.HedgeDist
 import AFTD.Kb.Tcs.HedgeDistNonneg
@@ -10259,13 +10360,18 @@ import AFTD.Kb.Tcs.ImplementsCczLayer
 import AFTD.Kb.Tcs.ImplementsCczLayerZero
 import AFTD.Kb.Tcs.InGeneralPosition
 import AFTD.Kb.Tcs.InstBraOfKet
+import AFTD.Kb.Tcs.InstDecEqColoredRootedTree
+import AFTD.Kb.Tcs.InstDecEqIntervalFamily
 import AFTD.Kb.Tcs.InstFiniteDimensionalComplexSubtypeHnMemSubmodule
+import AFTD.Kb.Tcs.InstFintypeColoredRootedTree
+import AFTD.Kb.Tcs.InstFintypeIntervalFamily
 import AFTD.Kb.Tcs.InstFintypeOrderHom
 import AFTD.Kb.Tcs.InstFintypePauliString
 import AFTD.Kb.Tcs.InstFunLikeBraket
 import AFTD.Kb.Tcs.InstInhabited
 import AFTD.Kb.Tcs.InstInvertibleMatrixValMemSubmonoidUnitaryGroupQuantumInfo
 import AFTD.Kb.Tcs.InstKetOfBra
+import AFTD.Kb.Tcs.InstPartialOrderColoredRootedTree
 import AFTD.Kb.Tcs.InstPartialOrderDiamondPoset
 import AFTD.Kb.Tcs.InstRCLikeIsMaximalSelfAdjoint
 import AFTD.Kb.Tcs.InstTrivialStarIsMaximalSelfAdjoint
@@ -10274,9 +10380,11 @@ import AFTD.Kb.Tcs.IntDenseMarksBracket
 import AFTD.Kb.Tcs.IntFourSubAbsLeAbs
 import AFTD.Kb.Tcs.IntegerBoxCompletionCardLe
 import AFTD.Kb.Tcs.IntegerBoxCompletionSubsetEmodLt
+import AFTD.Kb.Tcs.IntegerIntervalSubsetOfNonemptyInterOfNoEndpoints
 import AFTD.Kb.Tcs.IntegrableUncurryComplexLaplaceIntegrandHorizontal
 import AFTD.Kb.Tcs.IntegrableUncurryComplexLaplaceIntegrandVertical
 import AFTD.Kb.Tcs.IntersectingUniformHypergraphCardLePow
+import AFTD.Kb.Tcs.IntervalFamily
 import AFTD.Kb.Tcs.InvolutionEqualBlocksInternalCard
 import AFTD.Kb.Tcs.Is1dChainCircuit
 import AFTD.Kb.Tcs.IsAdditiveBasis
@@ -10292,8 +10400,11 @@ import AFTD.Kb.Tcs.IsAlmostQuantum
 import AFTD.Kb.Tcs.IsAlternatingWord
 import AFTD.Kb.Tcs.IsAmplyRegular
 import AFTD.Kb.Tcs.IsAntipodal
+import AFTD.Kb.Tcs.IsApTileStep
+import AFTD.Kb.Tcs.IsApTileStepIccSelf
 import AFTD.Kb.Tcs.IsBalanced
 import AFTD.Kb.Tcs.IsBalancedFiveColoring
+import AFTD.Kb.Tcs.IsBalancedIndicator
 import AFTD.Kb.Tcs.IsBent
 import AFTD.Kb.Tcs.IsBinaryLinearGraphCode
 import AFTD.Kb.Tcs.IsBinaryLinearGraphCodeBot
@@ -10323,6 +10434,7 @@ import AFTD.Kb.Tcs.IsCompatibleSolution
 import AFTD.Kb.Tcs.IsCompetitiveRatio
 import AFTD.Kb.Tcs.IsConferenceGraph
 import AFTD.Kb.Tcs.IsConfigInAllProducts
+import AFTD.Kb.Tcs.IsCorrectIntervalFamily
 import AFTD.Kb.Tcs.IsCrescentConfiguration
 import AFTD.Kb.Tcs.IsCsymMatrix
 import AFTD.Kb.Tcs.IsCyclicCode
@@ -10353,11 +10465,14 @@ import AFTD.Kb.Tcs.IsHermitianInnerLeSupEigenvalueMulInner
 import AFTD.Kb.Tcs.IsHypercubeSquare
 import AFTD.Kb.Tcs.IsIrreducibleCyclicCode
 import AFTD.Kb.Tcs.IsIsotropic
+import AFTD.Kb.Tcs.IsIsotropicPosition
 import AFTD.Kb.Tcs.IsIteratedThreeEdge
 import AFTD.Kb.Tcs.IsIteratedTripartite
 import AFTD.Kb.Tcs.IsKConnectedSet
 import AFTD.Kb.Tcs.IsKConnectedSetEmpty
 import AFTD.Kb.Tcs.IsKDiagonalOn
+import AFTD.Kb.Tcs.IsKGeodetic
+import AFTD.Kb.Tcs.IsKGeodeticBot
 import AFTD.Kb.Tcs.IsKTight
 import AFTD.Kb.Tcs.IsKTightCycleSumUnitIff
 import AFTD.Kb.Tcs.IsKnrs
@@ -10373,6 +10488,7 @@ import AFTD.Kb.Tcs.IsLinearExtension
 import AFTD.Kb.Tcs.IsLinearHypergraph
 import AFTD.Kb.Tcs.IsLocallyDense
 import AFTD.Kb.Tcs.IsLogConcaveNewton
+import AFTD.Kb.Tcs.IsLooseTriangle
 import AFTD.Kb.Tcs.IsMPattern
 import AFTD.Kb.Tcs.IsMagicArrangement3
 import AFTD.Kb.Tcs.IsMatchingSupDisjointEncard
@@ -10495,11 +10611,15 @@ import AFTD.Kb.Tcs.IsValidMatrix3Decomposition
 import AFTD.Kb.Tcs.IsValidPolicy
 import AFTD.Kb.Tcs.IsValidPolicyAux
 import AFTD.Kb.Tcs.IsValidPolicyStop
+import AFTD.Kb.Tcs.IsValidProbeSeq
 import AFTD.Kb.Tcs.IsVeDominating
 import AFTD.Kb.Tcs.IsWeightedPartialPermutation
+import AFTD.Kb.Tcs.IsWeightedSubcubeSum
 import AFTD.Kb.Tcs.IsWidePartition
 import AFTD.Kb.Tcs.IsWordMask
 import AFTD.Kb.Tcs.IsometryMulConjTransposeLeOne
+import AFTD.Kb.Tcs.IsotropicChainCubicIneq
+import AFTD.Kb.Tcs.IsotropicIntersectionSizeBound
 import AFTD.Kb.Tcs.IsotropicSubspaceLowerBound
 import AFTD.Kb.Tcs.JensenOperatorInequalityBlockDiagonal
 import AFTD.Kb.Tcs.JensenOperatorInequalityBlockDiagonalEqBlockOp
@@ -10690,6 +10810,7 @@ import AFTD.Kb.Tcs.KstCodeDensityOddOdd
 import AFTD.Kb.Tcs.KstCodeLinearConstructionFiniteField
 import AFTD.Kb.Tcs.KstCodeMaxDensity
 import AFTD.Kb.Tcs.KstCodeMaxDensityAntitone
+import AFTD.Kb.Tcs.L2NormSqC
 import AFTD.Kb.Tcs.LanguageEqZeroOrOneOfIsEmpty
 import AFTD.Kb.Tcs.LanguageKstarSubOne
 import AFTD.Kb.Tcs.LanguageLeOneIffEq
@@ -10701,6 +10822,9 @@ import AFTD.Kb.Tcs.LanguageMulSubOne
 import AFTD.Kb.Tcs.LanguageReverseSub
 import AFTD.Kb.Tcs.LanguageSubOneMul
 import AFTD.Kb.Tcs.LanguageToSet
+import AFTD.Kb.Tcs.LaplacianMu1
+import AFTD.Kb.Tcs.LaplacianMu2
+import AFTD.Kb.Tcs.LaplacianMu2LeMu1
 import AFTD.Kb.Tcs.LaplacianOrderFourStationaryEigenvalueOneSide
 import AFTD.Kb.Tcs.LaplacianOrderFourStationaryEigenvalueSector
 import AFTD.Kb.Tcs.LatinColumnSymbols
@@ -11262,6 +11386,10 @@ import AFTD.Kb.Tcs.MonotoneDistributionTelescopingSum
 import AFTD.Kb.Tcs.MonotoneMixtureWeight
 import AFTD.Kb.Tcs.MonotoneMixtureWeightNonneg
 import AFTD.Kb.Tcs.MonotoneMixtureWeightSumByParts
+import AFTD.Kb.Tcs.MordellTenExistsFeasibleGtChalk
+import AFTD.Kb.Tcs.MordellTenIntegerNormSum
+import AFTD.Kb.Tcs.MordellTenIntegerWitnessIneq
+import AFTD.Kb.Tcs.MordellTenSuboptimal
 import AFTD.Kb.Tcs.MotzkinNumber
 import AFTD.Kb.Tcs.MulBackIdentityMatrixApply
 import AFTD.Kb.Tcs.MultiLabelSpan
@@ -11344,6 +11472,7 @@ import AFTD.Kb.Tcs.NcabpEvalPoly
 import AFTD.Kb.Tcs.NcabpEvalPolyZeroDirection
 import AFTD.Kb.Tcs.NcabpMatrix
 import AFTD.Kb.Tcs.NcardEvenEdgeGraphs
+import AFTD.Kb.Tcs.NearestAncestorOfColor
 import AFTD.Kb.Tcs.NecklaceGraphHasHamiltonCycle
 import AFTD.Kb.Tcs.NetGraph
 import AFTD.Kb.Tcs.NewtonCoeff
@@ -11388,6 +11517,7 @@ import AFTD.Kb.Tcs.NormComplexLaplaceIntegrandLeEnvelope
 import AFTD.Kb.Tcs.NormComplexLaplaceIntegrandVerticalLeEndpointEnvelope
 import AFTD.Kb.Tcs.NormSubSmulSq
 import AFTD.Kb.Tcs.NotAntipodalHellingerMajorityThreeRatio
+import AFTD.Kb.Tcs.NotBooleanSubspaceDegreeReductionCriterion
 import AFTD.Kb.Tcs.NotCampbellHowardConditionsZero
 import AFTD.Kb.Tcs.NotCardFiberOneEqOne
 import AFTD.Kb.Tcs.NotCliqueFreeThreeOfCrossesCrossingPairTf
@@ -11409,6 +11539,7 @@ import AFTD.Kb.Tcs.NotGraphConfigStackableZero
 import AFTD.Kb.Tcs.NotGreedyFractionLeOfBlockingGe
 import AFTD.Kb.Tcs.NotHasInducedK4SubdivisionBot
 import AFTD.Kb.Tcs.NotHasNondegenerateGp3Empty
+import AFTD.Kb.Tcs.NotHasThreeColoredAntiRamseyTwoTwo
 import AFTD.Kb.Tcs.NotHashProbeTailProbZeroOfLt
 import AFTD.Kb.Tcs.NotIsAdditiveBasisZero
 import AFTD.Kb.Tcs.NotIsAdmissibleOneTwoThree
@@ -11453,12 +11584,18 @@ import AFTD.Kb.Tcs.NusMinCardLeOfHasNoUniqueSums
 import AFTD.Kb.Tcs.NusMinCardLeSqOfMidpointBalanced
 import AFTD.Kb.Tcs.NusMinCardSevenEqFive
 import AFTD.Kb.Tcs.NusMinCardThreeEqThree
+import AFTD.Kb.Tcs.OMSRArrival
 import AFTD.Kb.Tcs.OddAntiholeChromaticNumber
 import AFTD.Kb.Tcs.OddAntiholeColorableOfCommonPalette
 import AFTD.Kb.Tcs.OddAntiholeNotColorableOfIdenticalLists
 import AFTD.Kb.Tcs.OddCompleteMinEdgeColoringMissingVertexEquiv
 import AFTD.Kb.Tcs.OddDivTwoCancelLe
 import AFTD.Kb.Tcs.OddMajoritySign
+import AFTD.Kb.Tcs.OfflineArrival
+import AFTD.Kb.Tcs.OfflineOptValue
+import AFTD.Kb.Tcs.OmsrPatienceSingleArrivalOptimal
+import AFTD.Kb.Tcs.OneDimApTileCount
+import AFTD.Kb.Tcs.OneDimApTiles
 import AFTD.Kb.Tcs.OneFifoPaymentAccounting
 import AFTD.Kb.Tcs.OneFifoStrictlyCompetitivePagingWithDelay
 import AFTD.Kb.Tcs.OneLeGraphEdgeConnectivityOfConnected
@@ -11475,7 +11612,12 @@ import AFTD.Kb.Tcs.OnlineOnlineAlgorithmRunConsSome
 import AFTD.Kb.Tcs.OnlineOnlineAlgorithmRunNil
 import AFTD.Kb.Tcs.OnlineOnlineAlgorithmRunResult
 import AFTD.Kb.Tcs.OnlineOnlineAlgorithmRunStatus
+import AFTD.Kb.Tcs.OnlinePolicyValue
 import AFTD.Kb.Tcs.Op1003TwoInsertionCollisionDefectEnvelopeFive
+import AFTD.Kb.Tcs.Op1012CompleteBipartiteRandicIndex
+import AFTD.Kb.Tcs.Op1012RandicIndexLeHalfCard
+import AFTD.Kb.Tcs.Op1058OfDiamLeTwo
+import AFTD.Kb.Tcs.Op1151BicirculantPrismIsHamiltonian
 import AFTD.Kb.Tcs.Op159CssCczNoCodeSOne
 import AFTD.Kb.Tcs.Op159CssCczNoCodeSZero
 import AFTD.Kb.Tcs.Op182DeferredToDeadlineBeyondHalfAgainstStopping
@@ -11584,6 +11726,7 @@ import AFTD.Kb.Tcs.Op979CsymMaxNullityEmptyGraph
 import AFTD.Kb.Tcs.Op979CsymMaxNullityEqFortTransversalNumberOfEdgeless
 import AFTD.Kb.Tcs.Op979CsymMaxNullityLeFortTransversalNumber
 import AFTD.Kb.Tcs.Op979FortTransversalNumberEmptyGraph
+import AFTD.Kb.Tcs.Op983DnfFamily
 import AFTD.Kb.Tcs.Op98ConflictDegLeFour
 import AFTD.Kb.Tcs.Op98ConflictDegreeBound
 import AFTD.Kb.Tcs.Op98EightApproximation
@@ -11604,6 +11747,7 @@ import AFTD.Kb.Tcs.OperatorGeometricMeanPdSetSubsetPsdSet
 import AFTD.Kb.Tcs.OperatorGeometricMeanRpowContinuousOnIci
 import AFTD.Kb.Tcs.OperatorGeometricMeanRpowPosOnIoi
 import AFTD.Kb.Tcs.OppGloveSide
+import AFTD.Kb.Tcs.OptDP
 import AFTD.Kb.Tcs.OptDTD
 import AFTD.Kb.Tcs.OptDUS
 import AFTD.Kb.Tcs.OptDtdLeOptDus
@@ -11806,6 +11950,8 @@ import AFTD.Kb.Tcs.PeriodicCountEqOfShiftBalanceOfLowerBound
 import AFTD.Kb.Tcs.PeriodicDyadicDvdOfHalfShiftNe
 import AFTD.Kb.Tcs.PeriodicIntShiftEqOfLe
 import AFTD.Kb.Tcs.PermDistinctAbsDiffsAscentCountSubHalfUnbounded
+import AFTD.Kb.Tcs.PermEditCost
+import AFTD.Kb.Tcs.PermEditCostEqGraphEditCost
 import AFTD.Kb.Tcs.PermOffsetAvoidingCount
 import AFTD.Kb.Tcs.PermOffsetAvoidingCountEqOfBoardEquiv
 import AFTD.Kb.Tcs.PermOffsetAvoidingCountEqSumPie
@@ -11964,6 +12110,7 @@ import AFTD.Kb.Tcs.ProbSimplexConcaveOnOfHasDerivAt2
 import AFTD.Kb.Tcs.ProbToRealMul
 import AFTD.Kb.Tcs.ProbZeroLe
 import AFTD.Kb.Tcs.ProbZeroLeCoe
+import AFTD.Kb.Tcs.ProbeValue
 import AFTD.Kb.Tcs.ProjectedSetsCardLeOfZeroLift
 import AFTD.Kb.Tcs.ProperlyColorsKColorable
 import AFTD.Kb.Tcs.PureStateInvariantAddition
@@ -11988,7 +12135,10 @@ import AFTD.Kb.Tcs.REComplete
 import AFTD.Kb.Tcs.REV
 import AFTD.Kb.Tcs.RExtC4Matrix
 import AFTD.Kb.Tcs.Ramsey254RegularComplCodegreeEqCodegree
+import AFTD.Kb.Tcs.RandicIndex
+import AFTD.Kb.Tcs.RandicIndexNonneg
 import AFTD.Kb.Tcs.RandomDeletionInequalityKAp
+import AFTD.Kb.Tcs.RandomizedOMSRPolicy
 import AFTD.Kb.Tcs.RankPotential
 import AFTD.Kb.Tcs.RankPotentialOfflineEvictHoleBound
 import AFTD.Kb.Tcs.RankPotentialOfflineFetchBound
@@ -12230,6 +12380,8 @@ import AFTD.Kb.Tcs.SigmaI
 import AFTD.Kb.Tcs.SigmaX
 import AFTD.Kb.Tcs.SigmaY
 import AFTD.Kb.Tcs.SigmaZ
+import AFTD.Kb.Tcs.SignedCoordinateDist
+import AFTD.Kb.Tcs.SignedCoordinateDistSelf
 import AFTD.Kb.Tcs.SimpleGraphAchromaticNumber
 import AFTD.Kb.Tcs.SimpleGraphAchromaticNumberLeMaxDegreeOrHalf
 import AFTD.Kb.Tcs.SimpleGraphAdjEigenvaluesSorted
@@ -12249,7 +12401,9 @@ import AFTD.Kb.Tcs.SimpleGraphCardLeChooseAddOneOfRegularTriangleDistinct
 import AFTD.Kb.Tcs.SimpleGraphCardLowLeftDegreeGe
 import AFTD.Kb.Tcs.SimpleGraphCardVerticesLeEdgesAddComponents
 import AFTD.Kb.Tcs.SimpleGraphCategoricalProd
+import AFTD.Kb.Tcs.SimpleGraphChoiceNumber
 import AFTD.Kb.Tcs.SimpleGraphChromaticPrincipalSpecialization
+import AFTD.Kb.Tcs.SimpleGraphCirculantThirtyFiveFiveColoringNoBichromaticEight
 import AFTD.Kb.Tcs.SimpleGraphCliqueBlowup
 import AFTD.Kb.Tcs.SimpleGraphCliqueBlowupColoringFrozenIff
 import AFTD.Kb.Tcs.SimpleGraphCliqueBlowupEdist
@@ -12312,6 +12466,7 @@ import AFTD.Kb.Tcs.SimpleGraphDominationNumber
 import AFTD.Kb.Tcs.SimpleGraphEccentEqDiamOfPowerWellCovered
 import AFTD.Kb.Tcs.SimpleGraphEdgeIsRich
 import AFTD.Kb.Tcs.SimpleGraphEdgeSetIsLeapClosed
+import AFTD.Kb.Tcs.SimpleGraphEditCostPermutationDecompositionLeTwoMul
 import AFTD.Kb.Tcs.SimpleGraphEightRegularNotCardFifteen
 import AFTD.Kb.Tcs.SimpleGraphEightRegularTriangleDegreeLeTwentyFour
 import AFTD.Kb.Tcs.SimpleGraphEqStarGraphOfForallMemEdge
@@ -12336,6 +12491,8 @@ import AFTD.Kb.Tcs.SimpleGraphExistsMonochromaticEdgesSubsetOfDeleteEdgesColorab
 import AFTD.Kb.Tcs.SimpleGraphExternalBoundary
 import AFTD.Kb.Tcs.SimpleGraphFivePairwiseEdgeIntersectingTrianglesCommonEdge
 import AFTD.Kb.Tcs.SimpleGraphFortTransversalNumber
+import AFTD.Kb.Tcs.SimpleGraphFortTransversalNumberLeAllFortsTransversalNumber
+import AFTD.Kb.Tcs.SimpleGraphFortyNineRegularFiveCycleOneUndominated
 import AFTD.Kb.Tcs.SimpleGraphHasEdgeDisjointPerfectMatchings
 import AFTD.Kb.Tcs.SimpleGraphHasEdgeDisjointPerfectMatchingsLe
 import AFTD.Kb.Tcs.SimpleGraphHasEquivalenceCover
@@ -12349,6 +12506,7 @@ import AFTD.Kb.Tcs.SimpleGraphHasPerfectMatchingOfEdgeDisjoint
 import AFTD.Kb.Tcs.SimpleGraphHasSeparatorOfOrderTwo
 import AFTD.Kb.Tcs.SimpleGraphHasStarDecomposition
 import AFTD.Kb.Tcs.SimpleGraphHasStarDecompositionBot
+import AFTD.Kb.Tcs.SimpleGraphHasWellCoveredPowers
 import AFTD.Kb.Tcs.SimpleGraphHopOrLeapMaximalNotMatroidFlats
 import AFTD.Kb.Tcs.SimpleGraphHopWordLengthOne
 import AFTD.Kb.Tcs.SimpleGraphHopWordLengthZero
@@ -12359,9 +12517,13 @@ import AFTD.Kb.Tcs.SimpleGraphIndependentPartsInjectiveMatching
 import AFTD.Kb.Tcs.SimpleGraphIsCactus
 import AFTD.Kb.Tcs.SimpleGraphIsChainGraph
 import AFTD.Kb.Tcs.SimpleGraphIsChainGraphCompleteBipartite
+import AFTD.Kb.Tcs.SimpleGraphIsChoosable
 import AFTD.Kb.Tcs.SimpleGraphIsColorConnecting
 import AFTD.Kb.Tcs.SimpleGraphIsColorConnectingEdgeSet
 import AFTD.Kb.Tcs.SimpleGraphIsColorConnectingMono
+import AFTD.Kb.Tcs.SimpleGraphIsDegenerate
+import AFTD.Kb.Tcs.SimpleGraphIsDegenerateBot
+import AFTD.Kb.Tcs.SimpleGraphIsDegenerateOfLe
 import AFTD.Kb.Tcs.SimpleGraphIsDominating
 import AFTD.Kb.Tcs.SimpleGraphIsDominatingUniv
 import AFTD.Kb.Tcs.SimpleGraphIsFarColorable
@@ -12384,6 +12546,7 @@ import AFTD.Kb.Tcs.SimpleGraphIsLeapClosed
 import AFTD.Kb.Tcs.SimpleGraphIsMinimalKStarForming
 import AFTD.Kb.Tcs.SimpleGraphIsMinor
 import AFTD.Kb.Tcs.SimpleGraphIsMultiRadioLabeling
+import AFTD.Kb.Tcs.SimpleGraphIsMultipleChoosable
 import AFTD.Kb.Tcs.SimpleGraphIsOrientation
 import AFTD.Kb.Tcs.SimpleGraphIsPlanar
 import AFTD.Kb.Tcs.SimpleGraphIsPlaneRotationSystem
@@ -12415,6 +12578,9 @@ import AFTD.Kb.Tcs.SimpleGraphKIndependenceNumberLeUpperKStarFormingNumber
 import AFTD.Kb.Tcs.SimpleGraphKIndependentIsKIndependentOneIff
 import AFTD.Kb.Tcs.SimpleGraphKayakPaddle
 import AFTD.Kb.Tcs.SimpleGraphKayakPaddleAdjZeroK
+import AFTD.Kb.Tcs.SimpleGraphLaplacianMatrix
+import AFTD.Kb.Tcs.SimpleGraphLaplacianMatrixIsHermitian
+import AFTD.Kb.Tcs.SimpleGraphLaplacianSecondEigenvalue
 import AFTD.Kb.Tcs.SimpleGraphLeafEdgeNeighborsAdj
 import AFTD.Kb.Tcs.SimpleGraphLeafNeighborCount
 import AFTD.Kb.Tcs.SimpleGraphLeafNeighborCountCompleteTwo
@@ -12466,6 +12632,8 @@ import AFTD.Kb.Tcs.SimpleGraphNormalizedHopTwoWord
 import AFTD.Kb.Tcs.SimpleGraphNormalizedWordToHopWord
 import AFTD.Kb.Tcs.SimpleGraphNotHasEquivalenceCoverCyclePowerSevenOfNotDvd
 import AFTD.Kb.Tcs.SimpleGraphNotHasEquivalenceCoverCyclePowerThreeOfNotDvd
+import AFTD.Kb.Tcs.SimpleGraphOddGirthGe
+import AFTD.Kb.Tcs.SimpleGraphOddGirthGeBot
 import AFTD.Kb.Tcs.SimpleGraphOfEdgeList
 import AFTD.Kb.Tcs.SimpleGraphOfEdgeListDecidableRel
 import AFTD.Kb.Tcs.SimpleGraphOrPower
@@ -12499,6 +12667,7 @@ import AFTD.Kb.Tcs.SimpleGraphReconfigurationFrozenCoreReachableEq
 import AFTD.Kb.Tcs.SimpleGraphReconfigurationGraph
 import AFTD.Kb.Tcs.SimpleGraphReconfigurationNotConnectedOfFrozenSubgraph
 import AFTD.Kb.Tcs.SimpleGraphRegularEightTriangleDistinctFinFifteenDegrees
+import AFTD.Kb.Tcs.SimpleGraphRegularFortyInducedThirtyFiveTotalDominating
 import AFTD.Kb.Tcs.SimpleGraphRegularOfDegreeIffNeighborCard
 import AFTD.Kb.Tcs.SimpleGraphRichNeighborColoringIffWitnessGraph
 import AFTD.Kb.Tcs.SimpleGraphRichNeighborColoringOfEdgeFamily
@@ -12585,6 +12754,7 @@ import AFTD.Kb.Tcs.SimpleGraphTrianglePackingNumberInduceLe
 import AFTD.Kb.Tcs.SimpleGraphTrianglePackingNumberLeDeleteEdgeAddOne
 import AFTD.Kb.Tcs.SimpleGraphTrianglePackingNumberMono
 import AFTD.Kb.Tcs.SimpleGraphTriangleSubsetOfSeparator
+import AFTD.Kb.Tcs.SimpleGraphTwentyOneThreeIndependentSevenPartsAlphaSeven
 import AFTD.Kb.Tcs.SimpleGraphTwoLeCardOfConnectedHop
 import AFTD.Kb.Tcs.SimpleGraphTwoSideAvg
 import AFTD.Kb.Tcs.SimpleGraphUpperKStarFormingNumber
@@ -12627,6 +12797,7 @@ import AFTD.Kb.Tcs.SpectralExtremalChromaticNumber
 import AFTD.Kb.Tcs.SpectralExtremalCliqueNum
 import AFTD.Kb.Tcs.SpectralExtremalCliqueNumLeChromaticNumber
 import AFTD.Kb.Tcs.SpectralMinRe
+import AFTD.Kb.Tcs.SpectralNormC
 import AFTD.Kb.Tcs.SphereThreePartitionRatioLtThreshold
 import AFTD.Kb.Tcs.SprMove
 import AFTD.Kb.Tcs.SprOpt
@@ -12693,10 +12864,16 @@ import AFTD.Kb.Tcs.SubadditiveMutualFInformationFamilyFullSupport
 import AFTD.Kb.Tcs.SubadditiveTangentBoundStep
 import AFTD.Kb.Tcs.SubcubicInduceV3LeTwoInduceSubset
 import AFTD.Kb.Tcs.SubcubicInduceV3MaxDegreeLeTwoSubgraph
+import AFTD.Kb.Tcs.SubcubicIsAcyclicExistsIndependentBipartiteComponentPartition
 import AFTD.Kb.Tcs.SubcubicIsAcyclicExistsLeafEdgeDistTwoLeFour
 import AFTD.Kb.Tcs.SubcubicIsAcyclicExistsRichNeighborFiveColoring
 import AFTD.Kb.Tcs.SubcubicIsAcyclicExistsStrongFiveEdgeColoring
 import AFTD.Kb.Tcs.SubcubicMinDegreeTwoCubicVertexHasDegreeTwoNeighbor
+import AFTD.Kb.Tcs.SubcubicOddGirthFivePartitionComponentLeThreeNegation
+import AFTD.Kb.Tcs.SubcubicOddGirthSevenPartitionOfCardLeFive
+import AFTD.Kb.Tcs.SubcubicPartitionComponentLeThreeOfCardLeThree
+import AFTD.Kb.Tcs.SubcubicPartitionComponentLeThreeOfIsBipartite
+import AFTD.Kb.Tcs.SubcubicPartitionMeasure
 import AFTD.Kb.Tcs.SubcubicRichNeighborFiveIsolatedVertexExtend
 import AFTD.Kb.Tcs.SubcubicSubgraphThreeVerticesMaxDegreeLeOne
 import AFTD.Kb.Tcs.SubcubicSubgraphThreeVerticesMaxDegreeLeTwo
@@ -12717,7 +12894,10 @@ import AFTD.Kb.Tcs.SubsetTransferTwoComparisons
 import AFTD.Kb.Tcs.SumCompNeg
 import AFTD.Kb.Tcs.SumLeCardMulOfSubsetIcc
 import AFTD.Kb.Tcs.SumPowPauliSize
+import AFTD.Kb.Tcs.SumRangeSqAddGe
 import AFTD.Kb.Tcs.SumSingularValuesRpowEqSumSorted
+import AFTD.Kb.Tcs.SupertokenGraph
+import AFTD.Kb.Tcs.SupertokenGraphBipartite
 import AFTD.Kb.Tcs.Supp
 import AFTD.Kb.Tcs.Support
 import AFTD.Kb.Tcs.SupportMkWithSupport
@@ -12996,11 +13176,13 @@ import AFTD.Kb.Tcs.TreeCardFourIsoOfExistsDegreeThree
 import AFTD.Kb.Tcs.TreeCardFourIsoPathGraph
 import AFTD.Kb.Tcs.TreeCardFourPathEdges
 import AFTD.Kb.Tcs.TreeDeleteEdgeReconnectIsTree
+import AFTD.Kb.Tcs.TreeEdgeDisjointEmbeddingTwoDegenerateUnionTwo
 import AFTD.Kb.Tcs.TreeIsDistanceHereditary
 import AFTD.Kb.Tcs.TreeRoutingCost
 import AFTD.Kb.Tcs.TriangleFreeBlockingGeVertexCoverOfLeOne
 import AFTD.Kb.Tcs.TriangleFreeBlockingGeVertexCoverOfLeThree
 import AFTD.Kb.Tcs.TriangleFreeBlockingGeVertexCoverOfLeTwo
+import AFTD.Kb.Tcs.TriangleFreeSubcubicIndependentBipartitePartitionNegation
 import AFTD.Kb.Tcs.TriangleHypergraphObstruction
 import AFTD.Kb.Tcs.TriangleHypergraphObstruction11
 import AFTD.Kb.Tcs.TriangleHypergraphObstruction11Nodup
@@ -13026,6 +13208,9 @@ import AFTD.Kb.Tcs.TruncationExposedPairNotMem
 import AFTD.Kb.Tcs.TruncationLocalStateInternalCover
 import AFTD.Kb.Tcs.TruncationLocalStatesDefineStrongColoring
 import AFTD.Kb.Tcs.TruncationLocalStatesStrongColoringIff
+import AFTD.Kb.Tcs.TsallisC3
+import AFTD.Kb.Tcs.TsallisCG
+import AFTD.Kb.Tcs.TsallisH
 import AFTD.Kb.Tcs.TuringMultiTapeTM
 import AFTD.Kb.Tcs.TuringMultiTapeTMCfg
 import AFTD.Kb.Tcs.TuringTransitionOut
@@ -13130,6 +13315,7 @@ import AFTD.Kb.Tcs.UnitHammingTriangleFree
 import AFTD.Kb.Tcs.UnitHammingTriangleFreeCardLe
 import AFTD.Kb.Tcs.UnitIncidenceMatrix
 import AFTD.Kb.Tcs.UnitIncidenceMatrixIsTotallyUnimodular
+import AFTD.Kb.Tcs.UnnormalizedFourierEntropy
 import AFTD.Kb.Tcs.UnreachableNeighborsOfNoCycle
 import AFTD.Kb.Tcs.UnrestrictedPartitionFamilyFourIntersectingAndCard
 import AFTD.Kb.Tcs.UrmHaltsToStandardForm
@@ -13354,6 +13540,7 @@ import AFTD.Kb.Tcs.ZeroSumWBadNil
 import AFTD.Kb.Tcs.ZeroSumWGe
 import AFTD.Kb.Tcs.ZeroSumWTwo
 import AFTD.Kb.Tcs.ZeroSumWTwoLe
+import AFTD.Kb.Tcs.Zmod19EdgeColor
 import AFTD.Kb.Tcs.Zmod3PermIsAffine
 import AFTD.Kb.Tcs.Zmod8CubeGraph
 import AFTD.Kb.Tcs.Zmod8CubeGraphDecidableAdj
