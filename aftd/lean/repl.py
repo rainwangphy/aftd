@@ -46,12 +46,22 @@ class ReplTimeout(ReplError):
 
 
 def _children(pid: int) -> list[int]:
-    """The direct children of `pid` (Linux /proc; empty elsewhere)."""
+    """The direct children of `pid`, forked by any of its threads (Linux /proc;
+    empty elsewhere). `lake env` forks the REPL from a worker thread, so
+    reading only the main thread's `children` found nothing, and `stop`
+    killed `lake` alone: every restart orphaned a 10-30 GB REPL (2026-11-06)."""
+    out: list[int] = []
     try:
-        with open(f"/proc/{pid}/task/{pid}/children") as f:
-            return [int(c) for c in f.read().split()]
+        tids = os.listdir(f"/proc/{pid}/task")
     except OSError:
         return []
+    for tid in tids:
+        try:
+            with open(f"/proc/{pid}/task/{tid}/children") as f:
+                out += [int(c) for c in f.read().split()]
+        except OSError:
+            pass
+    return out
 
 
 @dataclass
