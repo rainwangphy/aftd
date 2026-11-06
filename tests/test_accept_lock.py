@@ -5,6 +5,7 @@ of every fresh REPL session there."""
 import fcntl
 import threading
 import time
+from dataclasses import replace
 
 import pytest
 
@@ -114,6 +115,56 @@ def test_a_batch_holds_the_lock_until_its_flush(kb, monkeypatch):
     assert not held()
     assert kb.store.get(node.id).status == "proved"
     assert kb.store.get(node.id).proof == ":= trivial"
+
+
+def test_accept_preserves_metadata_changed_during_offline_build(kb, monkeypatch):
+    node = stated(kb, "metadata_race")
+    kb.store.update(node.id, meta={"provenance": "literature", "source": "old"})
+    node = kb.store.get(node.id)
+    module = kb.env.node_path(node.name)
+
+    def gate(_node):
+        module.parent.mkdir(parents=True, exist_ok=True)
+        module.write_text("/-!\n# metadata_race\n\nTopic: algorithms\n\n"
+                          "Provenance: formalization of a published result. Source: old\n\n-/\n")
+        kb.store.update(node.id, meta={"provenance": "original", "source": "correct"})
+        return None
+
+    monkeypatch.setattr(kb, "_offline_gate", gate)
+    assert kb.accept_proof(node, ":= trivial", helpers="private lemma aux : True := trivial",
+                           check=OK)
+    current = kb.store.get(node.id)
+    assert current.status == "proved"
+    assert current.meta == {"provenance": "original", "source": "correct",
+                            "helpers": "private lemma aux : True := trivial"}
+    assert "Provenance: original. Related work: correct" in module.read_text()
+
+
+def test_accept_uses_metadata_corrected_before_offline_build(kb, monkeypatch):
+    node = stated(kb, "metadata_before_build")
+    kb.store.update(node.id, meta={"provenance": "original", "source": "correct"})
+
+    def gate(candidate):
+        assert candidate.meta["source"] == "correct"
+        return None
+
+    monkeypatch.setattr(kb, "_offline_gate", gate)
+    assert kb.accept_proof(node, ":= trivial", check=OK)
+    assert kb.store.get(node.id).meta["source"] == "correct"
+
+
+def test_accept_keeps_import_provenance_with_concurrent_metadata(kb, monkeypatch):
+    node = stated(kb, "import_metadata_race")
+    node = replace(node, meta={"lean_from": {"repo": "example"}})
+
+    def gate(_node):
+        kb.store.update(node.id, meta={"source": "corrected"})
+        return None
+
+    monkeypatch.setattr(kb, "_offline_gate", gate)
+    assert kb.accept_proof(node, ":= trivial", check=OK)
+    assert kb.store.get(node.id).meta == {
+        "source": "corrected", "lean_from": {"repo": "example"}}
 
 
 def test_a_failed_batch_releases_the_lock(kb, monkeypatch):

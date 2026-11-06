@@ -996,11 +996,17 @@ class KnowledgeBase:
         meta = dict(node.meta)
         if helpers.strip():
             meta["helpers"] = helpers.strip()
+        proof_meta = {}
+        if helpers.strip():
+            proof_meta["helpers"] = helpers.strip()
+        if meta.get("lean_from"):
+            proof_meta["lean_from"] = meta["lean_from"]
         # Nothing is written as proved until the offline build has passed. It
         # used to be marked proved first and retracted on failure, so for the
         # length of `lake build` -- and for good if anything between the two
         # writes raised -- an unchecked proof stood in the store as proved.
-        candidate = replace(self.store.get(node.id) or node, proof=proof, meta=meta)
+        current = self.store.get(node.id) or node
+        candidate = replace(current, proof=proof, meta={**current.meta, **proof_meta})
         # Before building: the module's imports are generated from the edges,
         # so they have to be right first.
         added = self._record_used_nodes(candidate, candidate.source())
@@ -1013,14 +1019,21 @@ class KnowledgeBase:
         before = candidate.status
 
         def passed() -> None:
+            # Metadata can change while Lean checks or builds this proof. Keep
+            # those changes and only add fields belonging to this proof.
             self.store.update(
                 node.id,
                 proof=proof,
                 status="proved",
                 last_error="",
                 axioms=", ".join(sorted({a for v in check.axioms.values() for a in v})),
-                meta=meta,
+                meta_patch=proof_meta,
             )
+            settled = self.store.get(node.id)
+            if settled and any(settled.meta.get(k) != candidate.meta.get(k)
+                               for k in ("provenance", "source")):
+                from . import provenance
+                provenance.restamp(self.env.node_path(node.name), settled.meta)
             self.env.regenerate_root([n.name for n in self.store.nodes(status="proved")])
             self.store.log(
                 "kb",

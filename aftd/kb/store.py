@@ -457,9 +457,12 @@ class Store:
         row = self.conn.execute("SELECT * FROM nodes WHERE name=?", (name,)).fetchone()
         return Node.from_row(row) if row else None
 
-    def update(self, node_id: str, **fields: Any) -> None:
-        if not fields:
+    def update(self, node_id: str, *, meta_patch: dict[str, Any] | None = None,
+               **fields: Any) -> None:
+        if not fields and meta_patch is None:
             return
+        if meta_patch is not None and "meta" in fields:
+            raise ValueError("use either meta or meta_patch, not both")
         if "imports" in fields:
             fields["imports"] = json.dumps(list(fields["imports"]))
         if "meta" in fields:
@@ -473,8 +476,14 @@ class Store:
                 if cur is not None and not cur["proved_seq"]:
                     fields["proved_seq"] = self._next_proved_seq(c)
             sets = ", ".join(f"{k}=?" for k in fields)
+            values = list(fields.values())
+            if meta_patch:
+                updates = ", ".join("?, json(?)" for _ in meta_patch)
+                sets += f", meta=json_set(COALESCE(meta, '{{}}'), {updates})"
+                for key, value in meta_patch.items():
+                    values.extend((f"$.{json.dumps(key)}", json.dumps(value)))
             c.execute(
-                f"UPDATE nodes SET {sets} WHERE id=?", (*fields.values(), node_id)
+                f"UPDATE nodes SET {sets} WHERE id=?", (*values, node_id)
             )
 
     def remove_node(self, node_id: str) -> None:
