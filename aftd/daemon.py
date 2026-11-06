@@ -167,6 +167,8 @@ def due_jobs(cfg: Config, done: dict, now: float | None = None) -> list[tuple[st
         if t.tm_min >= 40 and done.get("reuse") != slot:
             out.append(("reuse", slot, "scripts/reuse_sweep.sh",
                         "the reuse sweep: new proofs tried on similar statements"))
+    if getattr(cfg, "repl_bundles", False) and t.tm_min >= 50 and done.get("bundles") != hour:
+        out.append(("bundles", hour, "scripts/bundles.sh", "the REPL's preload bundles"))
     if getattr(cfg, "campaign_autopick", False) and done.get("campaign pick") != date:
         from .kb import Store
         from .kb.campaign import pick_due
@@ -530,6 +532,8 @@ class Daemon:
             return self.schedule(day, due, fh)
         if self.lane == "proposing":
             return self.propose(day, due, fh)
+        if isinstance(cfg.repl_bundles, (list, tuple)):  # the lanes that use them
+            cfg.repl_bundles = self.lane in cfg.repl_bundles
         cores = self.shared_cores(day) or pick_cores(cfg.daemon_cores)
         try:
             os.sched_setaffinity(0, cores)

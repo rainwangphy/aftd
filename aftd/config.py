@@ -98,6 +98,23 @@ class Config:
     # rest; raising vm.max_map_count lifts the cap by itself.
     repl_base_maps: int = 52600
     repl_map_margin: int = 500
+    # Preload bundles (aftd/lean/bundles.py): the proved nodes compiled, in
+    # replay order, into a chain of modules of up to `repl_bundle_size` nodes
+    # each, which a REPL imports in a few maps and seconds. Only nodes first
+    # proved `repl_bundle_min_age_h` ago (later edits come within hours), and
+    # only once `repl_bundle_min_batch` of them wait; the scheduler lane builds
+    # at most `repl_bundle_max_per_run` bundles an hour, on
+    # `repl_bundle_threads` threads. The dir ("" = lean/.lake/aftd-bundles)
+    # is outside lake's build, so building takes no build lock. True for every
+    # REPL, or the lanes whose REPLs use them (["formalize"]); either builds.
+    repl_bundles: bool | list = False
+    repl_bundle_dir: str = ""
+    repl_bundle_size: int = 250
+    repl_bundle_min_age_h: float = 6
+    repl_bundle_min_batch: int = 50
+    repl_bundle_max_per_run: int = 4
+    repl_bundle_threads: int = 2
+    repl_bundle_timeout: int = 3600
     repl_max_age_h: float = 6
     repl_startup_timeout: int = 1200  # `import Mathlib` takes ~90s cold
     check_timeout: int = 180  # one candidate proof elaboration

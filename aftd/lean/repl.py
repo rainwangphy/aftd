@@ -98,11 +98,20 @@ class ReplSession:
         lean_options: dict | None = None,
         log=None,
         preload=None,
+        preload_failed=None,
+        lean_path: Sequence[str] = (),
     ):
         self.lean_dir = Path(lean_dir)
         # () -> (log entries, modules): a prefix of the replay log, compiled,
         # to import at start instead of replaying.
         self.preload = preload
+        # () -> bool, when importing what `preload` gave failed: True if
+        # `preload` now gives something else to try (the module-by-module
+        # import after the bundles), False to replay everything.
+        self.preload_failed = preload_failed
+        # Directories searched before lake's own for imported modules (the
+        # preload bundles, aftd/lean/bundles.py).
+        self.lean_path = [str(p) for p in lean_path]
         self.prelude_imports = list(prelude_imports)
         self.startup_timeout = startup_timeout
         self.max_heartbeats = max_heartbeats
@@ -153,6 +162,8 @@ class ReplSession:
             )
         env = dict(os.environ)
         env.setdefault("LEAN_NUM_THREADS", "4")
+        if self.lean_path:
+            env["LEAN_PATH"] = os.pathsep.join([*self.lean_path, *filter(None, [env.get("LEAN_PATH")])])
         self.proc = subprocess.Popen(
             ["lake", "env", str(REPL_REL)],
             cwd=self.lean_dir,
@@ -202,7 +213,13 @@ class ReplSession:
             self.log(f"repl: importing the compiled knowledge base failed; replaying it instead: "
                      f"{r.error or [m.get('data') for m in r.messages][:3]}")
             self.stop()
-            return self.start(replay_all=True)
+            retry = False
+            if self.preload_failed:
+                try:
+                    retry = bool(self.preload_failed())
+                except Exception:
+                    retry = False
+            return self.start(replay_all=not retry)
         if r.env is None:
             raise ReplError(f"REPL failed to import prelude: {r.error or r.messages}")
         self.base_env = self.kb_env = r.env

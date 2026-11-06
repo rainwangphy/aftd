@@ -2145,6 +2145,27 @@ def cmd_check(args, cfg: Config) -> int:
     return 1 if findings else 0
 
 
+def cmd_bundles(args, cfg: Config) -> int:
+    """The REPL's preload bundles (aftd/lean/bundles.py). `build` seals the
+    proved nodes old enough into new bundles (the scheduler's hourly job);
+    `status` says how much of the knowledge base they hold."""
+    from .lean.env import LeanEnv
+
+    store = Store(cfg.db_path)
+    cfg.repl_bundles = True  # this command is for the bundles, on or off for the REPLs
+    env = LeanEnv(cfg, committed_log=lambda: [], domain_of=store.domain_of_node, log=_p)
+    if args.action == "build":
+        _p(env.build_bundles(store, max_bundles=args.max))
+        return 0
+    b = env.bundles
+    chain = b.read_chain()
+    log = [(n.id, n.source()) for n in store.proved_in_order()]
+    k, pos = b.valid_prefix(log, chain)
+    _p(f"{len(chain['bundles'])} bundles in {b.dir}; the first {k} hold {pos} of {len(log)} proved nodes"
+       + (f"; stuck at {chain['stuck']['node'][0]}" if chain.get("stuck") else ""))
+    return 0
+
+
 def cmd_research(args, cfg: Config) -> int:
     """The day's research-level results, with why each one is (the News leads
     with them), and the candidates: partial results and research threads'
@@ -2782,6 +2803,11 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("check", help="consistency checks: what ran and left nothing behind")
     p.add_argument("--write", action="store_true", help="also write logs/checks-<day>.md")
     p.set_defaults(fn=cmd_check)
+
+    p = sub.add_parser("bundles", help="the REPL's preload bundles: build or status")
+    p.add_argument("action", choices=["build", "status"])
+    p.add_argument("--max", type=int, default=None, help="build: at most this many new bundles")
+    p.set_defaults(fn=cmd_bundles)
 
     p = sub.add_parser("research", help="the day's research-level results, and the candidates")
     p.add_argument("--day", default="", help="YYYY-MM-DD (default: AFTD_DAY, else today)")

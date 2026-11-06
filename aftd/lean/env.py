@@ -206,19 +206,63 @@ class LeanEnv:
         self._preload_import_repairs: dict[Path, tuple[str, str]] = {}
         self._tactics_lock = threading.Lock()
         self._tactics_built = False
+        prelude = [*cfg.prelude_imports, *self.tactic_modules()]
+        self.bundles = None
+        # True, or (a list of lanes) set to True by the daemon in those lanes
+        if getattr(cfg, "repl_bundles", False) is True:
+            from .bundles import Bundles
+            self.bundles = Bundles(cfg, self.root, prelude, log=self.log)
+        self._bundles_failed = False
         self.pool = ReplPool(
             self.root,
             size=cfg.workers,
             log=self.log,
             max_growth_gb=cfg.repl_max_growth_gb,
             max_age_h=cfg.repl_max_age_h,
-            prelude_imports=[*cfg.prelude_imports, *self.tactic_modules()],
+            prelude_imports=prelude,
             startup_timeout=cfg.repl_startup_timeout,
             max_heartbeats=cfg.max_heartbeats,
             max_rec_depth=cfg.max_rec_depth,
             lean_options=cfg.lean_options,
-            preload=(lambda: self.compiled_kb(compact_imports=True)) if compiled_log else None,
+            preload=self._preload if compiled_log else None,
+            preload_failed=self._preload_failed,
+            lean_path=[self.bundles.dir] if self.bundles else (),
         )
+
+    def _preload(self) -> tuple[list[tuple[str, str]], list[str]]:
+        """What a fresh REPL imports instead of replaying: the preload bundles
+        when they hold anything (aftd/lean/bundles.py), else the nodes' own
+        compiled modules."""
+        if self.bundles and not self._bundles_failed:
+            try:
+                entries, mods = self.bundles.preload(self._committed_log())
+            except Exception as e:  # never worse than the modules
+                self.log(f"repl: the preload bundles could not be read ({type(e).__name__}: {e})")
+                entries, mods = [], []
+            if entries:
+                self.log(f"repl: importing preload bundles for {len(entries)} declarations ({mods[0]})")
+                self._bundles_tried = True
+                return entries, mods
+        self._bundles_tried = False
+        return self.compiled_kb(compact_imports=True)
+
+    def _preload_failed(self) -> bool:
+        """Importing the preload failed: if it was the bundles, this process
+        uses the modules from now on (True: try that); else replay."""
+        if self.bundles and getattr(self, "_bundles_tried", False) and not self._bundles_failed:
+            self._bundles_failed = True
+            self.log("repl: importing the preload bundles failed; using the compiled modules from now on")
+            return True
+        return False
+
+    def build_bundles(self, store, max_bundles: int | None = None) -> str:
+        """Bring the preload bundles up to the knowledge base (the scheduler's
+        hourly job). The prelude's .oleans must be current: they are hashed."""
+        if not self.bundles:
+            return "repl_bundles is off"
+        self.build_tactics()
+        return self.bundles.build(store.proved_in_order(), store.first_proved_at(),
+                                  max_bundles=max_bundles)
 
     # ------------------------------------------------------------ bookkeeping
     def ensure_ready(self) -> None:

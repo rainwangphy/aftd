@@ -625,6 +625,14 @@ class Store:
             )
         return out
 
+    def first_proved_at(self) -> dict[str, float]:
+        """When each node was first proved: its first `node_proved` event. A
+        node with none (a library import lands proved) is absent; its
+        `created_at` is when."""
+        return {r["node_id"]: r["t"] for r in self.conn.execute(
+            "SELECT node_id, MIN(ts) t FROM events WHERE kind='node_proved'"
+            " AND node_id IS NOT NULL GROUP BY node_id")}
+
     def domain_of_node(self, name: str) -> str:
         """Which curriculum domain a node belongs to, via its topic.
 
