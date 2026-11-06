@@ -52,6 +52,12 @@ def main() -> int:
     dm.save_spent("2026-10-17", 3.25)
     dm.save_spent("2026-10-18", 1.0)
     check("spending is kept per day", dm.spent("2026-10-17") == 3.25 and dm.spent("2026-10-18") == 1.0)
+    # A lane that fails while warming Lean, before it loaded the day's
+    # spending, saves 0 (2026-11-06): that must not wipe what was spent.
+    dm.save_spent("2026-10-17", 0.0)
+    check("a day's spending never goes down", dm.spent("2026-10-17") == 3.25)
+    dm.save_spent("2026-10-17", 4.5)
+    check("and still goes up", dm.spent("2026-10-17") == 4.5)
 
     check("not running", not dm.running())
     check("so the daily steps run as before", not daemon_owns("prove", cfg))

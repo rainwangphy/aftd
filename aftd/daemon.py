@@ -413,7 +413,10 @@ class Daemon:
             d = json.loads(self.spent_path.read_text())
         except (OSError, ValueError):
             d = {}
-        d[day] = round(cost, 4)
+        # A day's spending only grows. A lane that fails before `begin` loads
+        # it saves a cost of 0, which wiped the day's $1.84 on 2026-11-06 (a
+        # REPL that died while warming) and with it that much of the cap.
+        d[day] = round(max(cost, float(d.get(day, 0.0))), 4)
         keep = sorted(d)[-30:]
         tmp = self.spent_path.with_suffix(".tmp")
         tmp.write_text(json.dumps({k: d[k] for k in keep}, indent=1))
