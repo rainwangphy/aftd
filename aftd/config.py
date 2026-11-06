@@ -315,7 +315,7 @@ class Config:
     # Memory one session and everything it starts may hold, together (a cgroup;
     # 0 = no cap). Past it the kernel kills the largest process, a Lean run, not
     # the session: on 6 November one Codex scratch `lean` reached 204 GB.
-    cc_session_memory_gb: int = 128
+    cc_session_memory_gb: int = 64
     # Who runs a session: "claude" (Claude Code) or "codex" (Codex CLI); slot k
     # runs `cc_agents[(k-1) % len]`, so ["claude", "codex"] with two slots has
     # one of each. An agent at its usage limit or not installed leaves its slots idle.
