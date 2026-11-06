@@ -295,6 +295,10 @@ class Config:
     cc_start_backlog: int = 3  # items waiting before a session starts (an urgent one: at once)
     cc_parallel: int = 2  # sessions at most at once; each takes items one by one
     cc_parallel_backlog: int = 10  # items waiting per running session before another starts
+    # Memory one session and everything it starts may hold, together (a cgroup;
+    # 0 = no cap). Past it the kernel kills the largest process, a Lean run, not
+    # the session: on 6 November one Codex scratch `lean` reached 204 GB.
+    cc_session_memory_gb: int = 128
     # Who runs a session: "claude" (Claude Code) or "codex" (Codex CLI); slot k
     # runs `cc_agents[(k-1) % len]`, so ["claude", "codex"] with two slots has
     # one of each. An agent at its usage limit or not installed leaves its slots idle.

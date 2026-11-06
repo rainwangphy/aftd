@@ -84,6 +84,10 @@ no researchers' names; no `sorry`, `axiom` or `native_decide`; do not commit
 or publish the results yourself -- the 20:00 publication does, and
 `inbox_cc.sh` publishes the blog posts you approve.
 
+Memory: this session and all it runs share a cap (`cc_session_memory_gb`).
+A Lean run killed with exit 137 or "Killed" hit it. Do not rerun it as is:
+split the file, prove the cases as separate lemmas, or shrink the search.
+
 ## When the code breaks
 
 When an `aftd` command fails with a Python traceback, or a step does

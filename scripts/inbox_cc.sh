@@ -89,6 +89,14 @@ N="$(print -r -- "$CORES" | tr ',' '\n' | grep -c .)"
 (( N > 0 )) && export LEAN_NUM_THREADS="$N"
 PIN=()
 [[ -n "$CORES" ]] && command -v taskset >/dev/null && PIN=(taskset -c "$CORES" nice -n 19)
+# The session and all it starts in one cgroup with a memory cap: past it the
+# kernel kills the largest process (a Lean run), not the session. Without the
+# user's systemd (or with the cap 0) the session runs uncapped.
+MEM_GB="$("$AFTD_PYTHON" -c "from aftd.config import Config; print(Config.load().cc_session_memory_gb)" 2>/dev/null)"
+export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+if (( ${MEM_GB:-0} > 0 )) && systemd-run --user --scope -q true 2>/dev/null; then
+  PIN=(systemd-run --user --scope -q -p MemoryMax="${MEM_GB}G" -p MemorySwapMax=0 -- "${PIN[@]}")
+fi
 PROMPT="$(cat scripts/claude_inbox.md)"
 if [[ $AGENT == codex ]]; then
   export AFTD_FRONTIER="Codex"
