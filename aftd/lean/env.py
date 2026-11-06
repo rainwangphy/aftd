@@ -163,6 +163,15 @@ TACTIC_MODULES: dict[str, re.Pattern] = {
 }
 
 
+def _max_map_count() -> int | None:
+    """The kernel's limit on one process's memory maps (Linux), else None."""
+    try:
+        with open("/proc/sys/vm/max_map_count") as f:
+            return int(f.read().strip())
+    except (OSError, ValueError):
+        return None
+
+
 def tactic_imports(source: str) -> list[str]:
     """The tactic modules a node's source needs, by the tactic names it uses."""
     return [m for m, used in TACTIC_MODULES.items() if used.search(source)]
@@ -738,6 +747,13 @@ class LeanEnv:
                     self.log(f"repl: the compiled knowledge base did not build; replaying it instead\n{out[-1500:]}")
                     return [], []
                 self.log(f"repl: {len(mods)} compiled modules up to date in {time.time() - t0:.0f}s")
+                cap = self._compiled_module_cap()
+                if cap is not None and len(entries) > cap:
+                    self.log(f"repl: importing the first {cap} of {len(entries)} compiled modules, "
+                             f"replaying the rest: more would pass vm.max_map_count "
+                             f"({_max_map_count()}); raise it to import them all")
+                    entries = entries[:cap]
+                    mods = mods[:cap]
                 imports = self._preload_roots(mods) if compact_imports else mods
                 if len(imports) != len(mods):
                     self.log(f"repl: importing {len(imports)} roots for {len(mods)} compiled modules")
@@ -747,6 +763,14 @@ class LeanEnv:
                 if not ok:
                     self._roll_back_preload_repairs()
                 self._preload_import_repairs.clear()
+
+    def _compiled_module_cap(self) -> int | None:
+        """How many knowledge-base modules one REPL may import before its
+        memory maps pass vm.max_map_count; None where that is not known."""
+        limit = _max_map_count()
+        if limit is None:
+            return None
+        return max(0, limit - self.cfg.repl_base_maps - self.cfg.repl_map_margin)
 
     def _roll_back_preload_repairs(self) -> None:
         for path, (original, replacement) in self._preload_import_repairs.items():

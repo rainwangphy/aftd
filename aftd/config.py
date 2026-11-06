@@ -90,6 +90,14 @@ class Config:
     # (0 = never), or older than repl_max_age_h. A restart replays the log
     # committed since the compiled KB: minutes, so not too often.
     repl_max_growth_gb: float = 8
+    # Each imported .olean is a memory map, and a process past the kernel's
+    # vm.max_map_count cannot even start a thread ("failed to create thread").
+    # Mathlib and core take ~52.6k maps (five files a module); a knowledge-base
+    # module takes one. The compiled preload imports no more modules than fit
+    # in vm.max_map_count - repl_base_maps - repl_map_margin, and replays the
+    # rest; raising vm.max_map_count lifts the cap by itself.
+    repl_base_maps: int = 52600
+    repl_map_margin: int = 500
     repl_max_age_h: float = 6
     repl_startup_timeout: int = 1200  # `import Mathlib` takes ~90s cold
     check_timeout: int = 180  # one candidate proof elaboration

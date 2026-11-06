@@ -213,3 +213,18 @@ def test_import_after_module_comment_is_not_admitted(cached_kb, monkeypatch):
     assert imported == modules[:1]
     assert builds == [modules[:1]]
     assert path.read_text() == interleaved
+
+
+def test_preload_imports_no_more_modules_than_the_map_limit_allows(cached_kb, monkeypatch):
+    # Past vm.max_map_count a REPL cannot start a thread (2026-11-06): the
+    # modules beyond the cap are replayed instead of imported.
+    kb, _, _, _, _, modules = cached_kb
+    from aftd.lean import env as env_module
+    monkeypatch.setattr(kb.env, "_lake_build_locked", lambda targets, timeout=None: (True, ""))
+    kb.cfg.repl_base_maps, kb.cfg.repl_map_margin = 100, 0
+    monkeypatch.setattr(env_module, "_max_map_count", lambda: 101)
+    loaded, imported = kb.env.compiled_kb()
+    assert imported == modules[:1] and len(loaded) == 1
+    monkeypatch.setattr(env_module, "_max_map_count", lambda: None)
+    _, imported = kb.env.compiled_kb()
+    assert imported == modules
