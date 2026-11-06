@@ -201,7 +201,7 @@ class LeanEnv:
             self.root,
             size=cfg.workers,
             log=self.log,
-            max_rss_gb=cfg.repl_max_rss_gb,
+            max_growth_gb=cfg.repl_max_growth_gb,
             max_age_h=cfg.repl_max_age_h,
             prelude_imports=[*cfg.prelude_imports, *self.tactic_modules()],
             startup_timeout=cfg.repl_startup_timeout,

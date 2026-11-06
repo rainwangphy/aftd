@@ -113,6 +113,7 @@ class ReplSession:
         self.applied: list[tuple[str, str]] = []
         self.generation = 0  # bumped on every respawn
         self.started_at = 0.0
+        self.baseline_gb = 0.0
 
     def rss_gb(self) -> float:
         """Resident memory of the REPL process (the `lake env` child), in GB."""
@@ -198,6 +199,7 @@ class ReplSession:
         self.applied = list(applied)
         self.generation += 1
         self.started_at = time.time()
+        self.baseline_gb = 0.0  # set at the first acquire, after the caller's sync
         self.log(f"repl: prelude loaded in {time.time() - t0:.1f}s (env={r.env})"
                  + (f", with {len(compiled)} compiled knowledge-base modules" if compiled else ""))
 
@@ -365,7 +367,8 @@ _POOLS: "weakref.WeakSet[ReplPool]" = weakref.WeakSet()
 def stop_idle_sessions(log=None) -> float:
     """Stop the idle REPLs of every pool in this process; returns the GB freed.
     For a lane about to wait for hours (DeepSeek peak): an idle REPL holds
-    12-25 GB, and starting one again takes seconds from the compiled KB."""
+    12-30 GB. Starting one again imports the compiled KB in ~11 s but then
+    replays what was committed since, which took 17+ min on 2026-11-06."""
     freed = sum(p.stop_idle() for p in list(_POOLS))
     if freed and log:
         log(f"repl: stopped idle sessions while waiting ({freed:.1f} GB freed)")
@@ -376,11 +379,14 @@ class ReplPool:
     """A bounded pool of `ReplSession`s, one per concurrent worker."""
 
     def __init__(self, lean_dir: Path, size: int = 1, log=None,
-                 max_rss_gb: float = 0, max_age_h: float = 0, **session_kwargs):
+                 max_growth_gb: float = 0, max_age_h: float = 0, **session_kwargs):
         self.lean_dir = Path(lean_dir)
         # Recycle an idle session past either limit (0 = off): the REPL keeps
-        # every environment it has built, so it only grows.
-        self.max_rss_gb = max_rss_gb
+        # every environment it has built, so it only grows. Growth is counted
+        # from the session's own size after its first sync, not as an absolute
+        # size: a fresh session that has replayed the committed log is already
+        # ~17 GB (2026-11-06), and an absolute 16 GB recycled it on every acquire.
+        self.max_growth_gb = max_growth_gb
         self.max_age_h = max_age_h
         _POOLS.add(self)
         self.size = max(1, size)
@@ -426,11 +432,16 @@ class ReplPool:
             session.start()
             return
         rss = session.rss_gb()
+        if not session.baseline_gb:
+            session.baseline_gb = rss  # first acquire since start: synced once
+            return
         age = (time.time() - session.started_at) / 3600
-        if (self.max_rss_gb and rss > self.max_rss_gb) or (
+        grown = rss - session.baseline_gb
+        if (self.max_growth_gb and grown > self.max_growth_gb) or (
             self.max_age_h and age > self.max_age_h
         ):
-            self.log(f"repl: recycling session ({rss:.1f} GB, up {age:.1f} h)")
+            self.log(f"repl: recycling session ({rss:.1f} GB, +{grown:.1f} GB "
+                     f"since its first sync, up {age:.1f} h)")
             try:
                 session.restart()  # callers sync() the committed log afterwards
             except Exception as e:

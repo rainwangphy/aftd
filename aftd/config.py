@@ -86,8 +86,11 @@ class Config:
     # Everything the REPL imports once at startup. Narrowing this list makes
     # startup much faster at the cost of hiding parts of Mathlib from the agents.
     prelude_imports: list[str] = field(default_factory=lambda: ["Mathlib"])
-    repl_max_rss_gb: float = 16  # recycle an idle REPL above this (0 = never)
-    repl_max_age_h: float = 4  # ... or older than this
+    # Recycle an idle REPL grown this much past its size after its first sync
+    # (0 = never), or older than repl_max_age_h. A restart replays the log
+    # committed since the compiled KB: minutes, so not too often.
+    repl_max_growth_gb: float = 8
+    repl_max_age_h: float = 6
     repl_startup_timeout: int = 1200  # `import Mathlib` takes ~90s cold
     check_timeout: int = 180  # one candidate proof elaboration
     commit_timeout: int = 600  # replaying a proved node into the env
