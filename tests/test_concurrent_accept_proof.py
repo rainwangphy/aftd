@@ -20,7 +20,7 @@ def test_keep_proof_accepted_during_check(tmp_path, stage):
     accepted = ":= True.intro"
     metadata = {"accepted_by": "other worker"}
     verified = CheckResult(ok=True, verified=True)
-    kb = KnowledgeBase(Config(), store, SimpleNamespace())
+    kb = KnowledgeBase(Config(), store, SimpleNamespace(root=tmp_path))
     kb.defer_offline()
 
     def other_worker_finishes():
@@ -64,7 +64,7 @@ def test_concurrent_success_does_not_validate_an_unverified_candidate(tmp_path):
         name="unverified_candidate", kind="theorem", topic="t",
         statement="theorem unverified_candidate : True", status="proving",
     )
-    kb = KnowledgeBase(Config(), store, SimpleNamespace())
+    kb = KnowledgeBase(Config(), store, SimpleNamespace(root=tmp_path))
 
     def verify(*args):
         store.update(node.id, status="proved", proof=":= True.intro")
@@ -83,7 +83,7 @@ def test_failed_check_reports_first_failure_without_rechecking(tmp_path):
         name="timed_out_candidate", kind="theorem", topic="t",
         statement="theorem timed_out_candidate : True", status="proving",
     )
-    kb = KnowledgeBase(Config(), store, SimpleNamespace())
+    kb = KnowledgeBase(Config(), store, SimpleNamespace(root=tmp_path))
     kb.last_rejection = "an earlier node's offline failure"
     failure = CheckResult(ok=False, timed_out=True)
     calls = []

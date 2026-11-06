@@ -101,6 +101,9 @@ class Config:
     # recorded -- and "proved" has to mean the module builds.
     offline_gate: bool = True
     offline_gate_timeout: int = 1200
+    # One accept of a node at a time, across processes: how long a second one
+    # waits for the first (whose batch may build for minutes) before it gives up.
+    accept_lock_wait_s: float = 120.0
     max_heartbeats: int = 1000000  # Lean default is 200000; 0 = unlimited
     # --- `aftd import`: Lean proofs written elsewhere, compiled here ---
     # The compute an import may cost. Over budget is refused before Lean runs:

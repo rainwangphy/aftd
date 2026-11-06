@@ -722,6 +722,18 @@ class LeanEnv:
                 mods = [m for _, _, m in entries]
                 t0 = time.time()
                 ok, out = self._lake_build_locked(mods, timeout=self.cfg.lake_build_timeout)
+                if not ok and self._preload_import_repairs:
+                    # A staged repair may be what failed: without them the
+                    # prefix only ends where it did, instead of nothing being
+                    # compiled at all -- every start would stage and fail again.
+                    self.log(f"repl: the build with {len(self._preload_import_repairs)} "
+                             f"repaired module(s) failed; rolling them back\n{out[-1500:]}")
+                    self._roll_back_preload_repairs()
+                    entries = self._compiled_log() if self._compiled_log else []
+                    if not entries:
+                        return [], []
+                    mods = [m for _, _, m in entries]
+                    ok, out = self._lake_build_locked(mods, timeout=self.cfg.lake_build_timeout)
                 if not ok:
                     self.log(f"repl: the compiled knowledge base did not build; replaying it instead\n{out[-1500:]}")
                     return [], []
@@ -733,13 +745,17 @@ class LeanEnv:
             finally:
                 self._repair_preload_imports = False
                 if not ok:
-                    for path, (original, replacement) in self._preload_import_repairs.items():
-                        try:
-                            if path.read_text() == replacement:
-                                self._write_preload_file(path, original)
-                        except OSError as e:
-                            self.log(f"repl: could not restore imports in {path}: {e}")
+                    self._roll_back_preload_repairs()
                 self._preload_import_repairs.clear()
+
+    def _roll_back_preload_repairs(self) -> None:
+        for path, (original, replacement) in self._preload_import_repairs.items():
+            try:
+                if path.read_text() == replacement:
+                    self._write_preload_file(path, original)
+            except OSError as e:
+                self.log(f"repl: could not restore {path}: {e}")
+        self._preload_import_repairs.clear()
 
     @staticmethod
     def _write_preload_file(path: Path, text: str) -> None:
@@ -783,6 +799,33 @@ class LeanEnv:
         self._preload_import_repairs[path] = (original, replacement)
         self._write_preload_file(path, replacement)
         self.log(f"repl: reconciling stale imports in {path.name} before its offline build")
+        return True
+
+    def repair_preload_body(self, path: Path, expected: str, original: str,
+                            prefix_modules: set[str]) -> bool:
+        """Stage the store's proof in place of a module whose body differs.
+
+        Two accepts of one node can race -- the reuse sweep or an `aftd add`
+        batch against a lane's prover -- and leave the module with one proof and
+        the store with the other. The prefix of the compiled knowledge base
+        ended there, and every fresh REPL replayed everything after it (1,215
+        declarations, 20-30 min, on 2026-11-06). The store is the record: its
+        proof passed Lean when accepted, and the build that follows checks it
+        again, or the repair is rolled back. Only inside `compiled_kb`'s locked
+        build transaction, and only when every knowledge-base module it imports
+        is already in the prefix: importing one past it would declare what the
+        replay declares again.
+        """
+        if not self._repair_preload_imports or path.read_text() != original:
+            return False
+        kb = [line.split()[1] for line in expected.splitlines()
+              if line.startswith("import AFTD.Kb.") and len(line.split()) == 2]
+        if any(m not in prefix_modules for m in kb):
+            return False
+        self._preload_import_repairs[path] = (original, expected)
+        self._write_preload_file(path, expected)
+        self.log(f"repl: {path.name} held another proof than the store's; "
+                 f"rewrote it from the store before its offline build")
         return True
 
     def regenerate_root(self, names: Sequence[str]) -> Path:

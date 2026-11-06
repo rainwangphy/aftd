@@ -67,9 +67,12 @@ def test_successful_build_reconciles_imports_without_changing_proof(cached_kb, m
 @pytest.mark.parametrize("raises", [False, True])
 def test_failed_build_restores_original_header(cached_kb, monkeypatch, raises):
     kb, _, _, path, original, _ = cached_kb
+    calls = []
 
     def build(targets, timeout=None):
-        assert "Unverified.Extra" not in path.read_text()
+        calls.append(list(targets))
+        if len(calls) == 1:  # the retry runs on the rolled-back prefix
+            assert "Unverified.Extra" not in path.read_text()
         if raises:
             raise RuntimeError("build failed")
         return False, "build failed"
@@ -85,7 +88,28 @@ def test_failed_build_restores_original_header(cached_kb, monkeypatch, raises):
     assert not kb.env._preload_import_repairs
 
 
-def test_changed_proof_is_never_reconciled(cached_kb, monkeypatch):
+def test_changed_proof_is_rewritten_from_the_store(cached_kb, monkeypatch):
+    # A raced accept left the module with another proof than the store's: the
+    # store's is written back and built, and the prefix goes on past it.
+    kb, store, nodes, path, original, modules = cached_kb
+    changed = original.replace("by trivial", "by exact True.intro")
+    path.write_text(changed)
+    builds = []
+
+    def build(targets, timeout=None):
+        builds.append(list(targets))
+        assert "by exact True.intro" not in path.read_text()
+        return True, ""
+
+    monkeypatch.setattr(kb.env, "_lake_build_locked", build)
+    _, imported = kb.env.compiled_kb()
+    assert imported == modules
+    assert builds == [modules]
+    assert path.read_text() == kb.env.node_text(nodes[1], kb._module_deps(nodes[1]))
+    assert store.get(nodes[1].id).proof == nodes[1].proof
+
+
+def test_failed_rewrite_is_rolled_back_and_the_prefix_ends_there(cached_kb, monkeypatch):
     kb, _, _, path, original, modules = cached_kb
     changed = original.replace("by trivial", "by exact True.intro")
     path.write_text(changed)
@@ -93,12 +117,30 @@ def test_changed_proof_is_never_reconciled(cached_kb, monkeypatch):
 
     def build(targets, timeout=None):
         builds.append(list(targets))
-        return True, ""
+        return len(builds) > 1, "error in the rewritten module"
 
     monkeypatch.setattr(kb.env, "_lake_build_locked", build)
     _, imported = kb.env.compiled_kb()
+    # Not nothing compiled: the retry without the rewrite keeps the prefix.
+    assert builds == [modules, modules[:1]]
     assert imported == modules[:1]
-    assert builds == [modules[:1]]
+    assert path.read_text() == changed
+    assert not kb.env._preload_import_repairs
+
+
+def test_rewrite_never_imports_past_the_prefix(cached_kb, monkeypatch):
+    # The store's proof uses a helper proved later in the replay order: its
+    # module would declare what the replay declares again.
+    kb, store, nodes, path, original, modules = cached_kb
+    helper = store.add_node(name="later_helper", kind="theorem", topic="algorithms",
+                            statement="theorem later_helper : True", proof="by trivial",
+                            status="proved")
+    store.add_edge(helper.id, nodes[1].id)
+    changed = original.replace("by trivial", "by exact True.intro")
+    path.write_text(changed)
+    monkeypatch.setattr(kb.env, "_lake_build_locked", lambda targets, timeout=None: (True, ""))
+    _, imported = kb.env.compiled_kb()
+    assert imported == modules[:1]
     assert path.read_text() == changed
 
 

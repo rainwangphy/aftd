@@ -50,6 +50,7 @@ class RecordingEnv:
 def target(tmp_path):
     store = Store(tmp_path / "kb.sqlite3")
     env = RecordingEnv()
+    env.root = tmp_path  # where the accept locks live
     cfg = Config()
     kb = KnowledgeBase(cfg, store, env)
     node = store.add_node(name="target", kind="theorem", topic="t",

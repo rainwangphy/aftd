@@ -7,6 +7,7 @@ one place: names are unique, the graph stays acyclic, and nothing reaches status
 
 from __future__ import annotations
 
+import fcntl
 import re
 import time
 from dataclasses import dataclass, replace
@@ -222,6 +223,7 @@ class KnowledgeBase:
             return frozenset(l for l in lines[:k] if l.strip()), "\n".join(lines[k:]).strip()
 
         out = []
+        prefix_modules: set[str] = set()
         for n in self.store.proved_in_order():
             path = self.env.node_path(n.name)
             deps = self._module_deps(n)
@@ -231,13 +233,18 @@ class KnowledgeBase:
                 expected_text = self.env.node_text(n, deps)
                 expected = code(expected_text)
                 if actual[1] != expected[1]:
-                    break
-                if not actual[0] <= expected[0]:
+                    # Another proof than the store's (a raced accept): during
+                    # the locked preload build only, rewritten from the store.
+                    if not self.env.repair_preload_body(path, expected_text, actual_text,
+                                                        prefix_modules):
+                        break
+                elif not actual[0] <= expected[0]:
                     if not self.env.repair_preload_imports(path, expected_text, actual_text):
                         break
             except OSError:
                 break
             out.append((n.id, n.source(), self.env.node_module(n.name)))
+            prefix_modules.add(out[-1][2])
         return out
 
     # ------------------------------------------------------------- insertion
@@ -912,6 +919,63 @@ class KnowledgeBase:
         if not check.verified:
             self.last_rejection = check.report()
             return False
+        # From the check below until the store says proved (or not), this node
+        # is ours alone: two accepts at once -- a lane's prover and the reuse
+        # sweep, or an `aftd add` batch -- left the module with one proof and
+        # the store with the other (3 nodes, 11-01..11-05), or a failed one
+        # removed the module the other had just built.
+        release = self._lock_node(node)
+        if release is None:
+            self.last_rejection = (f"another worker is accepting a proof of {node.name}; "
+                                   f"not accepted here")
+            self.log(f"kb: {self.last_rejection}")
+            return False
+        try:
+            ok, queued = self._accept_locked(node, proof, helpers, check, release)
+        except BaseException:
+            release()
+            raise
+        if not queued:
+            release()
+        return ok
+
+    def _lock_node(self, node: Node) -> Callable[[], None] | None:
+        """Take `node`'s accept lock (a file lock: shared with other
+        processes, and between threads, each opening its own); a release
+        function, or None if it stays held past `accept_lock_wait_s`."""
+        if self.queued(node.id):
+            # Held by this knowledge base's own batch, released only by its
+            # flush: waiting here would wait for ourselves.
+            return None
+        d = self.env.root / ".lake" / "aftd-accept"
+        d.mkdir(parents=True, exist_ok=True)
+        fh = open(d / f"{node.id}.lock", "a")
+        end = time.time() + self.cfg.accept_lock_wait_s
+        while True:
+            try:
+                fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.time() >= end:
+                    fh.close()
+                    return None
+                time.sleep(0.5)
+        done = []
+
+        def release() -> None:
+            if not done:
+                done.append(True)
+                try:
+                    fcntl.flock(fh, fcntl.LOCK_UN)
+                finally:
+                    fh.close()
+
+        return release
+
+    def _accept_locked(self, node: Node, proof: str, helpers: str, check: CheckResult,
+                       release: Callable[[], None]) -> tuple[bool, bool]:
+        """`accept_proof` holding the node's lock: (accepted, queued). Queued:
+        in a batch, `release` runs once `flush_offline` has settled it."""
 
         def proved_meanwhile() -> bool:
             current = self.store.get(node.id)
@@ -925,7 +989,7 @@ class KnowledgeBase:
         # another worker to finish this node. Do not put its accepted proof
         # back in a batch, where an abandoned build could remove its module.
         if proved_meanwhile():
-            return True
+            return True, False
         proof = proof.strip()
         if not proof.startswith((":=", "where", "|")):
             proof = ":= " + proof
@@ -945,7 +1009,7 @@ class KnowledgeBase:
                 f"kb: {node.name} also uses {', '.join(added)}; recorded the edge(s)"
             )
         if proved_meanwhile():
-            return True
+            return True, False
         before = candidate.status
 
         def passed() -> None:
@@ -981,12 +1045,26 @@ class KnowledgeBase:
             self.store.log("kb", "offline_rejected", node.id, name=node.name)
             self.last_rejection = why
 
-        if self._gate(candidate, passed, failed) is not None:
-            return False
+        def passed_then_release() -> None:
+            try:
+                passed()
+            finally:
+                release()
+
+        def failed_then_release(why: str) -> None:
+            try:
+                failed(why)
+            finally:
+                release()
+
+        if self._gate(candidate, passed_then_release, failed_then_release) is not None:
+            return False, False  # settled now: failed() released the lock
         if self.queued(node.id):
-            # Out of the provers' queue until its batch is built.
+            # Out of the provers' queue until its batch is built; the lock is
+            # held until `flush_offline` (or `abandon_offline`) settles it.
             self.store.update(node.id, status="proposed")
-        return True
+            return True, True
+        return True, False
 
     def _drop_unused_lemmas(self, node: Node) -> None:
         """The lemmas `node` was split into that its module does not import:
