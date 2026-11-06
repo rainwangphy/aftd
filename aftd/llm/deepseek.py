@@ -341,6 +341,8 @@ class DeepSeekLLM:
             until = next_off_peak()
             self.log(f"deepseek: peak hours, waiting until "
                      f"{time.strftime('%H:%M', time.localtime(until))} to call")
+            from ..lean.repl import stop_idle_sessions
+            stop_idle_sessions(self.log)
             time.sleep(max(0.0, until - time.time()))
         return post_json(
             f"{API_ROOT}/chat/completions",

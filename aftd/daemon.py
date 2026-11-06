@@ -614,6 +614,8 @@ class Daemon:
                     t = peak_ends(time.time(), due)
                     log("daemon: DeepSeek peak hours; idle until "
                         + time.strftime("%Y-%m-%d %H:%M", time.localtime(t)))
+                    from .lean.repl import stop_idle_sessions
+                    stop_idle_sessions(log)
                     nap(t - time.time())
                     continue
                 n0 = len(d.proven)

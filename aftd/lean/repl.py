@@ -29,6 +29,7 @@ import queue
 import subprocess
 import threading
 import time
+import weakref
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Sequence
@@ -111,6 +112,22 @@ class ReplSession:
         # session holding the declaration as it used to read.
         self.applied: list[tuple[str, str]] = []
         self.generation = 0  # bumped on every respawn
+        self.started_at = 0.0
+
+    def rss_gb(self) -> float:
+        """Resident memory of the REPL process (the `lake env` child), in GB."""
+        if not self.alive:
+            return 0.0
+        kb = 0
+        for pid in _children(self.proc.pid) or [self.proc.pid]:
+            try:
+                with open(f"/proc/{pid}/status") as f:
+                    for line in f:
+                        if line.startswith("VmRSS:"):
+                            kb += int(line.split()[1])
+            except OSError:
+                pass
+        return kb / 1048576
 
     # ------------------------------------------------------------ lifecycle
     @property
@@ -180,6 +197,7 @@ class ReplSession:
         self.base_env = self.kb_env = r.env
         self.applied = list(applied)
         self.generation += 1
+        self.started_at = time.time()
         self.log(f"repl: prelude loaded in {time.time() - t0:.1f}s (env={r.env})"
                  + (f", with {len(compiled)} compiled knowledge-base modules" if compiled else ""))
 
@@ -341,11 +359,30 @@ class ReplSession:
         return n
 
 
+_POOLS: "weakref.WeakSet[ReplPool]" = weakref.WeakSet()
+
+
+def stop_idle_sessions(log=None) -> float:
+    """Stop the idle REPLs of every pool in this process; returns the GB freed.
+    For a lane about to wait for hours (DeepSeek peak): an idle REPL holds
+    12-25 GB, and starting one again takes seconds from the compiled KB."""
+    freed = sum(p.stop_idle() for p in list(_POOLS))
+    if freed and log:
+        log(f"repl: stopped idle sessions while waiting ({freed:.1f} GB freed)")
+    return freed
+
+
 class ReplPool:
     """A bounded pool of `ReplSession`s, one per concurrent worker."""
 
-    def __init__(self, lean_dir: Path, size: int = 1, log=None, **session_kwargs):
+    def __init__(self, lean_dir: Path, size: int = 1, log=None,
+                 max_rss_gb: float = 0, max_age_h: float = 0, **session_kwargs):
         self.lean_dir = Path(lean_dir)
+        # Recycle an idle session past either limit (0 = off): the REPL keeps
+        # every environment it has built, so it only grows.
+        self.max_rss_gb = max_rss_gb
+        self.max_age_h = max_age_h
+        _POOLS.add(self)
         self.size = max(1, size)
         self.log = log or (lambda *a, **k: None)
         self._kwargs = session_kwargs
@@ -363,7 +400,41 @@ class ReplPool:
         with self._lock:
             if len(self._all) < self.size and self._free.empty():
                 return self._spawn()
-        return self._free.get(timeout=timeout)
+        session = self._free.get(timeout=timeout)
+        self._recycle(session)
+        return session
+
+    def stop_idle(self) -> float:
+        """Stop the sessions nobody holds; `acquire` starts them again."""
+        idle: list[ReplSession] = []
+        while True:
+            try:
+                idle.append(self._free.get_nowait())
+            except queue.Empty:
+                break
+        freed = 0.0
+        for s in idle:
+            freed += s.rss_gb()
+            s.stop()
+            self._free.put(s)
+        return freed
+
+    def _recycle(self, session: ReplSession) -> None:
+        if not session.alive:
+            # Stopped while idle (stop_idle) or died: start it again here,
+            # so callers get a running session as before.
+            session.start()
+            return
+        rss = session.rss_gb()
+        age = (time.time() - session.started_at) / 3600
+        if (self.max_rss_gb and rss > self.max_rss_gb) or (
+            self.max_age_h and age > self.max_age_h
+        ):
+            self.log(f"repl: recycling session ({rss:.1f} GB, up {age:.1f} h)")
+            try:
+                session.restart()  # callers sync() the committed log afterwards
+            except Exception as e:
+                self.log(f"repl: recycle failed ({e}); the next command restarts it")
 
     def release(self, session: ReplSession) -> None:
         self._free.put(session)
