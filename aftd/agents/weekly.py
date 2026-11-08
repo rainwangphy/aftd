@@ -1484,6 +1484,10 @@ class WeeklyReporter(Agent):
             # High thinking over a month's material fills the whole output budget
             # before the tool call (2026-10: 30.7k of 32k tokens, every turn).
             self.spec = replace(self.spec, effort="medium")
+        # The whole report goes out in one tool call, after the thinking: W44
+        # and W45 (2026-11-08: three replies of 32k thinking, nothing
+        # submitted, no report) ran out at the verifier's 32k.
+        self.spec = replace(self.spec, max_tokens=max(self.spec.max_tokens, 64000))
         # Room for a cut-off or a nudge between submissions, not only the
         # submissions themselves: W43 stopped after 3 of 5.
         run = self.run(render_material(m, self.language),
