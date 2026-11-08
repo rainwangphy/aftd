@@ -1031,6 +1031,7 @@ def check_report(rep: WeeklyReport, m: Material) -> list[str]:
     if len(results) > period.max_results:
         issues.append(f"{len(results)} results: at most {period.max_results}; "
                       + ("merge the minor ones" if period.cover_all else "keep the most important"))
+    research_names = {t.name for t in m.theorems if t.research}
     for i, r in enumerate(results, 1):
         where = f"result {i} ({r['headline'][:50]!r})"
         for k in ("headline", "plain", "before", "answer", "why"):
@@ -1050,7 +1051,10 @@ def check_report(rep: WeeklyReport, m: Material) -> list[str]:
         if r["main"] not in r["declarations"]:
             issues.append(f"{where}: main must be one of its declarations")
         p = prov.get(r["main"], "")
-        if p == "lemma":
+        # A research-level theorem must be a `main` (below), whatever its label:
+        # W45 (2026-11-08) went unpublished when one labelled lemma was both
+        # required as `main` and refused as one, round after round.
+        if p == "lemma" and r["main"] not in research_names:
             # Name the way out: W43 went unpublished when the writer kept the
             # lemma through every round although the result listed a theorem.
             stating = [x for x in r["declarations"] if prov.get(x, "lemma") != "lemma"]
