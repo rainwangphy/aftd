@@ -227,7 +227,12 @@ class Inbox:
         items = [it for it in self.items("open") if takes(agent, it)]
         if agent == "codex":
             items.sort(key=lambda it: (not it.urgent, it.kind != "deep"))
+        session = os.environ.get("AFTD_SESSION_TAG", "")
         for it in items:
+            # A released item is for another session, not the one that just
+            # put it back. Other concurrent sessions may still take it.
+            if session and it.meta.get("released_session") == session:
+                continue
             # A deep item counts as urgent for Codex, as in `session_due`: out
             # of its hours a session started for one must be able to take it.
             if urgent_only and not (it.urgent or (agent == "codex" and it.kind == "deep")):
@@ -257,9 +262,13 @@ class Inbox:
         """Back in the queue: one taken and not worked, or one returned that
         was never worked. The note joins what was tried, for whoever takes it next."""
         tried = "; ".join(x for x in (it.tried, note.strip()) if x)
+        meta = dict(it.meta)
+        meta.pop("released_session", None)
+        if it.status == "taken" and (session := os.environ.get("AFTD_SESSION_TAG")):
+            meta["released_session"] = session
         with self.store.tx() as c:
             c.execute("UPDATE inbox SET status='open', taken_by='', taken_at=0, closed_at=0, "
-                      "note='', tried=? WHERE id=?", (tried, it.id))
+                      "note='', tried=?, meta=? WHERE id=?", (tried, json.dumps(meta), it.id))
         self.store.log("inbox", "reopened", None, item=it.id, kind=it.kind, ref=it.ref,
                        note=note[:300])
         record_handed_up(self.store, item_kind=it.kind, ref=it.ref, outcome="open",

@@ -447,5 +447,27 @@ def main() -> int:
     return 1 if FAILS else 0
 
 
+def test_released_item_waits_for_another_session(tmp_path, monkeypatch):
+    store = Store(tmp_path / "kb.sqlite3")
+    inbox = ib.Inbox(store)
+    monkeypatch.setenv("AFTD_SESSION_TAG", "first-session")
+    first = inbox.add("deep", "campaign", why="campaign", meta={"campaign": True})
+    other = inbox.add("pose", "pose", why="other work")
+    assert inbox.next(by="codex", agent="codex").id == first.id
+    inbox.reopen(inbox.get(first.id), "out of time")
+    assert inbox.get(first.id).meta["campaign"] is True
+    assert inbox.peek(agent="codex").id == other.id
+    assert inbox.next(by="codex", agent="codex").id == other.id
+    assert inbox.next(by="codex", agent="codex") is None
+
+    # Even while the first session is running, another can take the item.
+    monkeypatch.setenv("AFTD_SESSION_TAG", "second-session")
+    assert inbox.next(by="codex", agent="codex").id == first.id
+    inbox.reopen(inbox.get(first.id), "put back again")
+    assert inbox.next(by="codex", agent="codex") is None
+    monkeypatch.delenv("AFTD_SESSION_TAG")
+    assert inbox.next(by="codex", agent="codex").id == first.id
+
+
 if __name__ == "__main__":
     sys.exit(main())
