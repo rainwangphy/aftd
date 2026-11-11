@@ -180,16 +180,21 @@ class Inbox:
             c.execute("UPDATE inbox SET status='open', taken_by='' WHERE status='taken' "
                       "AND taken_at < ?", (time.time() - LEASE_HOURS * 3600,))
 
-    def release_left(self, by: str, since: float) -> list[str]:
+    def release_left(self, by: str, since: float, session: str = "") -> list[str]:
         """Put back what `by` took at or after `since` and left taken: a session
         that died (Codex "at capacity", 28 October) held its items until the
-        lease ran out, a campaign's for six hours. One session per agent at a
-        time, as `cc_agents` names each once, so they are that session's."""
+        lease ran out, a campaign's for six hours. With `session` (its
+        AFTD_SESSION_TAG, which `next` records), only that session's: two
+        sessions of one agent run at once when `cc_agents` names it twice
+        (the user, 2026-11-11). An item taken without a tag counts as its."""
+        where = "status='taken' AND taken_by=? AND taken_at >= ?"
+        args: tuple = (by, since)
+        if session:
+            where += " AND coalesce(json_extract(meta,'$.holder'), ?) = ?"
+            args += (session, session)
         with self.store.tx() as c:
-            rows = c.execute("SELECT id FROM inbox WHERE status='taken' AND taken_by=? "
-                             "AND taken_at >= ?", (by, since)).fetchall()
-            c.execute("UPDATE inbox SET status='open', taken_by='' WHERE status='taken' "
-                      "AND taken_by=? AND taken_at >= ?", (by, since))
+            rows = c.execute(f"SELECT id FROM inbox WHERE {where}", args).fetchall()
+            c.execute(f"UPDATE inbox SET status='open', taken_by='' WHERE {where}", args)
         return [f"IN-{i}" for (i,) in rows]
 
     def close_settled(self) -> list[Item]:
@@ -211,10 +216,17 @@ class Inbox:
         A `deep` item is Codex's alone, and Codex takes one before any other
         item but an urgent one. With `cfg.codex_give_up_stuck`, Codex is not
         handed a stuck proof (`give_up`)."""
+        session = os.environ.get("AFTD_SESSION_TAG", "")
         for it in self._takeable(urgent_only, agent, cfg):
+            # The session that holds it, for `release_left` ("session" is a
+            # campaign item's count).
+            meta = {k: v for k, v in it.meta.items() if k != "holder"}
+            if session:
+                meta["holder"] = session
             with self.store.tx() as c:
-                took = c.execute("UPDATE inbox SET status='taken', taken_by=?, taken_at=? "
-                                 "WHERE id=? AND status='open'", (by, time.time(), it.id)).rowcount
+                took = c.execute("UPDATE inbox SET status='taken', taken_by=?, taken_at=?, meta=? "
+                                 "WHERE id=? AND status='open'",
+                                 (by, time.time(), json.dumps(meta), it.id)).rowcount
             if took:
                 return self.get(it.id)
         return None

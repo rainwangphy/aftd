@@ -469,5 +469,28 @@ def test_released_item_waits_for_another_session(tmp_path, monkeypatch):
     assert inbox.next(by="codex", agent="codex").id == first.id
 
 
+def test_release_left_puts_back_only_its_own_session(tmp_path, monkeypatch):
+    store = Store(tmp_path / "kb.sqlite3")
+    inbox = ib.Inbox(store)
+    a = inbox.add("deep", "a", why="a")
+    b = inbox.add("deep", "b", why="b")
+    c = inbox.add("deep", "c", why="c")
+    monkeypatch.setenv("AFTD_SESSION_TAG", "s1")
+    assert inbox.next(by="Codex", agent="codex").id == a.id
+    monkeypatch.setenv("AFTD_SESSION_TAG", "s2")
+    assert inbox.next(by="Codex", agent="codex").id == b.id
+    monkeypatch.delenv("AFTD_SESSION_TAG")
+    assert inbox.next(by="Codex", agent="codex").id == c.id  # no tag: anyone's
+    # Session s1 ends: its item and the untagged one go back, s2's stays taken.
+    assert sorted(inbox.release_left("Codex", 0, "s1")) == sorted([f"IN-{a.id}", f"IN-{c.id}"])
+    assert inbox.get(b.id).status == "taken"
+    assert inbox.release_left("Codex", 0, "s2") == [f"IN-{b.id}"]
+    # A campaign item keeps its session count when taken.
+    d = inbox.add("deep", "d", why="d", meta={"campaign": True, "session": 4})
+    monkeypatch.setenv("AFTD_SESSION_TAG", "s3")
+    assert inbox.next(by="Codex", agent="codex").id in (a.id, b.id, c.id, d.id)
+    assert inbox.get(d.id).meta["session"] == 4
+
+
 if __name__ == "__main__":
     sys.exit(main())
