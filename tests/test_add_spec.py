@@ -10,6 +10,18 @@ from aftd import cli
 from aftd.kb import Store
 
 
+@pytest.mark.parametrize("prefix", ["", "@"])
+def test_missing_add_spec_is_reported(tmp_path, monkeypatch, capsys, prefix):
+    path = tmp_path / "missing.json"
+    monkeypatch.setattr(cli, "_add_items", lambda *args: pytest.fail("missing spec reached add"))
+
+    assert cli.cmd_add(SimpleNamespace(spec=prefix + str(path)), None) == 1
+    output = capsys.readouterr().out
+    assert "cannot read add spec" in output
+    assert str(path) in output
+    assert "Traceback" not in output
+
+
 @pytest.mark.parametrize("contents", ["{", "{}", "null", '[{"name": "x"}, "x"]'])
 def test_invalid_add_spec(contents, tmp_path, monkeypatch, capsys):
     path = tmp_path / "spec.json"

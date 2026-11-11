@@ -629,6 +629,9 @@ def cmd_add(args, cfg: Config) -> int:
     """
     try:
         items = json.loads(_read_arg(args.spec if args.spec.startswith("@") else "@" + args.spec))
+    except (OSError, UnicodeError) as exc:
+        _p(f"cannot read add spec {args.spec}: {exc}")
+        return 1
     except json.JSONDecodeError as exc:
         _p(f"invalid add spec JSON: {exc}")
         return 1
