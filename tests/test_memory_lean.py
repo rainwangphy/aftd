@@ -158,6 +158,16 @@ def main() -> int:
         check("a Mathlib constant works as the assumption", r == "yes", r)
         check("the REPL is still usable after the implication probes",
               env.elaborate("example : 2 + 2 = 4 := rfl").ok)
+
+        print("\n[7] renaming a proved node with private helpers")
+        node = store.add_node(
+            name="rename_helper_old", kind="theorem", topic="t", status="proved",
+            statement="theorem rename_helper_old : True", proof=":= rename_private_helper",
+            meta={"helpers": "private theorem rename_private_helper : True := trivial"},
+        )
+        result = kb.rename(node, "rename_helper_new", reason="test private helpers")
+        check("rename verifies even when the old private helper is loaded",
+              result.ok and store.by_name("rename_helper_new") is not None, result.reason)
     finally:
         env.shutdown()
         env.kb_dir = real_kb_dir

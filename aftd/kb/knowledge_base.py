@@ -1470,7 +1470,16 @@ class KnowledgeBase:
         )
         was_proved = node.status == "proved"
         if was_proved:
-            check = self.env.elaborate(probe.source(), check_axioms=[new_name])
+            source = probe.source()
+            checked_name = new_name
+            if node.meta.get("helpers"):
+                # The committed REPL already contains the old declaration's
+                # private helpers. Re-elaborating them at the same scope would
+                # collide with those names even though the new module is valid.
+                scope = f"AFTDRenameProbe_{node.id}"
+                source = f"namespace {scope}\n{source}\nend {scope}"
+                checked_name = f"{scope}.{new_name}"
+            check = self.env.elaborate(source, check_axioms=[checked_name])
             if not check.verified:
                 return AddResult(
                     False,
