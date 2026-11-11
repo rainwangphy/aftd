@@ -409,7 +409,8 @@ def main() -> int:
     check("harvested: the campaign is not filled again",
           ib.campaign_fill(store2, cfg2, box) == [])
     cfg2.codex_give_up_stuck = False
-    check("not giving up: filled again", ib.campaign_fill(store2, cfg2, box) == ["main_open"])
+    check("stuck proofs worked again (give_up_stuck off): a harvested campaign stays ended",
+          ib.campaign_fill(store2, cfg2, box) == [])
 
     print("12. a statement goes back only after a try; stats per model")
     import os

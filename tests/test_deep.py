@@ -154,7 +154,7 @@ def main() -> int:
     check("Codex takes the campaign first", it is not None and it.ref == "big_conj"
           and it.meta.get("campaign"), str(it and it.ref))
     for k in range(3):  # past codex_deep_sessions, with no retry delay
-        inbox4.close(it, "returned", f"session {k + 1}")
+        inbox4.close(it, "returned", f"Bottleneck: moved -- session {k + 1}")
         ib.deep_fill(store4, cfg)
         it = inbox4.next(by="Codex", agent="codex")
     check("it comes back after every session, past the session limit",
@@ -174,6 +174,7 @@ def main() -> int:
     node(store5, "lemma_a1", status="proved")
     node(store5, "lemma_a2", status="stated")
     cfg.codex_campaign = ["conj_a", "conj_b"]
+    cfg.codex_deep_sessions = 5  # not stalled yet: the stall comes below
     inbox5 = ib.Inbox(store5)
     taken = []
     for k in range(4):
@@ -216,6 +217,10 @@ def main() -> int:
           any("conj_a given up after 2" in f for f in found)
           and not any("conj_a: its last session" in f for f in found), str(found))
     from aftd.kb.campaign import active, pick_due, postmortem_path, write_postmortems
+    cfg.codex_give_up_stuck = False
+    check("stuck proofs worked again (give_up_stuck off): a stalled campaign still ends",
+          "conj_a" not in [c.name for c in active(store5, cfg)])
+    cfg.codex_give_up_stuck = True
     cfg.campaign_autopick = True
     check("a campaign given up is not active", "conj_a" not in [c.name for c in active(store5, cfg)])
     written = write_postmortems(store5, cfg)

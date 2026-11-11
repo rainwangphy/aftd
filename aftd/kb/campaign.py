@@ -99,11 +99,12 @@ def bottleneck_mark(note: str | None) -> str:
 
 
 def stalled(c: Campaign, cfg) -> str:
-    """Why a campaign should end, or "": with `codex_give_up_stuck` on and
-    the main statement unsettled, past `codex_deep_sessions` with the last
-    `campaign_stall_sessions` sessions leaving the bottleneck where it was,
-    or at `campaign_max_sessions`."""
-    if not cfg.codex_give_up_stuck or c.status in ("proved", "rejected"):
+    """Why a campaign should end, or "": the main statement unsettled, past
+    `codex_deep_sessions` with the last `campaign_stall_sessions` sessions
+    leaving the bottleneck where it was, or at `campaign_max_sessions`. Not
+    tied to `codex_give_up_stuck` (stuck plain proofs): turning that off on
+    2026-11-11 must not revive campaigns already harvested."""
+    if c.status in ("proved", "rejected"):
         return ""
     if c.sessions >= cfg.campaign_max_sessions:
         return f"{c.sessions} sessions (campaign_max_sessions)"
