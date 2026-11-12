@@ -7,7 +7,8 @@ from types import SimpleNamespace
 import pytest
 
 from aftd import cli
-from aftd.kb import Store
+from aftd.config import Config
+from aftd.kb import KnowledgeBase, Store
 
 
 @pytest.mark.parametrize("prefix", ["", "@"])
@@ -49,6 +50,29 @@ def test_valid_add_spec_is_forwarded(tmp_path, monkeypatch, prefix):
 
     assert cli.cmd_add(args, cfg) == 7
     assert seen == [(items, args, cfg)]
+
+
+@pytest.mark.parametrize(
+    ("kind", "statement", "body", "reason"),
+    [
+        ("definition", "def x : Nat", ":= 1", "unsupported declaration kind"),
+        ("unknown", "theorem x : True", "", "unsupported declaration kind"),
+        ("theorem", "theorem x : True", ":= by trivial", "body is only for definitions"),
+    ],
+)
+def test_add_declaration_rejects_bad_kind_or_discarded_body(
+    tmp_path, kind, statement, body, reason
+):
+    store = Store(tmp_path / "kb.sqlite3")
+    kb = KnowledgeBase(Config(), store, SimpleNamespace())
+
+    result = kb.add_declaration(
+        name="x", kind=kind, topic="t", statement=statement, body=body, verify=False
+    )
+
+    assert not result.ok
+    assert reason in result.reason
+    assert store.by_name("x") is None
 
 
 @pytest.mark.parametrize("constraint", ["nodes.name", "nodes.id", "reported"])

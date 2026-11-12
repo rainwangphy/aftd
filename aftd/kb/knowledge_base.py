@@ -285,6 +285,10 @@ class KnowledgeBase:
             return AddResult(
                 False, reason="a topic is required (see the coverage report)"
             )
+        if not isinstance(kind, str) or kind not in DEFINITION_KINDS | {"theorem", "lemma"}:
+            return AddResult(False, reason=f"unsupported declaration kind {kind!r}")
+        if body and kind not in DEFINITION_KINDS:
+            return AddResult(False, reason="body is only for definitions; use proof for a theorem")
         if self.store.name_taken(name):
             old = self.store.by_name(name)
             if old is not None and old.status == "rejected":
