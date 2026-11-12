@@ -1,0 +1,2716 @@
+{
+ "name": "prover-v1",
+ "created": "2026-11-12 08:52",
+ "seed": 0,
+ "pool": {
+  "easy": 2477,
+  "hard": 79,
+  "op": 1850
+ },
+ "skipped": {
+  "rename": 3,
+  "other": 245
+ },
+ "items": [
+  {
+   "id": "6c9feb4ff7f8",
+   "name": "bent_sum_counterexample_not_has_degree_lt",
+   "bench_name": "bent_sum_counterexample_not_has_degree_lt_bench",
+   "topic": "cryptography",
+   "stratum": "easy",
+   "split": "dev",
+   "cutoff_ts": 1793060576.5320573,
+   "informal": "For any m ≥ 4 and any k < m, bent_sum_counterexample_func m hm does not have algebraic degree at most k.",
+   "statement": "theorem bent_sum_counterexample_not_has_degree_lt_bench (m : ℕ) (hm : 4 ≤ m) :\n    ∀ k < m, ¬ has_degree_le (bent_sum_counterexample_func m hm) k",
+   "commands": "",
+   "original": {
+    "agent": "prover",
+    "model": "gemini-3.8-flash",
+    "turns": 45,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "54cb405c624e",
+   "name": "cnf_satisfiable_append_sum_iff",
+   "bench_name": "cnf_satisfiable_append_sum_iff_bench",
+   "topic": "np_completeness",
+   "stratum": "easy",
+   "split": "dev",
+   "cutoff_ts": 1789052882.040726,
+   "informal": "Let f be a CNF formula over a variable type V and g a CNF formula over a variable type W. Replace every literal of f by the literal of the same sign whose variable is Sum.inl of the old variable, and every literal of g by the literal of the same sign whose variable is Sum.inr of the old variable, and concatenate the clause lists. The resulting formula over the disjoint union V ⊕ W is satisfiable if and only if f is satisfiable over V and g is satisfiable over W.",
+   "statement": "theorem cnf_satisfiable_append_sum_iff_bench {V W : Type*} (f : List (List (CnfLit V)))\n    (g : List (List (CnfLit W))) :\n    CnfSatisfiable (f.map (List.map (fun l : CnfLit V =>\n        match l with | CnfLit.pos v => CnfLit.pos (Sum.inl v) | CnfLit.neg v => CnfLit.neg (Sum.inl v)))\n      ++ g.map (List.map (fun l : CnfLit W =>\n        match l with | CnfLit.pos v => CnfLit.pos (Sum.inr v) | CnfLit.neg v => CnfLit.neg (Sum.inr v))))\n      ↔ CnfSatisfiable f ∧ CnfSatisfiable g",
+   "commands": "",
+   "original": {
+    "agent": "prover",
+    "model": "",
+    "turns": 19,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "5a7204676cb5",
+   "name": "digraph_two_kernel_perfect_sets_weighted_half_cover",
+   "bench_name": "digraph_two_kernel_perfect_sets_weighted_half_cover_bench",
+   "topic": "graphs",
+   "stratum": "easy",
+   "split": "dev",
+   "cutoff_ts": 1793790835.91467,
+   "informal": "If nonnegative integer vertex weights are supported on the union of two kernel-perfect sets of a finite digraph, some quasi-kernel has at least half the total weight in its closed out-neighborhood.",
+   "statement": "theorem digraph_two_kernel_perfect_sets_weighted_half_cover_bench\n    {α : Type} [Fintype α] [DecidableEq α]\n    (D : Digraph α) [DecidableRel D.Adj] (w : α → ℕ) (A B : Finset α)\n    (hsupport : ∀ v, w v ≠ 0 → v ∈ A ∨ v ∈ B)\n    (hperfect : ∀ S ∈ ({A,B} : Finset (Finset α)),\n      ∀ T : Finset α, T ⊆ S → ∃ K : Finset α, K ⊆ T ∧\n        (∀ u ∈ K, ∀ v ∈ K, u ≠ v → ¬ D.Adj u v) ∧\n        (∀ v ∈ T, ∃ u ∈ K, u = v ∨ D.Adj u v)) :\n    ∃ Q : Finset α,\n      (∀ u ∈ Q, ∀ v ∈ Q, u ≠ v → ¬ D.Adj u v) ∧\n      (∀ v, ∃ u ∈ Q, u = v ∨ D.Adj u v ∨ ∃ z, D.Adj u z ∧ D.Adj z v) ∧\n      (∑ v ∈ Finset.univ, w v) ≤\n        2 * (∑ v ∈ Finset.univ.filter (fun v => ∃ q ∈ Q, q = v ∨ D.Adj q v), w v)",
+   "commands": "",
+   "original": {
+    "agent": "prover",
+    "model": "gemini-3.8-flash",
+    "turns": 21,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "8a821d3ab5d9",
+   "name": "disjoint_minimal_nonfaces_dimension",
+   "bench_name": "disjoint_minimal_nonfaces_dimension_bench",
+   "topic": "combinatorics",
+   "stratum": "easy",
+   "split": "dev",
+   "cutoff_ts": 1793983295.472149,
+   "informal": "Let Δ be an abstract simplicial complex on an n-element vertex set V, pure of facet size d, with connected dual graph. If its minimal nonfaces are pairwise disjoint and there are s of them, then d = n - s.",
+   "statement": "theorem disjoint_minimal_nonfaces_dimension_bench {V : Type*} [DecidableEq V] [Fintype V] (Δ : AbstractSimplicialComplex V) (n d s : ℕ) (hn : Fintype.card V = n) (hpure : simplicial_is_pure Δ d) (hconn : (simplicial_dual_graph Δ d).Connected) (M_set : Finset (Finset V)) (hs : M_set.card = s) (hM_all : ∀ M, simplicial_is_minimal_nonface Δ M ↔ M ∈ M_set) (hM_disj : ∀ M₁ ∈ M_set, ∀ M₂ ∈ M_set, M₁ ≠ M₂ → Disjoint M₁ M₂) : d = n - s",
+   "commands": "",
+   "original": {
+    "agent": "prover",
+    "model": "deepseek-flash",
+    "turns": 23,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "831b70c07d85",
+   "name": "ejr_chain_iff_level_supporters",
+   "bench_name": "ejr_chain_iff_level_supporters_bench",
+   "topic": "social_choice",
+   "stratum": "easy",
+   "split": "dev",
+   "cutoff_ts": 1792941257.8785415,
+   "informal": "A permutation whose every prefix of length k is an EJR committee exists if and only if there is a permutation such that for every k ≤ m and every nonempty candidate subset T, the number of voters approving all of T who approve fewer than |T| candidates among the first k positions, times k, is strictly below |T| times the number of voters.",
+   "statement": "theorem ejr_chain_iff_level_supporters_bench {n m : ℕ} (A : Fin n → Finset (Fin m)) :\n    (∃ σ : Equiv.Perm (Fin m), ∀ k, k ≤ m →\n        is_ejr_committee A k (Finset.univ.filter fun c => (σ c : ℕ) < k)) ↔\n      (∃ σ : Equiv.Perm (Fin m), ∀ k, k ≤ m → ∀ T : Finset (Fin m), T.Nonempty →\n        (Finset.univ.filter fun i => T ⊆ A i ∧\n          (A i ∩ Finset.univ.filter fun c => (σ c : ℕ) < k).card < T.card).card * k\n        < T.card * n)",
+   "commands": "",
+   "original": {
+    "agent": "prover",
+    "model": "deepseek-flash",
+    "turns": 8,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "80792ddcaf7c",
+   "name": "fiber_family_vc_dim_le",
+   "bench_name": "fiber_family_vc_dim_le_bench",
+   "topic": "combinatorics",
+   "stratum": "easy",
+   "split": "dev",
+   "cutoff_ts": 1794175270.002319,
+   "informal": "Let F be a family of subsets with VC-dimension at most d on a finite ground set, and let S ⊆ J. Then the VC-dimension of the fiber family R_{J,S} is at most d - |S|.",
+   "statement": "theorem fiber_family_vc_dim_le_bench {α : Type*} [Fintype α] [DecidableEq α] {ℱ : Finset (Finset α)} {J S : Finset α} {d : ℕ} (hVC : ℱ.vcDim ≤ d) (hS : S ⊆ J) : (finset_fiber_family ℱ J S).vcDim ≤ d - S.card",
+   "commands": "",
+   "original": {
+    "agent": "prover",
+    "model": "gemini-3.8-flash",
+    "turns": 20,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "1844dbcf788e",
+   "name": "ghz_graph_vertex_connectivity_le_card_sub_two",
+   "bench_name": "ghz_graph_vertex_connectivity_le_card_sub_two_bench",
+   "topic": "graphs",
+   "stratum": "easy",
+   "split": "dev",
+   "cutoff_ts": 1793392836.091285,
+   "informal": "If G is not the complete graph, there exist two distinct non-adjacent vertices u and v. Setting T = (V \\ {u, v}) yields an induced subgraph on {u, v} which is disconnected, so the vertex connectivity is at most |T| = |V| - 2.",
+   "statement": "theorem ghz_graph_vertex_connectivity_le_card_sub_two_bench {V : Type*} [Fintype V] [DecidableEq V] (G : SimpleGraph V) (hne : G ≠ ⊤) : ghz_graph_vertex_connectivity G ≤ Fintype.card V - 2",
+   "commands": "",
+   "original": {
+    "agent": "prover",
+    "model": "deepseek-flash",
+    "turns": 14,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "c92a3820aa93",
+   "name": "ghz_two_copy_closed_lower_bound",
+   "bench_name": "ghz_two_copy_closed_lower_bound_bench",
+   "topic": "quantum",
+   "stratum": "easy",
+   "split": "dev",
+   "cutoff_ts": 1793456343.2130413,
+   "informal": "For every parameter alpha, there exist orthonormal frames e and f in O(3) and setting indices mu, nu, mu', nu' in {0, 1, 2, 3} such that the two-copy closed-network quantity Lambda(tau_{mu nu}, tau_{mu' nu'}) equals 1 + sin^2(2*alpha).",
+   "statement": "theorem ghz_two_copy_closed_lower_bound_bench (α : ℝ) : ∃ (e f : Matrix (Fin 3) (Fin 3) ℝ), e ∈ Matrix.orthogonalGroup (Fin 3) ℝ ∧ f ∈ Matrix.orthogonalGroup (Fin 3) ℝ ∧ ∃ (μ ν μ' ν' : Fin 4), bell_network_lambda (ghz_correlation_vector α e f μ ν) (ghz_correlation_vector α e f μ' ν') = 1 + Real.sin (2 * α) ^ 2",
+   "commands": "",
+   "original": {
+    "agent": "prover",
+    "model": "gemini-3.8-flash",
+    "turns": 11,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "a274b11386a2",
+   "name": "graph_idle_plan_cost_lt_one_boundary",
+   "bench_name": "graph_idle_plan_cost_lt_one_boundary_bench",
+   "topic": "graphs",
+   "stratum": "easy",
+   "split": "dev",
+   "cutoff_ts": 1792269973.0063748,
+   "informal": "If d_x = a + c + 1 < d_y = b + c + 1 and b = c + 2, then 1/2 − (1/2)/d_x + 2b·(1/2)/d_y < 1.",
+   "statement": "theorem graph_idle_plan_cost_lt_one_boundary_bench\n    (dx dy a b c : ℕ) (hdx : 1 ≤ dx) (hlt : dx < dy)\n    (hx : dx = a + c + 1) (hy : dy = b + c + 1) (hb : b = c + 2) :\n    1/2 - (1/2)/(dx:ℝ) + 2*(b:ℝ)*((1/2)/(dy:ℝ)) < 1",
+   "commands": "",
+   "original": {
+    "agent": "prover",
+    "model": "deepseek-flash",
+    "turns": 7,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "95622a95cf41",
+   "name": "handshake_clean_update_contam_subset_toucher",
+   "bench_name": "handshake_clean_update_contam_subset_toucher_bench",
+   "topic": "combinatorics",
+   "stratum": "easy",
+   "split": "dev",
+   "cutoff_ts": 1792320390.6797714,
+   "informal": "If the handshake `h` is clean with respect to the contamination map `t` and the vertex `v` touches the side `s` during `h`, then after performing `h` the contamination of `s` is contained in `{v}`: a clean handshake lets a player touch a side only if that side carries nobody but them, and no merge can add anything to a side that is being touched. (The opposite sides of a double handshake are not touched, so nothing is claimed for them.)",
+   "statement": "theorem handshake_clean_update_contam_subset_toucher_bench {V : Type*} {Γ : Type*} [DecidableEq Γ]\n    {h : Handshake V Γ} {t : Γ × Bool → Set V} (hc : handshake_is_clean h t)\n    {s : Γ × Bool} {v : V} (hv : v ∈ handshake_touchers h s) :\n    handshake_update_contam h t s ⊆ {v}",
+   "commands": "",
+   "original": {
+    "agent": "prover",
+    "model": "gemini-3.8-flash",
+    "turns": 7,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "bb578abdb7c1",
+   "name": "is_envy_free_with_subsidy_perm_le",
+   "bench_name": "is_envy_free_with_subsidy_perm_le_bench",
+   "topic": "fair_division",
+   "stratum": "easy",
+   "split": "dev",
+   "cutoff_ts": 1793660980.5537212,
+   "informal": "If (σ, p) is envy-free with subsidies, then for every permutation π of agents, ∑_i v_i(A_{π(i)}) ≤ ∑_i v_i(A_i).",
+   "statement": "theorem is_envy_free_with_subsidy_perm_le_bench {m n : ℕ}\n    (v : Fin n → Finset (Fin m) → ℝ) (σ : Fin m → Fin n) (p : Fin n → ℝ)\n    (hef : is_envy_free_with_subsidy v σ p) (π : Equiv.Perm (Fin n)) :\n    ∑ i, v i (bundle_of σ (π i)) ≤ ∑ i, v i (bundle_of σ i)",
+   "commands": "",
+   "original": {
+    "agent": "prover",
+    "model": "deepseek-flash",
+    "turns": 4,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "3985258f0907",
+   "name": "is_wefx_goods_unit_weights_iff_is_efx_goods",
+   "bench_name": "is_wefx_goods_unit_weights_iff_is_efx_goods_bench",
+   "topic": "fair_division",
+   "stratum": "easy",
+   "split": "dev",
+   "cutoff_ts": 1794186760.8043418,
+   "informal": "When all agents have unit entitlements, weighted EFX is equivalent to standard unweighted EFX.",
+   "statement": "lemma is_wefx_goods_unit_weights_iff_is_efx_goods_bench {m n : ℕ} (u : Fin n → Fin m → ℝ) (σ : Fin m → Fin n) :\n    is_wefx_goods (fun _ => 1) u σ ↔ is_efx_goods u σ",
+   "commands": "",
+   "original": {
+    "agent": "prover",
+    "model": "gemini-3.8-flash",
+    "turns": 4,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "ccd0a258f84d",
+   "name": "matroid_delete_singleton_loopless_and_coloopless_iff",
+   "bench_name": "matroid_delete_singleton_loopless_and_coloopless_iff_bench",
+   "topic": "combinatorics",
+   "stratum": "easy",
+   "split": "dev",
+   "cutoff_ts": 1792594793.0705633,
+   "informal": "Let M be a finite loopless and coloopless matroid on α and e ∈ M.E. Then the single-element deletion M.delete {e} is loopless; moreover, it is coloopless ((M.delete {e})✶.Loopless) if and only if e belongs to no two-element cocircuit of M (¬ ∃ C, M.IsCocircuit C ∧ e ∈ C ∧ C.ncard = 2).",
+   "statement": "theorem matroid_delete_singleton_loopless_and_coloopless_iff_bench\n    {α : Type*} (M : Matroid α) [M.Finite] [M.Loopless] [M✶.Loopless]\n    (e : α) (he : e ∈ M.E) :\n    (M.delete {e}).Loopless ∧\n    ((M.delete {e})✶.Loopless ↔ ¬ ∃ C, M.IsCocircuit C ∧ e ∈ C ∧ C.ncard = 2)",
+   "commands": "",
+   "original": {
+    "agent": "prover",
+    "model": "gemini-3.8-flash",
+    "turns": 46,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "e0e0daf73d3d",
+   "name": "min_two_insertion_collision_four",
+   "bench_name": "min_two_insertion_collision_four_bench",
+   "topic": "information",
+   "stratum": "easy",
+   "split": "dev",
+   "cutoff_ts": 1793759593.3002563,
+   "informal": "The minimum two-insertion collision sum min_two_insertion_collision 4 equals 10.",
+   "statement": "theorem min_two_insertion_collision_four_bench : min_two_insertion_collision 4 = 10",
+   "commands": "",
+   "original": {
+    "agent": "prover",
+    "model": "gemini-3.8-flash",
+    "turns": 8,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "b7fd25a360c0",
+   "name": "mondrian_partition_prime_free_height_dvd",
+   "bench_name": "mondrian_partition_prime_free_height_dvd_bench",
+   "topic": "combinatorics",
+   "stratum": "easy",
+   "split": "dev",
+   "cutoff_ts": 1792987705.7545228,
+   "informal": "When d divides the square side, every common divisor of the heights of all other tiles with width indivisible by d also divides the height of a given tile whose width is indivisible by d.",
+   "statement": "theorem mondrian_partition_prime_free_height_dvd_bench (n d m : ℕ)\n    (P : List (ℕ × ℕ × ℕ × ℕ)) (hP : mondrian_is_partition n P) (hdn : d ∣ n)\n    (r : ℕ × ℕ × ℕ × ℕ) (hr : r ∈ P) (hrd : ¬ d ∣ mondrian_rect_width r)\n    (hall : ∀ s ∈ P, s ≠ r → ¬ d ∣ mondrian_rect_width s → m ∣ mondrian_rect_height s) :\n    m ∣ mondrian_rect_height r",
+   "commands": "",
+   "original": {
+    "agent": "prover",
+    "model": "deepseek-flash",
+    "turns": 3,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "26ec48f43124",
+   "name": "op_1370_case_n3_t3",
+   "bench_name": "op_1370_case_n3_t3_bench",
+   "topic": "combinatorics",
+   "stratum": "easy",
+   "split": "dev",
+   "cutoff_ts": 1794308696.1293077,
+   "informal": "Base case `n = 3, t = 3` of Conjecture 4.3 of arXiv:2611.12199 (OP-1370): if `𝒜 : Fin 3 → Finset (Finset (Fin 3))` is a family such that each `𝒜 i` is non-empty and uncomplemented, and `𝒜` is strongly incomparable, then `∑ i : Fin 3, (𝒜 i).card ≤ 3`.",
+   "statement": "theorem op_1370_case_n3_t3_bench (𝒜 : Fin 3 → Finset (Finset (Fin 3))) (hne : ∀ i, (𝒜 i).Nonempty) (hunc : ∀ i, is_uncomplemented (𝒜 i)) (hinc : strongly_incomparable 𝒜) : ∑ i, (𝒜 i).card ≤ 3",
+   "commands": "open Finset",
+   "original": {
+    "agent": "prover",
+    "model": "gemini-3.8-flash",
+    "turns": 42,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "261fde6524e2",
+   "name": "op_517_zero_excess_of_eq_pair",
+   "bench_name": "op_517_zero_excess_of_eq_pair_bench",
+   "topic": "np_completeness",
+   "stratum": "easy",
+   "split": "dev",
+   "cutoff_ts": 1793136961.7584817,
+   "informal": "For any instance inst of WiringDiagramPair, if the two signotopes inst.u and inst.v are equal, then inst has braid-move excess 0 (wiring_diagram_zero_excess inst): the distance is 0 and the number of differing triples is 0.",
+   "statement": "theorem op_517_zero_excess_of_eq_pair_bench (inst : WiringDiagramPair) (h : inst.u = inst.v) : wiring_diagram_zero_excess inst",
+   "commands": "",
+   "original": {
+    "agent": "prover",
+    "model": "gemini-3.8-flash",
+    "turns": 11,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "74ba7cf714bf",
+   "name": "op_98_one_cluster_packing_bound",
+   "bench_name": "op_98_one_cluster_packing_bound_bench",
+   "topic": "approximation",
+   "stratum": "easy",
+   "split": "dev",
+   "cutoff_ts": 1792454352.313458,
+   "informal": "If every set o of a packing O has at most one conflict neighbour in A, then weight(O) ≤ 2·weight(A). Each o has exactly one neighbour a (the singleton-square condition excludes zero), so O splits into the fibres Fib a = {o ∈ O : N(A,{o}) = {a}}; each fibre is a packing of at most |a| ≤ 4 sets all conflicting with a, so N(A, Fib a) = {a} and the factor-2 exchange inequality gives weight(Fib a) ≤ 2·weight a. Summing over the pairwise disjoint fibres gives the claim.",
+   "statement": "theorem op_98_one_cluster_packing_bound_bench {α : Type*} [DecidableEq α]\n    (inst : WeightedSetPackingInstance α 4) (A O : Finset (Finset α))\n    (hA : is_square_locally_optimal inst 4 A) (hO : is_packing inst O)\n    (h1 : ∀ o ∈ O, (conflict_neighborhood A {o}).card ≤ 1) :\n    packing_weight inst O ≤ 2 * packing_weight inst A",
+   "commands": "",
+   "original": {
+    "agent": "prover",
+    "model": "deepseek-flash",
+    "turns": 18,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "2781fd88aa1f",
+   "name": "picking_prefix_state_eq_of_agree",
+   "bench_name": "picking_prefix_state_eq_of_agree_bench",
+   "topic": "fair_division",
+   "stratum": "easy",
+   "split": "dev",
+   "cutoff_ts": 1792705159.7206805,
+   "informal": "If two bid profiles assign the same ranking to every agent that appears among the first s entries of the sequence, then the states of the two runs after s turns coincide.",
+   "statement": "theorem picking_prefix_state_eq_of_agree_bench {N G : Type*} [DecidableEq N] [DecidableEq G] {m : ℕ}\n    (seq : List N) (rank rank' : N → Fin m ≃ G) (s : ℕ)\n    (h : ∀ a ∈ seq.take s, rank a = rank' a) :\n    picking_prefix_state seq rank s = picking_prefix_state seq rank' s",
+   "commands": "",
+   "original": {
+    "agent": "prover",
+    "model": "deepseek-flash",
+    "turns": 7,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "7deb318e5dbd",
+   "name": "quadratic_func_at_most_two_roots",
+   "bench_name": "quadratic_func_at_most_two_roots_bench",
+   "topic": "combinatorics",
+   "stratum": "easy",
+   "split": "dev",
+   "cutoff_ts": 1794136428.8145635,
+   "informal": "A nonzero quadratic polynomial t ↦ A * t^2 + B * t + C with A ≠ 0 has at most two real roots.",
+   "statement": "theorem quadratic_func_at_most_two_roots_bench (A B C : ℝ) (hA : A ≠ 0) (s : Finset ℝ)\n    (hs : ∀ t ∈ s, A * t ^ 2 + B * t + C = 0) : s.card ≤ 2",
+   "commands": "",
+   "original": {
+    "agent": "prover",
+    "model": "gemini-3.8-flash",
+    "turns": 27,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "05cd1a199ce7",
+   "name": "simple_graph_leaf_edge_neighbors_adj",
+   "bench_name": "simple_graph_leaf_edge_neighbors_adj_bench",
+   "topic": "graphs",
+   "stratum": "easy",
+   "split": "dev",
+   "cutoff_ts": 1792693739.607252,
+   "informal": "Any two distinct lineGraph neighbors of a leaf edge e in G are adjacent in the line graph, because both must share the non-leaf endpoint of e.",
+   "statement": "theorem simple_graph_leaf_edge_neighbors_adj_bench {V : Type*} [Fintype V] [DecidableEq V]\n    (G : SimpleGraph V) [DecidableRel G.Adj]\n    (e : G.edgeSet) (v : V) (hv : v ∈ e.val) (hleaf : G.degree v = 1)\n    (f g : G.edgeSet) (hf : G.lineGraph.Adj e f) (hg : G.lineGraph.Adj e g) (hfg : f ≠ g) :\n    G.lineGraph.Adj f g",
+   "commands": "",
+   "original": {
+    "agent": "prover",
+    "model": "deepseek-flash",
+    "turns": 18,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "3c693ea6c608",
+   "name": "b4_cliqueNum",
+   "bench_name": "b4_cliqueNum_bench",
+   "topic": "graphs",
+   "stratum": "easy",
+   "split": "test",
+   "cutoff_ts": 1792708912.7154737,
+   "informal": "The clique number of B_4(n_0, n_1, n_2, n_3) is max(max(n_0 + n_1, n_1 + n_3), n_2 + n_3).",
+   "statement": "theorem b4_cliqueNum_bench (n : Fin 4 → ℕ) :\n    (b4_graph n).cliqueNum = max (max (n 0 + n 1) (n 1 + n 3)) (n 2 + n 3)",
+   "commands": "open SimpleGraph Finset",
+   "original": {
+    "agent": "prover",
+    "model": "gemini-3.8-flash",
+    "turns": 42,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "1beffc4536b0",
+   "name": "catch_up_sum_icc_erase_ge",
+   "bench_name": "catch_up_sum_icc_erase_ge_bench",
+   "topic": "combinatorial_games",
+   "stratum": "easy",
+   "split": "test",
+   "cutoff_ts": 1790865952.691499,
+   "informal": "In {1, ..., N} with even triangular sum, removing any element x leaves a sum at least x.",
+   "statement": "theorem catch_up_sum_icc_erase_ge_bench (N : ℕ) (h_even : Even (N * (N + 1) / 2))\n    (x : ℕ) (hx : x ∈ Finset.Icc 1 N) :\n    x ≤ ∑ y ∈ (Finset.Icc 1 N).erase x, y",
+   "commands": "",
+   "original": {
+    "agent": "prover",
+    "model": "",
+    "turns": 10,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "946296ad9f6b",
+   "name": "catch_up_value_aux_icc_erase_max_ne_loss_iff",
+   "bench_name": "catch_up_value_aux_icc_erase_max_ne_loss_iff_bench",
+   "topic": "combinatorial_games",
+   "stratum": "easy",
+   "split": "test",
+   "cutoff_ts": 1791270561.905714,
+   "informal": "After Player 1 opens with N in Catch-Up on {1, ..., N} with even triangular sum and N > 0, every response y satisfies y < N, so Player 2 does not lose iff there is a response y such that Player 2 does not lose from the resulting position with scores (y, N).",
+   "statement": "theorem catch_up_value_aux_icc_erase_max_ne_loss_iff_bench (N : ℕ) (hN : 0 < N)\n    (h_even : Even (N * (N + 1) / 2)) :\n    catch_up_value_aux ((Finset.Icc 1 N).erase N) 0 N false ≠ CatchUpOutcome.loss ↔\n      ∃ y ∈ (Finset.Icc 1 N).erase N,\n        catch_up_value_aux (((Finset.Icc 1 N).erase N).erase y) y N false ≠ CatchUpOutcome.loss",
+   "commands": "",
+   "original": {
+    "agent": "prover",
+    "model": "",
+    "turns": 5,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "b2a25d078832",
+   "name": "catch_up_value_aux_icc_opening_one_ne_win_three",
+   "bench_name": "catch_up_value_aux_icc_opening_one_ne_win_three_bench",
+   "topic": "combinatorial_games",
+   "stratum": "easy",
+   "split": "test",
+   "cutoff_ts": 1791270887.642533,
+   "informal": "In Catch-Up on {1, 2, 3}, Player 2 does not win after Player 1 opens with 1.",
+   "statement": "theorem catch_up_value_aux_icc_opening_one_ne_win_three_bench :\n    catch_up_value_aux ((Finset.Icc 1 3).erase 1) 0 1 false ≠ CatchUpOutcome.win",
+   "commands": "",
+   "original": {
+    "agent": "prover",
+    "model": "",
+    "turns": 9,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "688175c71e29",
+   "name": "complete_graph_four_bipartite_frustration",
+   "bench_name": "complete_graph_four_bipartite_frustration_bench",
+   "topic": "statistical_mechanics",
+   "stratum": "easy",
+   "split": "test",
+   "cutoff_ts": 1794434721.5264912,
+   "informal": "The bipartite frustration index of the complete graph K_4 on four vertices is equal to 2.",
+   "statement": "theorem complete_graph_four_bipartite_frustration_bench :\n    bipartite_frustration (SimpleGraph.completeGraph (Fin 4)) = 2",
+   "commands": "",
+   "original": {
+    "agent": "prover",
+    "model": "deepseek-flash",
+    "turns": 3,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "d3c049172523",
+   "name": "distinct_subset_sums_root_matrix_one_apply",
+   "bench_name": "distinct_subset_sums_root_matrix_one_apply_bench",
+   "topic": "combinatorics",
+   "stratum": "easy",
+   "split": "test",
+   "cutoff_ts": 1793009326.87604,
+   "informal": "The entry at index (0, 0) of distinct_subset_sums_root_matrix 1 equals 1 / 2.",
+   "statement": "theorem distinct_subset_sums_root_matrix_one_apply_bench :\n  distinct_subset_sums_root_matrix 1 0 0 = 1 / 2",
+   "commands": "",
+   "original": {
+    "agent": "prover",
+    "model": "deepseek-flash",
+    "turns": 3,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "e8ae1f19588b",
+   "name": "ejr_chain_nested_committees_iff",
+   "bench_name": "ejr_chain_nested_committees_iff_bench",
+   "topic": "social_choice",
+   "stratum": "easy",
+   "split": "test",
+   "cutoff_ts": 1792951028.415721,
+   "informal": "An approval profile admits an EJR committee chain if and only if it admits an increasing sequence of EJR committees of sizes 0 through m.",
+   "statement": "theorem ejr_chain_nested_committees_iff_bench {n m : ℕ} (A : Fin n → Finset (Fin m)) :\n    (∃ σ : Equiv.Perm (Fin m), ∀ k, k ≤ m →\n        is_ejr_committee A k (Finset.univ.filter fun c => (σ c : ℕ) < k)) ↔\n      (∃ W : ℕ → Finset (Fin m), W 0 = ∅ ∧\n        (∀ k, k < m → W k ⊆ W (k + 1)) ∧\n        (∀ k, k ≤ m → is_ejr_committee A k (W k)))",
+   "commands": "",
+   "original": {
+    "agent": "prover",
+    "model": "gemini-3.8-flash",
+    "turns": 7,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "abb4cd38b679",
+   "name": "exists_not_near_regular_tournament_four",
+   "bench_name": "exists_not_near_regular_tournament_four_bench",
+   "topic": "graphs",
+   "stratum": "easy",
+   "split": "test",
+   "cutoff_ts": 1793097350.8228593,
+   "informal": "There exists a tournament on 4 vertices that is not near-regular.",
+   "statement": "theorem exists_not_near_regular_tournament_four_bench :\n    ∃ (T : Digraph (Fin 4)) (_ : DecidableRel T.Adj),\n      digraph_is_tournament T ∧ ¬ tournament_is_near_regular 2 T",
+   "commands": "",
+   "original": {
+    "agent": "prover",
+    "model": "deepseek-flash",
+    "turns": 12,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "dbe807f3152b",
+   "name": "is_rational_subspace_bot",
+   "bench_name": "is_rational_subspace_bot_bench",
+   "topic": "elementary_number_theory",
+   "stratum": "easy",
+   "split": "test",
+   "cutoff_ts": 1794111919.5189965,
+   "informal": "The zero subspace ⊥ of ℝ^n is a rational subspace.",
+   "statement": "theorem is_rational_subspace_bot_bench (n : ℕ) : is_rational_subspace n ⊥",
+   "commands": "",
+   "original": {
+    "agent": "prover",
+    "model": "deepseek-flash",
+    "turns": 3,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "e73060300b08",
+   "name": "is_regular_kstar",
+   "bench_name": "is_regular_kstar_bench",
+   "topic": "automata",
+   "stratum": "easy",
+   "split": "test",
+   "cutoff_ts": 1788764672.394312,
+   "informal": "The Kleene star of any regular language is regular.",
+   "statement": "theorem is_regular_kstar_bench {α : Type*} {L : Language α} (h : L.IsRegular) : (KStar.kstar L).IsRegular",
+   "commands": "open Set Computability\nopen scoped Classical",
+   "original": {
+    "agent": "prover",
+    "model": "",
+    "turns": 49,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "d71e87a86be7",
+   "name": "op_258_forces_of_capacity_lt_one",
+   "bench_name": "op_258_forces_of_capacity_lt_one_bench",
+   "topic": "combinatorics",
+   "stratum": "easy",
+   "split": "test",
+   "cutoff_ts": 1792562853.9630153,
+   "informal": "If k ≥ 2 and Σ_i min(a_i, 1 - 1/(k-1)) < 1, then every a-bounded colouring of K_n for large n already contains a monochromatic K_k; i.e. a forces a monochromatic K_k.",
+   "statement": "theorem op_258_forces_of_capacity_lt_one_bench (a : ℕ+ → ℝ) (k : ℕ) (hk : 2 ≤ k)\n    (hcap : (∑' i : ℕ+, ENNReal.ofReal (min (a i) (1 - 1 / ((k : ℝ) - 1)))) < 1) :\n    op_258_forces a k",
+   "commands": "",
+   "original": {
+    "agent": "prover",
+    "model": "gemini-3.8-flash",
+    "turns": 53,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "ec72400d7eb9",
+   "name": "open_problem_1285_exists_tree_of_no_crossings",
+   "bench_name": "open_problem_1285_exists_tree_of_no_crossings_bench",
+   "topic": "combinatorics",
+   "stratum": "easy",
+   "split": "test",
+   "cutoff_ts": 1793976517.6225743,
+   "informal": "For every finite diagram $D \\subseteq \\mathbb{N} \\times \\mathbb{N}$ having no crossings (`∀ u ∈ D, ∀ v ∈ D, ¬ diagram_crossing u v`), there exists a sliding tree `t : DiagramSlidingTree D` such that `diagram_slide_expansion_agrees_with_descents D t` holds.",
+   "statement": "theorem open_problem_1285_exists_tree_of_no_crossings_bench (D : Finset (ℕ × ℕ)) (h : ∀ u ∈ D, ∀ v ∈ D, ¬ diagram_crossing u v) : ∃ t : DiagramSlidingTree D, diagram_slide_expansion_agrees_with_descents D t",
+   "commands": "",
+   "original": {
+    "agent": "prover",
+    "model": "deepseek-flash",
+    "turns": 2,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "3960d3b201f9",
+   "name": "pauli_size_apply_clifford_gate_cnot_le",
+   "bench_name": "pauli_size_apply_clifford_gate_cnot_le_bench",
+   "topic": "quantum",
+   "stratum": "easy",
+   "split": "test",
+   "cutoff_ts": 1793474953.413002,
+   "informal": "Applying a CNOT gate increases the Pauli size by at most 1.",
+   "statement": "theorem pauli_size_apply_clifford_gate_cnot_le_bench {k : ℕ} (c t : Fin k) (hct : c ≠ t) (p : PauliLabel k) :\n    pauli_size (apply_clifford_gate (.cnot c t hct) p) ≤ pauli_size p + 1",
+   "commands": "",
+   "original": {
+    "agent": "prover",
+    "model": "deepseek-flash",
+    "turns": 9,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "6c1f4fa8ab0a",
+   "name": "petrial_R_is_tree",
+   "bench_name": "petrial_R_is_tree_bench",
+   "topic": "combinatorics",
+   "stratum": "easy",
+   "split": "test",
+   "cutoff_ts": 1794165608.4723208,
+   "informal": "For every natural number m, the graph R_m is a tree.",
+   "statement": "theorem petrial_R_is_tree_bench (m : ℕ) : (petrial_R_graph m).IsTree",
+   "commands": "",
+   "original": {
+    "agent": "prover",
+    "model": "gemini-3.8-flash",
+    "turns": 49,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "fe05b45a8e2c",
+   "name": "saddle_gap_guarantee_II_eq_sup_sub_inf",
+   "bench_name": "saddle_gap_guarantee_II_eq_sup_sub_inf_bench",
+   "topic": "equilibria",
+   "stratum": "easy",
+   "split": "test",
+   "cutoff_ts": 1792580676.6615212,
+   "informal": "For a positive natural number n with `[NeZero n]`, an n-by-n real matrix A : Matrix (Fin n) (Fin n) ℝ, and a strategy vector x : stdSimplex ℝ (Fin n), Player II's guarantee `(saddle_gap_game A).guarantee_II x` in the saddle-gap game equals `Finset.univ.sup' Finset.univ_nonempty (fun i => Matrix.mulVec A x.val i) - Finset.univ.inf' Finset.univ_nonempty (fun j => Matrix.vecMul x.val A j)`.",
+   "statement": "lemma saddle_gap_guarantee_II_eq_sup_sub_inf_bench {n : ℕ} [NeZero n]\n    (A : Matrix (Fin n) (Fin n) ℝ) (x : stdSimplex ℝ (Fin n)) :\n    (saddle_gap_game A).guarantee_II x =\n      Finset.univ.sup' Finset.univ_nonempty (fun i => Matrix.mulVec A x.val i) -\n      Finset.univ.inf' Finset.univ_nonempty (fun j => Matrix.vecMul x.val A j)",
+   "commands": "",
+   "original": {
+    "agent": "prover",
+    "model": "deepseek-flash",
+    "turns": 21,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "c766683ff2c2",
+   "name": "simple_graph_odd_girth_ge_bot",
+   "bench_name": "simple_graph_odd_girth_ge_bot_bench",
+   "topic": "graphs",
+   "stratum": "easy",
+   "split": "test",
+   "cutoff_ts": 1793798420.7419713,
+   "informal": "The empty simple graph on any vertex type has odd girth at least k for every natural number k.",
+   "statement": "theorem simple_graph_odd_girth_ge_bot_bench {V : Type*} (k : ℕ) :\n    simple_graph_odd_girth_ge (⊥ : SimpleGraph V) k",
+   "commands": "",
+   "original": {
+    "agent": "prover",
+    "model": "gemini-3.8-flash",
+    "turns": 11,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "f5ecea22d38c",
+   "name": "simple_graph_star_like_deletion_number_eq_zero_of_star_like",
+   "bench_name": "simple_graph_star_like_deletion_number_eq_zero_of_star_like_bench",
+   "topic": "graphs",
+   "stratum": "easy",
+   "split": "test",
+   "cutoff_ts": 1793138155.4354293,
+   "informal": "If a finite simple graph G is star-like, its star-like deletion number d_*(G) is zero.",
+   "statement": "theorem simple_graph_star_like_deletion_number_eq_zero_of_star_like_bench {V : Type*} [Fintype V] [DecidableEq V] (G : SimpleGraph V) [DecidableRel G.Adj] (hstar : simple_graph_is_star_like G) : simple_graph_star_like_deletion_number G = 0",
+   "commands": "",
+   "original": {
+    "agent": "prover",
+    "model": "deepseek-flash",
+    "turns": 32,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "c91cdd73930f",
+   "name": "weighted_max_cut_linear_combination",
+   "bench_name": "weighted_max_cut_linear_combination_bench",
+   "topic": "graphs",
+   "stratum": "easy",
+   "split": "test",
+   "cutoff_ts": 1794200673.1649547,
+   "informal": "For all real numbers W and M, the convex combination of (3/4)W + (3/16)M and W - M with weights 16/19 and 3/19 equals (15/19)W.",
+   "statement": "theorem weighted_max_cut_linear_combination_bench (W M : ℝ) :\n    (16 / 19 : ℝ) * ((3 / 4 : ℝ) * W + (3 / 16 : ℝ) * M) + (3 / 19 : ℝ) * (W - M) =\n    (15 / 19 : ℝ) * W",
+   "commands": "",
+   "original": {
+    "agent": "prover",
+    "model": "gemini-3.8-flash",
+    "turns": 2,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "10fca7126c86",
+   "name": "wild_complete_thirteen_one_defect_partition",
+   "bench_name": "wild_complete_thirteen_one_defect_partition_bench",
+   "topic": "graphs",
+   "stratum": "easy",
+   "split": "test",
+   "cutoff_ts": 1793186609.4593158,
+   "informal": "For every normalized minimum proper coloring of K_13, there exists a vertex permutation of the block partition 3+3+3+4 for which at most one pair consisting of one of the seven cuts up to complementation and a color is closed. The hypothesis gives a bijection m between colors and their unique missing vertices; E is exactly the set of closed cut-color pairs after the permutation.",
+   "statement": "theorem wild_complete_thirteen_one_defect_partition_bench\n    (c : (⊤ : SimpleGraph (Fin 13)).lineGraph.Coloring (Fin 13)) (m : Fin 13 ≃ Fin 13)\n    (hm : ∀ (i v : Fin 13), (∀ w (hvw : v ≠ w), c ⟨s(v,w),wild_kn_mem hvw⟩ ≠ i) ↔ v = m i) :\n    ∃ (σ : Equiv.Perm (Fin 13)) (E : Finset (Fin 7 × Fin 13)), E.card ≤ 1 ∧\n      ∀ ji : Fin 7 × Fin 13, ji ∈ E ↔\n        w279_closed c ji.2 ((wsc_repair_cuts wsc_repair_blocks ji.1).image σ)",
+   "commands": "open scoped BigOperators Classical",
+   "original": {
+    "agent": "prover",
+    "model": "gemini-3.8-flash",
+    "turns": 57,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "83f04ae230a0",
+   "name": "complete_graph_odd_line_graph_chromatic_number_eq",
+   "bench_name": "complete_graph_odd_line_graph_chromatic_number_eq_bench",
+   "topic": "graphs",
+   "stratum": "hard",
+   "split": "dev",
+   "cutoff_ts": 1792873864.1884322,
+   "informal": "The edge chromatic number of an odd complete graph on at least three vertices is its number of vertices.",
+   "statement": "theorem complete_graph_odd_line_graph_chromatic_number_eq_bench (n : ℕ) (hn : 3 ≤ n) (hodd : n % 2 = 1) : (⊤ : SimpleGraph (Fin n)).lineGraph.chromaticNumber = n",
+   "commands": "",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "23d6ee88bb98",
+   "name": "condorcet_stationary_weight_restriction_obstruction",
+   "bench_name": "condorcet_stationary_weight_restriction_obstruction_bench",
+   "topic": "social_choice",
+   "stratum": "hard",
+   "split": "dev",
+   "cutoff_ts": 1793217620.2301166,
+   "informal": "There exist an enumeration of all56 three-candidate subsets of eight candidates, an outside challenger for every triple, bijective member enumerators, and the insert-challenger/evict-one-member transition function, such that every nonnegative integer weighting stationary for this three-transition chain has total weight at most twice its identity-ranking claim score. Nevertheless this selector has unrestricted nonnegative integer weights and a natural-valued subset potential satisfying every local removal inequality with twice its full-set value strictly below the total weight.",
+   "statement": "theorem condorcet_stationary_weight_restriction_obstruction_bench :\n    ∃ (S : Fin 56 → Finset (Fin 8)) (f : Fin 56 → Fin 8)\n      (d : Fin 56 → Fin 3 → Fin 8) (next : Fin 56 → Fin 3 → Fin 56),\n      (∀ i, (S i).card = 3 ∧ f i ∉ S i ∧ Function.Injective (d i) ∧\n        S i = univ.image (d i)) ∧\n      (∀ T : Finset (Fin 8), T.card = 3 → ∃ i, S i = T) ∧\n      (∀ i j, S (next i j) = insert (f i) ((S i).erase (d i j))) ∧\n      (∀ w : Fin 56 → ℕ,\n        (∀ j, 3 * w j = ∑ i, ∑ k : Fin 3, if next i k = j then w i else 0) →\n        (∑ i, w i) ≤ 2 * ∑ i, if ∀ b ∈ S i, f i < b then w i else 0) ∧\n      (∃ (w : Fin 56 → ℕ) (H : Finset (Fin 8) → ℕ),\n        (∀ A : Finset (Fin 8), ∀ a ∈ A,\n          (∑ i, if f i = a ∧ S i ⊆ A.erase a then w i else 0) + H (A.erase a) ≤ H A) ∧\n        2 * H univ < ∑ i, w i)",
+   "commands": "open Finset\nopen scoped BigOperators\nset_option maxHeartbeats 8000000\nset_option maxRecDepth 100000",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "3d372a6635e1",
+   "name": "condorcet_tournament_stationary_restriction_obstruction",
+   "bench_name": "condorcet_tournament_stationary_restriction_obstruction_bench",
+   "topic": "social_choice",
+   "stratum": "hard",
+   "split": "dev",
+   "cutoff_ts": 1793238816.4139438,
+   "informal": "There is a complete outside-challenger selector on all1771 three-element subsets of23 candidates such that every challenger dominates every committee member in the single quadratic-residue tournament modulo23, yet no natural weighting stationary under uniform evict-one/insert-the-challenger transitions has strict half-weight score for every ranking: the canonical candidate ordering already satisfies at least half its weight. Each transition evicts one distinct committee member. This is an obstruction to that additional certificate restriction even under tournament consistency. It asserts no election counterexample and no dimension bound.",
+   "statement": "theorem condorcet_tournament_stationary_restriction_obstruction_bench :\n    ∃ (S : Fin 1771 → Finset (Fin 23)) (f : Fin 1771 → Fin 23)\n      (d : Fin 1771 → Fin 3 → Fin 23) (next : Fin 1771 → Fin 3 → Fin 1771),\n      (∀ i, (S i).card=3) ∧\n      (∀ T : Finset (Fin 23), T.card=3 → ∃ i,S i=T) ∧\n      (∀ i, f i ∉ S i) ∧\n      (∀ i, Function.Injective (d i) ∧ ∀ c,c∈S i ↔ ∃ k,d i k=c) ∧\n      (∀ i, ∀ c∈S i, (c.val+23-(f i).val)%23 ∈\n        ({1,2,3,4,6,8,9,12,13,16,18} : Finset ℕ)) ∧\n      (∀ i k,S (next i k)=insert (f i) ((S i).erase (d i k))) ∧\n      ∀ w : Fin 1771 → ℕ,\n        (∀ j, 3*w j=∑ i,∑ k : Fin 3,if next i k=j then w i else 0) →\n        (∑ i,w i) ≤ 2*∑ i,if ∀ c∈S i,f i<c then w i else 0",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "8226c8ff6e1d",
+   "name": "digraph_exists_four_strong_semicomplete_multipartite_not_unilaterally_two_linked_eight",
+   "bench_name": "digraph_exists_four_strong_semicomplete_multipartite_not_unilaterally_two_linked_eight_bench",
+   "topic": "graphs",
+   "stratum": "hard",
+   "split": "dev",
+   "cutoff_ts": 1793336683.0200844,
+   "informal": "There exists a finite type V with exactly 8 elements and a digraph D on V such that D is 4-strong, semicomplete multipartite, and not unilaterally 2-linked.",
+   "statement": "theorem digraph_exists_four_strong_semicomplete_multipartite_not_unilaterally_two_linked_eight_bench :\n    ∃ (V : Type) (_ : Fintype V), Fintype.card V = 8 ∧\n      ∃ (D : Digraph V), digraph_is_k_strong D 4 ∧\n        digraph_is_semicomplete_multipartite D ∧\n        ¬ digraph_is_unilaterally_two_linked D",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "7cfc47376f44",
+   "name": "finite_binary_stable_single_packing_forced_points_counterexample",
+   "bench_name": "finite_binary_stable_single_packing_forced_points_counterexample_bench",
+   "topic": "graphs",
+   "stratum": "hard",
+   "split": "dev",
+   "cutoff_ts": 1794179772.9503672,
+   "informal": "A stable binary three-point-line system can have a maximum packing P of five lines with at most one singly forced point per P-line, while no cover of size ten is contained in P. The example has a Fano-plane restriction.",
+   "statement": "theorem finite_binary_stable_single_packing_forced_points_counterexample_bench :\n    ∃ (S : Finset (Fin 32)) (F P : Finset (Finset (Fin 32))),\n      S.card = 20 ∧ F.card = 40 ∧ P ⊆ F ∧ P.card = 5 ∧\n      (∀ t ∈ F, ∃ a ∈ S, ∃ b ∈ S, ∃ c ∈ S,\n        a ≠ b ∧ a ≠ c ∧ b ≠ c ∧ t = {a,b,c} ∧ Nat.xor a.val b.val = c.val) ∧\n      (∀ a ∈ S, ∀ b ∈ S, ∀ c ∈ S, a ≠ b → a ≠ c → b ≠ c →\n        Nat.xor a.val b.val = c.val → ({a,b,c} : Finset (Fin 32)) ∈ F) ∧\n      (P : Set (Finset (Fin 32))).Pairwise Disjoint ∧\n      (∀ Q : Finset (Finset (Fin 32)), Q ⊆ F →\n        (Q : Set (Finset (Fin 32))).Pairwise Disjoint → Q.card ≤ 5) ∧\n      (∀ x ∈ F.biUnion id, ∃ Q : Finset (Finset (Fin 32)),\n        Q ⊆ F ∧ Q.card = 5 ∧ (Q : Set (Finset (Fin 32))).Pairwise Disjoint ∧\n        x ∉ Q.biUnion id) ∧\n      (∀ t ∈ P,\n        (((F.filter (fun s => (s ∩ P.biUnion id).card = 1)).biUnion id) ∩ t).card ≤ 1) ∧\n      (∀ C : Finset (Fin 32), C ⊆ P.biUnion id → C.card ≤ 10 →\n        ∃ t ∈ F, Disjoint C t) ∧\n      ({3,9,10,21,22,28,31} : Finset (Fin 32)) ⊆ S",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "b972050debfa",
+   "name": "finite_linear_stable_single_packing_forced_points_counterexample",
+   "bench_name": "finite_linear_stable_single_packing_forced_points_counterexample_bench",
+   "topic": "graphs",
+   "stratum": "hard",
+   "split": "dev",
+   "cutoff_ts": 1794178048.112261,
+   "informal": "There is a stable linear three-uniform family with maximum packing P of size three, at most one singly forced point on each packed triple, and no non-book five-clique, such that no cover of size six is contained in the union of P. Nevertheless the family has a cover of size five.",
+   "statement": "theorem finite_linear_stable_single_packing_forced_points_counterexample_bench :\n    ∃ (F P : Finset (Finset (Fin 13))),\n      F.card = 18 ∧ P ⊆ F ∧ P.card = 3 ∧\n      (∀ t ∈ F, t.card = 3) ∧\n      (F : Set (Finset (Fin 13))).Pairwise (fun a b => (a ∩ b).card ≤ 1) ∧\n      (P : Set (Finset (Fin 13))).Pairwise Disjoint ∧\n      (∀ Q : Finset (Finset (Fin 13)), Q ⊆ F →\n        (Q : Set (Finset (Fin 13))).Pairwise Disjoint → Q.card ≤ 3) ∧\n      (∀ x ∈ F.biUnion id, ∃ Q : Finset (Finset (Fin 13)),\n        Q ⊆ F ∧ Q.card = 3 ∧ (Q : Set (Finset (Fin 13))).Pairwise Disjoint ∧\n        x ∉ Q.biUnion id) ∧\n      (∀ S : Finset (Finset (Fin 13)), S ⊆ F → S.card = 5 →\n        (S : Set (Finset (Fin 13))).Pairwise (fun a b => ¬ Disjoint a b) →\n        ∃ x : Fin 13, ∀ t ∈ S, x ∈ t) ∧\n      (∀ t ∈ P,\n        (((F.filter (fun s => (s ∩ P.biUnion id).card = 1)).biUnion id) ∩ t).card ≤ 1) ∧\n      (∀ C : Finset (Fin 13), C ⊆ P.biUnion id → C.card ≤ 6 →\n        ∃ t ∈ F, Disjoint C t) ∧\n      ∃ C : Finset (Fin 13), C.card = 5 ∧ ∀ t ∈ F, ¬ Disjoint C t",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "9bd7b1d9d2a5",
+   "name": "hypercube_max_coil_disjoint_squares_pos",
+   "bench_name": "hypercube_max_coil_disjoint_squares_pos_bench",
+   "topic": "combinatorics",
+   "stratum": "hard",
+   "split": "dev",
+   "cutoff_ts": 1793270484.4298298,
+   "informal": "For n ≥ 13, if S is a maximum coil in Q_n with degree count y_0 > 0, then the number F_5 of squares disjoint from S is strictly positive.",
+   "statement": "open scoped Classical in\ntheorem hypercube_max_coil_disjoint_squares_pos_bench (n : ℕ) (hn : 13 ≤ n) (S : Finset (Fin n → Bool))\n    (hS : is_max_hypercube_coil n S) (hy0 : 0 < hypercube_degree_count n S 0) :\n    0 < hypercube_disjoint_squares_count n S",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "b4cff1dd4510",
+   "name": "latin_double_three_tail_count_base",
+   "bench_name": "latin_double_three_tail_count_base_bench",
+   "topic": "combinatorics",
+   "stratum": "hard",
+   "split": "dev",
+   "cutoff_ts": 1793014412.891574,
+   "informal": "There are exactly 144 Latin tableaux of shape (5,4,3,3).",
+   "statement": "theorem latin_double_three_tail_count_base_bench : latin_tableaux_count (latin_double_three_tail_shape 5) = 144",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "4e5e592c45a2",
+   "name": "maxcut_two_color_strong_equilibrium_restricts_vertex",
+   "bench_name": "maxcut_two_color_strong_equilibrium_restricts_vertex_bench",
+   "topic": "equilibria",
+   "stratum": "hard",
+   "split": "dev",
+   "cutoff_ts": 1794246146.1657152,
+   "informal": "For every finite graph and every vertex, a strong two-color equilibrium exists whose restriction after deleting that vertex is also strong; the vertex degree is arbitrary.",
+   "statement": "theorem maxcut_two_color_strong_equilibrium_restricts_vertex_bench\n    {V : Type} [Fintype V] [DecidableEq V] (G : SimpleGraph V) [DecidableRel G.Adj]\n    (v : V) :\n    ∃ σ : V → Fin 2, is_maxcut_strong_equilibrium G σ ∧\n      is_maxcut_strong_equilibrium (G.induce (↑(Finset.univ.erase v) : Set V))\n        (fun x : (↑(Finset.univ.erase v) : Set V) => σ x.1)",
+   "commands": "open scoped Classical\nset_option maxHeartbeats 4000000\nset_option maxRecDepth 10000",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "146e0aeef398",
+   "name": "not_p7_claw_free_dominating_pair_of_no_hole",
+   "bench_name": "not_p7_claw_free_dominating_pair_of_no_hole_bench",
+   "topic": "graphs",
+   "stratum": "hard",
+   "split": "dev",
+   "cutoff_ts": 1792972382.752151,
+   "informal": "The statement `p7_claw_free_dominating_pair_of_no_hole` is false: The statement is FALSE. A concrete counterexample is the net graph (a central triangle with a pendant vertex attached to each vertex of the triangle) on 6 vertices:\n- Vertex set: {0, 1, 2, 3, 4, 5}.\n- Edges: (0, 3), (0, 4), (0, 5), (1, 4), (2, 5), (4, 5).\n\nVerification of hypotheses:\n1. `Connected`: The graph is connected (triangle {0, 4, 5} with leaves 1, 2, 3 attached).\n2. `IsPkFree G 7`: The graph has only 6 vertices, so |V| < 7 implies it contains no induced P_7.\n3. `IsClawFree G`: The only vertices of degree ≥ 3 are 0, 4, and 5. In each case, two of their three neighbors are mutually adjacent (forming the central triangle), so no vertex has an independent set of 3 neighbors. Thus G is claw-free.\n4. `∀ m ≥ 6, IsEmpty (cycleGraph m ↪g G)`: The only cycle in G has length 3; there is no cycle of length ≥ 6 (for m > 6, |V| = 6 < m; for m = 6, degrees are 3, 3, 3, 1, 1, 1, so no 2-regular subgraph exists).\n\nFailure of conclusion:\nIn G, every vertex has closed neighborhood of size at most 4 (the vertices 0, 4, 5 have closed neighborhoods of size 4; vertices 1, 2, 3 have closed neighborhoods of size 2).\nEvery pair {u, v} leaves at least one leaf vertex uncovered:\n- {0, 4} does not dominate 2.\n- {0, 5} does not dominate 1.\n- {4, 5} does not dominate 3.\n- Any pair involving a leaf dominates strictly fewer vertices.\nThus no dominating pair exists (the domination number of the net graph is 3).",
+   "statement": "theorem not_p7_claw_free_dominating_pair_of_no_hole_bench : ¬ (∀ {V : Type*} [Fintype V] (G : SimpleGraph V)\n    (hconn : G.Connected) (hp : IsPkFree G 7) (hclaw : IsClawFree G)\n    (hno_hole : ∀ m ≥ 6, IsEmpty (SimpleGraph.cycleGraph m ↪g G)), ∃ u v : V, ∀ w : V, w = u ∨ w = v ∨ G.Adj u w ∨ G.Adj v w)",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 2
+   }
+  },
+  {
+   "id": "18fdcbeb28c2",
+   "name": "not_simple_graph_diam_le_two_mul_div_add_one_of_dist_two_transport_bound",
+   "bench_name": "not_simple_graph_diam_le_two_mul_div_add_one_of_dist_two_transport_bound_bench",
+   "topic": "graphs",
+   "stratum": "hard",
+   "split": "dev",
+   "cutoff_ts": 1793484810.154469,
+   "informal": "The statement `simple_graph_diam_le_two_mul_div_add_one_of_dist_two_transport_bound` is false: The statement is false due to truncated natural number subtraction `k - c : ℕ` in the hypothesis `hbound`.\n\nSpecifically, if `c > 2 * k` (e.g. `k = 2`, `c = 5`), then `k - c = 0` in `ℕ`, so the right-hand side `2 * ((k - c : ℕ) : ℝ)` evaluates to `0`.\nOn `C_4` (the 4-cycle `SimpleGraph.cycleGraph 4`):\n- It is regular of degree `k = 2`.\n- `0 < c` holds for `c = 5`.\n- For any pair `p, q` at distance 2, their neighbor sets are identical: `{0 - 1, 0 + 1} = {1, 3} = {2 - 1, 2 + 1}`. Therefore, for ANY function `f : V → ℝ`, `∑ z ∈ neighborFinset q, f z - ∑ z ∈ neighborFinset p, f z = 0 ≤ 0`. Thus `hbound` is satisfied.\n- The diameter of `C_4` is 2.\n- But `2 * k / c + 1 = 2 * 2 / 5 + 1 = 0 + 1 = 1`.\nThus the conclusion `G.diam ≤ 2 * k / c + 1` requires `2 ≤ 1`, which is false.",
+   "statement": "theorem not_simple_graph_diam_le_two_mul_div_add_one_of_dist_two_transport_bound_bench : ¬ (∀ {V : Type*} [Fintype V]\n    {G : SimpleGraph V} [DecidableRel G.Adj] {k c : ℕ} (hreg : G.IsRegularOfDegree k) (hc : 0 < c)\n    (hbound : ∀ (p q : V), G.dist p q = 2 → ∀ f : V → ℝ,\n      (∀ a b : V, |f a - f b| ≤ (G.dist a b : ℝ)) →\n      ∑ z ∈ G.neighborFinset q, f z - ∑ z ∈ G.neighborFinset p, f z ≤ 2 * ((k - c : ℕ) : ℝ)), G.diam ≤ 2 * k / c + 1)",
+   "commands": "universe u",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "2741b316b3a7",
+   "name": "op744_dice11_has_directed_cycle_ge_twelve",
+   "bench_name": "op744_dice11_has_directed_cycle_ge_twelve_bench",
+   "topic": "combinatorics",
+   "stratum": "hard",
+   "split": "dev",
+   "cutoff_ts": 1793437023.6757889,
+   "informal": "There exists an integer k ≥ 12 such that has_directed_cycle (dice_graph 11).Adj k holds.",
+   "statement": "theorem op744_dice11_has_directed_cycle_ge_twelve_bench : ∃ k ≥ 12, has_directed_cycle (dice_graph 11).Adj k",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "7f6db8ac969d",
+   "name": "op913_randomized_mms_barrier_under_upgrade_recourse",
+   "bench_name": "op913_randomized_mms_barrier_under_upgrade_recourse_bench",
+   "topic": "fair_division",
+   "stratum": "hard",
+   "split": "dev",
+   "cutoff_ts": 1793926549.0544093,
+   "informal": "Open problem OP-913 (arXiv:2611.00432, after Thm 4.1): for every number of agents n ≥ 2, has_randomized_online_mms_barrier_breaker n holds, asserting the existence of a randomized prediction-free online algorithm with upgrade recourse and an ε > 0 beating the 2 - 1/n barrier in expected MMS cost against an oblivious adversary.",
+   "statement": "theorem op913_randomized_mms_barrier_under_upgrade_recourse_bench (n : ℕ) (hn : 2 ≤ n) :\n    has_randomized_online_mms_barrier_breaker n",
+   "commands": "",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "50e63e0cb5b3",
+   "name": "op_1355_clique_components_variance_ge_bound",
+   "bench_name": "op_1355_clique_components_variance_ge_bound_bench",
+   "topic": "statistical_mechanics",
+   "stratum": "hard",
+   "split": "dev",
+   "cutoff_ts": 1794271165.0523663,
+   "informal": "For any finite simple graph G on a finite type V with decidable equality whose connected components are all cliques, and for all positive vertex fugacities lam and all nonnegative observable weights a, the weighted hard-core closed-neighborhood bound hardCoreWeightedClosedNeighborhoodBound G lam a is at most the weighted hard-core variance hardCoreWeightedVar G lam a.",
+   "statement": "theorem op_1355_clique_components_variance_ge_bound_bench\n    {V : Type*} [Fintype V] [DecidableEq V] (G : SimpleGraph V) [DecidableRel G.Adj]\n    (lam : V → ℝ) (hlam : ∀ v, 0 < lam v) (a : V → ℝ) (ha : ∀ v, 0 ≤ a v)\n    (hclique : ∀ c : G.ConnectedComponent, G.IsClique c.supp) :\n    hardCoreWeightedClosedNeighborhoodBound G lam a ≤ hardCoreWeightedVar G lam a",
+   "commands": "set_option maxHeartbeats 1000000\nset_option maxRecDepth 10000\nopen scoped Classical",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "1b55d542f3d8",
+   "name": "op_1370_uncomplemented_strongly_incomparable_upper_bound",
+   "bench_name": "op_1370_uncomplemented_strongly_incomparable_upper_bound_bench",
+   "topic": "combinatorics",
+   "stratum": "hard",
+   "split": "dev",
+   "cutoff_ts": 1794307549.1649544,
+   "informal": "Theorem 1.7 of arXiv:2611.12199: for all natural numbers `n` and `t`, if `𝒜 : Fin t → Finset (Finset (Fin n))` is a family such that each `𝒜 i` is uncomplemented and `𝒜` is strongly incomparable, then `∑ i : Fin t, (𝒜 i).card ≤ 2 ^ (n - 1)`.",
+   "statement": "theorem op_1370_uncomplemented_strongly_incomparable_upper_bound_bench (n t : ℕ) (𝒜 : Fin t → Finset (Finset (Fin n))) (hunc : ∀ i, is_uncomplemented (𝒜 i)) (hinc : strongly_incomparable 𝒜) : ∑ i, (𝒜 i).card ≤ 2 ^ (n - 1)",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "46c6145a66fb",
+   "name": "op_258_exists_divergent_block_indices",
+   "bench_name": "op_258_exists_divergent_block_indices_bench",
+   "topic": "combinatorics",
+   "stratum": "hard",
+   "split": "dev",
+   "cutoff_ts": 1792704548.1946821,
+   "informal": "For any positive antitone sequence a : ℕ+ → ℝ with divergent sum and any n₀, there exist l ≥ 3 with 2^l ≥ n₀ and strictly increasing r : Fin (l+1) → ℕ+ such that a(r(l)) ≥ 1 / 2^{l-1} and the sum of a on each interval (r(j), r(j+1)] is at least 1 / 2^j.",
+   "statement": "theorem op_258_exists_divergent_block_indices_bench\n    (a : ℕ+ → ℝ) (hpos : ∀ i, 0 < a i) (hanti : Antitone a)\n    (hsum : (∑' i : ℕ+, ENNReal.ofReal (a i)) = ⊤) (n₀ : ℕ) :\n    ∃ (l : ℕ) (hl : 3 ≤ l) (r : Fin (l + 1) → ℕ+),\n      n₀ ≤ 2^l ∧\n      (StrictMono r) ∧\n      (1 / (2 : ℝ)^(l - 1) ≤ a (r ⟨l, by omega⟩)) ∧\n      (∀ j : Fin l, 1 / (2 : ℝ)^(j : ℕ) ≤ ∑ i ∈ Finset.Ioc (r ⟨j.1, by omega⟩) (r ⟨j.1 + 1, by omega⟩), a i)",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "d3232cbe9244",
+   "name": "op_928_digit_exchange_differential_uniformity_le_thirty_six",
+   "bench_name": "op_928_digit_exchange_differential_uniformity_le_thirty_six_bench",
+   "topic": "cryptography",
+   "stratum": "hard",
+   "split": "dev",
+   "cutoff_ts": 1793923737.1851175,
+   "informal": "For every integer m ≥ 1 and every element c in GaloisField 2 m with absolute trace Algebra.trace (ZMod 2) (GaloisField 2 m) c = 1, the differential uniformity digit_exchange_differential_uniformity m c is at most 36.",
+   "statement": "theorem op_928_digit_exchange_differential_uniformity_le_thirty_six_bench\n    (m : ℕ) (hm : 1 ≤ m) (c : GaloisField 2 m)\n    (hc : Algebra.trace (ZMod 2) (GaloisField 2 m) c = 1) :\n    digit_exchange_differential_uniformity m c ≤ 36",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "94089eef9a33",
+   "name": "p_star_transpose_handicap_invariance",
+   "bench_name": "p_star_transpose_handicap_invariance_bench",
+   "topic": "lp_duality",
+   "stratum": "hard",
+   "split": "dev",
+   "cutoff_ts": 1794034709.9938588,
+   "informal": "For every natural number n and every real n-by-n matrix M indexed by Fin n in the class P*, its transpose M.transpose belongs to the class P*, and their handicap numbers coincide: handicap_number n M.transpose = handicap_number n M.",
+   "statement": "theorem p_star_transpose_handicap_invariance_bench (n : ℕ) (M : Matrix (Fin n) (Fin n) ℝ) (hM : is_p_star n M) :\n    is_p_star n M.transpose ∧ handicap_number n M.transpose = handicap_number n M",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "2a2d77d575ba",
+   "name": "perm_offset_avoiding_count_eq_sum_pie",
+   "bench_name": "perm_offset_avoiding_count_eq_sum_pie_bench",
+   "topic": "combinatorics",
+   "stratum": "hard",
+   "split": "dev",
+   "cutoff_ts": 1792817252.2711475,
+   "informal": "For every natural number n and finite subset S ⊆ ℤ, the integer count (perm_offset_avoiding_count n S : ℤ) of S-avoiding permutations equals the sum over k from 0 to n of (-1 : ℤ) ^ k * ((n - k).factorial : ℤ) * (perm_offset_rook_number n S k : ℤ).",
+   "statement": "theorem perm_offset_avoiding_count_eq_sum_pie_bench (n : ℕ) (S : Finset ℤ) :\n    (perm_offset_avoiding_count n S : ℤ) =\n      ∑ k ∈ Finset.range (n + 1), (-1 : ℤ) ^ k * ((n - k).factorial : ℤ) * (perm_offset_rook_number n S k : ℤ)",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "467e09b97165",
+   "name": "permutahedron_five_xc_psd_ge_six",
+   "bench_name": "permutahedron_five_xc_psd_ge_six_bench",
+   "topic": "integer_programming",
+   "stratum": "hard",
+   "split": "dev",
+   "cutoff_ts": 1792780352.9312189,
+   "informal": "The positive semidefinite rank of the slack matrix of the standard five-element permutahedron is at least 6.",
+   "statement": "theorem permutahedron_five_xc_psd_ge_six_bench : 6 ≤ matrix_psd_rank (permutahedron_slack_matrix 5)",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "1b77084ef548",
+   "name": "prm_ghw_dimension_reduction_le",
+   "bench_name": "prm_ghw_dimension_reduction_le_bench",
+   "topic": "information",
+   "stratum": "hard",
+   "split": "dev",
+   "cutoff_ts": 1794060588.5660167,
+   "informal": "Let K be a finite field of order q, let e, m ≥ 1, 0 ≤ t ≤ m - 1, and h = m - t. For every 1 ≤ r ≤ k_e(h), the r-th generalized Hamming weight d_r(PRM_q(e + t(q - 1), m)) is at most d_r(PRM_q(e, m - t)).",
+   "statement": "theorem prm_ghw_dimension_reduction_le_bench (K : Type*) [Field K] [Fintype K]\n    (e m t : ℕ) (he : 1 ≤ e) (hm : 1 ≤ m) (ht : t ≤ m - 1)\n    (r : ℕ) (hr1 : 1 ≤ r) (hr2 : r ≤ prmDim K e (m - t)) :\n    prmGHW K (e + t * (Fintype.card K - 1)) m r ≤ prmGHW K e (m - t) r",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "d7ddd1cbd9c1",
+   "name": "round_robin_pne_ef1_of_card_le_two_mul_add_one",
+   "bench_name": "round_robin_pne_ef1_of_card_le_two_mul_add_one_bench",
+   "topic": "fair_division",
+   "stratum": "hard",
+   "split": "dev",
+   "cutoff_ts": 1792764728.3629866,
+   "informal": "With n agents and at most 2n + 1 goods, every pure Nash equilibrium of Round-Robin (nonnegative additive valuations) is EF1. For three agents this is tight: arXiv:2610.23686 Proposition 1 has a non-EF1 equilibrium with eight goods. Whether 2n + 2 goods can break EF1 for every n >= 4 is open.",
+   "statement": "theorem round_robin_pne_ef1_of_card_le_two_mul_add_one_bench (n m : ℕ) [NeZero n] (hm : m ≤ 2 * n + 1)\n    (w : Fin n → Fin m → ℝ) (hw : ∀ i g, 0 ≤ w i g) (rank : Fin n → Fin m ≃ Fin m)\n    (h : is_picking_sequence_pne\n      (SocialChoice.FairDivision.Indivisible.AdditiveValuation.toValuation ⟨w⟩)\n      (round_robin_sequence n m) rank) :\n    SocialChoice.FairDivision.Indivisible.IsEF1\n      (SocialChoice.FairDivision.Indivisible.AdditiveValuation.toValuation ⟨w⟩)\n      (picking_sequence_outcome (round_robin_sequence n m) rank)",
+   "commands": "",
+   "original": {
+    "agent": "codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "83491f88201f",
+   "name": "simple_graph_stable_lex_outside_forces_triangle_example",
+   "bench_name": "simple_graph_stable_lex_outside_forces_triangle_example_bench",
+   "topic": "graphs",
+   "stratum": "hard",
+   "split": "dev",
+   "cutoff_ts": 1794170151.62675,
+   "informal": "There is an edge-stable eight-vertex graph and maximum triangle packing P such that every minimum triangle cover minimizing its outside-P edges contains two outside-P edges of the same triangle.",
+   "statement": "theorem simple_graph_stable_lex_outside_forces_triangle_example_bench :\n    ∃ (G : SimpleGraph (Fin 8)) (P : Finset (Finset (Fin 8)))\n      (C : Finset (Sym2 (Fin 8))),\n      simple_graph_triangle_packing_number G = 6 ∧ simple_graph_triangle_cover_number G = 8 ∧\n      (∀ g ∈ G.edgeSet,\n        simple_graph_triangle_packing_number (G.deleteEdges {g}) =\n          simple_graph_triangle_packing_number G) ∧\n      (∀ s ∈ P, G.IsNClique 3 s) ∧\n      (P : Set (Finset (Fin 8))).Pairwise (fun a b => (a ∩ b).card ≤ 1) ∧\n      P.card = simple_graph_triangle_packing_number G ∧\n      (∀ g ∈ C, g ∈ G.edgeSet) ∧\n      (∀ s : Finset (Fin 8), G.IsNClique 3 s → ∃ g ∈ C, ∀ x ∈ g, x ∈ s) ∧\n      C.card = simple_graph_triangle_cover_number G ∧\n      (∀ D : Finset (Sym2 (Fin 8)),\n        (∀ g ∈ D, g ∈ G.edgeSet) →\n        (∀ s : Finset (Fin 8), G.IsNClique 3 s → ∃ g ∈ D, ∀ x ∈ g, x ∈ s) →\n        D.card = simple_graph_triangle_cover_number G →\n        (C \\ (P.image finite_vertex_set_edge_encoding).biUnion id).card ≤\n          (D \\ (P.image finite_vertex_set_edge_encoding).biUnion id).card) ∧\n      ∀ D : Finset (Sym2 (Fin 8)),\n        (∀ g ∈ D, g ∈ G.edgeSet) →\n        (∀ s : Finset (Fin 8), G.IsNClique 3 s → ∃ g ∈ D, ∀ x ∈ g, x ∈ s) →\n        D.card = simple_graph_triangle_cover_number G →\n        (D \\ (P.image finite_vertex_set_edge_encoding).biUnion id).card =\n          (C \\ (P.image finite_vertex_set_edge_encoding).biUnion id).card →\n        ∃ (t : Finset (Fin 8)) (e f : Sym2 (Fin 8)),\n          G.IsNClique 3 t ∧ e ≠ f ∧\n          e ∈ D \\ (P.image finite_vertex_set_edge_encoding).biUnion id ∧\n          f ∈ D \\ (P.image finite_vertex_set_edge_encoding).biUnion id ∧\n          (∀ x ∈ e, x ∈ t) ∧ (∀ x ∈ f, x ∈ t)",
+   "commands": "open scoped Sym2",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "3e7e881e06b3",
+   "name": "simple_graph_stable_lex_private_triangle_direct_exchange_counterexample",
+   "bench_name": "simple_graph_stable_lex_private_triangle_direct_exchange_counterexample_bench",
+   "topic": "graphs",
+   "stratum": "hard",
+   "split": "dev",
+   "cutoff_ts": 1794152807.9876459,
+   "informal": "There is a stable graph with a unique minimum triangle edge cover and a maximum packing such that the cover has exactly one edge outside the packing, but every private triangle of that edge intersects at least two packed triangles. Thus no such private triangle can be inserted by replacing only one packed triangle.",
+   "statement": "theorem simple_graph_stable_lex_private_triangle_direct_exchange_counterexample_bench :\n    ∃ (G : SimpleGraph (Fin 8)) (P : Finset (Finset (Fin 8)))\n      (C : Finset (Sym2 (Fin 8))) (e : Sym2 (Fin 8)),\n      simple_graph_triangle_packing_number G = 4 ∧\n      simple_graph_triangle_cover_number G = 5 ∧\n      (∀ g ∈ G.edgeSet,\n        simple_graph_triangle_packing_number (G.deleteEdges {g}) =\n          simple_graph_triangle_packing_number G) ∧\n      (∀ t ∈ P, G.IsNClique 3 t) ∧\n      (P : Set (Finset (Fin 8))).Pairwise (fun a b => (a ∩ b).card ≤ 1) ∧\n      P.card = simple_graph_triangle_packing_number G ∧\n      (∀ g ∈ C, g ∈ G.edgeSet) ∧\n      (∀ t : Finset (Fin 8), G.IsNClique 3 t → ∃ g ∈ C, ∀ x ∈ g, x ∈ t) ∧\n      C.card = simple_graph_triangle_cover_number G ∧\n      (∀ D : Finset (Sym2 (Fin 8)),\n        (∀ g ∈ D, g ∈ G.edgeSet) →\n        (∀ t : Finset (Fin 8), G.IsNClique 3 t → ∃ g ∈ D, ∀ x ∈ g, x ∈ t) →\n        D.card = simple_graph_triangle_cover_number G → D = C) ∧\n      C \\ (P.image finite_vertex_set_edge_encoding).biUnion id = {e} ∧\n      (∀ t : Finset (Fin 8), G.IsNClique 3 t →\n        (∀ x ∈ e, x ∈ t) →\n        (∀ g ∈ C, (∀ x ∈ g, x ∈ t) → g = e) →\n        2 ≤ (P.filter fun s => 2 ≤ (s ∩ t).card).card)",
+   "commands": "open scoped Sym2",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "d1016440b050",
+   "name": "subcubic_isAcyclic_exists_leaf_edge_dist_two_le_four",
+   "bench_name": "subcubic_isAcyclic_exists_leaf_edge_dist_two_le_four_bench",
+   "topic": "graphs",
+   "stratum": "hard",
+   "split": "dev",
+   "cutoff_ts": 1792687719.141692,
+   "informal": "In any finite forest of maximum degree at most 3 with at least one edge, there exists a leaf edge e (one endpoint having degree 1) with at most 4 edges at distance ≤ 2 in the line graph.",
+   "statement": "theorem subcubic_isAcyclic_exists_leaf_edge_dist_two_le_four_bench {V : Type*}\n    [Fintype V] [DecidableEq V] (G : SimpleGraph V) [DecidableRel G.Adj]\n    (hdeg : G.maxDegree ≤ 3) (hforest : G.IsAcyclic)\n    (hne : G.edgeFinset.Nonempty) :\n    ∃ (e : G.edgeSet) (v : V), v ∈ e.val ∧ G.degree v = 1 ∧\n      ((Finset.univ.erase e).filter (fun f : G.edgeSet =>\n        G.lineGraph.Adj e f ∨ ∃ g : G.edgeSet, G.lineGraph.Adj g e ∧ G.lineGraph.Adj g f)).card ≤ 4",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "7324727b9c17",
+   "name": "subcubic_isAcyclic_exists_rich_neighbor_five_coloring",
+   "bench_name": "subcubic_isAcyclic_exists_rich_neighbor_five_coloring_bench",
+   "topic": "graphs",
+   "stratum": "hard",
+   "split": "dev",
+   "cutoff_ts": 1792682308.2121706,
+   "informal": "Every subcubic acyclic finite simple graph admits a rich-neighbor 5-edge-colouring.",
+   "statement": "theorem subcubic_isAcyclic_exists_rich_neighbor_five_coloring_bench {V : Type*}\n    [Fintype V] [DecidableEq V] (G : SimpleGraph V) [DecidableRel G.Adj]\n    (hdeg : G.maxDegree ≤ 3)\n    (hforest : G.IsAcyclic) :\n    ∃ c : G.lineGraph.Coloring (Fin 5), simple_graph_is_rich_neighbor_coloring G c",
+   "commands": "",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "e4ad4d756089",
+   "name": "subdivided_k33_line_graph_no_k4_claw_diamond",
+   "bench_name": "subdivided_k33_line_graph_no_k4_claw_diamond_bench",
+   "topic": "graphs",
+   "stratum": "hard",
+   "split": "dev",
+   "cutoff_ts": 1793404950.6909456,
+   "informal": "The line graph of the once-subdivided K3,3 has no induced K4, claw, or diamond.",
+   "statement": "theorem subdivided_k33_line_graph_no_k4_claw_diamond_bench :\n    (¬ SimpleGraph.IsIndContained (⊤ : SimpleGraph (Fin 4)) h_subdivided_k33.lineGraph) ∧\n    IsClawFree h_subdivided_k33.lineGraph ∧ is_diamond_free h_subdivided_k33.lineGraph",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "32395e0c717a",
+   "name": "subgroup_rigidity_order_of_mds",
+   "bench_name": "subgroup_rigidity_order_of_mds_bench",
+   "topic": "information",
+   "stratum": "hard",
+   "split": "dev",
+   "cutoff_ts": 1792606051.0511734,
+   "informal": "Let H be a cyclic subgroup of order n in the multiplicative group of a degree-k field extension L of F_q with 2 <= k <= n - 2. If every subset of H of size at most k is linearly independent over F_q, then for every divisor d > 1 of n, the multiplicative order of q modulo d equals k.",
+   "statement": "theorem subgroup_rigidity_order_of_mds_bench {F L : Type*} [Field F] [Fintype F] [Field L] [Algebra F L] (q n k : ℕ) (H : Subgroup Lˣ) [Fintype H] (hH_cyc : IsCyclic H) (hH_card : Fintype.card H = n) (hq : Fintype.card F = q) (hdim : Module.finrank F L = k) (hk : 2 ≤ k) (hkn : k ≤ n - 2) (h_mds : is_trace_mds_subgroup F H k) : ∀ d : ℕ, d ∣ n → 1 < d → orderOf (q : ZMod d) = k",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 3
+   }
+  },
+  {
+   "id": "fed12533cc4a",
+   "name": "threshold_graph_four_not_colorable_101",
+   "bench_name": "threshold_graph_four_not_colorable_101_bench",
+   "topic": "combinatorics",
+   "stratum": "hard",
+   "split": "dev",
+   "cutoff_ts": 1792993114.731223,
+   "informal": "There exists a finite subset V of 3-dimensional Euclidean space with cardinality 101 and strictly positive diameter such that the distance threshold graph on V at threshold 0.88928 times the diameter of V admits no proper 4-coloring.",
+   "statement": "theorem threshold_graph_four_not_colorable_101_bench :\n    ∃ V : Finset (EuclideanSpace ℝ (Fin 3)),\n      V.card = 101 ∧\n      0 < Metric.diam (V : Set (EuclideanSpace ℝ (Fin 3))) ∧\n      ¬ (gale_distance_graph V ((88928 / 100000 : ℝ) * Metric.diam (V : Set (EuclideanSpace ℝ (Fin 3))))).Colorable 4",
+   "commands": "",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "ea2bab6aa51f",
+   "name": "wild_triple_partition_mass_179_baseline",
+   "bench_name": "wild_triple_partition_mass_179_baseline_bench",
+   "topic": "graphs",
+   "stratum": "hard",
+   "split": "dev",
+   "cutoff_ts": 1793490755.8589904,
+   "informal": "The sum of the canonical triple-partition resource terms wtc_term(179, h) for cut sizes h from 1 to 39 is at most 989/50000 = 0.01978.",
+   "statement": "theorem wild_triple_partition_mass_179_baseline_bench :\n    ∑ h ∈ Finset.Ico 1 40, wtc_term 179 h ≤ (989 / 50000 : ℝ)",
+   "commands": "",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "2841aba4226f",
+   "name": "bipartite_ravindra_matching_power_two_well_covered_diam_le_two",
+   "bench_name": "bipartite_ravindra_matching_power_two_well_covered_diam_le_two_bench",
+   "topic": "graphs",
+   "stratum": "hard",
+   "split": "test",
+   "cutoff_ts": 1793403113.8614776,
+   "informal": "If a finite connected bipartite simple graph G admits a perfect matching M with complete bipartite neighborhoods and its second power G^2 is well-covered, then G has diameter at most 2.",
+   "statement": "theorem bipartite_ravindra_matching_power_two_well_covered_diam_le_two_bench {V : Type*} [Fintype V]\n    (G : SimpleGraph V) (hconn : G.Connected) (hbip : G.IsBipartite)\n    (M : SimpleGraph.Subgraph G) (hM : M.IsPerfectMatching)\n    (hrav : ∀ u v : V, M.Adj u v → ∀ x y : V, G.Adj u x → G.Adj v y → G.Adj x y)\n    (hwc2 : simple_graph_is_well_covered (simple_graph_power G 2)) :\n    G.diam ≤ 2",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "027fc2afd198",
+   "name": "complete_graph_odd_line_graph_le_chromaticNumber",
+   "bench_name": "complete_graph_odd_line_graph_le_chromaticNumber_bench",
+   "topic": "graphs",
+   "stratum": "hard",
+   "split": "test",
+   "cutoff_ts": 1792954387.1962073,
+   "informal": "For odd n ≥ 3, the chromatic number of the line graph of K_n is at least n.",
+   "statement": "theorem complete_graph_odd_line_graph_le_chromaticNumber_bench (n : ℕ) (hn : 3 ≤ n) (hodd : n % 2 = 1) : n ≤ (⊤ : SimpleGraph (Fin n)).lineGraph.chromaticNumber",
+   "commands": "",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "773040028e5c",
+   "name": "condorcet_bipartite_minimal_private_averaging_obstruction",
+   "bench_name": "condorcet_bipartite_minimal_private_averaging_obstruction_bench",
+   "topic": "social_choice",
+   "stratum": "hard",
+   "split": "test",
+   "cutoff_ts": 1793296156.9298127,
+   "informal": "There is an irreflexive15-vertex S3 relation whose only induced S3 subset is the whole graph, every arrow lies in a private triple, and the reciprocal arrows are bipartite. The complete private families admit strictly positive integer occupations with stationary flow3w(b)=sum incoming occupations. Total65016484420889054890 and an induced acyclic set of weight32949241318203599358 violate the half bound. Thus even the bipartite reciprocal-arc restriction combined with global vertex and arc minimality does not repair uniform complete-private averaging.",
+   "statement": "theorem condorcet_bipartite_minimal_private_averaging_obstruction_bench :\n    ∃ (R : Fin 15 → Fin 15 → Prop)\n      (F : Fin 15 → Finset (Finset (Fin 15))) (q : Fin 15 → ℕ)\n      (U : Finset (Fin 15)),\n      (∀ a, ¬ R a a) ∧\n      (∀ a b c, ∃ r, R r a ∧ R r b ∧ R r c) ∧\n      (∀ a, (F a).Nonempty ∧ ∀ J ∈ F a,\n        J.card = 3 ∧ a ∉ J ∧ (∀ b ∈ J, R a b) ∧\n        ∀ r, (∀ b ∈ J, R r b) → r = a) ∧\n      (∀ r a b c, a < b → b < c →\n        ({a,b,c} ∈ F r ↔ R r a ∧ R r b ∧ R r c ∧\n          ∀ s, (R s a ∧ R s b ∧ R s c) → s = r)) ∧\n      (∀ B : Finset (Fin 15),\n        (∀ J : Finset (Fin 15), J ⊆ B → J.card ≤ 3 →\n          ∃ a, a ∈ B ∧ a ∉ J ∧ ∀ b ∈ J, R a b) → B = univ) ∧\n      (∀ a b, R a b → ∃ J ∈ F a, b ∈ J) ∧\n      (∃ color : Fin 15 → Bool, ∀ a b, R a b → R b a → color a ≠ color b) ∧\n      (∀ a, 0 < q a) ∧\n      (∀ b, 3 * ((F b).card * q b) =\n        ∑ a, ∑ J ∈ F a, if b ∈ J then q a else 0) ∧\n      (∑ a, (F a).card * q a) = 65016484420889054890 ∧\n      (∑ a ∈ U, (F a).card * q a) = 32949241318203599358 ∧\n      0 < (∑ a, (F a).card * q a) ∧\n      (∑ a, (F a).card * q a) < 2 * (∑ a ∈ U, (F a).card * q a) ∧\n      WellFounded (fun a b : {a : Fin 15 // a ∈ U} => R a.val b.val)",
+   "commands": "open Finset\nopen scoped BigOperators\nset_option maxHeartbeats 20000000\nset_option maxRecDepth 20000",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "7cec4888f284",
+   "name": "exists_diameter_two_graph_mutual_visibility_chromatic_number_three",
+   "bench_name": "exists_diameter_two_graph_mutual_visibility_chromatic_number_three_bench",
+   "topic": "graphs",
+   "stratum": "hard",
+   "split": "test",
+   "cutoff_ts": 1793396838.29168,
+   "informal": "There exists a finite connected simple graph G of diameter 2 such that the mutual-visibility chromatic number of G equals 3 and the chromatic number of G equals 3.",
+   "statement": "theorem exists_diameter_two_graph_mutual_visibility_chromatic_number_three_bench :\n    ∃ (V : Type) (_ : Fintype V) (G : SimpleGraph V) (_ : DecidableRel G.Adj),\n      G.Connected ∧ G.diam = 2 ∧\n      graph_mutual_visibility_chromatic_number G = 3 ∧\n      G.chromaticNumber = 3",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "d4ca4b012d43",
+   "name": "fourier_threshold_nu_odd_ge_arithmetic_bound",
+   "bench_name": "fourier_threshold_nu_odd_ge_arithmetic_bound_bench",
+   "topic": "elementary_number_theory",
+   "stratum": "hard",
+   "split": "test",
+   "cutoff_ts": 1793501122.2890298,
+   "informal": "For every integer m >= 1, the arithmetic bound lambda_{2m+1} is a lower bound on the Fourier threshold nu(2m+1).",
+   "statement": "theorem fourier_threshold_nu_odd_ge_arithmetic_bound_bench (m : ℕ) (hm : 1 ≤ m) :\n    arithmetic_fourier_bound (2 * m + 1) ≤ fourier_threshold_nu (2 * m + 1)",
+   "commands": "open Finset",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "02c16664f8e5",
+   "name": "k22_code_max_density_two_pow_ge",
+   "bench_name": "k22_code_max_density_two_pow_ge_bench",
+   "topic": "combinatorics",
+   "stratum": "hard",
+   "split": "test",
+   "cutoff_ts": 1793196677.9907577,
+   "informal": "For every natural number r ≥ 2, the maximum density of a K_{2,2}-code on Fin (2^r) is at least 1 / 2^r.",
+   "statement": "theorem k22_code_max_density_two_pow_ge_bench (r : ℕ) (hr : 2 ≤ r) :\n    1 / ((2 : ℝ) ^ r) ≤ kst_code_max_density 2 2 (2 ^ r)",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "e9a17ac62513",
+   "name": "mixed_cage_order_one_le",
+   "bench_name": "mixed_cage_order_one_le_bench",
+   "topic": "graphs",
+   "stratum": "hard",
+   "split": "test",
+   "cutoff_ts": 1792656460.2748923,
+   "informal": "For z ≥ 1 and g ≥ 3, n(1, z, g) ≤ N(z, g), where N(z, g) = z(g − 1) + 2 for even z and (z + 1)(g − 1) for odd z: the circulant M(z, g) on 2m = N(z, g) vertices with arcs of jumps 1..⌈z/2⌉ and m+1..m+⌊z/2⌋ and the antipodal edges is a (1, z, g)-mixed graph.",
+   "statement": "theorem mixed_cage_order_one_le_bench (z g : ℕ) (hz : 1 ≤ z) (hg : 3 ≤ g) :\n    mixed_cage_order 1 z g ≤ if Even z then z * (g - 1) + 2 else (z + 1) * (g - 1)",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "ecc8c06015cb",
+   "name": "odd_antihole_colorable_of_common_palette",
+   "bench_name": "odd_antihole_colorable_of_common_palette_bench",
+   "topic": "graphs",
+   "stratum": "hard",
+   "split": "test",
+   "cutoff_ts": 1792657898.9574149,
+   "informal": "Theorem 8 of arXiv:2610.14241 for the odd antihole: for ℓ ≥ 3, if all lists of an (ℓ-1)-assignment of complement(C_{2ℓ-1}) are subsets of a common ℓ-set P and are not all identical, then the antihole is L-colorable.",
+   "statement": "theorem odd_antihole_colorable_of_common_palette_bench (ℓ : ℕ) (hℓ : 3 ≤ ℓ) (P : Finset ℕ)\n    (hP : P.card = ℓ) (L : Fin (2 * ℓ - 1) → Finset ℕ) (hL : ∀ v, (L v).card = ℓ - 1)\n    (hLP : ∀ v, L v ⊆ P) (hne : ∃ u v, L u ≠ L v) :\n    ∃ c : Fin (2 * ℓ - 1) → ℕ, (∀ v, c v ∈ L v) ∧\n      ∀ u v, (SimpleGraph.cycleGraph (2 * ℓ - 1))ᶜ.Adj u v → c u ≠ c v",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "019cc47a6037",
+   "name": "one_strongly_euclidean_union_two_sets_distortion",
+   "bench_name": "one_strongly_euclidean_union_two_sets_distortion_bench",
+   "topic": "algorithms",
+   "stratum": "hard",
+   "split": "test",
+   "cutoff_ts": 1794207823.2983606,
+   "informal": "There exists an absolute constant C > 0 such that every metric space X that is the union of two subsets U_1, U_2, each 1-strongly Euclidean in X, embeds into a real Hilbert space with distortion at most C.",
+   "statement": "theorem one_strongly_euclidean_union_two_sets_distortion_bench :\n    ∃ C : ℝ, 0 < C ∧\n      ∀ (X : Type) [MetricSpace X]\n        (U : Fin 2 → Set X) (_hU : (⋃ i, U i) = Set.univ)\n        (_hE : ∀ i, IsOneStronglyEuclidean (U i)),\n        EmbedsIntoHilbertWithDistortion X C",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "ee63295ee9c2",
+   "name": "op_1355_claw_strict_variance_violation",
+   "bench_name": "op_1355_claw_strict_variance_violation_bench",
+   "topic": "statistical_mechanics",
+   "stratum": "hard",
+   "split": "test",
+   "cutoff_ts": 1794269351.7628806,
+   "informal": "On the complete bipartite claw graph completeBipartiteGraph (Fin 1) (Fin 3), there exist positive vertex fugacities lam and nonnegative observable weights a such that the weighted hard-core variance hardCoreWeightedVar is strictly less than the weighted closed-neighborhood bound hardCoreWeightedClosedNeighborhoodBound.",
+   "statement": "theorem op_1355_claw_strict_variance_violation_bench :\n    ∃ (lam : Fin 1 ⊕ Fin 3 → ℝ) (hlam : ∀ v, 0 < lam v) (a : Fin 1 ⊕ Fin 3 → ℝ) (ha : ∀ v, 0 ≤ a v),\n      hardCoreWeightedVar (completeBipartiteGraph (Fin 1) (Fin 3)) lam a <\n        hardCoreWeightedClosedNeighborhoodBound (completeBipartiteGraph (Fin 1) (Fin 3)) lam a",
+   "commands": "open SimpleGraph\nopen scoped Classical\nset_option maxRecDepth 10000\nset_option maxHeartbeats 1000000",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "9f6db6eeeab5",
+   "name": "op_1400_counterexample_order_le_eighty",
+   "bench_name": "op_1400_counterexample_order_le_eighty_bench",
+   "topic": "graphs",
+   "stratum": "hard",
+   "split": "test",
+   "cutoff_ts": 1794381241.8207545,
+   "informal": "Open Problem OP-1400: there exists a natural number n ≤ 80 and a simple graph G on Fin n with decidable adjacency whose zero forcing polynomial is not unimodal.",
+   "statement": "theorem op_1400_counterexample_order_le_eighty_bench :\n    ∃ (n : ℕ) (_ : n ≤ 80) (G : SimpleGraph (Fin n)) (_ : DecidableRel G.Adj),\n      ¬ polynomial_is_unimodal (zero_forcing_poly G)",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "71ebda41c952",
+   "name": "op_462_min_gale_counterexample_card_three_lt_101",
+   "bench_name": "op_462_min_gale_counterexample_card_three_lt_101_bench",
+   "topic": "combinatorics",
+   "stratum": "hard",
+   "split": "test",
+   "cutoff_ts": 1792795757.3915615,
+   "informal": "Open Problem OP-462: the minimum cardinality `min_gale_counterexample_card_three` of a finite counterexample to Gale's conjecture in dimension 3 is strictly less than 101.",
+   "statement": "theorem op_462_min_gale_counterexample_card_three_lt_101_bench : min_gale_counterexample_card_three < 101",
+   "commands": "open scoped BigOperators",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "fd4a2809ece6",
+   "name": "op_494_additive_chromatic_bipartite_maxDegree",
+   "bench_name": "op_494_additive_chromatic_bipartite_maxDegree_bench",
+   "topic": "graphs",
+   "stratum": "hard",
+   "split": "test",
+   "cutoff_ts": 1792767516.9430385,
+   "informal": "Let G be a finite connected bipartite simple graph with maximum degree at least 2. Then there exists a vertex labeling f : V → ℕ such that 1 ≤ f(v) ≤ G.maxDegree for all v, and adjacent vertices have different neighborhood sums ∑_{w ∈ N(u)} f(w) ≠ ∑_{w ∈ N(v)} f(w).",
+   "statement": "theorem op_494_additive_chromatic_bipartite_maxDegree_bench\n    {V : Type*} [Fintype V] [DecidableEq V] (G : SimpleGraph V) [DecidableRel G.Adj]\n    (hconn : G.Connected) (hbip : G.IsBipartite) (hdeg : 2 ≤ G.maxDegree) :\n    ∃ f : V → ℕ, (∀ v, 1 ≤ f v ∧ f v ≤ G.maxDegree) ∧\n      ∀ ⦃u v : V⦄, G.Adj u v →\n        ∑ w ∈ G.neighborFinset u, f w ≠ ∑ w ∈ G.neighborFinset v, f w",
+   "commands": "open scoped BigOperators",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "b9601ec9d826",
+   "name": "open_problem_693_three_dim_fewer_than_nine",
+   "bench_name": "open_problem_693_three_dim_fewer_than_nine_bench",
+   "topic": "quantum",
+   "stratum": "hard",
+   "split": "test",
+   "cutoff_ts": 1794057043.682607,
+   "informal": "There exists a natural number k strictly less than 9 such that has_subspace_compatible_incompatible_family 3 k holds, meaning there is a family of k binary measurements on C^3 that is incompatible on C^3 yet jointly measurable on every proper subspace.",
+   "statement": "theorem open_problem_693_three_dim_fewer_than_nine_bench : ∃ k < 9, has_subspace_compatible_incompatible_family 3 k",
+   "commands": "",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "ad4b142d1674",
+   "name": "postage_stamp_basis_range_neg_ge_of_mod_twelve_eq_nine",
+   "bench_name": "postage_stamp_basis_range_neg_ge_of_mod_twelve_eq_nine_bench",
+   "topic": "elementary_number_theory",
+   "stratum": "hard",
+   "split": "test",
+   "cutoff_ts": 1792755700.6857023,
+   "informal": "For h = 12r + 9, the set {-(2r+2), 2r+2, 4r+5} (which contains a negative integer) has h-range at least ⌊(h²+6h+1)/4⌋ - 1 = n_h(2) - 1.",
+   "statement": "theorem postage_stamp_basis_range_neg_ge_of_mod_twelve_eq_nine_bench (r : ℕ) :\n    ((12 * r + 9) ^ 2 + 6 * (12 * r + 9) + 1) / 4 - 1 ≤\n      postage_stamp_basis_range (12 * r + 9)\n        {-(2 * (r : ℤ) + 2), 2 * (r : ℤ) + 2, 4 * (r : ℤ) + 5}",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "689c31dd8e27",
+   "name": "ppt_qutrit_steered_effect_is_valid",
+   "bench_name": "ppt_qutrit_steered_effect_is_valid_bench",
+   "topic": "quantum",
+   "stratum": "hard",
+   "split": "test",
+   "cutoff_ts": 1794433287.425017,
+   "informal": "Each of the three normalized steered operators and its complement is positive semidefinite.",
+   "statement": "theorem ppt_qutrit_steered_effect_is_valid_bench : ∀ j : Fin 3, (ppt_qutrit_steered_effect j).PosSemidef ∧ (1 - ppt_qutrit_steered_effect j).PosSemidef",
+   "commands": "open Matrix\nopen scoped BigOperators Matrix ComplexOrder\nset_option backward.isDefEq.respectTransparency false\nset_option maxRecDepth 8192\nset_option maxHeartbeats 4000000\nset_option linter.unusedSimpArgs false\nset_option linter.unnecessarySeqFocus false",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "3e9c97e329ce",
+   "name": "range_criterion_subspaces_sporadic_five_five_three_five",
+   "bench_name": "range_criterion_subspaces_sporadic_five_five_three_five_bench",
+   "topic": "quantum",
+   "stratum": "hard",
+   "split": "test",
+   "cutoff_ts": 1794200337.3820848,
+   "informal": "There exist complex subspaces D and E in C^5 ⊗ C^5 of codimensions 3 and 5, respectively, satisfying the range criterion (no nonzero product vector has its tensor in D and its partial conjugate in E).",
+   "statement": "theorem range_criterion_subspaces_sporadic_five_five_three_five_bench :\n    has_range_criterion_subspaces 5 5 3 5",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "ed9dda8a725e",
+   "name": "round_robin_pne_envy_zero_ef1_of_two_mul_add_one",
+   "bench_name": "round_robin_pne_envy_zero_ef1_of_two_mul_add_one_bench",
+   "topic": "fair_division",
+   "stratum": "hard",
+   "split": "test",
+   "cutoff_ts": 1792668514.8329575,
+   "informal": "With n agents and 2n + 1 goods, in every pure Nash equilibrium of Round-Robin (nonnegative additive valuations) every agent i ≠ 0 is EF1 towards agent 0, the only agent with three goods. With round_robin_pne_ef1_pair_of_count_le_two and round_robin_sequence_count_le_two_of_ne_zero this is the m = 2n + 1 case of round_robin_pne_ef1_of_card_le_two_mul_add_one.",
+   "statement": "theorem round_robin_pne_envy_zero_ef1_of_two_mul_add_one_bench (n : ℕ) [NeZero n]\n    (w : Fin n → Fin (2 * n + 1) → ℝ) (hw : ∀ i g, 0 ≤ w i g)\n    (rank : Fin n → Fin (2 * n + 1) ≃ Fin (2 * n + 1))\n    (h : is_picking_sequence_pne\n      (SocialChoice.FairDivision.Indivisible.AdditiveValuation.toValuation ⟨w⟩)\n      (round_robin_sequence n (2 * n + 1)) rank)\n    (i : Fin n) (hi : i ≠ 0) :\n    ∃ g ∈ picking_sequence_outcome (round_robin_sequence n (2 * n + 1)) rank 0,\n      (SocialChoice.FairDivision.Indivisible.AdditiveValuation.toValuation ⟨w⟩).val i\n          (picking_sequence_outcome (round_robin_sequence n (2 * n + 1)) rank 0 \\ {g}) ≤\n        (SocialChoice.FairDivision.Indivisible.AdditiveValuation.toValuation ⟨w⟩).val i\n          (picking_sequence_outcome (round_robin_sequence n (2 * n + 1)) rank i)",
+   "commands": "",
+   "original": {
+    "agent": "codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "7c861bba14ea",
+   "name": "sages_row_upper_bound_binomial",
+   "bench_name": "sages_row_upper_bound_binomial_bench",
+   "topic": "combinatorial_games",
+   "stratum": "hard",
+   "split": "test",
+   "cutoff_ts": 1793295804.1574183,
+   "informal": "For every integer S ≥ 3, the anonymous-slip puzzle for S sages in a row with unlabeled seats can be solved using Nat.choose S 2 symbols.",
+   "statement": "theorem sages_row_upper_bound_binomial_bench (S : ℕ) (hS : 3 ≤ S) :\n    RowProblemSolvable S (Nat.choose S 2) (by omega)",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 3
+   }
+  },
+  {
+   "id": "7c0db89f966c",
+   "name": "simple_graph_clique_four_bridge_clique_connected_card_and_sum",
+   "bench_name": "simple_graph_clique_four_bridge_clique_connected_card_and_sum_bench",
+   "topic": "graphs",
+   "stratum": "hard",
+   "split": "test",
+   "cutoff_ts": 1792843257.755421,
+   "informal": "For n ≥ 8, the number of subsets of Fin n that induce a connected subgraph in simple_graph_clique_four_bridge_clique n is 5 * 2^(n-4) + 14, and the sum of their cardinalities is 32 + (n+24)*2^(n-5) + (n-5)*2^(n-3).",
+   "statement": "theorem simple_graph_clique_four_bridge_clique_connected_card_and_sum_bench (n : ℕ) (hn : 8 ≤ n) :\n    let G := simple_graph_clique_four_bridge_clique n\n    haveI : DecidableRel G.Adj := Classical.decRel _\n    haveI : ∀ S : Finset (Fin n), Decidable (G.induce (S : Set (Fin n))).Connected := fun _ => Classical.dec _\n    (Finset.univ.filter (fun S : Finset (Fin n) => (G.induce (S : Set (Fin n))).Connected)).card =\n      5 * 2 ^ (n - 4) + 14 ∧\n    (Finset.univ.filter (fun S : Finset (Fin n) => (G.induce (S : Set (Fin n))).Connected)).sum Finset.card =\n      32 + (n + 24) * 2 ^ (n - 5) + (n - 5) * 2 ^ (n - 3)",
+   "commands": "",
+   "original": {
+    "agent": "codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "26fe082b2cb6",
+   "name": "simple_graph_complete_no_small_vertex_triangle_reduction",
+   "bench_name": "simple_graph_complete_no_small_vertex_triangle_reduction_bench",
+   "topic": "graphs",
+   "stratum": "hard",
+   "split": "test",
+   "cutoff_ts": 1793655660.5751297,
+   "informal": "In a complete graph, a nonempty vertex set of size at most one forty-first of the order cannot satisfy the standard vertex packing-cover reduction criterion, even if the packing is allowed to use triangles completely outside the set. Thus there is no universal constant bound on the number of vertices required in that reduction framework.",
+   "statement": "theorem simple_graph_complete_no_small_vertex_triangle_reduction_bench (n : ℕ) (U : Finset (Fin n)) (hU : 0 < U.card) (hsize : 41 * U.card ≤ n) : ¬ ∃ (S : Finset (Finset (Fin n))) (X : Finset (Sym2 (Fin n))), (∀ s ∈ S, (⊤ : SimpleGraph (Fin n)).IsNClique 3 s) ∧ (S : Set (Finset (Fin n))).Pairwise (fun s t => (s ∩ t).card ≤ 1) ∧ (∀ e ∈ X, e ∈ (⊤ : SimpleGraph (Fin n)).edgeSet) ∧ (∀ t : Finset (Fin n), (⊤ : SimpleGraph (Fin n)).IsNClique 3 t → (t ∩ U).Nonempty → ∃ e ∈ X, ∀ v ∈ e, v ∈ t) ∧ (∀ s ∈ S, ∀ e ∈ (⊤ : SimpleGraph (Fin n)).edgeSet, (∀ v ∈ e, v ∈ s) → (∀ u ∈ U, u ∉ e) → e ∈ X) ∧ X.card ≤ 2 * S.card",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "5659c27fcd2a",
+   "name": "simple_graph_cycle_power_dyadic_cover_class_model",
+   "bench_name": "simple_graph_cycle_power_dyadic_cover_class_model_bench",
+   "topic": "combinatorics",
+   "stratum": "hard",
+   "split": "test",
+   "cutoff_ts": 1793045288.1622913,
+   "informal": "Every optimal dyadic cycle-power equivalence cover admits a faithful periodic integer class model with the original rooted classes and real layer colours, tight class weights, constant active counts, exact dyadic coverage, all ordinary coverage, and disjoint active classes of the same colour.",
+   "statement": "theorem simple_graph_cycle_power_dyadic_cover_class_model_bench\n    (m n : ℕ) [NeZero n] (hm : 1 ≤ m)\n    (hn : 3 * (2 ^ m - 1) + 1 ≤ n)\n    (c : Fin (m + 1) → ZMod n → ZMod n)\n    (hc : ∀ s u v, u ≠ v → c s u = c s v →\n      (simple_graph_cycle_power n (2 ^ m - 1)).Adj u v)\n    (hcov : ∀ u v, (simple_graph_cycle_power n (2 ^ m - 1)).Adj u v →\n      ∃ s, c s u = c s v) :\n    ∃ (x : ℤ → ℕ → Bool) (ell : ℤ → Fin (m + 1)),\n      (∀ p a, x (p + (n : ℤ)) a = x p a) ∧\n      (∀ p, ell (p + (n : ℤ)) = ell p) ∧\n      (∀ p, x p 0 = true ∧ x p (2 ^ m - 1) = true) ∧\n      (∀ p, cycle_power_dyadic_class_weight m (x p) =\n        (Finset.range (2 ^ m)).sum (fun a => (x p a).toNat)) ∧\n      (∀ v : ℤ, (Finset.range (2 ^ m)).sum\n        (fun a => (x (v - (a : ℤ)) a).toNat) = m + 1) ∧\n      (∀ j < m, ∀ v : ℤ, (Finset.range (2 ^ j)).sum (fun a =>\n        (x (v - (a : ℤ)) a && x (v - (a : ℤ)) (a + 2 ^ m - 2 ^ j)).toNat) = 1) ∧\n      (∀ d : ℕ, 1 ≤ d → d < 2 ^ m → ∀ v : ℤ,\n        ∃ a : ℕ, a < 2 ^ m - d ∧ x (v - (a : ℤ)) a = true ∧\n          x (v - (a : ℤ)) (a + d) = true) ∧\n      (∀ p a, x p a = true →\n        c (ell p) ((p : ZMod n) + (a : ZMod n)) = c (ell p) (p : ZMod n)) ∧\n      (∀ (v : ℤ) (a b : ℕ), a < 2 ^ m → b < 2 ^ m → a ≠ b →\n        x (v - (a : ℤ)) a = true → x (v - (b : ℤ)) b = true →\n        ell (v - (a : ℤ)) ≠ ell (v - (b : ℤ)))",
+   "commands": "open Finset\nset_option maxHeartbeats 1000000\nset_option maxRecDepth 4000",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 2
+   }
+  },
+  {
+   "id": "c829841d93ab",
+   "name": "simple_graph_forced_k4_face_pivot_retains_forcing",
+   "bench_name": "simple_graph_forced_k4_face_pivot_retains_forcing_bench",
+   "topic": "graphs",
+   "stratum": "hard",
+   "split": "test",
+   "cutoff_ts": 1794268037.1495066,
+   "informal": "If an edge-disjoint triangle packing contains abc and a four-clique abcx has no packed spokes ax, bx, cx, replacing abc by abx preserves the packing size and produces another fully singleton-forced packed triangle.",
+   "statement": "theorem simple_graph_forced_k4_face_pivot_retains_forcing_bench (n : ℕ) (G : SimpleGraph (Fin n)) [DecidableRel G.Adj] (P : Finset (Finset (Fin n))) (a b c x : Fin n) (htri : ∀ t ∈ P, G.IsNClique 3 t) (hdisj : (P : Set (Finset (Fin n))).Pairwise (fun t u => (t ∩ u).card ≤ 1)) (hp : ({a,b,c} : Finset (Fin n)) ∈ P) (hk4 : G.IsNClique 4 ({a,b,c,x} : Finset (Fin n))) (hfree : ∀ e ∈ ({s(a,x),s(b,x),s(c,x)} : Finset (Sym2 (Fin n))), e ∉ P.biUnion finite_vertex_set_edge_encoding) : let Q := insert ({a,b,x} : Finset (Fin n)) (P.erase {a,b,c}); Q.card = P.card ∧ (∀ t ∈ Q, G.IsNClique 3 t) ∧ (Q : Set (Finset (Fin n))).Pairwise (fun t u => (t ∩ u).card ≤ 1) ∧ finite_vertex_set_edge_encoding ({a,b,x} : Finset (Fin n)) ⊆ (((simple_graph_triangle_edge_family G).filter (fun t => (t ∩ Q.biUnion finite_vertex_set_edge_encoding).card = 1)).biUnion id)",
+   "commands": "set_option maxHeartbeats 1000000\nset_option maxRecDepth 10000\nopen scoped Sym2",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "da59eb349415",
+   "name": "simple_graph_maximal_packing_single_forced_edge_support_counterexample",
+   "bench_name": "simple_graph_maximal_packing_single_forced_edge_support_counterexample_bench",
+   "topic": "graphs",
+   "stratum": "hard",
+   "split": "test",
+   "cutoff_ts": 1794182643.6581497,
+   "informal": "A graph has a maximal edge-disjoint packing P of five triangles with at most one singly forced edge on each packed triangle, but no ten-edge triangle cover supported by P. The graph has nine edge-disjoint triangles, so P is not maximum.",
+   "statement": "theorem simple_graph_maximal_packing_single_forced_edge_support_counterexample_bench :\n    ∃ (G : SimpleGraph (Fin 16)) (P Q : Finset (Finset (Fin 16))),\n      P.card = 5 ∧ (∀ p ∈ P, G.IsNClique 3 p) ∧\n      (P : Set (Finset (Fin 16))).Pairwise (fun a b => (a ∩ b).card ≤ 1) ∧\n      (∀ t : Finset (Fin 16), G.IsNClique 3 t →\n        ¬ Disjoint (finite_vertex_set_edge_encoding t)\n          ((P.image finite_vertex_set_edge_encoding).biUnion id)) ∧\n      (∀ p ∈ P, ∀ e f : Sym2 (Fin 16),\n        e ∈ finite_vertex_set_edge_encoding p → f ∈ finite_vertex_set_edge_encoding p → e ≠ f →\n        ¬ ((∃ t : Finset (Fin 16), G.IsNClique 3 t ∧\n              finite_vertex_set_edge_encoding t ∩ ((P.image finite_vertex_set_edge_encoding).biUnion id) = {e}) ∧\n           (∃ t : Finset (Fin 16), G.IsNClique 3 t ∧\n              finite_vertex_set_edge_encoding t ∩ ((P.image finite_vertex_set_edge_encoding).biUnion id) = {f}))) ∧\n      (∀ C : Finset (Sym2 (Fin 16)), C ⊆ (P.image finite_vertex_set_edge_encoding).biUnion id →\n        C.card ≤ 10 → ∃ t : Finset (Fin 16), G.IsNClique 3 t ∧\n          Disjoint C (finite_vertex_set_edge_encoding t)) ∧\n      Q.card = 9 ∧ (∀ q ∈ Q, G.IsNClique 3 q) ∧\n      (Q : Set (Finset (Fin 16))).Pairwise (fun a b => (a ∩ b).card ≤ 1)",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "d45ea5097b1b",
+   "name": "simple_graph_stable_min_two_triangles_conflict_five_cycle",
+   "bench_name": "simple_graph_stable_min_two_triangles_conflict_five_cycle_bench",
+   "topic": "graphs",
+   "stratum": "hard",
+   "split": "test",
+   "cutoff_ts": 1793917360.14257,
+   "informal": "There is an 11-vertex graph with a maximum packing of five edge-disjoint triangles, every graph edge omitted by some maximum packing and contained in at least two and at most eight triangles, such that the graph stays connected after deletion of any two vertices, and a marking of one edge per packed triangle including every singleton-forced edge has a five-cycle in its unmarked conflict graph.",
+   "statement": "theorem simple_graph_stable_min_two_triangles_conflict_five_cycle_bench :\n    ∃ (G : SimpleGraph (Fin 11))\n      (P : Finset (Finset (Sym2 (Fin 11)))) (M : Finset (Sym2 (Fin 11))),\n      let F := simple_graph_triangle_edge_family G\n      let U := P.biUnion id\n      P ⊆ F ∧ P.card = 5 ∧\n      (P : Set (Finset (Sym2 (Fin 11)))).Pairwise Disjoint ∧\n      (∀ Q : Finset (Finset (Sym2 (Fin 11))),\n        Q ⊆ F → (Q : Set (Finset (Sym2 (Fin 11)))).Pairwise Disjoint → Q.card ≤ 5) ∧\n      (∀ e ∈ G.edgeSet, ∃ Q : Finset (Finset (Sym2 (Fin 11))),\n        Q ⊆ F ∧ Q.card = 5 ∧\n        (Q : Set (Finset (Sym2 (Fin 11)))).Pairwise Disjoint ∧ e ∉ Q.biUnion id) ∧\n      (∀ e ∈ G.edgeSet, 2 ≤ (F.filter (fun t => e ∈ t)).card ∧\n        (F.filter (fun t => e ∈ t)).card ≤ 8) ∧\n      (∀ R : Finset (Fin 11), R.card ≤ 2 → (G.induce {v | v ∉ R}).Connected) ∧\n      M ⊆ U ∧ (∀ p ∈ P, (M ∩ p).card = 1) ∧\n      (((F.filter (fun t => (t ∩ U).card = 1)).biUnion id) ∩ U) ⊆ M ∧\n      ∃ f : Fin 5 → Sym2 (Fin 11), Function.Injective f ∧\n        (∀ i, f i ∈ U \\ M) ∧\n        (∀ i, ∃ t ∈ F, f i ∈ t ∧ f (i + 1) ∈ t ∧ ¬ t ⊆ U)",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "c926f74e85d6",
+   "name": "standardized_laplacian_order_four_im_le_re",
+   "bench_name": "standardized_laplacian_order_four_im_le_re_bench",
+   "topic": "graphs",
+   "stratum": "hard",
+   "split": "test",
+   "cutoff_ts": 1792793956.6291168,
+   "informal": "For any standardized Laplacian matrix L of order 4, the imaginary part and real part of every complex eigenvalue z of L satisfy |Im(z)| ≤ Re(z).",
+   "statement": "theorem standardized_laplacian_order_four_im_le_re_bench (L : Matrix (Fin 4) (Fin 4) ℝ)\n    (hL : is_standardized_laplacian 4 L)\n    (z : ℂ) (hz : z ∈ spectrum ℂ (L.map (algebraMap ℝ ℂ))) :\n    |z.im| ≤ z.re",
+   "commands": "",
+   "original": {
+    "agent": "codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "6876635650e6",
+   "name": "subspace_incompatible_family_dimension_squared",
+   "bench_name": "subspace_incompatible_family_dimension_squared_bench",
+   "topic": "quantum",
+   "stratum": "hard",
+   "split": "test",
+   "cutoff_ts": 1794056495.5486622,
+   "informal": "For every integer d >= 2, there exists a family of d^2 binary measurements on C^d that is incompatible on C^d and jointly measurable after compression to any proper subspace, so has_subspace_compatible_incompatible_family d (d ^ 2) holds.",
+   "statement": "theorem subspace_incompatible_family_dimension_squared_bench (d : ℕ) (hd : 2 ≤ d) : has_subspace_compatible_incompatible_family d (d ^ 2)",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "7ddeab4a9a1f",
+   "name": "ten_vertex_exchange_six_connected",
+   "bench_name": "ten_vertex_exchange_six_connected_bench",
+   "topic": "graphs",
+   "stratum": "hard",
+   "split": "test",
+   "cutoff_ts": 1794348593.1963606,
+   "informal": "Deleting any at most five vertices leaves the ten-vertex witness graph connected.",
+   "statement": "theorem ten_vertex_exchange_six_connected_bench : ∀ R : Finset (Fin 10), R.card ≤ 5 → (ten_vertex_exchange_graph.induce {v | v ∉ R}).Connected",
+   "commands": "open scoped Sym2\nopen SimpleGraph",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "31987b236484",
+   "name": "tournament_exists_covering_realization",
+   "bench_name": "tournament_exists_covering_realization_bench",
+   "topic": "graphs",
+   "stratum": "hard",
+   "split": "test",
+   "cutoff_ts": 1793377585.2789044,
+   "informal": "Let d be a realizable degree vector of an n-vertex tournament, and let v, w be vertices satisfying d v < d w. Then there exists a tournament T realizing d in which w covers v (that is, w -> v and w -> x for every out-neighbor x of v).",
+   "statement": "open Classical in\ntheorem tournament_exists_covering_realization_bench {n : ℕ} (d : Fin n → ℕ)\n    (hd : ∃ T : Digraph (Fin n), digraph_is_tournament T ∧ ∀ i : Fin n, digraph_out_count T i = d i)\n    (v w : Fin n) (hvw : d v < d w) :\n    ∃ T : Digraph (Fin n), (digraph_is_tournament T ∧ ∀ i : Fin n, digraph_out_count T i = d i) ∧\n      (T.Adj w v ∧ ∀ x, T.Adj v x → T.Adj w x)",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "0fa2ff6d9db5",
+   "name": "two_agent_bivalued_equal_marginal_sharp_mms",
+   "bench_name": "two_agent_bivalued_equal_marginal_sharp_mms_bench",
+   "topic": "fair_division",
+   "stratum": "hard",
+   "split": "test",
+   "cutoff_ts": 1793869128.7770512,
+   "informal": "For two agents (n = 2), ratio r with 1 ≤ r and r ≤ 2, and m chores with a cost profile c : Fin 2 → Fin m → ℝ satisfying is_scaled_bivalued_chores r c, there exists a lottery p ∈ stdSimplex ℝ (Fin m → Fin 2) such that is_equal_marginal_lottery p and is_ex_post_alpha_mms_chores ((r+1)/2) c p.",
+   "statement": "theorem two_agent_bivalued_equal_marginal_sharp_mms_bench\n    (r : ℝ) (hr1 : 1 ≤ r) (hr2 : r ≤ 2)\n    (m : ℕ) (c : Fin 2 → Fin m → ℝ)\n    (hc : is_scaled_bivalued_chores r c) :\n    ∃ p ∈ stdSimplex ℝ (Fin m → Fin 2),\n      is_equal_marginal_lottery p ∧\n      is_ex_post_alpha_mms_chores ((r + 1) / 2) c p",
+   "commands": "",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 1
+   }
+  },
+  {
+   "id": "38e9880cfd29",
+   "name": "binary_bool_sign_not",
+   "bench_name": "binary_bool_sign_not_bench",
+   "topic": "combinatorics",
+   "stratum": "op",
+   "split": "dev",
+   "cutoff_ts": 1793084890.9410956,
+   "informal": "Negating a Boolean value negates its rational sign.",
+   "statement": "theorem binary_bool_sign_not_bench (b : Bool) :\n    binary_bool_sign (!b) = -binary_bool_sign b",
+   "commands": "open Finset\nset_option maxHeartbeats 1000000\nset_option maxRecDepth 4000",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "f13b2a35e06f",
+   "name": "complex_cycle_four_laplacian_sector_cost_nonneg",
+   "bench_name": "complex_cycle_four_laplacian_sector_cost_nonneg_bench",
+   "topic": "graphs",
+   "stratum": "op",
+   "split": "dev",
+   "cutoff_ts": 1793018677.2336571,
+   "informal": "The sum of the Laplacian sector costs around any closed four-step complex cycle is nonnegative, including repeated vertices.",
+   "statement": "theorem complex_cycle_four_laplacian_sector_cost_nonneg_bench (a b c d : ℂ) :\n    0 ≤ complex_laplacian_sector_cost a b + complex_laplacian_sector_cost b c + complex_laplacian_sector_cost c d + complex_laplacian_sector_cost d a",
+   "commands": "",
+   "original": {
+    "agent": "codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "60af2c6d5ea3",
+   "name": "condorcet_strict_half_separator_iff_integer_circulation",
+   "bench_name": "condorcet_strict_half_separator_iff_integer_circulation_bench",
+   "topic": "social_choice",
+   "stratum": "op",
+   "split": "dev",
+   "cutoff_ts": 1793311108.723034,
+   "informal": "For every finite directed relation, existence of nonnegative real weights putting every induced acyclic subset strictly below half their total is equivalent to existence of nonnegative integer edge multiplicities, zero off the relation and balanced at every vertex, whose outgoing vertex marginals put every induced acyclic subset strictly below half their total. This is a strict-half equivalence, not equality of unrestricted and circulation optima at arbitrary thresholds; it does not construct a separator on S3 relations.",
+   "statement": "theorem condorcet_strict_half_separator_iff_integer_circulation_bench\n    (m : ℕ) (R : Fin m → Fin m → Prop) :\n    (∃ w : Fin m → ℝ, (∀ a, 0 ≤ w a) ∧\n      ∀ A : Finset (Fin m),\n        WellFounded (fun a b : {a : Fin m // a ∈ A} => R a.val b.val) →\n        2 * (∑ a ∈ A, w a) < ∑ a, w a) ↔\n    (∃ f : Fin m → Fin m → ℕ,\n      (∀ a b, ¬ R a b → f a b = 0) ∧\n      (∀ a, ∑ b, f a b = ∑ b, f b a) ∧\n      ∀ A : Finset (Fin m),\n        WellFounded (fun a b : {a : Fin m // a ∈ A} => R a.val b.val) →\n        2 * (∑ a ∈ A, ∑ b, f a b) < ∑ a, ∑ b, f a b)",
+   "commands": "open Finset\nopen scoped BigOperators\nset_option maxHeartbeats 4000000\nset_option maxRecDepth 10000",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "88581bb015a8",
+   "name": "cycle_power_defective_fold_count_balance",
+   "bench_name": "cycle_power_defective_fold_count_balance_bench",
+   "topic": "combinatorics",
+   "stratum": "op",
+   "split": "dev",
+   "cutoff_ts": 1794261294.9511986,
+   "informal": "Folding a defective model yields an exact identity relating folded count, lower-half counts and shifted defects.",
+   "statement": "theorem cycle_power_defective_fold_count_balance_bench\n    (L k : ℕ) (y : ℤ → ℕ → Bool) (e : ℤ → Bool) (shift : ℤ)\n    (hcount : ∀ v : ℤ, (Finset.range (L+L)).sum (fun a =>\n      (y (v-(a : ℤ)) a).toNat) + (e v).toNat = k+1)\n    (htop : ∀ v : ℤ, (Finset.range L).sum (fun a =>\n      (y (v-(a : ℤ)) a && y (v-(a : ℤ)) (a+L)).toNat) + (e (v+shift)).toNat = 1) :\n    ∀ v : ℤ,\n      (Finset.range L).sum (fun a =>\n        (y (v-(a : ℤ)) a || y (v-(a : ℤ)) (a+L)).toNat) +\n      (Finset.range L).sum (fun a => (y (v+(L:ℤ)-(a:ℤ)) a).toNat) +\n      (e (v+(L:ℤ))).toNat =\n      (Finset.range L).sum (fun a => (y (v-(a:ℤ)) a).toNat) + k + (e (v+shift)).toNat",
+   "commands": "",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "a3ebec5c3a1a",
+   "name": "digraph_nonneighbor_kernel_or_dominating_vertex",
+   "bench_name": "digraph_nonneighbor_kernel_or_dominating_vertex_bench",
+   "topic": "graphs",
+   "stratum": "op",
+   "split": "dev",
+   "cutoff_ts": 1793733130.4306614,
+   "informal": "Given an out-kernel K of the non-neighbors of a vertex v, either {v}∪K is a quasi-kernel or there is a distinct vertex w pointing to v whose in-neighbors all point to v too.",
+   "statement": "theorem digraph_nonneighbor_kernel_or_dominating_vertex_bench\n    {α : Type} [Fintype α] [DecidableEq α]\n    (D : Digraph α) [DecidableRel D.Adj] (v : α) (K : Finset α)\n    (hK : ∀ x ∈ K, x ≠ v ∧ ¬ D.Adj x v ∧ ¬ D.Adj v x)\n    (hind : ∀ x ∈ K, ∀ y ∈ K, x ≠ y → ¬ D.Adj x y)\n    (hdom : ∀ x, x ≠ v → ¬ D.Adj x v → ¬ D.Adj v x →\n      ∃ k ∈ K, k = x ∨ D.Adj k x) :\n    ((∀ x ∈ insert v K, ∀ y ∈ insert v K, x ≠ y → ¬ D.Adj x y) ∧\n      (∀ x, ∃ q ∈ insert v K,\n        q = x ∨ D.Adj q x ∨ ∃ z, D.Adj q z ∧ D.Adj z x)) ∨\n    ∃ w, w ≠ v ∧ D.Adj w v ∧ ∀ z, D.Adj z w → D.Adj z v",
+   "commands": "",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "47a7d409e948",
+   "name": "finite_avoidance_of_three_binomial_moments",
+   "bench_name": "finite_avoidance_of_three_binomial_moments_bench",
+   "topic": "graphs",
+   "stratum": "op",
+   "split": "dev",
+   "cutoff_ts": 1793200293.1051924,
+   "informal": "For a natural-valued function d on a finite sample space J, if the sum of d plus the sum of binomial(d,3) is strictly less than the cardinality of J plus the sum of binomial(d,2), then d is zero at some sample.",
+   "statement": "theorem finite_avoidance_of_three_binomial_moments_bench {J : Type*} [Fintype J]\n    (d : J → ℕ)\n    (h : (∑ j : J, d j) + (∑ j : J, (d j).choose 3) <\n      Fintype.card J + (∑ j : J, (d j).choose 2)) : ∃ j, d j = 0",
+   "commands": "open scoped BigOperators Classical\nset_option maxHeartbeats 1600000\nset_option maxRecDepth 100000",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "dbcae5243656",
+   "name": "finite_packing_swap_no_valid_replacement_after_preprocessing",
+   "bench_name": "finite_packing_swap_no_valid_replacement_after_preprocessing_bench",
+   "topic": "graphs",
+   "stratum": "op",
+   "split": "dev",
+   "cutoff_ts": 1794220501.1778486,
+   "informal": "In the seven-vertex maximum-packing example, none of the three pairs of packed triangles admits a valid two-triangle replacement with greater vertex support, although the stated rule has a candidate that conflicts with the untouched third triangle. Every vertex and edge is triangle-active, each neighborhood is connected, and there is no four-clique.",
+   "statement": "theorem finite_packing_swap_no_valid_replacement_after_preprocessing_bench :\n  (∀ X Y : Finset (Fin 7), swapGraph604.IsNClique 3 X → swapGraph604.IsNClique 3 Y →\n      ¬ swapImproves604 {0,1,2} {0,3,4} {1,3,5} X Y ∧\n      ¬ swapImproves604 {0,1,2} {1,3,5} {0,3,4} X Y ∧\n      ¬ swapImproves604 {0,3,4} {1,3,5} {0,1,2} X Y) ∧\n  (∀ u v : Fin 7, swapGraph604.Adj u v → ∃ w : Fin 7, swapGraph604.Adj u w ∧ swapGraph604.Adj v w) ∧\n  (∀ u : Fin 7, ∃ v : Fin 7, swapGraph604.Adj u v) ∧\n  (∀ u v w : Fin 7, swapGraph604.Adj u v → swapGraph604.Adj u w →\n      v = w ∨ swapGraph604.Adj v w ∨\n      (∃ z : Fin 7, swapGraph604.Adj u z ∧ swapGraph604.Adj v z ∧ swapGraph604.Adj z w) ∨\n      (∃ z z' : Fin 7, swapGraph604.Adj u z ∧ swapGraph604.Adj u z' ∧\n        swapGraph604.Adj v z ∧ swapGraph604.Adj z z' ∧ swapGraph604.Adj z' w)) ∧\n  (∀ t : Finset (Fin 7), ¬ swapGraph604.IsNClique 4 t)",
+   "commands": "set_option maxRecDepth 100000\nset_option maxHeartbeats 8000000",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "463e3cc0d580",
+   "name": "fixed_dictator_social_cost_le",
+   "bench_name": "fixed_dictator_social_cost_le_bench",
+   "topic": "mechanism_design",
+   "stratum": "op",
+   "split": "dev",
+   "cutoff_ts": 1792307657.0203078,
+   "informal": "On a general metric space, for n ≥ 2 agents with known non-empty approval preferences over two facilities and any candidate set C, every outcome w of Fixed-Dictator satisfies SC(w) ≤ (2n - 1) SC(o) for every feasible solution o; that is, its approximation ratio for the social cost is at most 2n - 1.",
+   "statement": "theorem fixed_dictator_social_cost_le_bench {ι X : Type*} [Fintype ι] [MetricSpace X] [DecidableEq X]\n    (C : Finset X) (x : ι → X) (p : ι → Fin 2 → Bool) (hp : ∀ i, p i 0 = true ∨ p i 1 = true)\n    (hn : 2 ≤ Fintype.card ι) (w : Fin 2 → X) (hw : IsFixedDictatorOutput C x p w)\n    (o : Fin 2 → X) (ho : IsTwoFacilityFeasible C o) :\n    two_facility_social_cost x p w ≤ (2 * (Fintype.card ι : ℝ) - 1) * two_facility_social_cost x p o",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "3233c45efe6f",
+   "name": "forall_power_well_covered_of_well_covered_diam_le_two",
+   "bench_name": "forall_power_well_covered_of_well_covered_diam_le_two_bench",
+   "topic": "graphs",
+   "stratum": "op",
+   "split": "dev",
+   "cutoff_ts": 1791723557.3845434,
+   "informal": "Let G be a finite connected well-covered graph of diameter at most 2. Then G^d is well-covered for every d ≥ 1.",
+   "statement": "theorem forall_power_well_covered_of_well_covered_diam_le_two_bench {V : Type*} [Fintype V]\n    (G : SimpleGraph V) (hconn : G.Connected) (hdiam : G.diam ≤ 2)\n    (hwc : simple_graph_is_well_covered G) :\n    ∀ d : ℕ, 1 ≤ d → simple_graph_is_well_covered (simple_graph_power G d)",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "3d0852b4b67b",
+   "name": "four_symmetric_normal_spectral_from_real_pair",
+   "bench_name": "four_symmetric_normal_spectral_from_real_pair_bench",
+   "topic": "quantum",
+   "stratum": "op",
+   "split": "dev",
+   "cutoff_ts": 1794432696.3494177,
+   "informal": "Complex symmetric normal four-by-four matrices have a real orthogonal eigenbasis, conditional on simultaneous diagonalization of commuting real symmetric four-by-four matrices.",
+   "statement": "theorem four_symmetric_normal_spectral_from_real_pair_bench\n    (N : Matrix (Fin 4) (Fin 4) ℂ) (hsym : N.transpose = N)\n    (hnormal : Nᴴ * N = N * Nᴴ)\n    (hdiag : ∀ (R S : Matrix (Fin 4) (Fin 4) ℝ),\n      R.transpose = R → S.transpose = S → R*S = S*R →\n      ∃ (O : Matrix (Fin 4) (Fin 4) ℝ) (r s : Fin 4 → ℝ),\n        O.transpose * O = 1 ∧ O * O.transpose = 1 ∧\n        R = O * Matrix.diagonal r * O.transpose ∧\n        S = O * Matrix.diagonal s * O.transpose) :\n    ∃ (O : Matrix (Fin 4) (Fin 4) ℝ) (lam : Fin 4 → ℂ),\n      O.transpose * O = 1 ∧ O * O.transpose = 1 ∧\n      let Q : Matrix (Fin 4) (Fin 4) ℂ := fun i j => O i j\n      N = Q * Matrix.diagonal lam * Q.transpose",
+   "commands": "open Matrix\nopen scoped BigOperators Matrix ComplexOrder\nset_option backward.isDefEq.respectTransparency false\nset_option linter.unusedSimpArgs false",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "0f425c3c843c",
+   "name": "good_slopes_grid_row_le_three",
+   "bench_name": "good_slopes_grid_row_le_three_bench",
+   "topic": "elementary_number_theory",
+   "stratum": "op",
+   "split": "dev",
+   "cutoff_ts": 1794388881.3504858,
+   "informal": "If a finite collection has at most seven cells and every nonempty column has at least two cells, every row has at most three cells.",
+   "statement": "theorem good_slopes_grid_row_le_three_bench {R C : Type*} [DecidableEq R] [DecidableEq C]\n    (B : Finset (R × C)) (hcard : B.card ≤ 7)\n    (hcols : ∀ c : C, (B.filter fun p => p.2 = c).card = 0 ∨\n      2 ≤ (B.filter fun p => p.2 = c).card) (r : R) :\n    (B.filter fun p => p.1 = r).card ≤ 3",
+   "commands": "",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "e05243933186",
+   "name": "int_box_extremal_sequence_counts",
+   "bench_name": "int_box_extremal_sequence_counts_bench",
+   "topic": "elementary_number_theory",
+   "stratum": "op",
+   "split": "dev",
+   "cutoff_ts": 1791982461.6337445,
+   "informal": "If integers A, B, C with 0 ≤ C ≤ M(2M−1) satisfy A·(M, M) + B·(−M, M−1) + C·(M−Q, −M) = 0, where M ≥ 2, gcd(M, Q) = 1 and gcd(2M−1, 2M−Q) = 1, then (A, B, C) is (0, 0, 0) or (Q(M−1)+M, M(2M−Q), M(2M−1)).",
+   "statement": "theorem int_box_extremal_sequence_counts_bench (M Q A B C : ℤ) (hM : 2 ≤ M)\n    (hcopMQ : IsCoprime M Q) (hcopZ : IsCoprime (2 * M - 1) (2 * M - Q))\n    (hC0 : 0 ≤ C) (hCle : C ≤ M * (2 * M - 1))\n    (ex : A * M - B * M + C * (M - Q) = 0) (ey : A * M + B * (M - 1) - C * M = 0) :\n    (A = 0 ∧ B = 0 ∧ C = 0) ∨\n      (A = Q * (M - 1) + M ∧ B = M * (2 * M - Q) ∧ C = M * (2 * M - 1))",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "bf6456cefc63",
+   "name": "mondrian_prime_square_area_middle_shape_bound",
+   "bench_name": "mondrian_prime_square_area_middle_shape_bound_bench",
+   "topic": "combinatorics",
+   "stratum": "op",
+   "split": "dev",
+   "cutoff_ts": 1792979894.9465601,
+   "informal": "For distinct primes p and q and t+r=2e with positive r, at most r unordered shapes of area q^2 times p^t fitting in a q times p^e square have both sides divisible by q.",
+   "statement": "theorem mondrian_prime_square_area_middle_shape_bound_bench (p q e t r : ℕ) (hp : Nat.Prime p)\n    (hq : Nat.Prime q) (hpq : p ≠ q) (htr : t + r = 2 * e) (hr : 0 < r) :\n    ((mondrian_factor_shapes (q * p ^ e) (q ^ 2 * p ^ t)).filter\n      (fun d => q ∣ d.1 ∧ q ∣ d.2)).card ≤ r",
+   "commands": "",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "18f4c28691e7",
+   "name": "redistribution_harmonic_scalar_bound",
+   "bench_name": "redistribution_harmonic_scalar_bound_bench",
+   "topic": "mechanism_design",
+   "stratum": "op",
+   "split": "dev",
+   "cutoff_ts": 1793077166.7642312,
+   "informal": "For every natural m and real y with 0<=y<1, harmonic(m) times y^m is at most -log(1-y). This is the scalar multiplier estimate in the published harmonic trade-error proof.",
+   "statement": "theorem redistribution_harmonic_scalar_bound_bench\n    (m : ℕ) (y : ℝ) (hy0 : 0 ≤ y) (hy1 : y < 1) :\n    (harmonic m : ℝ) * y^m ≤ -Real.log (1-y)",
+   "commands": "open Finset Real MeasureTheory Metric MeromorphicOn",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "af6ab9968854",
+   "name": "simple_graph_cycle_power_seven_layer_weight_eq_class_five_imp_one_two_imp_six",
+   "bench_name": "simple_graph_cycle_power_seven_layer_weight_eq_class_five_imp_one_two_imp_six_bench",
+   "topic": "combinatorics",
+   "stratum": "op",
+   "split": "dev",
+   "cutoff_ts": 1792574639.567366,
+   "informal": "Let c label the vertices of C_n^7 (n ≥ 22) so that every label class is a clique, with total weight Σ_i (2·[i ~ i+7] + [i ~ i+6] + [i ~ i+4]) exactly n. Then every class containing i and i+7 is tight: if it contains i+5 it contains i+1, and if it contains i+2 it contains i+6.",
+   "statement": "theorem simple_graph_cycle_power_seven_layer_weight_eq_class_five_imp_one_two_imp_six_bench (n : ℕ) [NeZero n]\n    (hn : 22 ≤ n) (c : ZMod n → ZMod n)\n    (hc : ∀ u v, u ≠ v → c u = c v → (simple_graph_cycle_power n 7).Adj u v)\n    (heq : ∑ i : ZMod n, (2 * (if c i = c (i + 7) then 1 else 0) + (if c i = c (i + 6) then 1 else 0)\n      + (if c i = c (i + 4) then 1 else 0)) = n)\n    (i : ZMod n) (h7 : c i = c (i + 7)) :\n    (c i = c (i + 5) → c i = c (i + 1)) ∧ (c i = c (i + 2) → c i = c (i + 6))",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "c6cc511571bc",
+   "name": "simple_graph_deficit_two_example_two_edge_drop",
+   "bench_name": "simple_graph_deficit_two_example_two_edge_drop_bench",
+   "topic": "graphs",
+   "stratum": "op",
+   "split": "dev",
+   "cutoff_ts": 1794303816.167889,
+   "informal": "Deleting two specified base edges from the explicit 14-vertex local-count counterexample decreases its triangle-packing number from seven to at most five.",
+   "statement": "theorem simple_graph_deficit_two_example_two_edge_drop_bench : simple_graph_triangle_packing_number (In701Deficit14.G.deleteEdges {s(0,1),s(0,4)}) ≤ 5",
+   "commands": "open scoped Sym2\nset_option maxRecDepth 100000\nset_option maxHeartbeats 30000000",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "aae36d22eff3",
+   "name": "simple_graph_pendant_triple_expand_old_adj",
+   "bench_name": "simple_graph_pendant_triple_expand_old_adj_bench",
+   "topic": "graphs",
+   "stratum": "op",
+   "split": "dev",
+   "cutoff_ts": 1792870125.8706028,
+   "informal": "Adjacency between original vertices after triple expansion is original adjacency with uv removed.",
+   "statement": "theorem simple_graph_pendant_triple_expand_old_adj_bench {V : Type*}\n    (G : SimpleGraph V) (u v a b : V) :\n    (simple_graph_pendant_triple_expand G u v).Adj (Sum.inl a) (Sum.inl b) ↔\n      G.Adj a b ∧ s(a,b) ≠ s(u,v)",
+   "commands": "",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "741ae33072a6",
+   "name": "sum_comp_neg",
+   "bench_name": "sum_comp_neg_bench",
+   "topic": "combinatorics",
+   "stratum": "op",
+   "split": "dev",
+   "cutoff_ts": 1792651106.7611375,
+   "informal": "For v : Fin m → ℤ with m > 0, the sum of v(-j) over j equals the sum of v.",
+   "statement": "theorem sum_comp_neg_bench {m : ℕ} [NeZero m] (v : Fin m → ℤ) : ∑ j, v (-j) = ∑ j, v j",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "e54eabdb005a",
+   "name": "wild_number_complete_graph_upper_sub_four_add_parity",
+   "bench_name": "wild_number_complete_graph_upper_sub_four_add_parity_bench",
+   "topic": "graphs",
+   "stratum": "op",
+   "split": "dev",
+   "cutoff_ts": 1793183675.4925566,
+   "informal": "For every integer n>=13, every natural number k equal to the chromatic number of the line graph of K_n, and every proper edge coloring c of K_n with color set Fin k, the wild number is at most (n-4)+(n mod 2). This is n-3 for odd n>=13 and n-4 for even n>=14.",
+   "statement": "theorem wild_number_complete_graph_upper_sub_four_add_parity_bench (n k : ℕ) (hn : 13 ≤ n)\n    (hk : (⊤ : SimpleGraph (Fin n)).lineGraph.chromaticNumber = k)\n    (c : (⊤ : SimpleGraph (Fin n)).lineGraph.Coloring (Fin k)) :\n    simple_graph_wild_number (⊤ : SimpleGraph (Fin n)) c ≤ n-4+n%2",
+   "commands": "set_option maxHeartbeats 1000000\nset_option maxRecDepth 100000",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "e99f795c5c7d",
+   "name": "back_identity_matrix_mul_circulant_mul",
+   "bench_name": "back_identity_matrix_mul_circulant_mul_bench",
+   "topic": "combinatorics",
+   "stratum": "op",
+   "split": "test",
+   "cutoff_ts": 1792651104.2681923,
+   "informal": "R (circulant v Z) = circulant(i ↦ v(-i)) (R Z): the back-identity moves rightward past a circulant, transposing it.",
+   "statement": "theorem back_identity_matrix_mul_circulant_mul_bench {m : ℕ} [NeZero m] (v : Fin m → ℤ)\n    (Z : Matrix (Fin m) (Fin m) ℤ) :\n    back_identity_matrix m * (Matrix.circulant v * Z)\n      = Matrix.circulant (fun i => v (-i)) * (back_identity_matrix m * Z)",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "72e781143886",
+   "name": "balanced_draft_center_identity",
+   "bench_name": "balanced_draft_center_identity_bench",
+   "topic": "fair_division",
+   "stratum": "op",
+   "split": "test",
+   "cutoff_ts": 1794405562.663182,
+   "informal": "For nonzero denominators, centering the normalized ratio at 2n/(n+1) equals n times ((n-1) times the selected sum minus twice the remaining sum), divided by (n+1) times the total sum.",
+   "statement": "theorem balanced_draft_center_identity_bench (n A B : ℝ)\n    (hn : n + 1 ≠ 0) (hd : A + B ≠ 0) :\n    n*A/(A+B) - 2*n/(n+1) =\n      n*((n-1)*A-2*B)/((n+1)*(A+B))",
+   "commands": "open scoped BigOperators",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "c54447900f96",
+   "name": "bpe_worst_case_ratio_three_upper_bound",
+   "bench_name": "bpe_worst_case_ratio_three_upper_bound_bench",
+   "topic": "algorithms",
+   "stratum": "op",
+   "split": "test",
+   "cutoff_ts": 1794282183.671561,
+   "informal": "The worst-case ratio of greedy Byte-Pair Encoding to optimal partial-merge utility for three merges is at most 7/12.",
+   "statement": "theorem bpe_worst_case_ratio_three_upper_bound_bench : bpe_worst_ratio 3 ≤ (7 : ℝ) / 12",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "e0cea8f52da8",
+   "name": "circulant_mul_back_identity_matrix",
+   "bench_name": "circulant_mul_back_identity_matrix_bench",
+   "topic": "combinatorics",
+   "stratum": "op",
+   "split": "test",
+   "cutoff_ts": 1792651103.2924833,
+   "informal": "For a circulant integer matrix X of order m > 0 and the back-identity matrix R, X R = R Xᵀ.",
+   "statement": "theorem circulant_mul_back_identity_matrix_bench {m : ℕ} [NeZero m] (v : Fin m → ℤ) :\n    Matrix.circulant v * back_identity_matrix m\n      = back_identity_matrix m * (Matrix.circulant v).transpose",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "2458defad008",
+   "name": "cycle_power_dyadic_class_weight_parity_split",
+   "bench_name": "cycle_power_dyadic_class_weight_parity_split_bench",
+   "topic": "combinatorics",
+   "stratum": "op",
+   "split": "test",
+   "cutoff_ts": 1794027829.5974436,
+   "informal": "For any Boolean class b and m >= 1, with D = 2^(m+1): the dyadic class weight of b at exponent m+1, plus [b_0 and b_(D-2)] plus [b_1 and b_(D-1)], equals 2[b_0 and b_(D-1)] plus the weights at exponent m of its even half i -> b_(2i) and of its odd half i -> b_(2i+1). (The even dyadic distances D - 2^j, j >= 1, split by parity into the halves' distances 2^m - 2^(j-1).)",
+   "statement": "theorem cycle_power_dyadic_class_weight_parity_split_bench (m : ℕ) (hm : 1 ≤ m) (b : ℕ → Bool) :\n    cycle_power_dyadic_class_weight (m + 1) b + (b 0 && b (2 ^ (m + 1) - 2)).toNat +\n        (b 1 && b (2 ^ (m + 1) - 1)).toNat =\n      2 * (b 0 && b (2 ^ (m + 1) - 1)).toNat +\n        cycle_power_dyadic_class_weight m (fun i => b (2 * i)) +\n        cycle_power_dyadic_class_weight m (fun i => b (2 * i + 1))",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "a0a9880dfb4c",
+   "name": "cycle_power_dyadic_hierarchy_half_monotone_of_middle_full_prune",
+   "bench_name": "cycle_power_dyadic_hierarchy_half_monotone_of_middle_full_prune_bench",
+   "topic": "combinatorics",
+   "stratum": "op",
+   "split": "test",
+   "cutoff_ts": 1793067491.7709959,
+   "informal": "A compatible hierarchy of tight exact full-coverage dyadic models has monotone endpoint halves at every level, provided every selected middle bit at EVERY level forces a full prune. This is a conditional all-scale classification, not a derivation of those fullness hypotheses from optimal counts.",
+   "statement": "theorem cycle_power_dyadic_hierarchy_half_monotone_of_middle_full_prune_bench\n    (M : ℕ) (B : ℕ → ℤ → ℕ → Bool)\n    (htight : ∀ r ≤ M, ∀ p, cycle_power_dyadic_class_weight (r+1) (B r p) =\n      (range (2^(r+1))).sum (fun a => (B r p a).toNat))\n    (hexact : ∀ r ≤ M, ∀ j < r+1, ∀ v : ℤ, (range (2^j)).sum (fun a =>\n      (B r (v-(a : ℤ)) a && B r (v-(a : ℤ)) (a+2^(r+1)-2^j)).toNat) = 1)\n    (hcover : ∀ r ≤ M, ∀ d : ℕ, 1 ≤ d → d < 2^(r+1) → ∀ v : ℤ,\n      ∃ c : ℕ, c < 2^(r+1)-d ∧ B r (v-(c : ℤ)) c = true ∧\n        B r (v-(c : ℤ)) (c+d) = true)\n    (hprune : ∀ r < M, ∀ p a, B r p a = cycle_power_dyadic_b_lift r (B (r+1) p) a)\n    (hmid : ∀ r < M, ∀ (p : ℤ) (a : ℕ), 2^r ≤ a → a < 3*2^r →\n      B (r+1) p a = true → ∀ i < 2^(r+1), B r p i = true) :\n    ∀ r ≤ M, ∀ p : ℤ,\n      (∀ a b : ℕ, a ≤ b → b < 2^r → B r p b = true → B r p a = true) ∧\n      (∀ a b : ℕ, 2^r ≤ a → a ≤ b → b < 2^(r+1) →\n        B r p a = true → B r p b = true)",
+   "commands": "open Finset",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "572137f2747e",
+   "name": "cycle_power_dyadic_outer_projection_prune",
+   "bench_name": "cycle_power_dyadic_outer_projection_prune_bench",
+   "topic": "combinatorics",
+   "stratum": "op",
+   "split": "test",
+   "cutoff_ts": 1793069518.7183082,
+   "informal": "Successive direct outer projections form a compatible middle-quarter pruning hierarchy.",
+   "statement": "theorem cycle_power_dyadic_outer_projection_prune_bench\n    (m r : ℕ) (hr : r+2 ≤ m) (b : ℕ → Bool) :\n    cycle_power_dyadic_b_lift r (cycle_power_dyadic_outer_projection m (r+1) b) =\n      cycle_power_dyadic_outer_projection m r b",
+   "commands": "open Finset",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "38b3ab015ade",
+   "name": "cycle_power_fifteen_endpoint_layer_period_sixteen",
+   "bench_name": "cycle_power_fifteen_endpoint_layer_period_sixteen_bench",
+   "topic": "combinatorics",
+   "stratum": "op",
+   "split": "test",
+   "cutoff_ts": 1792858594.3062518,
+   "informal": "For sixteen-position cyclic class types alternating between endpoint-only types {0,15} and types with equal consecutive membership bits, assume every vertex is active in exactly five classes, the active classes have distinct labels in Fin 5, and every class contains its start. Then the label at every endpoint-only start repeats after sixteen positions. Classification of actual graph-cover classes and label periods at other starts are not conclusions of this helper.",
+   "statement": "theorem cycle_power_fifteen_endpoint_layer_period_sixteen_bench\n    (n : ℕ) [NeZero n]\n    (σ : ZMod n → Fin 5) (x : ZMod n → Fin 16 → Bool) (P : ZMod n → Bool)\n    (halt : ∀ p, P (p + 1) = !(P p))\n    (hend : ∀ p, P p = true → ∀ j : Fin 16,\n      x p j = true ↔ j.val = 0 ∨ j.val = 15)\n    (hpair : ∀ p, P p = false → ∀ a : Fin 8,\n      x p ⟨2 * a.val, by omega⟩ = x p ⟨2 * a.val + 1, by omega⟩)\n    (hzero : ∀ p, x p 0 = true)\n    (hcount : ∀ v : ZMod n,\n      (Finset.univ.filter (fun j : Fin 16 => x (v - (j.val : ZMod n)) j = true)).card = 5)\n    (hsep : ∀ (p q : ZMod n) (j k : Fin 16),\n      p + (j.val : ZMod n) = q + (k.val : ZMod n) →\n      x p j = true → x q k = true → σ p = σ q → j = k) :\n    ∀ p, P p = true → σ (p + 16) = σ p",
+   "commands": "",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "ccd3aa8d079a",
+   "name": "cycle_power_fifteen_tight_type_sequence_eight_iff_nine_core_b1110",
+   "bench_name": "cycle_power_fifteen_tight_type_sequence_eight_iff_nine_core_b1110_bench",
+   "topic": "combinatorics",
+   "stratum": "op",
+   "split": "test",
+   "cutoff_ts": 1793128281.5613256,
+   "informal": "One branch of the window refutation behind cycle_power_fifteen_tight_type_sequence_eight_iff_nine_core: under the layer-free tight-cover constraints for k = 15 and 68 fixed bits of the class-type sequence near position 0, the constraints are contradictory. Its module also proves the sibling branches cycle_power_fifteen_tight_type_sequence_eight_iff_nine_core_b110.",
+   "statement": "theorem cycle_power_fifteen_tight_type_sequence_eight_iff_nine_core_b1110_bench (x : ℤ → Fin 16 → Bool)\n    (hcount : ∀ u : ℤ, (x (u - 1) 1).toNat + (x (u - 2) 2).toNat + (x (u - 3) 3).toNat + (x (u - 4) 4).toNat + (x (u - 5) 5).toNat + (x (u - 6) 6).toNat + (x (u - 7) 7).toNat + (x (u - 8) 8).toNat + (x (u - 9) 9).toNat + (x (u - 10) 10).toNat + (x (u - 11) 11).toNat + (x (u - 12) 12).toNat + (x (u - 13) 13).toNat + (x (u - 14) 14).toNat = 3)\n    (hd14 : ∀ u : ℤ, (x u 14).toNat + (x (u - 1) 1).toNat = 1)\n    (hd12 : ∀ u : ℤ, (x u 12).toNat + (x (u - 1) 1 && x (u - 1) 13).toNat + (x (u - 2) 2 && x (u - 2) 14).toNat + (x (u - 3) 3).toNat = 1)\n    (hd8 : ∀ u : ℤ, (x u 8).toNat + (x (u - 1) 1 && x (u - 1) 9).toNat + (x (u - 2) 2 && x (u - 2) 10).toNat + (x (u - 3) 3 && x (u - 3) 11).toNat + (x (u - 4) 4 && x (u - 4) 12).toNat + (x (u - 5) 5 && x (u - 5) 13).toNat + (x (u - 6) 6 && x (u - 6) 14).toNat + (x (u - 7) 7).toNat = 1)\n    (hcov1 : ∀ u : ℤ, 1 ≤ (x u 1).toNat + (x (u - 1) 1 && x (u - 1) 2).toNat + (x (u - 2) 2 && x (u - 2) 3).toNat + (x (u - 3) 3 && x (u - 3) 4).toNat + (x (u - 4) 4 && x (u - 4) 5).toNat + (x (u - 5) 5 && x (u - 5) 6).toNat + (x (u - 6) 6 && x (u - 6) 7).toNat + (x (u - 7) 7 && x (u - 7) 8).toNat + (x (u - 8) 8 && x (u - 8) 9).toNat + (x (u - 9) 9 && x (u - 9) 10).toNat + (x (u - 10) 10 && x (u - 10) 11).toNat + (x (u - 11) 11 && x (u - 11) 12).toNat + (x (u - 12) 12 && x (u - 12) 13).toNat + (x (u - 13) 13 && x (u - 13) 14).toNat + (x (u - 14) 14).toNat)\n    (hcov2 : ∀ u : ℤ, 1 ≤ (x u 2).toNat + (x (u - 1) 1 && x (u - 1) 3).toNat + (x (u - 2) 2 && x (u - 2) 4).toNat + (x (u - 3) 3 && x (u - 3) 5).toNat + (x (u - 4) 4 && x (u - 4) 6).toNat + (x (u - 5) 5 && x (u - 5) 7).toNat + (x (u - 6) 6 && x (u - 6) 8).toNat + (x (u - 7) 7 && x (u - 7) 9).toNat + (x (u - 8) 8 && x (u - 8) 10).toNat + (x (u - 9) 9 && x (u - 9) 11).toNat + (x (u - 10) 10 && x (u - 10) 12).toNat + (x (u - 11) 11 && x (u - 11) 13).toNat + (x (u - 12) 12 && x (u - 12) 14).toNat + (x (u - 13) 13).toNat)\n    (hcov3 : ∀ u : ℤ, 1 ≤ (x u 3).toNat + (x (u - 1) 1 && x (u - 1) 4).toNat + (x (u - 2) 2 && x (u - 2) 5).toNat + (x (u - 3) 3 && x (u - 3) 6).toNat + (x (u - 4) 4 && x (u - 4) 7).toNat + (x (u - 5) 5 && x (u - 5) 8).toNat + (x (u - 6) 6 && x (u - 6) 9).toNat + (x (u - 7) 7 && x (u - 7) 10).toNat + (x (u - 8) 8 && x (u - 8) 11).toNat + (x (u - 9) 9 && x (u - 9) 12).toNat + (x (u - 10) 10 && x (u - 10) 13).toNat + (x (u - 11) 11 && x (u - 11) 14).toNat + (x (u - 12) 12).toNat)\n    (hcov4 : ∀ u : ℤ, 1 ≤ (x u 4).toNat + (x (u - 1) 1 && x (u - 1) 5).toNat + (x (u - 2) 2 && x (u - 2) 6).toNat + (x (u - 3) 3 && x (u - 3) 7).toNat + (x (u - 4) 4 && x (u - 4) 8).toNat + (x (u - 5) 5 && x (u - 5) 9).toNat + (x (u - 6) 6 && x (u - 6) 10).toNat + (x (u - 7) 7 && x (u - 7) 11).toNat + (x (u - 8) 8 && x (u - 8) 12).toNat + (x (u - 9) 9 && x (u - 9) 13).toNat + (x (u - 10) 10 && x (u - 10) 14).toNat + (x (u - 11) 11).toNat)\n    (hcov5 : ∀ u : ℤ, 1 ≤ (x u 5).toNat + (x (u - 1) 1 && x (u - 1) 6).toNat + (x (u - 2) 2 && x (u - 2) 7).toNat + (x (u - 3) 3 && x (u - 3) 8).toNat + (x (u - 4) 4 && x (u - 4) 9).toNat + (x (u - 5) 5 && x (u - 5) 10).toNat + (x (u - 6) 6 && x (u - 6) 11).toNat + (x (u - 7) 7 && x (u - 7) 12).toNat + (x (u - 8) 8 && x (u - 8) 13).toNat + (x (u - 9) 9 && x (u - 9) 14).toNat + (x (u - 10) 10).toNat)\n    (hcov6 : ∀ u : ℤ, 1 ≤ (x u 6).toNat + (x (u - 1) 1 && x (u - 1) 7).toNat + (x (u - 2) 2 && x (u - 2) 8).toNat + (x (u - 3) 3 && x (u - 3) 9).toNat + (x (u - 4) 4 && x (u - 4) 10).toNat + (x (u - 5) 5 && x (u - 5) 11).toNat + (x (u - 6) 6 && x (u - 6) 12).toNat + (x (u - 7) 7 && x (u - 7) 13).toNat + (x (u - 8) 8 && x (u - 8) 14).toNat + (x (u - 9) 9).toNat)\n    (hcov7 : ∀ u : ℤ, 1 ≤ (x u 7).toNat + (x (u - 1) 1 && x (u - 1) 8).toNat + (x (u - 2) 2 && x (u - 2) 9).toNat + (x (u - 3) 3 && x (u - 3) 10).toNat + (x (u - 4) 4 && x (u - 4) 11).toNat + (x (u - 5) 5 && x (u - 5) 12).toNat + (x (u - 6) 6 && x (u - 6) 13).toNat + (x (u - 7) 7 && x (u - 7) 14).toNat + (x (u - 8) 8).toNat)\n    (hcov9 : ∀ u : ℤ, 1 ≤ (x u 9).toNat + (x (u - 1) 1 && x (u - 1) 10).toNat + (x (u - 2) 2 && x (u - 2) 11).toNat + (x (u - 3) 3 && x (u - 3) 12).toNat + (x (u - 4) 4 && x (u - 4) 13).toNat + (x (u - 5) 5 && x (u - 5) 14).toNat + (x (u - 6) 6).toNat)\n    (hcov10 : ∀ u : ℤ, 1 ≤ (x u 10).toNat + (x (u - 1) 1 && x (u - 1) 11).toNat + (x (u - 2) 2 && x (u - 2) 12).toNat + (x (u - 3) 3 && x (u - 3) 13).toNat + (x (u - 4) 4 && x (u - 4) 14).toNat + (x (u - 5) 5).toNat)\n    (hcov11 : ∀ u : ℤ, 1 ≤ (x u 11).toNat + (x (u - 1) 1 && x (u - 1) 12).toNat + (x (u - 2) 2 && x (u - 2) 13).toNat + (x (u - 3) 3 && x (u - 3) 14).toNat + (x (u - 4) 4).toNat)\n    (hcov13 : ∀ u : ℤ, 1 ≤ (x u 13).toNat + (x (u - 1) 1 && x (u - 1) 14).toNat + (x (u - 2) 2).toNat)\n    (hp2 : ∀ p, x p 2 = true → x p 14 = true)\n    (hp4 : ∀ p, x p 4 = true → x p 12 = true)\n    (hp5 : ∀ p, x p 5 = true → x p 13 = true)\n    (hp6 : ∀ p, x p 6 = true → x p 14 = true)\n    (hp9 : ∀ p, x p 9 = true → x p 1 = true)\n    (hp10 : ∀ p, x p 10 = true → x p 2 = true)\n    (hp11 : ∀ p, x p 11 = true → x p 3 = true)\n    (hp13 : ∀ p, x p 13 = true → x p 1 = true)\n    (g0 : (x (-5) 6).toNat = 0)\n    (g1 : (x (-3) 7).toNat = 0)\n    (g2 : (x (-3) 11).toNat = 0)\n    (g3 : (x (-2) 6).toNat = 0)\n    (g4 : (x (-2) 10).toNat = 0)\n    (g5 : (x (-1) 5).toNat = 0)\n    (g6 : (x (-1) 9).toNat = 0)\n    (g7 : (x (-1) 11).toNat = 0)\n    (g8 : (x 0 4).toNat = 1)\n    (g9 : (x 0 6).toNat = 0)\n    (g10 : (x 0 8).toNat = 0)\n    (g11 : (x 1 2).toNat = 0)\n    (g12 : (x 1 4).toNat = 0)\n    (g13 : (x 1 5).toNat = 0)\n    (g14 : (x 1 6).toNat = 0)\n    (g15 : (x 1 8).toNat = 0)\n    (g16 : (x 1 10).toNat = 0)\n    (g17 : (x 2 4).toNat = 0)\n    (g18 : (x 2 5).toNat = 0)\n    (g19 : (x 3 4).toNat = 0)\n    (g20 : (x (-1) 3 && x (-1) 7).toNat = 0)\n    (g21 : (x 0 4 && x 0 8).toNat = 0)\n    (g22 : (x (-1) 5 && x (-1) 9).toNat = 0)\n    (g23 : (x (-2) 6 && x (-2) 10).toNat = 0)\n    (g24 : (x (-3) 7 && x (-3) 11).toNat = 0)\n    (g25 : (x 2 4 && x 2 8).toNat = 0)\n    (g26 : (x 1 5 && x 1 9).toNat = 0)\n    (g27 : (x (-1) 7 && x (-1) 11).toNat = 0)\n    (g28 : (x (-1) 2 && x (-1) 7).toNat = 0)\n    (g29 : (x (-2) 3 && x (-2) 8).toNat = 0)\n    (g30 : (x (-3) 4 && x (-3) 9).toNat = 0)\n    (g31 : (x (-4) 5 && x (-4) 10).toNat = 0)\n    (g32 : (x (-5) 6 && x (-5) 11).toNat = 0)\n    (g33 : (x (-6) 7 && x (-6) 12).toNat = 0)\n    (g34 : (x 3 8 && x 3 13).toNat = 0)\n    (g35 : (x 2 9 && x 2 14).toNat = 0)\n    (g36 : (x (-1) 2 && x (-1) 8).toNat = 0)\n    (g37 : (x (-2) 3 && x (-2) 9).toNat = 0)\n    (g38 : (x (-3) 4 && x (-3) 10).toNat = 0)\n    (g39 : (x (-4) 5 && x (-4) 11).toNat = 0)\n    (g40 : (x (-5) 6 && x (-5) 12).toNat = 0)\n    (g41 : (x (-6) 7 && x (-6) 13).toNat = 0)\n    (g42 : (x 4 2 && x 4 8).toNat = 0)\n    (g43 : (x 3 3 && x 3 9).toNat = 0)\n    (g44 : (x 2 4 && x 2 10).toNat = 0)\n    (g45 : (x 1 5 && x 1 11).toNat = 0)\n    (g46 : (x (-1) 7 && x (-1) 13).toNat = 0)\n    (g47 : (x 0 1 && x 0 8).toNat = 0)\n    (g48 : (x (-1) 2 && x (-1) 9).toNat = 0)\n    (g49 : (x (-2) 3 && x (-2) 10).toNat = 0)\n    (g50 : (x (-3) 4 && x (-3) 11).toNat = 0)\n    (g51 : (x (-4) 5 && x (-4) 12).toNat = 0)\n    (g52 : (x (-5) 6 && x (-5) 13).toNat = 0)\n    (g53 : (x (-6) 7 && x (-6) 14).toNat = 0)\n    (g54 : (x (-1) 2 && x (-1) 11).toNat = 0)\n    (g55 : (x (-2) 3 && x (-2) 12).toNat = 0)\n    (g56 : (x (-3) 4 && x (-3) 13).toNat = 0)\n    (g57 : (x (-4) 5 && x (-4) 14).toNat = 0)\n    (g58 : (x 3 3 && x 3 12).toNat = 0)\n    (g59 : (x 2 4 && x 2 13).toNat = 0)\n    (g60 : (x 1 5 && x 1 14).toNat = 0)\n    (g61 : (x 3 4 && x 3 13).toNat = 0)\n    (g62 : (x 2 5 && x 2 14).toNat = 0)\n    (g63 : (x (-3) 1 && x (-3) 11).toNat = 0)\n    (g64 : (x (-1) 1 && x (-1) 11).toNat = 0)\n    (g65 : (x (-2) 2 && x (-2) 12).toNat = 0)\n    (g66 : (x (-3) 3 && x (-3) 13).toNat = 0)\n    (g67 : (x 2 4 && x 2 14).toNat = 0)\n    : False",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "fde7ad4cd50f",
+   "name": "cycle_power_fifteen_tight_type_sequence_one_alternates_core_alt00000001",
+   "bench_name": "cycle_power_fifteen_tight_type_sequence_one_alternates_core_alt00000001_bench",
+   "topic": "combinatorics",
+   "stratum": "op",
+   "split": "test",
+   "cutoff_ts": 1793138405.232237,
+   "informal": "One branch of the window refutation behind cycle_power_fifteen_tight_type_sequence_one_alternates_core: under the layer-free tight-cover constraints for k = 15 and 18 fixed bits of the class-type sequence near position 0, the constraints are contradictory. Its module also proves the sibling branches cycle_power_fifteen_tight_type_sequence_one_alternates_core_alt0000000001, cycle_power_fifteen_tight_type_sequence_one_alternates_core_alt000000001.",
+   "statement": "theorem cycle_power_fifteen_tight_type_sequence_one_alternates_core_alt00000001_bench (x : ℤ → Fin 16 → Bool)\n    (hcount : ∀ u : ℤ, (x (u - 1) 1).toNat + (x (u - 2) 2).toNat + (x (u - 3) 3).toNat + (x (u - 4) 4).toNat + (x (u - 5) 5).toNat + (x (u - 6) 6).toNat + (x (u - 7) 7).toNat + (x (u - 8) 8).toNat + (x (u - 9) 9).toNat + (x (u - 10) 10).toNat + (x (u - 11) 11).toNat + (x (u - 12) 12).toNat + (x (u - 13) 13).toNat + (x (u - 14) 14).toNat = 3)\n    (hd14 : ∀ u : ℤ, (x u 14).toNat + (x (u - 1) 1).toNat = 1)\n    (hd12 : ∀ u : ℤ, (x u 12).toNat + (x (u - 1) 1 && x (u - 1) 13).toNat + (x (u - 2) 2 && x (u - 2) 14).toNat + (x (u - 3) 3).toNat = 1)\n    (hd8 : ∀ u : ℤ, (x u 8).toNat + (x (u - 1) 1 && x (u - 1) 9).toNat + (x (u - 2) 2 && x (u - 2) 10).toNat + (x (u - 3) 3 && x (u - 3) 11).toNat + (x (u - 4) 4 && x (u - 4) 12).toNat + (x (u - 5) 5 && x (u - 5) 13).toNat + (x (u - 6) 6 && x (u - 6) 14).toNat + (x (u - 7) 7).toNat = 1)\n    (hcov1 : ∀ u : ℤ, 1 ≤ (x u 1).toNat + (x (u - 1) 1 && x (u - 1) 2).toNat + (x (u - 2) 2 && x (u - 2) 3).toNat + (x (u - 3) 3 && x (u - 3) 4).toNat + (x (u - 4) 4 && x (u - 4) 5).toNat + (x (u - 5) 5 && x (u - 5) 6).toNat + (x (u - 6) 6 && x (u - 6) 7).toNat + (x (u - 7) 7 && x (u - 7) 8).toNat + (x (u - 8) 8 && x (u - 8) 9).toNat + (x (u - 9) 9 && x (u - 9) 10).toNat + (x (u - 10) 10 && x (u - 10) 11).toNat + (x (u - 11) 11 && x (u - 11) 12).toNat + (x (u - 12) 12 && x (u - 12) 13).toNat + (x (u - 13) 13 && x (u - 13) 14).toNat + (x (u - 14) 14).toNat)\n    (hcov2 : ∀ u : ℤ, 1 ≤ (x u 2).toNat + (x (u - 1) 1 && x (u - 1) 3).toNat + (x (u - 2) 2 && x (u - 2) 4).toNat + (x (u - 3) 3 && x (u - 3) 5).toNat + (x (u - 4) 4 && x (u - 4) 6).toNat + (x (u - 5) 5 && x (u - 5) 7).toNat + (x (u - 6) 6 && x (u - 6) 8).toNat + (x (u - 7) 7 && x (u - 7) 9).toNat + (x (u - 8) 8 && x (u - 8) 10).toNat + (x (u - 9) 9 && x (u - 9) 11).toNat + (x (u - 10) 10 && x (u - 10) 12).toNat + (x (u - 11) 11 && x (u - 11) 13).toNat + (x (u - 12) 12 && x (u - 12) 14).toNat + (x (u - 13) 13).toNat)\n    (hcov3 : ∀ u : ℤ, 1 ≤ (x u 3).toNat + (x (u - 1) 1 && x (u - 1) 4).toNat + (x (u - 2) 2 && x (u - 2) 5).toNat + (x (u - 3) 3 && x (u - 3) 6).toNat + (x (u - 4) 4 && x (u - 4) 7).toNat + (x (u - 5) 5 && x (u - 5) 8).toNat + (x (u - 6) 6 && x (u - 6) 9).toNat + (x (u - 7) 7 && x (u - 7) 10).toNat + (x (u - 8) 8 && x (u - 8) 11).toNat + (x (u - 9) 9 && x (u - 9) 12).toNat + (x (u - 10) 10 && x (u - 10) 13).toNat + (x (u - 11) 11 && x (u - 11) 14).toNat + (x (u - 12) 12).toNat)\n    (hcov4 : ∀ u : ℤ, 1 ≤ (x u 4).toNat + (x (u - 1) 1 && x (u - 1) 5).toNat + (x (u - 2) 2 && x (u - 2) 6).toNat + (x (u - 3) 3 && x (u - 3) 7).toNat + (x (u - 4) 4 && x (u - 4) 8).toNat + (x (u - 5) 5 && x (u - 5) 9).toNat + (x (u - 6) 6 && x (u - 6) 10).toNat + (x (u - 7) 7 && x (u - 7) 11).toNat + (x (u - 8) 8 && x (u - 8) 12).toNat + (x (u - 9) 9 && x (u - 9) 13).toNat + (x (u - 10) 10 && x (u - 10) 14).toNat + (x (u - 11) 11).toNat)\n    (hcov5 : ∀ u : ℤ, 1 ≤ (x u 5).toNat + (x (u - 1) 1 && x (u - 1) 6).toNat + (x (u - 2) 2 && x (u - 2) 7).toNat + (x (u - 3) 3 && x (u - 3) 8).toNat + (x (u - 4) 4 && x (u - 4) 9).toNat + (x (u - 5) 5 && x (u - 5) 10).toNat + (x (u - 6) 6 && x (u - 6) 11).toNat + (x (u - 7) 7 && x (u - 7) 12).toNat + (x (u - 8) 8 && x (u - 8) 13).toNat + (x (u - 9) 9 && x (u - 9) 14).toNat + (x (u - 10) 10).toNat)\n    (hcov6 : ∀ u : ℤ, 1 ≤ (x u 6).toNat + (x (u - 1) 1 && x (u - 1) 7).toNat + (x (u - 2) 2 && x (u - 2) 8).toNat + (x (u - 3) 3 && x (u - 3) 9).toNat + (x (u - 4) 4 && x (u - 4) 10).toNat + (x (u - 5) 5 && x (u - 5) 11).toNat + (x (u - 6) 6 && x (u - 6) 12).toNat + (x (u - 7) 7 && x (u - 7) 13).toNat + (x (u - 8) 8 && x (u - 8) 14).toNat + (x (u - 9) 9).toNat)\n    (hcov7 : ∀ u : ℤ, 1 ≤ (x u 7).toNat + (x (u - 1) 1 && x (u - 1) 8).toNat + (x (u - 2) 2 && x (u - 2) 9).toNat + (x (u - 3) 3 && x (u - 3) 10).toNat + (x (u - 4) 4 && x (u - 4) 11).toNat + (x (u - 5) 5 && x (u - 5) 12).toNat + (x (u - 6) 6 && x (u - 6) 13).toNat + (x (u - 7) 7 && x (u - 7) 14).toNat + (x (u - 8) 8).toNat)\n    (hcov9 : ∀ u : ℤ, 1 ≤ (x u 9).toNat + (x (u - 1) 1 && x (u - 1) 10).toNat + (x (u - 2) 2 && x (u - 2) 11).toNat + (x (u - 3) 3 && x (u - 3) 12).toNat + (x (u - 4) 4 && x (u - 4) 13).toNat + (x (u - 5) 5 && x (u - 5) 14).toNat + (x (u - 6) 6).toNat)\n    (hcov10 : ∀ u : ℤ, 1 ≤ (x u 10).toNat + (x (u - 1) 1 && x (u - 1) 11).toNat + (x (u - 2) 2 && x (u - 2) 12).toNat + (x (u - 3) 3 && x (u - 3) 13).toNat + (x (u - 4) 4 && x (u - 4) 14).toNat + (x (u - 5) 5).toNat)\n    (hcov11 : ∀ u : ℤ, 1 ≤ (x u 11).toNat + (x (u - 1) 1 && x (u - 1) 12).toNat + (x (u - 2) 2 && x (u - 2) 13).toNat + (x (u - 3) 3 && x (u - 3) 14).toNat + (x (u - 4) 4).toNat)\n    (hcov13 : ∀ u : ℤ, 1 ≤ (x u 13).toNat + (x (u - 1) 1 && x (u - 1) 14).toNat + (x (u - 2) 2).toNat)\n    (hp2 : ∀ p, x p 2 = true → x p 14 = true)\n    (hp4 : ∀ p, x p 4 = true → x p 12 = true)\n    (hp5 : ∀ p, x p 5 = true → x p 13 = true)\n    (hp6 : ∀ p, x p 6 = true → x p 14 = true)\n    (hp9 : ∀ p, x p 9 = true → x p 1 = true)\n    (hp10 : ∀ p, x p 10 = true → x p 2 = true)\n    (hp11 : ∀ p, x p 11 = true → x p 3 = true)\n    (hp13 : ∀ p, x p 13 = true → x p 1 = true)\n    (g0 : (x (-4) 13).toNat = 0)\n    (g1 : (x (-2) 2).toNat = 0)\n    (g2 : (x (-1) 4).toNat = 0)\n    (g3 : (x (-1) 13).toNat = 0)\n    (g4 : (x 0 2).toNat = 0)\n    (g5 : (x 0 4).toNat = 1)\n    (g6 : (x 0 10).toNat = 0)\n    (g7 : (x 0 11).toNat = 0)\n    (g8 : (x 1 13).toNat = 0)\n    (g9 : (x 3 2).toNat = 0)\n    (g10 : (x 3 4).toNat = 0)\n    (g11 : (x 3 5).toNat = 0)\n    (g12 : (x (-2) 2 && x (-2) 12).toNat = 0)\n    (g13 : (x 4 4 && x 4 14).toNat = 0)\n    (g14 : (x (-1) 1 && x (-1) 12).toNat = 0)\n    (g15 : (x (-2) 2 && x (-2) 13).toNat = 0)\n    (g16 : (x 1 2 && x 1 13).toNat = 0)\n    (g17 : (x 0 3 && x 0 14).toNat = 0)\n    : False",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "efd0b0f904bf",
+   "name": "cycle_power_fifteen_tight_type_sequence_shape_rules_core_v50_61",
+   "bench_name": "cycle_power_fifteen_tight_type_sequence_shape_rules_core_v50_61_bench",
+   "topic": "combinatorics",
+   "stratum": "op",
+   "split": "test",
+   "cutoff_ts": 1793341753.2242246,
+   "informal": "Window refutation for k = 15: in the layer-free tight-class model on the integer line (x p j: the class starting at p contains p + j; inner count 3 per vertex, distances 14, 12, 8 covered exactly once, the other distances covered, classes closed under the tight-class parent map), with x p 1 = x p 14 and x p 2 = x p 3 everywhere, the class at 0 cannot have bit 5 = 0 and bit 6 = 1.",
+   "statement": "theorem cycle_power_fifteen_tight_type_sequence_shape_rules_core_v50_61_bench (x : ℤ → Fin 16 → Bool)\n    (hcount : ∀ u : ℤ, (x (u - 1) 1).toNat + (x (u - 2) 2).toNat + (x (u - 3) 3).toNat + (x (u - 4) 4).toNat + (x (u - 5) 5).toNat + (x (u - 6) 6).toNat + (x (u - 7) 7).toNat + (x (u - 8) 8).toNat + (x (u - 9) 9).toNat + (x (u - 10) 10).toNat + (x (u - 11) 11).toNat + (x (u - 12) 12).toNat + (x (u - 13) 13).toNat + (x (u - 14) 14).toNat = 3)\n    (hd14 : ∀ u : ℤ, (x u 14).toNat + (x (u - 1) 1).toNat = 1)\n    (hd12 : ∀ u : ℤ, (x u 12).toNat + (x (u - 1) 1 && x (u - 1) 13).toNat + (x (u - 2) 2 && x (u - 2) 14).toNat + (x (u - 3) 3).toNat = 1)\n    (hd8 : ∀ u : ℤ, (x u 8).toNat + (x (u - 1) 1 && x (u - 1) 9).toNat + (x (u - 2) 2 && x (u - 2) 10).toNat + (x (u - 3) 3 && x (u - 3) 11).toNat + (x (u - 4) 4 && x (u - 4) 12).toNat + (x (u - 5) 5 && x (u - 5) 13).toNat + (x (u - 6) 6 && x (u - 6) 14).toNat + (x (u - 7) 7).toNat = 1)\n    (hcov1 : ∀ u : ℤ, 1 ≤ (x u 1).toNat + (x (u - 1) 1 && x (u - 1) 2).toNat + (x (u - 2) 2 && x (u - 2) 3).toNat + (x (u - 3) 3 && x (u - 3) 4).toNat + (x (u - 4) 4 && x (u - 4) 5).toNat + (x (u - 5) 5 && x (u - 5) 6).toNat + (x (u - 6) 6 && x (u - 6) 7).toNat + (x (u - 7) 7 && x (u - 7) 8).toNat + (x (u - 8) 8 && x (u - 8) 9).toNat + (x (u - 9) 9 && x (u - 9) 10).toNat + (x (u - 10) 10 && x (u - 10) 11).toNat + (x (u - 11) 11 && x (u - 11) 12).toNat + (x (u - 12) 12 && x (u - 12) 13).toNat + (x (u - 13) 13 && x (u - 13) 14).toNat + (x (u - 14) 14).toNat)\n    (hcov2 : ∀ u : ℤ, 1 ≤ (x u 2).toNat + (x (u - 1) 1 && x (u - 1) 3).toNat + (x (u - 2) 2 && x (u - 2) 4).toNat + (x (u - 3) 3 && x (u - 3) 5).toNat + (x (u - 4) 4 && x (u - 4) 6).toNat + (x (u - 5) 5 && x (u - 5) 7).toNat + (x (u - 6) 6 && x (u - 6) 8).toNat + (x (u - 7) 7 && x (u - 7) 9).toNat + (x (u - 8) 8 && x (u - 8) 10).toNat + (x (u - 9) 9 && x (u - 9) 11).toNat + (x (u - 10) 10 && x (u - 10) 12).toNat + (x (u - 11) 11 && x (u - 11) 13).toNat + (x (u - 12) 12 && x (u - 12) 14).toNat + (x (u - 13) 13).toNat)\n    (hcov3 : ∀ u : ℤ, 1 ≤ (x u 3).toNat + (x (u - 1) 1 && x (u - 1) 4).toNat + (x (u - 2) 2 && x (u - 2) 5).toNat + (x (u - 3) 3 && x (u - 3) 6).toNat + (x (u - 4) 4 && x (u - 4) 7).toNat + (x (u - 5) 5 && x (u - 5) 8).toNat + (x (u - 6) 6 && x (u - 6) 9).toNat + (x (u - 7) 7 && x (u - 7) 10).toNat + (x (u - 8) 8 && x (u - 8) 11).toNat + (x (u - 9) 9 && x (u - 9) 12).toNat + (x (u - 10) 10 && x (u - 10) 13).toNat + (x (u - 11) 11 && x (u - 11) 14).toNat + (x (u - 12) 12).toNat)\n    (hcov4 : ∀ u : ℤ, 1 ≤ (x u 4).toNat + (x (u - 1) 1 && x (u - 1) 5).toNat + (x (u - 2) 2 && x (u - 2) 6).toNat + (x (u - 3) 3 && x (u - 3) 7).toNat + (x (u - 4) 4 && x (u - 4) 8).toNat + (x (u - 5) 5 && x (u - 5) 9).toNat + (x (u - 6) 6 && x (u - 6) 10).toNat + (x (u - 7) 7 && x (u - 7) 11).toNat + (x (u - 8) 8 && x (u - 8) 12).toNat + (x (u - 9) 9 && x (u - 9) 13).toNat + (x (u - 10) 10 && x (u - 10) 14).toNat + (x (u - 11) 11).toNat)\n    (hcov5 : ∀ u : ℤ, 1 ≤ (x u 5).toNat + (x (u - 1) 1 && x (u - 1) 6).toNat + (x (u - 2) 2 && x (u - 2) 7).toNat + (x (u - 3) 3 && x (u - 3) 8).toNat + (x (u - 4) 4 && x (u - 4) 9).toNat + (x (u - 5) 5 && x (u - 5) 10).toNat + (x (u - 6) 6 && x (u - 6) 11).toNat + (x (u - 7) 7 && x (u - 7) 12).toNat + (x (u - 8) 8 && x (u - 8) 13).toNat + (x (u - 9) 9 && x (u - 9) 14).toNat + (x (u - 10) 10).toNat)\n    (hcov6 : ∀ u : ℤ, 1 ≤ (x u 6).toNat + (x (u - 1) 1 && x (u - 1) 7).toNat + (x (u - 2) 2 && x (u - 2) 8).toNat + (x (u - 3) 3 && x (u - 3) 9).toNat + (x (u - 4) 4 && x (u - 4) 10).toNat + (x (u - 5) 5 && x (u - 5) 11).toNat + (x (u - 6) 6 && x (u - 6) 12).toNat + (x (u - 7) 7 && x (u - 7) 13).toNat + (x (u - 8) 8 && x (u - 8) 14).toNat + (x (u - 9) 9).toNat)\n    (hcov7 : ∀ u : ℤ, 1 ≤ (x u 7).toNat + (x (u - 1) 1 && x (u - 1) 8).toNat + (x (u - 2) 2 && x (u - 2) 9).toNat + (x (u - 3) 3 && x (u - 3) 10).toNat + (x (u - 4) 4 && x (u - 4) 11).toNat + (x (u - 5) 5 && x (u - 5) 12).toNat + (x (u - 6) 6 && x (u - 6) 13).toNat + (x (u - 7) 7 && x (u - 7) 14).toNat + (x (u - 8) 8).toNat)\n    (hcov9 : ∀ u : ℤ, 1 ≤ (x u 9).toNat + (x (u - 1) 1 && x (u - 1) 10).toNat + (x (u - 2) 2 && x (u - 2) 11).toNat + (x (u - 3) 3 && x (u - 3) 12).toNat + (x (u - 4) 4 && x (u - 4) 13).toNat + (x (u - 5) 5 && x (u - 5) 14).toNat + (x (u - 6) 6).toNat)\n    (hcov10 : ∀ u : ℤ, 1 ≤ (x u 10).toNat + (x (u - 1) 1 && x (u - 1) 11).toNat + (x (u - 2) 2 && x (u - 2) 12).toNat + (x (u - 3) 3 && x (u - 3) 13).toNat + (x (u - 4) 4 && x (u - 4) 14).toNat + (x (u - 5) 5).toNat)\n    (hcov11 : ∀ u : ℤ, 1 ≤ (x u 11).toNat + (x (u - 1) 1 && x (u - 1) 12).toNat + (x (u - 2) 2 && x (u - 2) 13).toNat + (x (u - 3) 3 && x (u - 3) 14).toNat + (x (u - 4) 4).toNat)\n    (hcov13 : ∀ u : ℤ, 1 ≤ (x u 13).toNat + (x (u - 1) 1 && x (u - 1) 14).toNat + (x (u - 2) 2).toNat)\n    (hp2 : ∀ p, x p 2 = true → x p 14 = true)\n    (hp4 : ∀ p, x p 4 = true → x p 12 = true)\n    (hp5 : ∀ p, x p 5 = true → x p 13 = true)\n    (hp6 : ∀ p, x p 6 = true → x p 14 = true)\n    (hp9 : ∀ p, x p 9 = true → x p 1 = true)\n    (hp10 : ∀ p, x p 10 = true → x p 2 = true)\n    (hp11 : ∀ p, x p 11 = true → x p 3 = true)\n    (hp13 : ∀ p, x p 13 = true → x p 1 = true)\n    (h114 : ∀ p, x p 1 = x p 14)\n    (h23 : ∀ p, x p 2 = x p 3)\n    (g0 : (x 0 5).toNat = 0) (g1 : (x 0 6).toNat = 1) : False",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "2bea652cec1f",
+   "name": "cycle_power_rooted_reflect_exact",
+   "bench_name": "cycle_power_rooted_reflect_exact_bench",
+   "topic": "combinatorics",
+   "stratum": "op",
+   "split": "test",
+   "cutoff_ts": 1793206422.832204,
+   "informal": "Reflection of rooted profiles preserves exact pair ownership at every rank length L with0<L<=D; the physical starting point changes from v to -v-(D-L).",
+   "statement": "theorem cycle_power_rooted_reflect_exact_bench\n    (D L : ℕ) (hL : 0 < L) (hLD : L ≤ D)\n    (x : ℤ → ℕ → Bool)\n    (hexact : ∀ v : ℤ, (Finset.range L).sum (fun a =>\n      (x (v-(a : ℤ)) a && x (v-(a : ℤ)) (a+D-L)).toNat) = 1) :\n    ∀ v : ℤ, (Finset.range L).sum (fun a =>\n      (cycle_power_rooted_reflect D x (v-(a : ℤ)) a &&\n       cycle_power_rooted_reflect D x (v-(a : ℤ)) (a+D-L)).toNat) = 1",
+   "commands": "set_option maxHeartbeats 2000000\nset_option maxRecDepth 10000",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "4797ef25bafd",
+   "name": "cycle_power_sixteen_block_outer_quarters_of_upper_vertical",
+   "bench_name": "cycle_power_sixteen_block_outer_quarters_of_upper_vertical_bench",
+   "topic": "combinatorics",
+   "stratum": "op",
+   "split": "test",
+   "cutoff_ts": 1793206426.4758382,
+   "informal": "Conditional on upper-half vertical exclusion for every Geometry model at the same h with exact8h ownership, a given such model has BOTH monotone outer quarters. The vertical-exclusion core is explicitly assumed.",
+   "statement": "theorem cycle_power_sixteen_block_outer_quarters_of_upper_vertical_bench\n    (h : ℕ) (x : ℤ → ℕ → Bool) (M : CyclePowerSixteenBlock.Geometry h x)\n    (hexact4 : ∀ v : ℤ, (Finset.range (8*h)).sum (fun a =>\n      (x (v-(a : ℤ)) a && x (v-(a : ℤ)) (a+8*h)).toNat) = 1)\n    (hcore : ∀ (y : ℤ → ℕ → Bool), CyclePowerSixteenBlock.Geometry h y →\n      (∀ v : ℤ, (Finset.range (8*h)).sum (fun a =>\n        (y (v-(a : ℤ)) a && y (v-(a : ℤ)) (a+8*h)).toNat) = 1) →\n      ∀ p t, h ≤ t → t < 2*h → y p (2*h+t) = true → y p t = true) :\n    ∀ p : ℤ,\n      (∀ a b : ℕ, a ≤ b → b < 4*h → x p b = true → x p a = true) ∧\n      (∀ a b : ℕ, 12*h ≤ a → a ≤ b → b < 16*h → x p a = true → x p b = true)",
+   "commands": "set_option maxHeartbeats 2000000\nset_option maxRecDepth 10000",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "c443a3e7e15d",
+   "name": "digraph_arc_choice_collision_repeated_pair",
+   "bench_name": "digraph_arc_choice_collision_repeated_pair_bench",
+   "topic": "graphs",
+   "stratum": "op",
+   "split": "test",
+   "cutoff_ts": 1793647219.365243,
+   "informal": "When two outgoing arcs of a loopless digraph receive the same chosen common predecessor, their distinct heads form an auxiliary edge with at least two common predecessors.",
+   "statement": "theorem digraph_arc_choice_collision_repeated_pair_bench\n    (α : Type) [Fintype α] [DecidableEq α] (D : Digraph α) [DecidableRel D.Adj]\n    (choose : α → α → α)\n    (hloop : ∀ u, ¬ D.Adj u u)\n    (hchoice : ∀ u v, D.Adj u v → D.Adj (choose u v) u ∧ D.Adj (choose u v) v)\n    (u a b : α) (hab : a ≠ b) (hua : D.Adj u a) (hub : D.Adj u b)\n    (heq : choose u a = choose u b) :\n    s(a,b) ∈ (digraph_common_predecessor_graph D).edgeFinset ∧\n      2 ≤ (Finset.univ.filter fun p => ∀ x, x ∈ s(a,b) → D.Adj p x).card",
+   "commands": "",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "551d65be8a6e",
+   "name": "digraph_oriented_arc_map_missing_dirty_budget",
+   "bench_name": "digraph_oriented_arc_map_missing_dirty_budget_bench",
+   "topic": "graphs",
+   "stratum": "op",
+   "split": "test",
+   "cutoff_ts": 1793650034.6276975,
+   "informal": "For a finite loopless oriented digraph and a chosen common predecessor for each arc, the number of dirty parents plus the number of arcs missing from the associated predecessor arc-map image is at most three times the excess common-predecessor incidence count. A parent is dirty if its out-neighborhood contains a pair with a different common predecessor.",
+   "statement": "theorem digraph_oriented_arc_map_missing_dirty_budget_bench\n    (α : Type) [Fintype α] [DecidableEq α] (D : Digraph α) [DecidableRel D.Adj]\n    (choose : α → α → α)\n    (hloop : ∀ u, ¬ D.Adj u u)\n    (hori : ∀ u v, D.Adj u v → ¬ D.Adj v u)\n    (hchoice : ∀ u v, D.Adj u v → D.Adj (choose u v) u ∧ D.Adj (choose u v) v) :\n    let Arc := {e : α × α // D.Adj e.1 e.2}\n    let f : Arc → Arc := fun e =>\n      ⟨(choose e.val.1 e.val.2, e.val.1), (hchoice e.val.1 e.val.2 e.property).1⟩\n    let dirty : Finset α := Finset.univ.filter fun u =>\n      ∃ a b p, a ≠ b ∧ p ≠ u ∧ D.Adj u a ∧ D.Adj u b ∧ D.Adj p a ∧ D.Adj p b\n    dirty.card + ((Finset.univ : Finset Arc) \\ Finset.univ.image f).card ≤\n      3 * ((∑ v : α, Nat.choose (Finset.univ.filter fun w => D.Adj v w).card 2) -\n        (digraph_common_predecessor_graph D).edgeFinset.card)",
+   "commands": "",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "577b4d50cee5",
+   "name": "digraph_strict54_out_mask_double_count",
+   "bench_name": "digraph_strict54_out_mask_double_count_bench",
+   "topic": "graphs",
+   "stratum": "op",
+   "split": "test",
+   "cutoff_ts": 1793696208.5823178,
+   "informal": "In the out-mask graph exactly 15 unordered pairs of vertices have exactly two common predecessors.",
+   "statement": "theorem digraph_strict54_out_mask_double_count_bench :\n    ((Finset.univ : Finset (Fin 54 × Fin 54)).filter fun x => x.1 < x.2 ∧\n      (∃ w : Fin 54, (digraph_strict54_out_mask w.val).testBit x.1.val = true ∧ (digraph_strict54_out_mask w.val).testBit x.2.val = true) ∧\n      (Finset.univ.filter fun p : Fin 54 => (digraph_strict54_out_mask p.val).testBit x.1.val = true ∧\n        (digraph_strict54_out_mask p.val).testBit x.2.val = true).card = 2).card = 15",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "b7ed32cf73b2",
+   "name": "finite_family_overlap_multiplicity_identity",
+   "bench_name": "finite_family_overlap_multiplicity_identity_bench",
+   "topic": "combinatorics",
+   "stratum": "op",
+   "split": "test",
+   "cutoff_ts": 1793647202.4030964,
+   "informal": "For a finite family of finite sets, total incidences equal the covered-set size plus the sum of multiplicity minus one over covered elements.",
+   "statement": "theorem finite_family_overlap_multiplicity_identity_bench\n    (α β : Type) [DecidableEq α] [DecidableEq β]\n    (S : Finset α) (N : α → Finset β) :\n    (∑ a ∈ S, (N a).card) = (S.biUnion N).card +\n      ∑ e ∈ S.biUnion N, ((S.filter fun a => e ∈ N a).card - 1)",
+   "commands": "",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "37aca9cf5ecb",
+   "name": "is_efx_goods_nat_cast_iff",
+   "bench_name": "is_efx_goods_nat_cast_iff_bench",
+   "topic": "fair_division",
+   "stratum": "op",
+   "split": "test",
+   "cutoff_ts": 1793498636.4487262,
+   "informal": "For natural-number item values, EFX after casting values to the reals is equivalent to all natural-number inequalities comparing each foreign total to the own total plus the value of any removed foreign good.",
+   "statement": "theorem is_efx_goods_nat_cast_iff_bench {m n : ℕ} (v : Fin n → Fin m → ℕ) (σ : Fin m → Fin n) :\n    is_efx_goods (fun i g => (v i g : ℝ)) σ ↔\n      ∀ i j : Fin n, i ≠ j → ∀ g ∈ bundle_of σ j,\n        (∑ h ∈ bundle_of σ j, v i h) ≤ (∑ h ∈ bundle_of σ i, v i h) + v i g",
+   "commands": "open Function Finset",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "a464d9d45012",
+   "name": "magic_square_guess_fn_ge_linear",
+   "bench_name": "magic_square_guess_fn_ge_linear_bench",
+   "topic": "quantum",
+   "stratum": "op",
+   "split": "test",
+   "cutoff_ts": 1793606738.5235114,
+   "informal": "For 0 ≤ δ ≤ 1 - β₀, with β₀ = (2 + √(2/3))/3 the magic-square threshold: 1 - g(β₀ + δ) ≤ 3δ / (4(1 - β₀)), where β₀ = magic_square_threshold_beta0 and g = magic_square_guess_fn, g(w) being the best guessing probability of Alice's first-row answer by a quantum adversary over strategies with score at least w.",
+   "statement": "theorem magic_square_guess_fn_ge_linear_bench (δ : ℝ) (h0 : 0 ≤ δ)\n    (h1 : δ ≤ 1 - magic_square_threshold_beta0) :\n    1 - magic_square_guess_fn (magic_square_threshold_beta0 + δ) ≤\n      3 * δ / (4 * (1 - magic_square_threshold_beta0))",
+   "commands": "open Matrix\nopen scoped Kronecker ComplexOrder",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "1c646054338d",
+   "name": "maxcut_strong_equilibrium_reduce_vertex_deletions",
+   "bench_name": "maxcut_strong_equilibrium_reduce_vertex_deletions_bench",
+   "topic": "equilibria",
+   "stratum": "op",
+   "split": "test",
+   "cutoff_ts": 1793628255.314831,
+   "informal": "Fix k. If every finite graph whose every vertex deletion is preconnected has a strong k-color equilibrium, then every finite graph has a strong k-color equilibrium.",
+   "statement": "theorem maxcut_strong_equilibrium_reduce_vertex_deletions_bench (k : ℕ)\n    (hbase : ∀ (V : Type) [Fintype V] [DecidableEq V] (G : SimpleGraph V) [DecidableRel G.Adj],\n      (∀ o : V, (G.induce ({o}ᶜ : Set V)).Preconnected) →\n      ∃ σ : V → Fin k, is_maxcut_strong_equilibrium G σ) :\n    ∀ (V : Type) [Fintype V] [DecidableEq V] (G : SimpleGraph V) [DecidableRel G.Adj],\n      ∃ σ : V → Fin k, is_maxcut_strong_equilibrium G σ",
+   "commands": "open Finset",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "8fe7b922380f",
+   "name": "mondrian_partition_area_sum",
+   "bench_name": "mondrian_partition_area_sum_bench",
+   "topic": "combinatorics",
+   "stratum": "op",
+   "split": "test",
+   "cutoff_ts": 1792938299.4042013,
+   "informal": "The areas of an admissible partition of the n-square sum to n squared.",
+   "statement": "theorem mondrian_partition_area_sum_bench (n : ℕ) (P : List (ℕ × ℕ × ℕ × ℕ))\n    (h : mondrian_is_partition n P) :\n    (P.map mondrian_rect_area).sum = n ^ 2",
+   "commands": "",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "7acdf84f1bb3",
+   "name": "mondrian_rect_horizontal_moment",
+   "bench_name": "mondrian_rect_horizontal_moment_bench",
+   "topic": "combinatorics",
+   "stratum": "op",
+   "split": "test",
+   "cutoff_ts": 1792979255.7780008,
+   "informal": "The sum over a rectangle of the row increment f(y+1)-f(y) equals its width times the difference between f at its upper and lower y coordinates.",
+   "statement": "theorem mondrian_rect_horizontal_moment_bench (r : ℕ × ℕ × ℕ × ℕ)\n    (hy : r.2.2.1 ≤ r.2.2.2) (f : ℕ → ℤ) :\n    ∑ c ∈ mondrian_rect_cells r, (f (c.2 + 1) - f c.2) =\n      (mondrian_rect_width r : ℤ) * (f r.2.2.2 - f r.2.2.1)",
+   "commands": "open scoped BigOperators",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "0427ecc884f7",
+   "name": "prob_simplex_concaveOn_of_hasDerivAt2",
+   "bench_name": "prob_simplex_concaveOn_of_hasDerivAt2_bench",
+   "topic": "information",
+   "stratum": "op",
+   "split": "test",
+   "cutoff_ts": 1792821162.8518448,
+   "informal": "A function on the open probability simplex {r : ∀x, 0 < r x, Σ r = 1} is concave if, at every point r of it and in every direction v with Σ v = 0, t ↦ F(r + t v) has derivative D1 r v at 0, t ↦ D1(r + t v) v has derivative D2 r v at 0, and D2 r v ≤ 0 (second-derivative test along segments).",
+   "statement": "theorem prob_simplex_concaveOn_of_hasDerivAt2_bench {X : Type*} [Fintype X] (Φ : (X → ℝ) → ℝ)\n    (D1 D2 : (X → ℝ) → (X → ℝ) → ℝ)\n    (h1 : ∀ r : X → ℝ, (∀ x, 0 < r x) → ∑ x, r x = 1 → ∀ v : X → ℝ, ∑ x, v x = 0 →\n      HasDerivAt (fun t : ℝ => Φ (r + t • v)) (D1 r v) 0)\n    (h2 : ∀ r : X → ℝ, (∀ x, 0 < r x) → ∑ x, r x = 1 → ∀ v : X → ℝ, ∑ x, v x = 0 →\n      HasDerivAt (fun t : ℝ => D1 (r + t • v) v) (D2 r v) 0)\n    (h3 : ∀ r : X → ℝ, (∀ x, 0 < r x) → ∑ x, r x = 1 → ∀ v : X → ℝ, ∑ x, v x = 0 →\n      D2 r v ≤ 0) :\n    ConcaveOn ℝ {r : X → ℝ | (∀ x, 0 < r x) ∧ ∑ x, r x = 1} Φ",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "5c7e4d60d628",
+   "name": "simple_graph_exists_matching_labeling_card_edgeFinset_le_two_mul_arcs_add",
+   "bench_name": "simple_graph_exists_matching_labeling_card_edgeFinset_le_two_mul_arcs_add_bench",
+   "topic": "combinatorics",
+   "stratum": "op",
+   "split": "test",
+   "cutoff_ts": 1791785363.7579865,
+   "informal": "Let G be a simple graph on 2s vertices with q edges and a perfect matching M = {u_i v_i : 1 ≤ i ≤ s}. For an endpoint labeling (a_i,b_i) ∈ {(u_i,v_i),(v_i,u_i)}, let D be the digraph on {1,…,s} with i → j iff i ≠ j and b_i a_j ∈ E(G). Some labeling has a(D) ≥ (q − s)/2 arcs, i.e. q ≤ 2·a(D) + s. In the Lean, σ i = true means (a_i,b_i) = (u_i,v_i).",
+   "statement": "theorem simple_graph_exists_matching_labeling_card_edgeFinset_le_two_mul_arcs_add_bench\n    {V : Type*} [Fintype V] [DecidableEq V] (G : SimpleGraph V) [DecidableRel G.Adj] (s : ℕ)\n    (u v : Fin s → V) (hM : ∀ i, G.Adj (u i) (v i)) (hu : Function.Injective u)\n    (hv : Function.Injective v) (huv : ∀ i j, u i ≠ v j) (hcover : ∀ x, ∃ i, x = u i ∨ x = v i) :\n    ∃ σ : Fin s → Bool, G.edgeFinset.card ≤\n      2 * (Finset.univ.filter (fun ij : Fin s × Fin s => ij.1 ≠ ij.2 ∧\n        G.Adj (if σ ij.1 then v ij.1 else u ij.1) (if σ ij.2 then u ij.2 else v ij.2))).card + s",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "85cd0c173b6e",
+   "name": "simple_graph_has_equivalence_cover_cycle_power_dyadic_upper",
+   "bench_name": "simple_graph_has_equivalence_cover_cycle_power_dyadic_upper_bench",
+   "topic": "combinatorics",
+   "stratum": "op",
+   "split": "test",
+   "cutoff_ts": 1793121309.5019758,
+   "informal": "For natural k at least one with k+1 equal to2 to the power m and n at least max(2k+2,twice the square of k), the k-th cycle power on n vertices has an equivalence cover with m+2 layers.",
+   "statement": "theorem simple_graph_has_equivalence_cover_cycle_power_dyadic_upper_bench\n    (k m n : ℕ) (hk : 1 ≤ k) (hkm : k+1 = 2^m)\n    (hn : max (2*k+2) (2*k^2) ≤ n) :\n    simple_graph_has_equivalence_cover (simple_graph_cycle_power n k) (m+2)",
+   "commands": "open Finset\nset_option maxHeartbeats 1000000\nset_option maxRecDepth 4000",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "1c7b4a4e19a0",
+   "name": "simple_graph_maximum_packing_fixed_two_budget_counterexample",
+   "bench_name": "simple_graph_maximum_packing_fixed_two_budget_counterexample_bench",
+   "topic": "graphs",
+   "stratum": "op",
+   "split": "test",
+   "cutoff_ts": 1794291115.2760491,
+   "informal": "A nine-vertex graph has a maximum triangle packing with at most one singleton-forced edge per packed triangle, but no triangle cover formed by choosing exactly two edges from each packed triangle. It nevertheless has a six-edge cover supported by that packing.",
+   "statement": "theorem simple_graph_maximum_packing_fixed_two_budget_counterexample_bench :\n    (∀ t ∈ In701Budget.P, In701Budget.G.IsNClique 3 t) ∧\n    (In701Budget.P : Set (Finset (Fin 9))).Pairwise (fun a b => (a ∩ b).card ≤ 1) ∧\n    In701Budget.P.card = simple_graph_triangle_packing_number In701Budget.G ∧\n    (∀ p ∈ In701Budget.P, (finite_vertex_set_edge_encoding p ∩\n      (((simple_graph_triangle_edge_family In701Budget.G).filter\n        (fun t => (t ∩ In701Budget.P.biUnion finite_vertex_set_edge_encoding).card = 1)).biUnion id)).card ≤ 1) ∧\n    (∀ i : Fin 4, In701Budget.PI i ∈ In701Budget.P) ∧ Function.Injective In701Budget.PI ∧\n    (∀ i : Fin 4, ∀ j : Fin 3, (In701Budget.Choice i j).card = 2 ∧ In701Budget.Choice i j ⊆ finite_vertex_set_edge_encoding (In701Budget.PI i)) ∧\n    (∀ i : Fin 4, Function.Injective (In701Budget.Choice i)) ∧\n    (∀ f : Fin 4 → Fin 3, ∃ t : Finset (Fin 9), In701Budget.G.IsNClique 3 t ∧\n      Disjoint (finite_vertex_set_edge_encoding t) (In701Budget.Picks f)) ∧\n    (In701Budget.SmallCover.card = 6 ∧ In701Budget.SmallCover ⊆ In701Budget.P.biUnion finite_vertex_set_edge_encoding ∧\n      ∀ t : Finset (Fin 9), In701Budget.G.IsNClique 3 t → ¬ Disjoint (finite_vertex_set_edge_encoding t) In701Budget.SmallCover)",
+   "commands": "open scoped Sym2\nset_option maxRecDepth 100000\nset_option maxHeartbeats 30000000",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "3e9736d4f09c",
+   "name": "subadditive_f_generator_weight_eventuallyEq",
+   "bench_name": "subadditive_f_generator_weight_eventuallyEq_bench",
+   "topic": "information",
+   "stratum": "op",
+   "split": "test",
+   "cutoff_ts": 1792741509.8083556,
+   "informal": "For s continuous on (0, ∞) and x > 0, the weight g(y) = y² f''(y) of the generator f of equation (4) agrees with α y + s(y) on a neighbourhood of x.",
+   "statement": "theorem subadditive_f_generator_weight_eventuallyEq_bench (α : ℝ) (s : ℝ → ℝ)\n    (hs : ContinuousOn s (Set.Ioi 0)) {x : ℝ} (hx : 0 < x) :\n    subadditive_f_weight (subadditive_f_generator α s) =ᶠ[nhds x] fun y => α * y + s y",
+   "commands": "",
+   "original": {
+    "agent": "operator:claude",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "13b04a4fbb26",
+   "name": "two_ray_nonnegative_sum_strict_bound",
+   "bench_name": "two_ray_nonnegative_sum_strict_bound_bench",
+   "topic": "elementary_number_theory",
+   "stratum": "op",
+   "split": "test",
+   "cutoff_ts": 1793125725.4879653,
+   "informal": "Under the same weighted two-ray relation, with D and a positive, a+b at most D, B nonnegative, the coordinate sum of u strictly less than B and the coordinate sum of v at most B, the coordinate sum of x is strictly less than B.",
+   "statement": "theorem two_ray_nonnegative_sum_strict_bound_bench {ι : Type*} [Fintype ι]\n    (u v x : ι → ℤ) (D a b : ℕ) (hD : 0 < D) (ha : 0 < a) (hcoeff : a+b ≤ D)\n    (B : ℤ) (hB : 0 ≤ B) (hu : (∑ i, u i) < B) (hv : (∑ i, v i) ≤ B)\n    (hrel : ∀ i, (D : ℤ) * x i = (a : ℤ) * u i + (b : ℤ) * v i) :\n    (∑ i, x i) < B",
+   "commands": "open Finset\nset_option maxHeartbeats 1000000\nset_option maxRecDepth 4000",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "b34b5ffada6a",
+   "name": "wild_number_complete_graph_large_odd_multiple_three_eq",
+   "bench_name": "wild_number_complete_graph_large_odd_multiple_three_eq_bench",
+   "topic": "graphs",
+   "stratum": "op",
+   "split": "test",
+   "cutoff_ts": 1793178238.2847483,
+   "informal": "For every odd integer q>=100001, every natural number k equal to the chromatic number of the line graph of the complete graph K_(3q), and every proper edge coloring c of K_(3q) with colors Fin k, the wild number equals 2q. Equivalently, the conjectured equality holds for every n>=300003 with n congruent to 3 modulo 6, for every minimum proper edge coloring.",
+   "statement": "theorem wild_number_complete_graph_large_odd_multiple_three_eq_bench (q k : ℕ)\n    (hq : 100001 ≤ q) (hodd : q % 2 = 1)\n    (hk : (⊤ : SimpleGraph (Fin (3 * q))).lineGraph.chromaticNumber = k)\n    (c : (⊤ : SimpleGraph (Fin (3 * q))).lineGraph.Coloring (Fin k)) :\n    simple_graph_wild_number (⊤ : SimpleGraph (Fin (3 * q))) c = 2 * q",
+   "commands": "",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "e6a8542288ef",
+   "name": "wild_odd_color_connecting_closed_block_card_ge_three",
+   "bench_name": "wild_odd_color_connecting_closed_block_card_ge_three_bench",
+   "topic": "graphs",
+   "stratum": "op",
+   "split": "test",
+   "cutoff_ts": 1793198523.7160323,
+   "informal": "In a proper complete-graph edge coloring at odd order n>=3, every nonempty vertex block with no wild edge crossing its boundary has at least three vertices whenever the wild edges are color-connecting.",
+   "statement": "theorem wild_odd_color_connecting_closed_block_card_ge_three_bench {n k : ℕ} (hn : 3 ≤ n) (hodd : n%2=1)\n    (c : (⊤ : SimpleGraph (Fin n)).lineGraph.Coloring (Fin k))\n    (W : Finset (Sym2 (Fin n)))\n    (hW : simple_graph_is_color_connecting (⊤ : SimpleGraph (Fin n)) c ↑W)\n    (U : Finset (Fin n)) (hU : U.Nonempty)\n    (hnocross : ∀ (u v : Fin n) (huv : u ≠ v), u ∈ U → v ∉ U → s(u,v) ∉ W) :\n    3 ≤ U.card",
+   "commands": "open scoped BigOperators Classical\nset_option maxHeartbeats 1600000\nset_option maxRecDepth 100000",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  },
+  {
+   "id": "f3691e51a8ed",
+   "name": "wild_rainbow_leaf_greedy_obstruction",
+   "bench_name": "wild_rainbow_leaf_greedy_obstruction_bench",
+   "topic": "graphs",
+   "stratum": "op",
+   "split": "test",
+   "cutoff_ts": 1793223515.7386994,
+   "informal": "There is a symmetric idempotent15-by15 color matrix with injective rows and the prescribed seven color-zero matching pairs. Its two valid leaf cherries on role pairs(0,1) and(2,3) have four distinct nonzero internal colors8,9,10,11. Every additional leaf using two of the remaining matching-pair roles4,5,6 is invalid or repeats a used internal color, so this family is inclusion maximal. Nevertheless the same matrix admits a valid/rainbow family of three leaves with disjoint matching-pair roles.",
+   "statement": "theorem wild_rainbow_leaf_greedy_obstruction_bench :\n    ∃ A : Fin 15 → Fin 15 → Fin 15,\n      (∀ u, A u u = u) ∧ (∀ u v, A u v = A v u) ∧\n      (∀ u, Function.Injective (A u)) ∧\n      (let a : Fin 7 → Fin 15 := fun i => ⟨2*i.val+1, by omega⟩\n       let b : Fin 7 → Fin 15 := fun i => ⟨2*i.val+2, by omega⟩\n       (∀ j, A (a j) (b j) = 0) ∧\n       A 1 3 = 8 ∧ A 2 3 = 9 ∧ A 5 7 = 10 ∧ A 6 7 = 11 ∧\n       (∀ i j : Fin 7, 4 ≤ i.val → 4 ≤ j.val → i ≠ j → ∀ side : Bool,\n         let z := if side then b j else a j\n         A (a i) z = b i ∨ A (b i) z = a i ∨\n           A (a i) z ∈ ({8,9,10,11} : Finset (Fin 15)) ∨\n           A (b i) z ∈ ({8,9,10,11} : Finset (Fin 15))) ∧\n       (∃ (α β : Fin 3 → Fin 7) (side : Fin 3 → Bool),\n         Function.Injective (Sum.elim α β : Fin 3 ⊕ Fin 3 → Fin 7) ∧\n         (∀ t,\n           let z := if side t then b (β t) else a (β t)\n           A (a (α t)) z ≠ b (α t) ∧ A (b (α t)) z ≠ a (α t)) ∧\n         (∀ t u, t ≠ u →\n           Disjoint\n             ({A (a (α t)) (if side t then b (β t) else a (β t)),\n               A (b (α t)) (if side t then b (β t) else a (β t))} : Finset (Fin 15))\n             {A (a (α u)) (if side u then b (β u) else a (β u)),\n               A (b (α u)) (if side u then b (β u) else a (β u))})))",
+   "commands": "open Finset\nset_option maxHeartbeats 7000000\nset_option maxRecDepth 20000",
+   "original": {
+    "agent": "operator:codex",
+    "model": "",
+    "turns": 0,
+    "prover_fails": 0
+   }
+  }
+ ]
+}

@@ -2169,6 +2169,42 @@ def cmd_bundles(args, cfg: Config) -> int:
     return 0
 
 
+def cmd_bench(args, cfg: Config) -> int:
+    """The prover benchmark (aftd/bench.py): `freeze` picks the items from the
+    live database, `run` replays a split on a copy of it, `report` compares runs."""
+    from . import bench
+
+    if args.action == "freeze":
+        out = bench.suite_path(cfg, args.suite)
+        s = bench.freeze(Path(args.db or cfg.db_path), out, easy=args.easy, hard=args.hard,
+                         op=args.op, seed=args.seed)
+        n = {}
+        for it in s["items"]:
+            n[(it["stratum"], it["split"])] = n.get((it["stratum"], it["split"]), 0) + 1
+        _p(f"{out}: {len(s['items'])} items {dict(sorted(n.items()))}; pool {s['pool']}, "
+           f"skipped {s['skipped']}")
+        return 0
+    if args.action == "report":
+        tags = args.tags or [args.tag]
+        _p(bench.report([bench.run_dir(cfg, t) for t in tags if t]))
+        return 0
+    if args.provider == "deepseek":
+        cfg.provider = "deepseek"
+        cfg.prover.model = cfg.deepseek_model
+    elif args.provider:
+        cfg.provider = args.provider
+    if args.model:
+        cfg.prover.model = args.model
+    if args.max_turns:
+        cfg.prover_max_turns = args.max_turns
+    tag = args.tag or time.strftime("%Y%m%d-%H%M") + f"-{cfg.prover.model}"
+    s = bench.start(cfg, args.suite, split=args.split, tag=tag, workers=args.workers,
+                    limit=args.limit, stratum=args.stratum, system_file=args.system,
+                    keep_db=args.keep_db, log=_p)
+    _p(bench.report([bench.run_dir(cfg, tag)]))
+    return 0 if s.get("all") else 1
+
+
 def cmd_research(args, cfg: Config) -> int:
     """The day's research-level results, with why each one is (the News leads
     with them), and the candidates: partial results and research threads'
@@ -2811,6 +2847,27 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("action", choices=["build", "status"])
     p.add_argument("--max", type=int, default=None, help="build: at most this many new bundles")
     p.set_defaults(fn=cmd_bundles)
+
+    p = sub.add_parser("bench", help="the prover benchmark: freeze items, run a policy, report")
+    p.add_argument("action", choices=["freeze", "run", "report"])
+    p.add_argument("tags", nargs="*", help="report: the runs to compare (first two are paired)")
+    p.add_argument("--suite", default="prover-v1", help="bench/<suite>.json")
+    p.add_argument("--db", help="freeze: the database to pick from (default: this config's)")
+    p.add_argument("--easy", type=int, default=40)
+    p.add_argument("--hard", type=int, default=60)
+    p.add_argument("--op", type=int, default=50)
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--split", default="dev", choices=["dev", "test", "all"])
+    p.add_argument("--stratum", choices=["easy", "hard", "op"])
+    p.add_argument("--tag", help="run: the run's name under state/bench/ (resumes if it exists)")
+    p.add_argument("--provider", help="run: gemini | deepseek | anthropic")
+    p.add_argument("--model", help="run: the prover model")
+    p.add_argument("--max-turns", type=int, help="run: the prover's turn budget")
+    p.add_argument("--system", help="run: a file replacing the prover's system prompt")
+    p.add_argument("--workers", type=int, default=6)
+    p.add_argument("--limit", type=int)
+    p.add_argument("--keep-db", action="store_true", help="run: keep the database copy")
+    p.set_defaults(fn=cmd_bench)
 
     p = sub.add_parser("research", help="the day's research-level results, and the candidates")
     p.add_argument("--day", default="", help="YYYY-MM-DD (default: AFTD_DAY, else today)")
