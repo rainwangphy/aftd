@@ -37,7 +37,7 @@ from ..lean.source import DEFINITION_KINDS, _binder_region, canonical_statement,
 from .store import Node, Store
 
 # Never tried again automatically: the statement itself is the problem.
-FINAL = frozenset({"disproved", "vacuous", "ill_formed", "trivial", "duplicate_of"})
+FINAL = frozenset({"disproved", "vacuous", "ill_formed", "unfaithful", "trivial", "duplicate_of"})
 # Tried again once something has changed (see `retry_condition`).
 CONDITIONAL = frozenset({"out_of_reach", "unformalizable", "false_claimed", "rejected"})
 VERDICTS = FINAL | CONDITIONAL
@@ -48,6 +48,7 @@ VERDICT_TEXT = {
     "disproved": "its negation was proved in Lean",
     "vacuous": "it is vacuous (its hypotheses cannot hold together)",
     "ill_formed": "it is ill-formed",
+    "unfaithful": "it does not faithfully state its source",
     "trivial": "automation closes it outright -- it is not a result",
     "duplicate_of": "it duplicates an existing result",
     "false_claimed": "it was reported false (not yet confirmed in Lean)",

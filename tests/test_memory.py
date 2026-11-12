@@ -105,6 +105,7 @@ def main() -> int:
     store = Store(tmp / "kb.sqlite3")
     store.upsert_topic("t", domain="tcs")
     env = StubEnv()
+    env.root = tmp
     cfg = Config()
     kb = KnowledgeBase(cfg, store, env)
 
@@ -444,6 +445,20 @@ def main() -> int:
         rc = cli.cmd_retire(argparse.Namespace(name="ret_vac", verdict="vacuous",
                                                reason="again", agent="cli"), cfg)
         check("a retired node is not retired twice", rc == 1)
+
+        stmt = "theorem ret_unfaithful (n : ℕ) : n + 4 = 4 + n"
+        node = store.add_node(name="ret_unfaithful", kind="theorem", topic="t",
+                              statement=stmt, status="stated", meta={"open_problem": True})
+        rc = cli.cmd_retire(argparse.Namespace(name=node.name, verdict="unfaithful",
+                                               reason="the encoded process permits an invalid step",
+                                               agent="operator:claude"), cfg)
+        row = kb.memory.get(statement_fingerprint("theorem", stmt))
+        gate = kb.memory.check(fingerprint=statement_fingerprint("theorem", stmt), strength="claude")
+        check("an unfaithful open-problem transcription is retired and remembered",
+              rc == 0 and store.get(node.id).status == "rejected"
+              and row and row["verdict"] == "unfaithful", str(row))
+        check("its final verdict blocks an automatic stronger-prover retry",
+              gate is not None and not gate.allowed, str(gate))
 
         print("\n[add] a proof for a stated node gets the edges it names")
         env.ensure_ready = env.shutdown = lambda: None

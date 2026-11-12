@@ -2302,7 +2302,7 @@ def cmd_thread(args, cfg: Config) -> int:
 
 RETIRE_VERDICTS = {
     "false": "false_claimed", "vacuous": "vacuous", "ill_formed": "ill_formed",
-    "duplicate": "duplicate_of", "unfaithful": "rejected", "out_of_reach": "out_of_reach",
+    "duplicate": "duplicate_of", "unfaithful": "unfaithful", "out_of_reach": "out_of_reach",
 }
 
 
