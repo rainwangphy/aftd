@@ -5,13 +5,17 @@ from __future__ import annotations
 import sys
 import tempfile
 import time
+from argparse import Namespace
 from pathlib import Path
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from aftd.config import Config  # noqa: E402
 from aftd.kb import Store  # noqa: E402
 from aftd.kb import jobs as jb  # noqa: E402
+from aftd.cli import cmd_jobs  # noqa: E402
 
 
 def test_queue_run_and_record():
@@ -46,6 +50,34 @@ def test_queue_run_and_record():
     else:  # no sandbox here: the failure is recorded, not lost
         assert done.status == "failed" and done.finished_at > 0
     assert [j.ref for j in jobs.all(about="main_goal")] == ["J-1", "J-3"]
+
+
+@pytest.mark.parametrize("marker", ["CODEX_THREAD_ID", "CODEX_SESSION_ID"])
+def test_scheduler_does_not_reap_or_launch_inside_codex(tmp_path, monkeypatch, capsys, marker):
+    cfg = Config()
+    cfg.db_path, cfg.log_dir, cfg.root = tmp_path / "kb.sqlite3", tmp_path, tmp_path
+    cfg.long_compute_parallel = 1
+    store = Store(cfg.db_path)
+    jobs = jb.Jobs(store)
+    running = jobs.queue(code="print(1)", question="running", hours=1, threads=1)
+    jobs.set(running, status="running", pid=999999)
+    queued = jobs.queue(code="print(2)", question="queued", hours=1, threads=1)
+    monkeypatch.delenv("CODEX_THREAD_ID", raising=False)
+    monkeypatch.delenv("CODEX_SESSION_ID", raising=False)
+    monkeypatch.setenv(marker, "test-session")
+
+    assert cmd_jobs(Namespace(action="run"), cfg) == 0
+    assert jobs.get(running.id).status == "running"
+    assert jobs.get(queued.id).status == "queued"
+    assert "external scheduler" in capsys.readouterr().out
+
+
+def test_unavailable_process_check_does_not_mark_job_dead(monkeypatch):
+    def unavailable(*args, **kwargs):
+        raise OSError("ps unavailable")
+
+    monkeypatch.setattr(jb.subprocess, "run", unavailable)
+    assert jb._alive(12345)
 
 
 if __name__ == "__main__":

@@ -1734,6 +1734,13 @@ def cmd_compute(args, cfg: Config) -> int:
 def cmd_jobs(args, cfg: Config) -> int:
     """Long computations (kb/jobs.py)."""
     from .kb import jobs as jb
+    # Codex tool calls can run in a private PID namespace whose detached
+    # children do not survive the call. Let the external scheduler reap
+    # and launch jobs in the host namespace instead.
+    if args.action == "run" and (os.environ.get("CODEX_THREAD_ID") or
+                                 os.environ.get("CODEX_SESSION_ID")):
+        _p("Queued jobs are started by the external scheduler; no jobs changed.")
+        return 0
     store = Store(cfg.db_path)
     if args.action == "run":
         for ref in jb.run_due(cfg, store):

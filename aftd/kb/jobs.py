@@ -119,10 +119,12 @@ class Jobs:
 
 def _alive(pid: int) -> bool:
     try:
-        os.kill(pid, 0)
-    except OSError:
-        return False
-    return True
+        result = subprocess.run(["ps", "-p", str(pid), "-o", "pid="],
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                timeout=5, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return True  # An unavailable process check does not prove the job died.
+    return result.returncode != 1  # ps uses 1 when no process matched.
 
 
 def run_due(cfg, store, now: float | None = None, launch=None) -> list[str]:
