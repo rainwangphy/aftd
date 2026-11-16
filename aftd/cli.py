@@ -1932,6 +1932,11 @@ def cmd_inbox(args, cfg: Config) -> int:
     if args.action == "show":
         _p(it.card() + f"\n  status: {it.status}")
         return 0
+    session = os.environ.get("AFTD_SESSION_TAG", "")
+    holder = it.meta.get("holder", "")
+    if it.status == "taken" and session and holder and holder != session:
+        _p(f"{it.tag} is held by another session; leave its claim in place")
+        return 1
     note = (args.note or "").strip()
     if args.action in ("release", "reopen"):
         # Not worked: back in the queue for the next session, not to the agents.

@@ -62,6 +62,8 @@ KINDS = ("review_post", "state", "prove", "review_question", "thread", "pose", "
          "publish")
 DEEP_ROLES = ("statement", "partial")  # the open-problem roles the deep queue takes
 LEASE_HOURS = 6.0
+# A session may finish an item after its last permitted start time.
+SESSION_LEASE_GRACE = 20 * 60
 
 
 @dataclass
@@ -176,9 +178,12 @@ class Inbox:
         return sorted(items, key=lambda x: (-x.urgent, -x.priority, x.created_at))
 
     def release_stale(self) -> None:
+        now = time.time()
         with self.store.tx() as c:
             c.execute("UPDATE inbox SET status='open', taken_by='' WHERE status='taken' "
-                      "AND taken_at < ?", (time.time() - LEASE_HOURS * 3600,))
+                      "AND taken_at < ? AND "
+                      "COALESCE(CAST(json_extract(meta, '$.lease_until') AS REAL), 0) < ?",
+                      (now - LEASE_HOURS * 3600, now))
 
     def release_left(self, by: str, since: float, session: str = "") -> list[str]:
         """Put back what `by` took at or after `since` and left taken: a session
@@ -220,13 +225,20 @@ class Inbox:
         for it in self._takeable(urgent_only, agent, cfg):
             # The session that holds it, for `release_left` ("session" is a
             # campaign item's count).
-            meta = {k: v for k, v in it.meta.items() if k != "holder"}
+            meta = {k: v for k, v in it.meta.items() if k not in ("holder", "lease_until")}
+            now = time.time()
             if session:
                 meta["holder"] = session
+                try:
+                    end = int(os.environ.get("AFTD_SESSION_END", ""))
+                except ValueError:
+                    end = 0
+                if end > now:
+                    meta["lease_until"] = end + SESSION_LEASE_GRACE
             with self.store.tx() as c:
                 took = c.execute("UPDATE inbox SET status='taken', taken_by=?, taken_at=?, meta=? "
                                  "WHERE id=? AND status='open'",
-                                 (by, time.time(), json.dumps(meta), it.id)).rowcount
+                                 (by, now, json.dumps(meta), it.id)).rowcount
             if took:
                 return self.get(it.id)
         return None

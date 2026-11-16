@@ -493,5 +493,48 @@ def test_release_left_puts_back_only_its_own_session(tmp_path, monkeypatch):
     assert inbox.get(d.id).meta["session"] == 4
 
 
+def test_session_lease_outlasts_deep_work_and_still_expires(tmp_path, monkeypatch):
+    store = Store(tmp_path / "kb.sqlite3")
+    inbox = ib.Inbox(store)
+    now = [time.time()]
+    monkeypatch.setattr(ib.time, "time", lambda: now[0])
+    monkeypatch.setenv("AFTD_SESSION_TAG", "long-session")
+    end = int(now[0] + 10 * 3600)
+    monkeypatch.setenv("AFTD_SESSION_END", str(end))
+    item = inbox.add("deep", "long-proof", why="needs time")
+    taken = inbox.next(by="Codex", agent="codex")
+    assert taken.id == item.id
+    assert taken.meta["lease_until"] == end + ib.SESSION_LEASE_GRACE
+
+    now[0] += 6 * 3600 + 1
+    assert next(x for x in inbox.items() if x.id == item.id).status == "taken"
+    now[0] = end + ib.SESSION_LEASE_GRACE + 1
+    assert next(x for x in inbox.items() if x.id == item.id).status == "open"
+
+    # A later claim must not inherit an expired session's extended lease.
+    monkeypatch.setenv("AFTD_SESSION_END", "invalid")
+    taken = inbox.next(by="Codex", agent="codex")
+    assert "lease_until" not in taken.meta
+    now[0] += 6 * 3600 + 1
+    assert next(x for x in inbox.items() if x.id == item.id).status == "open"
+
+
+def test_inbox_actions_do_not_close_another_sessions_claim(tmp_path, monkeypatch, capsys):
+    from aftd import cli
+
+    cfg = Config()
+    cfg.db_path = tmp_path / "kb.sqlite3"
+    inbox = ib.Inbox(Store(cfg.db_path))
+    item = inbox.add("deep", "claimed-proof", why="needs time")
+    monkeypatch.setenv("AFTD_SESSION_TAG", "holder")
+    assert inbox.next(by="Codex", agent="codex").id == item.id
+    monkeypatch.setenv("AFTD_SESSION_TAG", "other")
+    for action in ("done", "return", "thread", "release"):
+        args = types.SimpleNamespace(action=action, ident=item.tag, note="RT-1: worked")
+        assert cli.cmd_inbox(args, cfg) == 1
+        assert "held by another session" in capsys.readouterr().out
+        assert inbox.get(item.id).status == "taken"
+
+
 if __name__ == "__main__":
     sys.exit(main())
