@@ -23,7 +23,8 @@ from ..lean import (
     name_overreach,
     rename_declaration,
 )
-from ..lean.source import module_suffix, negation_prop, prepend_helpers, type_fingerprint
+from ..lean.source import (module_suffix, name_anonymous_local_instances, negation_prop,
+                           prepend_helpers, type_fingerprint)
 from .curriculum import install as install_curriculum
 from .memory import FINAL, Memory, classify_reason
 from .store import _DECL_KEYWORD, BODYLESS_KINDS, Node, Store, join_body
@@ -341,6 +342,7 @@ class KnowledgeBase:
         # import's notation commands, without which it does not parse.
         helpers = (meta.get("helpers") or "").strip()
         if verify:
+            helpers = name_anonymous_local_instances(helpers, name)
             check = self.env.elaborate(
                 f"{helpers}\n\n{src_probe}" if helpers else src_probe,
                 allow_sorry=not is_definition,
@@ -895,6 +897,7 @@ class KnowledgeBase:
     def verify_proof(self, node: Node, proof: str, helpers: str = "") -> CheckResult:
         """Elaborate a candidate proof against the current environment."""
         context = helpers.strip() or (node.meta.get("helpers") or "")
+        context = name_anonymous_local_instances(context, node.name)
         return self.check_source(node.statement, proof, context)
 
     @staticmethod

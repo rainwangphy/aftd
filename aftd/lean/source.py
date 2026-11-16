@@ -7,6 +7,7 @@ can all use it without a REPL.
 
 from __future__ import annotations
 
+import hashlib
 import re
 import unicodedata
 
@@ -95,10 +96,8 @@ def module_of(name: str, domain: str = "") -> str:
     return f"AFTD.Kb.{seg}{module_suffix(name)}"
 
 
-def _declarations(source: str):
-    """Declaration names as Lean resolves them, including enclosing namespaces."""
-    # Preserve newlines while hiding comments and strings: their contents must
-    # not open or close a scope, or introduce a declaration for the axiom scan.
+def _code_mask(source: str) -> str:
+    """Hide comments and literals without changing offsets or newlines."""
     code = []
     i, depth, quoted = 0, 0, False
     while i < len(source):
@@ -139,7 +138,33 @@ def _declarations(source: str):
             else:
                 code.append(ch if not depth and not quoted or ch == "\n" else " ")
             i += 1
-    code = "".join(code)
+    return "".join(code)
+
+
+def name_anonymous_local_instances(source: str, owner: str) -> str:
+    """Give a node's anonymous local instances stable, module-unique names.
+
+    Lean's default name depends on the instance type, so two independently
+    built modules can otherwise declare the same constant when imported
+    together. Only change actual declarations, not comments or literals.
+    """
+    code = _code_mask(source)
+    pattern = re.compile(
+        r"^[ \t]*(?:noncomputable[ \t]+)?local[ \t]+instance"
+        r"(?:[ \t]*\([^\n)]*\))?[ \t]*(?=:)", re.M
+    )
+    matches = list(pattern.finditer(code))
+    if not matches:
+        return source
+    tag = hashlib.sha256(owner.encode("utf-8")).hexdigest()[:16]
+    for index, match in reversed(list(enumerate(matches))):
+        source = source[:match.end()] + f" aftdLocal_{tag}_{index} " + source[match.end():]
+    return source
+
+
+def _declarations(source: str):
+    """Declaration names as Lean resolves them, including enclosing namespaces."""
+    code = _code_mask(source)
     scopes = re.compile(r"^[ \t]*(?:noncomputable[ \t]+)?(namespace|section|mutual|end)"
                         r"\b[ \t]*([\w.']*)", re.M)
     events = [(m.start(), False, m) for m in _DECL_RE.finditer(code)]

@@ -69,6 +69,17 @@ def test_stored_context_is_visible_and_checked(target):
     assert set(options["check_axioms"]) == {"target_aux", "target"}
 
 
+def test_anonymous_local_instance_has_same_name_at_both_gates(target):
+    _, _, env, kb, node = target
+    node.meta["helpers"] = "local instance : Inhabited Nat := ⟨0⟩"
+    assert kb.verify_proof(node, ":= by trivial").verified
+    checked = env.calls[-1][0]
+    rendered = node.source()
+    instance = checked.splitlines()[0]
+    assert instance.startswith("local instance  aftdLocal_")
+    assert instance in rendered
+
+
 def test_operator_can_replace_helper_context(target):
     _, _, env, kb, node = target
     replacement = "def target_aux : Nat := 8"

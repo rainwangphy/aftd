@@ -281,7 +281,11 @@ class Node:
         # Lean verified, so they are part of the source. Leaving them out makes
         # the proof reference names that do not exist -- which does not show up
         # until the declaration is replayed into a REPL or built by `lake`.
-        helpers = (self.meta.get("helpers") or "").strip()
+        from ..lean.source import name_anonymous_local_instances
+
+        helpers = name_anonymous_local_instances(
+            (self.meta.get("helpers") or "").strip(), self.name
+        )
         return f"{helpers}\n\n{decl}\n" if helpers else f"{decl}\n"
 
 
