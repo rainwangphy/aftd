@@ -1773,6 +1773,10 @@ def cmd_candidates(args, cfg: Config) -> int:
     list, or drop it with why."""
     from .kb.candidates import Candidates
 
+    if args.action == "sources":
+        from .kb.question_sources import text
+        _p(text(Store(cfg.db_path), cfg))
+        return 0
     if args.action == "outcomes":
         from .agents.blog import all_posts
         from .kb import outcomes as oc
@@ -2874,7 +2878,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("candidates", help="the agents' questions waiting for review")
     p.add_argument("action", nargs="?", default="list",
-                   choices=["list", "adopt", "drop", "pitch", "outcomes"])
+                   choices=["list", "adopt", "drop", "pitch", "outcomes", "sources"])
     p.add_argument("ref", nargs="?", default="",
                    help="QC-n (adopt, drop); pitch: a JSON file of questions (scripts/codex_propose.md)")
     p.add_argument("--by", default=os.environ.get("AFTD_AGENT", "codex"),
