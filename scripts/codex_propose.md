@@ -26,6 +26,19 @@ Anywhere -- that is up to you. Name the source in each pitch:
   ours, a classical problem our knowledge base now has the tools for.
 - `scratch`: a question worth asking, from nowhere in particular.
 
+Two veins nobody has mined yet, both printed by
+`$AFTD_PYTHON -m aftd candidates sources` -- start there, and take at least
+one pitch of the session from it when it holds something worth asking:
+
+- **Where our attacks stuck** (pattern `stalled_step`, source `memory`): the
+  campaigns and deep sessions on open problems each ended at a named step,
+  written in a blueprint and left. That step, made exact, is a question with
+  a foothold: dozens of proved lemmas lead up to it.
+- **What was just settled** (pattern `after_breakthrough`, source `paper` or
+  `web`): a paper that settled a problem on the list last week leaves a next
+  question, and few people have had time to work on it. These are the
+  likeliest of all to be both recognized and within reach.
+
 Aim high. A finite instance, one more small case, or a constant improved by
 search is at most a lemma; a question earns its place when its answer would
 be a theorem someone would cite: a family, an exact value for all n, a

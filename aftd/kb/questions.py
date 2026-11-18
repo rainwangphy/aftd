@@ -51,6 +51,8 @@ PATTERNS = {
     "transfer": "a recent result in a neighbouring setting where its proof breaks",
     "bridge": "two recent results from different papers or topics, connected",
     "quantitative": "an existential or asymptotic result made explicit",
+    "stalled_step": "the step an attack on an open problem stuck at, made a question of its own",
+    "after_breakthrough": "what a result that just settled a known problem leaves open",
 }
 
 QUESTION_SKILL = Path(".claude") / "skills" / "pose-research-questions" / "SKILL.md"

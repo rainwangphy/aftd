@@ -28,6 +28,12 @@ In order of how often they have paid off here:
    hypotheses of its main theorem, and the gap between its lower and upper
    bounds.
 
+4. **Where our own attacks stuck, and what was just settled**
+   (`aftd candidates sources`). The campaigns and deep sessions on open
+   problems each ended at a named step; and every few days a paper settles a
+   problem on the list. Both leave questions nobody has asked yet: see the
+   patterns `stalled_step` and `after_breakthrough`.
+
 ## The patterns
 
 Name the pattern your question follows in `pattern`.
@@ -67,6 +73,29 @@ Name the pattern your question follows in `pattern`.
   where neither paper does it: one paper's object, another's theorem.
 - **`quantitative`**: make an existential or asymptotic result explicit:
   constants, rates, the first n where it holds.
+
+- **`stalled_step`**: an attack on an open problem (ours: a campaign's
+  blueprint, a deep session's note) stuck at one step. Make that step the
+  question. Read the blueprint's Bottleneck and what was tried, find the
+  place where several routes fail for the same reason, and ask for the
+  weakest hypothesis under which the step goes through -- or state the
+  obstruction exactly and ask whether it is real (a counterexample to the
+  step is a result too). The answer must be something the original problem's
+  literature would cite, not a lemma private to our route: say which
+  published approaches meet the same step. Cite the blueprint and its proved
+  lemmas in `kb_basis`.
+- **`after_breakthrough`**: a paper has just settled a known problem (or we
+  have). Read how: the construction or method works on some range and
+  stops. Ask the next question it leaves -- is the new example the smallest,
+  does the gap it opens stay bounded or grow, does the method reach the
+  neighbouring conjecture it does not mention, what replaces the refuted
+  statement. *Model:* after unknotting number was shown non-additive in
+  2025 through T(2,7) # mirror T(2,7), the question "does u(T(2,n) # mirror)
+  stay bounded as n grows" is exact, new, and wanted by everyone who read
+  the paper. Do **not** ask where a refuted statement still holds (the
+  special cases that survive are parameter variants); ask about what the
+  refutation revealed. Such a question is fresh for weeks, not years: check
+  the citing papers before pitching.
 
 ## Compute before you conjecture
 
@@ -128,6 +157,15 @@ ended the question:
 
 - Name the closest known result (`baseline`), and say why its proof does not
   already answer your question.
+- Name the nearest **weaker** statement (one hypothesis more, a smaller
+  range, a worse constant) and say what yours asserts beyond it and why
+  that surplus is supported and wanted. If every consequence you care about
+  already follows from the weaker one, pitch the weaker one.
+- Write the strongest case that the question is uninteresting, and answer
+  it in the `rationale`. If you cannot, neither can the Referee.
+- Try it first, briefly. A question you settle in twenty minutes was not an
+  open problem: add it as a result instead. That you could not settle it is
+  not evidence that it is hard.
 - Search the knowledge base, memory (`memory_search`: was it tried, refuted,
   vetoed?) and Mathlib.
 - Make it precise enough that there is one way to formalize it.
