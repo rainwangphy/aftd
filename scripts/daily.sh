@@ -28,7 +28,7 @@
 #   AFTD_PYTHON       the Python with aftd's dependencies
 #   AFTD_CLAUDE       the Claude Code binary (default: the newest one the
 #                     VS Code extension ships, then `claude` on PATH)
-#   AFTD_CLAUDE_MODEL model for Claude Code (default: opus)
+#   AFTD_CLAUDE_MODEL model for Claude Code (default: fable)
 #   AFTD_HOURS        Claude Code's first pass, in hours (default 3)
 #   AFTD_PROVE_HOURS  Claude Code's second pass, in hours (default 3)
 #   AFTD_DAY          the day (default today); fixed by whoever runs the steps
@@ -47,7 +47,7 @@ claude_pass() {
   print "driver: $1 (Claude Code: $CLAUDE)"
   export AFTD_DEADLINE=$(( $(date +%s) + $3 * 3600 ))
   "$CLAUDE" -p "$(cat $2)" \
-    --model "${AFTD_CLAUDE_MODEL:-opus}" \
+    --model "${AFTD_CLAUDE_MODEL:-fable}" \
     --allowedTools "Bash" "Read" "Edit" "Write" "Glob" "Grep" &
   local pid=$!
   while kill -0 $pid 2>/dev/null; do

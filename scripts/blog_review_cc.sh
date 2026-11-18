@@ -29,7 +29,7 @@ CLAUDE="${AFTD_CLAUDE:-$(command -v claude)}"
   print "=== $(date '+%Y-%m-%d %H:%M:%S') Claude Code reviews the blog drafts"
   timeout --kill-after=5m 50m nice -n 19 \
     "$CLAUDE" -p "$(cat scripts/daily_claude_blog.md)" \
-    --model "${AFTD_CLAUDE_MODEL:-opus}" \
+    --model "${AFTD_CLAUDE_MODEL:-fable}" \
     --allowedTools "Bash" "Read" "Edit" "Write" "Glob" "Grep"
   rc=$?; print "=== $(date '+%Y-%m-%d %H:%M:%S') Claude Code exited $rc"
 } >> "$LOG" 2>&1

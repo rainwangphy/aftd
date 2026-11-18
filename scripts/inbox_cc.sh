@@ -122,8 +122,8 @@ from aftd.kb.inbox import codex_model; c = Config.load(); print(codex_model(Stor
 \`ps -p \$PID\` or its log, not \`kill -0\`.")
 else
   export AFTD_FRONTIER="Claude Code"
-  export AFTD_MODEL="${AFTD_CLAUDE_MODEL:-opus}"
-  RUN=("$CLAUDE" -p "$PROMPT" --model "${AFTD_CLAUDE_MODEL:-opus}"
+  export AFTD_MODEL="${AFTD_CLAUDE_MODEL:-fable}"
+  RUN=("$CLAUDE" -p "$PROMPT" --model "${AFTD_CLAUDE_MODEL:-fable}"
        --allowedTools "Bash" "Read" "Edit" "Write" "Glob" "Grep")
 fi
 OUT="logs/.inbox-cc.$SLOT.out"

@@ -40,7 +40,7 @@ fi
   print "=== $(date '+%Y-%m-%d %H:%M:%S') Claude Code drives the day ($CLAUDE)"
   "${PIN[@]}" timeout --kill-after=5m "${AFTD_CC_HOURS:-16}h" \
     "$CLAUDE" -p "$(cat scripts/daily_claude_run.md)" \
-    --model "${AFTD_CLAUDE_MODEL:-opus}" \
+    --model "${AFTD_CLAUDE_MODEL:-fable}" \
     --allowedTools "Bash" "Read" "Edit" "Write" "Glob" "Grep"
   rc=$?; print "=== $(date '+%Y-%m-%d %H:%M:%S') Claude Code exited $rc"
 } >> "$LOG" 2>&1; exit
