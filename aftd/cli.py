@@ -1865,6 +1865,26 @@ def cmd_reuse(args, cfg: Config) -> int:
     return 0
 
 
+def cmd_screen(args, cfg: Config) -> int:
+    """Screening the open problems (aftd/kb/screen.py)."""
+    from .kb import screen
+    store = Store(cfg.db_path)
+    if args.action == "run":
+        i, _, k = (args.shard or "0/1").partition("/")
+        done = screen.run(store, cfg, limit=args.limit, shard=(int(i), int(k or 1)),
+                          ids=args.ids or None, log=_p)
+        _p(f"{len(done)} screened")
+        for ref in screen.promote(store, cfg, log=_p):
+            _p(f"handed up: {ref}")
+        return 0
+    if args.action == "promote":
+        for ref in screen.promote(store, cfg, log=_p):
+            _p(f"handed up: {ref}")
+        return 0
+    _p(screen.report(store, cfg, all_=args.all))
+    return 0
+
+
 def cmd_campaign(args, cfg: Config) -> int:
     from .kb.campaign import adopt, adoptable, goal_blocked, picks, report, write_postmortems
     store = Store(cfg.db_path)
@@ -2805,6 +2825,15 @@ def build_parser() -> argparse.ArgumentParser:
                    help="set: leave the Lean modules alone (a header change makes "
                    "`lake build` recompile everything that imports them)")
     p.set_defaults(fn=cmd_provenance)
+
+    p = sub.add_parser("screen", help="screen the open problems: a cheap computed look at "
+                       "each, sprints for those with a signal")
+    p.add_argument("action", nargs="?", default="list", choices=["list", "run", "promote"])
+    p.add_argument("ids", nargs="*", help="run: these problems (OP-n), screened or not")
+    p.add_argument("--limit", type=int, default=5, help="run: how many of the pool")
+    p.add_argument("--shard", default="", help="run: i/k, the problems with id %% k == i")
+    p.add_argument("--all", action="store_true", help="list: those with no signal too")
+    p.set_defaults(fn=cmd_screen)
 
     p = sub.add_parser("campaign", help="the campaigns for a top-tier result: sessions, "
                        "blueprints, their lemmas")

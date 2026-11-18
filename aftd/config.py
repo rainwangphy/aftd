@@ -342,6 +342,23 @@ class Config:
     # (kb/campaign.py `adopt`); a pick runs again once none is left.
     campaign_autostart: bool = False
     campaign_slots: int = 2
+    # Breadth before depth (kb/screen.py; the user, 2026-11-18): each open
+    # problem of interest >= `screen_min_interest` gets one cheap session
+    # that computes its smallest open cases (`screen_turns` turns,
+    # `screen_compute_runs` runs of `screen_timeout` s on `screen_threads`
+    # threads); the scheduler screens `screen_per_hour` an hour in
+    # `screen_workers` processes (0: off). A report scoring >= `screen_promote`
+    # on a central question earns `screen_sprint_sessions` frontier sessions
+    # ahead of the campaigns (0: no sprints).
+    screen_per_hour: int = 0
+    screen_workers: int = 4
+    screen_min_interest: int = 5
+    screen_turns: int = 24
+    screen_compute_runs: int = 8
+    screen_timeout: float = 600.0
+    screen_threads: int = 8
+    screen_promote: int = 7
+    screen_sprint_sessions: int = 2
     # A campaign runs while its bottleneck moves (the user, 2026-11-04, after
     # seven campaigns with no top result): each session's note says
     # "Bottleneck: moved" or "unchanged". Past `codex_deep_sessions`, it ends
