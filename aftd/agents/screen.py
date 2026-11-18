@@ -23,7 +23,7 @@ from .base import Agent, Tool, ToolOutcome
 from .tools import compute_tool, computing_text, literature_tools
 
 SIGNALS = ("counterexample", "near_counterexample", "finite_reduction", "pattern",
-           "proof_idea", "none", "not_computable")
+           "proof_idea", "already_solved", "none", "not_computable")
 
 SYSTEM = """You screen open problems for a research system that proves theorems in Lean
 and has frontier models for long attacks. Those are scarce: you decide, cheaply, whether
@@ -54,6 +54,9 @@ Signals, strongest first:
   extremal structure) that would give a proof route or a sharper conjecture.
 - `proof_idea`: no computation needed; you see why the authors' obstacle disappears.
   Rare; be specific or do not claim it.
+- `already_solved`: a paper (in the corpus, or one you fetched) settles exactly this
+  question. Name it and quote the theorem; score 0. Do not present its result as your
+  finding: a counterexample you read is `already_solved`, not `counterexample`.
 - `none`: computed beyond the source's range, everything agrees with the conjecture and
   nothing new shows.
 - `not_computable`: no finite test.
