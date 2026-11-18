@@ -556,6 +556,8 @@ def deep_fill(store, cfg, now: float | None = None) -> list[str]:
 
     now = time.time() if now is None else now
     inbox = Inbox(store)
+    from .campaign import adopt
+    adopt(store, cfg, now)
     added = campaign_fill(store, cfg, inbox)
     room = cfg.codex_deep_open - sum(1 for it in inbox.items()
                                      if it.kind == "deep" and not it.meta.get("campaign"))

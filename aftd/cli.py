@@ -1866,8 +1866,25 @@ def cmd_reuse(args, cfg: Config) -> int:
 
 
 def cmd_campaign(args, cfg: Config) -> int:
-    from .kb.campaign import report, write_postmortems
+    from .kb.campaign import adopt, adoptable, goal_blocked, picks, report, write_postmortems
     store = Store(cfg.db_path)
+    if args.action == "adopt":
+        src, rows = picks(cfg)
+        for r in rows:
+            why = goal_blocked(store.by_name(r["name"]))
+            if why:
+                print(f"{src.name}: {r['name']} cannot be a goal ({why})")
+        started = adopt(store, cfg)
+        for name in started:
+            print(f"started {name}")
+        if not started:
+            from .kb.campaign import active
+            print("nothing started: " + (
+                "campaign_autostart is off" if not cfg.campaign_autostart
+                else f"{cfg.campaign_slots} campaign(s) are worked (campaign_slots)"
+                if len(active(store, cfg)) >= cfg.campaign_slots
+                else "no pick left to start: the next pick session writes them"))
+        return 0
     if args.action == "postmortem":
         for path in write_postmortems(store, cfg):
             print(f"wrote {path}")
@@ -2785,8 +2802,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("campaign", help="the campaigns for a top-tier result: sessions, "
                        "blueprints, their lemmas")
-    p.add_argument("action", nargs="?", default="show", choices=["show", "postmortem"],
-                   help="postmortem: write one for each campaign given up that has none")
+    p.add_argument("action", nargs="?", default="show", choices=["show", "postmortem", "adopt"],
+                   help="postmortem: write one for each campaign given up that has none; "
+                        "adopt: start the next picks in the free slots (campaign_autostart)")
     p.set_defaults(fn=cmd_campaign)
 
     p = sub.add_parser("literature-audit", help="what Lean made of the papers read: "

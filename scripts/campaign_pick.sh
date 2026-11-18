@@ -1,9 +1,11 @@
 #!/bin/zsh
 # One Codex session that chooses the problems AFTD campaigns on
 # (scripts/codex_campaign_pick.md); it writes
-# state/campaigns/candidates-<day>.md and nothing else. The scheduler runs it
-# when no campaign is worked any more (`campaign_autopick`, kb/campaign.py
-# `pick_due`); by hand, in the background: `setsid -f zsh scripts/campaign_pick.sh </dev/null`.
+# state/campaigns/candidates-<day>.md, states its best goals and lists them
+# in state/campaigns/picks-<day>.json, from which the campaigns start by
+# themselves (`campaign_autostart`, kb/campaign.py `adopt`). The scheduler
+# runs it when a campaign slot is free and no pick is left
+# (`campaign_autopick`, kb/campaign.py `pick_due`); by hand, in the background: `setsid -f zsh scripts/campaign_pick.sh </dev/null`.
 #
 #   AFTD_PYTHON, AFTD_CODEX as in scripts/inbox_cc.sh
 #   FORMAL_CONJECTURES  a checkout of google-deepmind/formal-conjectures
@@ -33,3 +35,6 @@ LOG="logs/campaign-pick-$AFTD_DAY.log"
 \`ps -p \$PID\` or its log, not \`kill -0\`." </dev/null 2>&1
   print "=== $(date '+%Y-%m-%d %H:%M:%S') campaign pick exited $?"
 } >> "$LOG" 2>&1
+# Start what it picked now rather than at the next deepen.
+"$AFTD_PYTHON" -m aftd campaign adopt >> "$LOG" 2>&1
+"$AFTD_PYTHON" -m aftd inbox deepen >> "$LOG" 2>&1

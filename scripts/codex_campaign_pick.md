@@ -75,6 +75,10 @@ schema first).
 - The web: lists of open problems in the fields above, recent surveys,
   erdosproblems.com's recently active problems.
 
+The problem need not be one AFTD raised or read (the user, 2026-11-18): any
+open problem its field recognizes qualifies, and the one most likely to
+give a top result soonest ranks first, wherever it comes from.
+
 Start from what was tried: `$AFTD_PYTHON -m aftd campaign` (the campaigns so
 far and where each stands) and the post-mortems
 `state/campaigns/*.postmortem.md` of those given up -- where each stuck and
@@ -99,5 +103,30 @@ Shortlist broadly (30+), then read closely. Write
 - your estimate: the chance about ten sessions settle it, and the chance
   they at least prove a publishable partial result.
 
-End with the two you would start next and why. Do not add anything
-to the knowledge base or the config; the operator chooses.
+End with the two you would start next and why.
+
+## State them: the campaigns start by themselves
+
+Nobody chooses after you: the scheduler starts your best picks as soon as a
+campaign slot is free (`campaign_autostart`), and takes the next one down
+your ranking when one ends. So, after the file above, put the goals in the
+knowledge base, best first, at least your top three:
+
+- If the problem is not in the open-problems list, add it
+  (`$AFTD_PYTHON -m aftd problems add --help`).
+- State the goal with `$AFTD_PYTHON -m aftd add <spec.json>`: one unproved
+  theorem, `provenance` literature with the paper and conjecture as
+  `source`, `open_problem` "OP-n", `open_problem_role` statement, `prover`
+  agents, definitions it needs as their own items. Use the knowledge base's
+  definitions where it has them. The faithfulness round trip must pass: fix
+  the English or the Lean until it does, and drop a candidate you cannot
+  state faithfully. A goal already in the knowledge base is used as it is,
+  whatever its status, unless it is proved or refuted.
+- Write `state/campaigns/picks-$AFTD_DAY.json`: a JSON list, one object per
+  goal now in the knowledge base, with `rank`, `name` (the statement's
+  name), `problem` ("OP-n"), `title`, and what its blueprint starts from, a
+  short paragraph each: `goal`, `literature` (what is known, with links, and
+  the date you checked), `route` (the first route, naming knowledge-base
+  lemmas in `backticks`), `bottleneck`, `next` (what session 1 does first).
+
+Change nothing else: not the config, not the inbox.

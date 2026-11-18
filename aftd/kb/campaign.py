@@ -12,6 +12,7 @@ sessions that moved nothing is seen and the route, or the problem, changed.
 
 from __future__ import annotations
 
+import json
 import re
 import time
 from dataclasses import dataclass, field
@@ -185,17 +186,154 @@ def write_postmortems(store, cfg) -> list[Path]:
     return out
 
 
+def picks(cfg) -> tuple[Path | None, list[dict]]:
+    """The goals the latest pick session ranked and stated
+    (`state/campaigns/picks-<day>.json`, scripts/codex_campaign_pick.md), best
+    first: each a dict with `name` (the statement in the knowledge base) and
+    what seeds its blueprint (`title`, `goal`, `literature`, `route`,
+    `bottleneck`, `next`)."""
+    d = Path(cfg.root) / BLUEPRINT_DIR
+    files = sorted(d.glob("picks-*.json")) if d.is_dir() else []
+    if not files:
+        return None, []
+    try:
+        rows = json.loads(files[-1].read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return files[-1], []
+    rows = [r for r in rows if isinstance(r, dict) and r.get("name")] if isinstance(rows, list) else []
+    return files[-1], sorted(rows, key=lambda r: r.get("rank") or 99)
+
+
+def tried(cfg) -> set[str]:
+    """Every statement campaigned on so far: on the slate, or with a post-mortem."""
+    d = Path(cfg.root) / BLUEPRINT_DIR
+    past = {f.name[:-len(".postmortem.md")] for f in d.glob("*.postmortem.md")} if d.is_dir() else set()
+    return past | set(cfg.codex_campaign or [])
+
+
+# How `last_error` begins on a statement set aside as an open problem (the
+# inbox sessions' retire), as opposed to one refuted or refused.
+RETIRED = ("Retired", "Out of reach", "Unsolved open", "not handed up")
+
+
+def goal_blocked(node) -> str:
+    """Why a statement cannot be a campaign goal, or ""."""
+    if node is None:
+        return "not in the knowledge base"
+    if node.status == "proved":
+        return "already proved"
+    if node.status == "rejected" and not (node.last_error or "").startswith(RETIRED):
+        return "rejected: " + (node.last_error or "no reason recorded")[:120]
+    return ""
+
+
+def adoptable(store, cfg) -> list[dict]:
+    """The latest picks not campaigned on yet whose statement can be a goal."""
+    done = tried(cfg)
+    return [r for r in picks(cfg)[1]
+            if r["name"] not in done and not goal_blocked(store.by_name(r["name"]))]
+
+
+def make_goal(store, cfg, name: str, why: str) -> None:
+    """A statement as a campaign goal: stated again if it was set aside as an
+    open problem, memory's refusal lifted, the agents' to work on, and marked
+    an open problem, so that a session retiring it parks it instead of
+    rejecting it (2026-10-30: the EFX goal was rejected that way)."""
+    from .memory import Memory
+    n = store.by_name(name)
+    mem = Memory(cfg, store)
+    row = mem.get(n.meta.get("retry_of") or mem.node_fp(n))
+    if row is not None:
+        mem.unblock(row["fingerprint"], why)
+    fields = {"status": "stated", "last_error": ""} if n.status in ("rejected", "stuck") else {}
+    store.update(n.id, meta_patch={"open_problem": True, "assigned_prover": "agents",
+                                   "parked": False}, **fields)
+
+
+def seed_blueprint(cfg, pick: dict, source: str = "") -> Path | None:
+    """The blueprint a new campaign starts from, out of what the pick session
+    wrote about it; None if it has one already."""
+    p = blueprint_path(cfg, pick["name"])
+    if p.exists():
+        return None
+    part = lambda key, default: str(pick.get(key) or default).strip()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("\n".join([
+        f"# {part('title', pick['name'])}", "",
+        "## Goal", f"`{pick['name']}` (stated"
+        + (f", {pick['problem']}" if pick.get("problem") else "") + "): "
+        + part("goal", "see the statement in the knowledge base."), "",
+        "## Literature", part("literature", "Not checked yet: search before anything else."), "",
+        "## Route", part("route", "None yet."), "",
+        "## Bottleneck", part("bottleneck", "Not identified yet."), "",
+        "## Next", part("next", "Session 1: check the literature, compute the smallest open "
+                                "cases, choose the route.")
+        + (f"\n\nSeeded from {source}; no session has worked this yet." if source else ""), ""]),
+        encoding="utf-8")
+    return p
+
+
+def set_slate(cfg, names: list[str], day: str) -> None:
+    """`codex_campaign` in the checkout's aftd.config.json (the one before
+    kept beside the blueprints), and in `cfg`."""
+    cfg.codex_campaign = list(names)
+    p = Path(cfg.root) / "aftd.config.json"
+    if not p.exists():
+        return
+    text = p.read_text(encoding="utf-8")
+    raw = json.loads(text)
+    if raw.get("codex_campaign") == list(names):
+        return
+    bak = Path(cfg.root) / "state" / f"aftd.config.json.bak-{day.replace('-', '')}-campaign"
+    if not bak.exists():
+        bak.write_text(text, encoding="utf-8")
+    raw["codex_campaign"] = list(names)
+    tmp = p.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(raw, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    tmp.replace(p)
+
+
+def adopt(store, cfg, now: float | None = None) -> list[str]:
+    """Start the next campaigns by itself (`campaign_autostart`; the user,
+    2026-11-18, after a week in which the candidates waited for a choice and
+    nothing ran: "自动启动 不要停"): while fewer than `campaign_slots` are
+    worked, the best picks not tried yet join `codex_campaign`, each made a
+    goal and given a blueprint. Returns the names started."""
+    if not getattr(cfg, "campaign_autostart", False):
+        return []
+    room = cfg.campaign_slots - len(active(store, cfg))
+    if room <= 0:
+        return []
+    src, _ = picks(cfg)
+    day = time.strftime("%Y-%m-%d", time.localtime(time.time() if now is None else now))
+    started = []
+    for pick in adoptable(store, cfg)[:room]:
+        make_goal(store, cfg, pick["name"], f"campaign goal from {day} ({src.name}, rank {pick.get('rank', '?')})")
+        seed_blueprint(cfg, pick, f"{BLUEPRINT_DIR}/{src.name}")
+        started.append(pick["name"])
+    if started:
+        set_slate(cfg, list(cfg.codex_campaign or []) + started, day)
+    return started
+
+
 def pick_due(store, cfg, now: float | None = None) -> str:
     """Why a campaign pick (scripts/campaign_pick.sh) should run now, or "":
-    with `campaign_autopick` on, no campaign is still worked and no
-    candidates file was written in the last `campaign_pick_days`."""
-    if not getattr(cfg, "campaign_autopick", False) or active(store, cfg):
+    with `campaign_autopick` on, fewer than `campaign_slots` campaigns are
+    still worked, no pick waits to be started (`adoptable`), and no pick
+    session wrote its candidates in the last `campaign_pick_days`."""
+    if not getattr(cfg, "campaign_autopick", False):
+        return ""
+    worked = len(active(store, cfg))
+    if worked >= cfg.campaign_slots:
+        return ""
+    if getattr(cfg, "campaign_autostart", False) and adoptable(store, cfg):
         return ""
     now = time.time() if now is None else now
     d = Path(cfg.root) / BLUEPRINT_DIR
     recent = [f for f in d.glob("candidates-*.md")
               if now - f.stat().st_mtime < cfg.campaign_pick_days * 86400] if d.is_dir() else []
-    return "" if recent else "no campaign is worked: choose the next ones"
+    return "" if recent else (f"{worked} of {cfg.campaign_slots} campaign(s) worked: "
+                              "choose the next ones")
 
 
 def report(store, cfg, now: float | None = None) -> str:

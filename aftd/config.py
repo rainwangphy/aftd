@@ -335,6 +335,13 @@ class Config:
     # in state/campaigns/candidates-<day>.md, for the operator to choose from.
     campaign_autopick: bool = False
     campaign_pick_days: float = 7.0
+    # The picks start by themselves (the user, 2026-11-18: "自动启动 不要停"):
+    # the pick session states its ranked goals and lists them in
+    # state/campaigns/picks-<day>.json, and while fewer than `campaign_slots`
+    # campaigns are worked the best one not tried yet joins `codex_campaign`
+    # (kb/campaign.py `adopt`); a pick runs again once none is left.
+    campaign_autostart: bool = False
+    campaign_slots: int = 2
     # A campaign runs while its bottleneck moves (the user, 2026-11-04, after
     # seven campaigns with no top result): each session's note says
     # "Bottleneck: moved" or "unchanged". Past `codex_deep_sessions`, it ends

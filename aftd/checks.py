@@ -250,7 +250,9 @@ def check_campaigns(cfg: Config, store, now: float) -> list[str]:
         d = Path(cfg.root) / BLUEPRINT_DIR
         picks = sorted(d.glob("candidates-*.md")) if d.is_dir() else []
         out.append("no campaign is worked any more"
-                   + (f": the candidates in {BLUEPRINT_DIR}/{picks[-1].name} wait for the "
+                   + (": the next pick session chooses and starts them"
+                      if getattr(cfg, "campaign_autostart", False) else
+                      f": the candidates in {BLUEPRINT_DIR}/{picks[-1].name} wait for the "
                       "operator's choice" if picks else ""))
     for c in campaigns(store, cfg):
         if not c.status:

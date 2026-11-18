@@ -236,6 +236,31 @@ def main() -> int:
     found = checks.check_campaigns(cfg, store5, now)
     check("the checks say the candidates wait for the operator",
           any("candidates-2026-11-02.md wait" in f for f in found), str(found))
+    from aftd.kb.campaign import adopt, adoptable, blueprint_path
+    import json as _json
+    cfg.campaign_autostart, cfg.campaign_slots = True, 2
+    retired = store5.by_name("lemma_a2")
+    store5.update(retired.id, status="rejected", last_error="Retired as an open problem: x")
+    (pm.parent / "picks-2026-11-03.json").write_text(_json.dumps([
+        {"rank": 2, "name": "lemma_a2", "title": "Second", "route": "use `lemma_a1`"},
+        {"rank": 1, "name": "conj_a"}, {"rank": 3, "name": "not_there"}]))
+    check("a pick tried before or not in the knowledge base is not started",
+          [r["name"] for r in adoptable(store5, cfg)] == ["lemma_a2"], str(adoptable(store5, cfg)))
+    check("a pick waits: no new pick session", pick_due(store5, cfg, now + 30 * 86400) == "")
+    started = adopt(store5, cfg)
+    goal = store5.by_name("lemma_a2")
+    check("the pick starts by itself: on the slate, stated, an open problem, with a blueprint",
+          started == ["lemma_a2"] and cfg.codex_campaign == ["conj_a", "lemma_a2"]
+          and goal.status == "stated" and goal.meta.get("open_problem")
+          and "use `lemma_a1`" in blueprint_path(cfg, "lemma_a2").read_text(),
+          f"{started} {cfg.codex_campaign} {goal.status}")
+    check("and has its deep item", "lemma_a2" in ib.deep_fill(store5, cfg) or
+          ib.Inbox(store5).pending("deep", "lemma_a2") is not None)
+    check("not started twice", adopt(store5, cfg) == [])
+    check("one slot still free and no pick left: a pick is due",
+          pick_due(store5, cfg, now + 30 * 86400) != "")
+    cfg.campaign_autostart = False
+    cfg.codex_campaign = ["conj_a"]
     cfg.campaign_autopick = False
     cfg.codex_give_up_stuck, cfg.campaign_harvest = False, True
     check("the report names what is not proved",
