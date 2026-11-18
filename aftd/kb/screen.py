@@ -17,7 +17,6 @@ Three stages, each paying for the next:
 
 from __future__ import annotations
 
-import json
 import time
 
 from .open_problems import OpenProblems

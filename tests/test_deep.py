@@ -259,6 +259,23 @@ def main() -> int:
     check("not started twice", adopt(store5, cfg) == [])
     check("one slot still free and no pick left: a pick is due",
           pick_due(store5, cfg, now + 30 * 86400) != "")
+    from aftd.kb import screen as sc
+    from aftd.kb.open_problems import OpenProblems
+    ops = OpenProblems(store5)
+    hi = ops.add(title="Central one", statement="S", source="arXiv:1", topic="graphs",
+                 interest=5, tractability=2, origin="stated")
+    lo = ops.add(title="Side one", statement="S2", source="arXiv:2", topic="graphs",
+                 interest=3, tractability=4, origin="stated")
+    cfg.screen_min_interest, cfg.screen_promote, cfg.screen_sprint_sessions = 5, 7, 2
+    check("the screen's pool: the most important open problems, not yet screened",
+          [p.id for p in sc.pool(store5, cfg)] == [hi.id], str(sc.pool(store5, cfg)))
+    ops.update_meta(hi.id, screen={"ok": True, "signal": "counterexample", "score": 9,
+                                   "central": True, "summary": "K_7 fails", "next": "check"})
+    check("screened: out of the pool", sc.pool(store5, cfg) == [])
+    check("a hit with no statement is handed up to be stated, once",
+          sc.promote(store5, cfg) == [hi.ref] and sc.promote(store5, cfg) == []
+          and ib.Inbox(store5).pending("state", hi.ref).urgent)
+    check("the report lists it", "counterexample, 9, central" in sc.report(store5, cfg))
     cfg.campaign_autostart = False
     cfg.codex_campaign = ["conj_a"]
     cfg.campaign_autopick = False

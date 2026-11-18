@@ -79,7 +79,13 @@ The problem need not be one AFTD raised or read (the user, 2026-11-18): any
 open problem its field recognizes qualifies, and the one most likely to
 give a top result soonest ranks first, wherever it comes from.
 
-Start from what was tried: `$AFTD_PYTHON -m aftd campaign` (the campaigns so
+Start from the screen: `$AFTD_PYTHON -m aftd screen list` shows the open
+problems a cheap agent already computed on (its signal, score and summary);
+a problem it scored high, and whose sprint sessions (`aftd inbox` deep items
+marked sprint) moved, outranks one nobody has computed on. Its claims are
+evidence to check, not results.
+
+Then what was tried: `$AFTD_PYTHON -m aftd campaign` (the campaigns so
 far and where each stands) and the post-mortems
 `state/campaigns/*.postmortem.md` of those given up -- where each stuck and
 what it left proved. A campaign given up comes back only with a route its

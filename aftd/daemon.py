@@ -169,6 +169,8 @@ def due_jobs(cfg: Config, done: dict, now: float | None = None) -> list[tuple[st
                         "the reuse sweep: new proofs tried on similar statements"))
     if getattr(cfg, "repl_bundles", False) and t.tm_min >= 50 and done.get("bundles") != hour:
         out.append(("bundles", hour, "scripts/bundles.sh", "the REPL's preload bundles"))
+    if getattr(cfg, "screen_per_hour", 0) > 0 and t.tm_min >= 5 and done.get("screen") != hour:
+        out.append(("screen", hour, "scripts/screen.sh", "the screen of the open problems"))
     if getattr(cfg, "campaign_autopick", False) and done.get("campaign pick") != date:
         from .kb import Store
         from .kb.campaign import pick_due
