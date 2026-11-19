@@ -41,7 +41,7 @@ if [[ $AGENT == codex ]]; then
 \`ps -p \$PID\` or its log, not \`kill -0\`.")
 else
   CLAUDE="${AFTD_CLAUDE:-$(command -v claude)}"
-  RUN=("$CLAUDE" -p "${PROMPT/#You are Codex/You are Claude Code}" --model "${AFTD_CLAUDE_MODEL:-fable}"
+  RUN=("$CLAUDE" -p "${PROMPT/#You are Codex/You are Claude Code}" --model "$(zsh scripts/claude_model.sh)"
        --allowedTools "Bash" "Read" "Glob" "Grep" "WebSearch" "WebFetch" "Write")
 fi
 LOG="logs/propose-$AFTD_DAY.log"

@@ -47,7 +47,7 @@ claude_pass() {
   print "driver: $1 (Claude Code: $CLAUDE)"
   export AFTD_DEADLINE=$(( $(date +%s) + $3 * 3600 ))
   "$CLAUDE" -p "$(cat $2)" \
-    --model "${AFTD_CLAUDE_MODEL:-fable}" \
+    --model "$(zsh scripts/claude_model.sh)" \
     --allowedTools "Bash" "Read" "Edit" "Write" "Glob" "Grep" &
   local pid=$!
   while kill -0 $pid 2>/dev/null; do

@@ -122,8 +122,8 @@ from aftd.kb.inbox import codex_model; c = Config.load(); print(codex_model(Stor
 \`ps -p \$PID\` or its log, not \`kill -0\`.")
 else
   export AFTD_FRONTIER="Claude Code"
-  export AFTD_MODEL="${AFTD_CLAUDE_MODEL:-fable}"
-  RUN=("$CLAUDE" -p "$PROMPT" --model "${AFTD_CLAUDE_MODEL:-fable}"
+  export AFTD_MODEL="$(zsh scripts/claude_model.sh)"
+  RUN=("$CLAUDE" -p "$PROMPT" --model "$(zsh scripts/claude_model.sh)"
        --allowedTools "Bash" "Read" "Edit" "Write" "Glob" "Grep")
 fi
 OUT="logs/.inbox-cc.$SLOT.out"
@@ -165,8 +165,14 @@ left and print('=== put back, left taken:', ' '.join(left))" "$AFTD_FRONTIER" "$
   # A session that hit the usage limit still exits 0: that agent waits an hour.
   # Its own output only: the other slot's session writes to the log too.
   if tail -n 40 "$OUT" | grep -qi "hit your .*limit"; then
-    touch "logs/.inbox-cc.limited.$AGENT"
-    print "=== $AFTD_FRONTIER's usage limit: none of its sessions for an hour"
+    hit="$([[ $AGENT == claude ]] && zsh scripts/claude_model.sh note "$OUT")"
+    if [[ -n "$hit" ]]; then
+      # One model's limit: the next session runs on another (scripts/claude_model.sh).
+      print "=== $AFTD_FRONTIER's $hit limit: its sessions run on $(zsh scripts/claude_model.sh) until it resets"
+    else
+      touch "logs/.inbox-cc.limited.$AGENT"
+      print "=== $AFTD_FRONTIER's usage limit: none of its sessions for an hour"
+    fi
   fi
 } >> "$LOG" 2>&1
 # Work still waiting starts the next session now, not at the next half hour
