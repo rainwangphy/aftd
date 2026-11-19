@@ -326,12 +326,17 @@ def worth(store, it: Item, ctx: _WorthContext | None = None) -> float:
     - review_question: a list entry's value times the Referee's score / 5;
     - pose: POSE_WORTH;
     - a campaign's deep item (`codex_campaign`): CAMPAIGN_WORTH less its sessions so
-      far, above all others.
+      far, above all others but a sprint;
+    - a sprint's deep item (kb/screen.py): its priority, SPRINT_WORTH plus the
+      screen's score (2026-11-19: ranked by goal value, three sprints waited
+      behind two campaign sessions).
     A review of a post is urgent and comes first anyway."""
     from .priority import VALUE, goal_value
 
     if it.meta.get("campaign"):  # the campaigns take turns: the one with fewest sessions first
         return CAMPAIGN_WORTH - it.meta.get("session", 0)
+    if it.meta.get("sprint"):  # a screen's hit (kb/screen.py): its priority, above the campaigns
+        return float(it.priority)
     ctx = ctx or _WorthContext(store)
     if it.kind in ("prove", "deep"):
         n = store.by_name(it.ref)

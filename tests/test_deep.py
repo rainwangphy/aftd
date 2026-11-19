@@ -237,6 +237,7 @@ def main() -> int:
     check("the checks say the candidates wait for the operator",
           any("candidates-2026-11-02.md wait" in f for f in found), str(found))
     from aftd.kb.campaign import adopt, adoptable, blueprint_path
+    from aftd.kb.screen import SPRINT_WORTH as sc_worth
     import json as _json
     cfg.campaign_autostart, cfg.campaign_slots = True, 2
     retired = store5.by_name("lemma_a2")
@@ -257,6 +258,11 @@ def main() -> int:
     check("and has its deep item", "lemma_a2" in ib.deep_fill(store5, cfg) or
           ib.Inbox(store5).pending("deep", "lemma_a2") is not None)
     check("not started twice", adopt(store5, cfg) == [])
+    sp = ib.Inbox(store5).add("deep", "lemma_a1", why="sprint", priority=sc_worth + 7,
+                              meta={"sprint": True, "session": 0})
+    camp = ib.Inbox(store5).pending("deep", "lemma_a2")
+    check("a sprint ranks above a campaign's item",
+          ib.worth(store5, sp) > ib.worth(store5, camp), f"{ib.worth(store5, sp)} {ib.worth(store5, camp)}")
     check("one slot still free and no pick left: a pick is due",
           pick_due(store5, cfg, now + 30 * 86400) != "")
     from aftd.kb import screen as sc
