@@ -78,7 +78,8 @@ def run(store, cfg, *, limit: int, shard: tuple[int, int] = (0, 1), ids: list[st
 
 def hits(store, cfg) -> list:
     """Screened problems worth a sprint, best first."""
-    out = [p for p in OpenProblems(store).all(status=["open"])
+    # "formalized": stated since the screen, which is when its sprint starts.
+    out = [p for p in OpenProblems(store).all(status=["open", "formalized"])
            if screened(p).get("score", 0) >= cfg.screen_promote and screened(p).get("central")
            and screened(p).get("signal") != "already_solved"]
     out.sort(key=lambda p: (-screened(p)["score"], -p.interest))
