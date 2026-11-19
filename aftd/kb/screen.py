@@ -121,9 +121,11 @@ def promote(store, cfg, log=lambda m: None) -> list[str]:
             continue
         if goal_blocked(n):
             continue
+        # Every sprint item closed counts, taken or not: one the operator
+        # returned unworked is a "no" (2026-11-19: IN-1020 came back twice).
         done = store.conn.execute(
-            "SELECT count(*) FROM inbox WHERE kind='deep' AND ref=? AND taken_at > 0 "
-            "AND json_extract(meta,'$.sprint')", (n.name,)).fetchone()[0]
+            "SELECT count(*) FROM inbox WHERE kind='deep' AND ref=? AND status NOT IN "
+            "('open','taken') AND json_extract(meta,'$.sprint')", (n.name,)).fetchone()[0]
         if done >= cfg.screen_sprint_sessions or inbox.pending("deep", n.name) is not None:
             continue
         make_goal(store, cfg, n.name, f"sprint on {p.ref} after the screen's signal")
