@@ -466,6 +466,12 @@ def test_released_item_waits_for_another_session(tmp_path, monkeypatch):
     assert inbox.next(by="codex", agent="codex").id == first.id
     inbox.reopen(inbox.get(first.id), "put back again")
     assert inbox.next(by="codex", agent="codex") is None
+    # Releasing from another live session must not erase the first session's
+    # exclusion, or the two sessions can hand the item back and forth.
+    monkeypatch.setenv("AFTD_SESSION_TAG", "first-session")
+    assert inbox.next(by="codex", agent="codex") is None
+    monkeypatch.setenv("AFTD_SESSION_TAG", "third-session")
+    assert inbox.peek(agent="codex").id == first.id
     monkeypatch.delenv("AFTD_SESSION_TAG")
     assert inbox.next(by="codex", agent="codex").id == first.id
 

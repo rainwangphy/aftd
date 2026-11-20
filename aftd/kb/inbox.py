@@ -264,7 +264,8 @@ class Inbox:
         for it in items:
             # A released item is for another session, not the one that just
             # put it back. Other concurrent sessions may still take it.
-            if session and it.meta.get("released_session") == session:
+            if session and (it.meta.get("released_session") == session or
+                            session in it.meta.get("released_sessions", [])):
                 continue
             # A returned campaign is refilled for the next session, not for
             # the session that just spent its deep-work allowance on it.
@@ -300,9 +301,14 @@ class Inbox:
         was never worked. The note joins what was tried, for whoever takes it next."""
         tried = "; ".join(x for x in (it.tried, note.strip()) if x)
         meta = dict(it.meta)
-        meta.pop("released_session", None)
         if it.status == "taken" and (session := os.environ.get("AFTD_SESSION_TAG")):
-            meta["released_session"] = session
+            # Several live sessions may each release the same item. Preserve
+            # every exclusion so they cannot hand it back to one another.
+            released = set(meta.get("released_sessions", []))
+            if old := meta.pop("released_session", None):
+                released.add(old)
+            released.add(session)
+            meta["released_sessions"] = sorted(released)
         with self.store.tx() as c:
             c.execute("UPDATE inbox SET status='open', taken_by='', taken_at=0, closed_at=0, "
                       "note='', tried=?, meta=? WHERE id=?", (tried, json.dumps(meta), it.id))
