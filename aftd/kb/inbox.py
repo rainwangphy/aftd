@@ -252,10 +252,23 @@ class Inbox:
         if agent == "codex":
             items.sort(key=lambda it: (not it.urgent, it.kind != "deep"))
         session = os.environ.get("AFTD_SESSION_TAG", "")
+        worked_campaigns = set()
+        if agent == "codex" and session:
+            rows = self.conn.execute(
+                "SELECT ref, meta FROM inbox WHERE kind='deep' AND status='returned'"
+            ).fetchall()
+            for row in rows:
+                meta = json.loads(row["meta"] or "{}")
+                if meta.get("campaign") and meta.get("holder") == session:
+                    worked_campaigns.add(row["ref"])
         for it in items:
             # A released item is for another session, not the one that just
             # put it back. Other concurrent sessions may still take it.
             if session and it.meta.get("released_session") == session:
+                continue
+            # A returned campaign is refilled for the next session, not for
+            # the session that just spent its deep-work allowance on it.
+            if it.kind == "deep" and it.meta.get("campaign") and it.ref in worked_campaigns:
                 continue
             # A deep item counts as urgent for Codex, as in `session_due`: out
             # of its hours a session started for one must be able to take it.

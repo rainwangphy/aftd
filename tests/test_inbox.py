@@ -470,6 +470,26 @@ def test_released_item_waits_for_another_session(tmp_path, monkeypatch):
     assert inbox.next(by="codex", agent="codex").id == first.id
 
 
+def test_returned_campaign_waits_for_another_session(tmp_path, monkeypatch):
+    store = Store(tmp_path / "kb.sqlite3")
+    inbox = ib.Inbox(store)
+    monkeypatch.setenv("AFTD_SESSION_TAG", "first-session")
+    first = inbox.add("deep", "campaign", why="campaign", meta={"campaign": True})
+    assert inbox.next(by="Codex", agent="codex").id == first.id
+    inbox.close(inbox.get(first.id), "returned", "Bottleneck: moved -- a new route")
+
+    # Refilling leaves the campaign available to other sessions while this
+    # one proceeds to its remaining inbox work.
+    followup = inbox.add("deep", "campaign", why="next session", meta={"campaign": True})
+    other = inbox.add("pose", "pose", why="other work")
+    assert inbox.next(by="Codex", agent="codex").id == other.id
+    assert inbox.next(by="Codex", agent="codex") is None
+    assert inbox.get(followup.id).status == "open"
+
+    monkeypatch.setenv("AFTD_SESSION_TAG", "second-session")
+    assert inbox.next(by="Codex", agent="codex").id == followup.id
+
+
 def test_release_left_puts_back_only_its_own_session(tmp_path, monkeypatch):
     store = Store(tmp_path / "kb.sqlite3")
     inbox = ib.Inbox(store)
