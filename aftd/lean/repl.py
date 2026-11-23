@@ -26,6 +26,7 @@ from __future__ import annotations
 import json
 import os
 import queue
+import re
 import subprocess
 import threading
 import time
@@ -34,7 +35,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Sequence
 
+from .source import rename_replay_private_names
+
 REPL_REL = Path(".lake/repl/.lake/build/bin/repl")
+_PRIVATE_COLLISION = re.compile(r"private declaration `([^`]+)` has already been declared")
 
 
 class ReplError(RuntimeError):
@@ -347,7 +351,20 @@ class ReplSession:
         ends for `lake build`. Otherwise one node's `open Finset` stays in force
         for every check after it, and a name that is unambiguous in its own
         module (`expect`) is ambiguous here."""
-        r = self.run(f"section\n{source}\nend", timeout=timeout)
+        replay = source
+        renamed: set[str] = set()
+        while True:
+            r = self.run(f"section\n{replay}\nend", timeout=timeout)
+            if not r.has_error:
+                break
+            clashes = {name for m in r.messages if m.get("severity") == "error"
+                       for name in _PRIVATE_COLLISION.findall(str(m.get("data", "")))} - renamed
+            revised = rename_replay_private_names(replay, clashes, node_id)
+            if revised == replay:
+                break
+            renamed |= clashes
+            replay = revised
+            self.log(f"repl: disambiguating private helpers for {node_id}: {', '.join(sorted(clashes))}")
         if r.has_error or r.env is None:
             return r
         self.kb_env = r.env

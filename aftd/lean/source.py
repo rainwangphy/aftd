@@ -198,6 +198,30 @@ def private_declared_names(source: str) -> set[str]:
     return {name for name, private in _declarations(source) if private}
 
 
+def rename_replay_private_names(source: str, names: set[str], owner: str) -> str:
+    """Disambiguate simple private helpers when several modules are replayed.
+
+    Modules may use the same private name, but a REPL replays them in one
+    module. Only rewrite a name if it cannot also name a different declaration
+    in this source. Lean checks the rewritten source again before committing.
+    """
+    declarations = list(_declarations(source))
+    private = {name for name, is_private in declarations if is_private}
+    safe = {name for name in names & private if "." not in name and
+            all(other == name or other.rsplit(".", 1)[-1] != name
+                for other, _ in declarations)}
+    if not safe:
+        return source
+    tag = hashlib.sha256(owner.encode("utf-8")).hexdigest()[:16]
+    code = _code_mask(source)
+    alternatives = "|".join(map(re.escape, sorted(safe, key=len, reverse=True)))
+    pattern = re.compile(r"(?<![\w.'])(" + alternatives + r")(?![\w'!?₀-₉ₐ-ₜ])")
+    for match in reversed(list(pattern.finditer(code))):
+        name = match.group(1)
+        source = source[:match.start()] + f"aftdReplay_{tag}_{name}" + source[match.end():]
+    return source
+
+
 _NAME_TOKEN = re.compile(r"[A-Za-z][A-Za-z0-9]*")
 _QUANTIFIED = re.compile(r"[∀∃]\s*([^,:()\[\]{}⦃⦄]+)")
 _BINDER_GROUP = re.compile(r"[({\[⦃]\s*([^:()\[\]{}⦃⦄]+?)\s*:")
