@@ -27,6 +27,21 @@ noncomputable local instance (priority := 10) : Inhabited Bool := ⟨true⟩
     assert result.count("aftdLocal_") == 1
 
 
+def test_parameterized_instances_are_named_before_their_binders():
+    source = '''local instance (D : Fin 39 → Fin 5) : DecidablePred (bad D) := by infer_instance
+local instance {n m : ℕ} (E : Fin n → Fin m) (i : Fin n) : Decidable (p E i) := by infer_instance
+noncomputable local instance (priority := 10) [Inhabited α] : Inhabited (Option α) := ⟨none⟩
+local instance (priority := 9) explicitName (x : Nat) : Inhabited (Fin (x + 1)) := ⟨0⟩
+'''
+    result = name_anonymous_local_instances(source, "parameterized")
+    lines = result.splitlines()
+    assert lines[0].startswith("local instance  aftdLocal_") and "_0 (D :" in lines[0]
+    assert lines[1].startswith("local instance  aftdLocal_") and "_1 {n m :" in lines[1]
+    assert "(priority := 10)  aftdLocal_" in lines[2] and "_2 [Inhabited α]" in lines[2]
+    assert lines[3] == source.splitlines()[3]
+    assert name_anonymous_local_instances(result, "parameterized") == result
+
+
 def test_node_source_materialises_named_local_instance():
     node = Node(id="id", name="sample_node", kind="theorem", topic="t",
                 statement="theorem sample_node : True", proof=":= by trivial",

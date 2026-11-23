@@ -151,7 +151,8 @@ def name_anonymous_local_instances(source: str, owner: str) -> str:
     code = _code_mask(source)
     pattern = re.compile(
         r"^[ \t]*(?:noncomputable[ \t]+)?local[ \t]+instance"
-        r"(?:[ \t]*\([^\n)]*\))?[ \t]*(?=:)", re.M
+        r"(?:[ \t]*\(priority[ \t]*:=[^\n)]*\))?[ \t]*"
+        r"(?=(?:\((?![ \t]*priority[ \t]*:=)|\{|\[|⦃|:))", re.M
     )
     matches = list(pattern.finditer(code))
     if not matches:
