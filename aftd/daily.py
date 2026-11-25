@@ -948,10 +948,11 @@ class Daily:
                     else "replaying the knowledge base"))
         pending = list(todo)
         lock = threading.Lock()
+        deadline = time.time() + self.cfg.explain_hours * 3600
 
         def take() -> Node | None:
             with lock:
-                return pending.pop(0) if pending else None
+                return pending.pop(0) if pending and time.time() < deadline else None
 
         threads = [threading.Thread(target=self._explain_worker,
                                     args=(take, lock, compiled), daemon=True)
@@ -959,7 +960,12 @@ class Daily:
         for t in threads:
             t.start()
         for t in threads:
-            t.join()
+            # A worker stuck in one theorem is left behind (a daemon thread)
+            # half an hour past the cap, so the step still ends.
+            t.join(max(0.0, deadline + 1800 - time.time()))
+        if pending or any(t.is_alive() for t in threads):
+            self.log(f"daily: explain stopped at its time cap ({self.cfg.explain_hours:g}h); "
+                     f"{len(pending)} theorem(s) wait for the next explain step")
 
     def build_root(self) -> bool:
         """Bring the compiled knowledge base up to date: `lake build AFTD`.

@@ -28,7 +28,15 @@ export AFTD_DAY="$(date +%Y-%m-%d)"
 # The release commits and pushes; a session's merge must not run beside it.
 # Anchored: a process that only mentions the step (a shell waiting on it,
 # say) held every session off on 22 October.
-pgrep -f "^zsh scripts/daily\.sh --step (publish|weekly|explain)" >/dev/null && exit 0
+# One held for hours is a hung step, not a release: say so in the day's log
+# (23 November: a hung explain held every session off for two days, unseen).
+if HOLD=("${(@f)$(pgrep -f "^zsh scripts/daily\.sh --step (publish|weekly|explain)")}") && (( ${#HOLD} )) && [[ -n "${HOLD[1]}" ]]; then
+  for p in $HOLD; do
+    s=$(ps -o etimes= -p $p 2>/dev/null); s=${s// /}
+    (( ${s:-0} > 4 * 3600 )) && print "$(date '+%F %T') inbox: held off by a step running $(( s / 3600 ))h (pid $p: $(ps -o args= -p $p))" >> "logs/inbox-cc-$AFTD_DAY.log"
+  done
+  exit 0
+fi
 # Up to `cc_parallel` sessions at once, each holding a slot's lock; `aftd
 # inbox next` hands each item to one of them only. Slot k runs the agent
 # `cc_agents[(k-1) % len]`; one at its usage limit, or not installed, sits out.

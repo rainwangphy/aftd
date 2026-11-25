@@ -74,8 +74,11 @@ step() {
     # call per theorem) and follow with a second site update.
     publish) print "driver: publishing"
       "$AFTD_PYTHON" -m aftd daily --phase publish --no-explain ;;
+    # Killed (with its REPLs: the whole process group) two hours past
+    # `explain_hours`: a hung explain holds every inbox session off.
     explain) print "driver: explaining"
-      "$AFTD_PYTHON" -m aftd daily --phase explain ;;
+      H="$("$AFTD_PYTHON" -c "from aftd.config import Config; print(int(Config.load().explain_hours * 60) + 120)" 2>/dev/null)"
+      timeout -k 300 "${H:-600}m" "$AFTD_PYTHON" -m aftd daily --phase explain ;;
     # On a Sunday (the last day of a month) the report on the week (month),
     # once the day's own results and explanations are in; other days nothing.
     weekly) print "driver: summary reports"
