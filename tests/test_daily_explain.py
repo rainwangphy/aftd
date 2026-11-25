@@ -120,9 +120,33 @@ def main() -> int:
         store, nodes, day = run(compiled=False, n_nodes=4, workers=3)
     finally:
         kb_mod.KnowledgeBase.open = real_open
-    check("without a compiled root, a single worker", len(StubEnv.preludes) == 1, str(StubEnv.preludes))
-    check("which replays from Mathlib", StubEnv.preludes == [["Mathlib"]], str(StubEnv.preludes))
+    check("without a compiled root, explain_replay_workers (2)", len(StubEnv.preludes) == 2,
+          str(StubEnv.preludes))
+    check("which replay from Mathlib", StubEnv.preludes == [["Mathlib"]] * 2, str(StubEnv.preludes))
     check("and still explains everything", all(store.get(n.id).meta.get("interpretation") for n in nodes))
+
+    # Past vm.max_map_count the root is not even built.
+    import aftd.lean.env as env_mod
+
+    real_max = env_mod._max_map_count
+    env_mod._max_map_count = lambda: 65530
+    kb_mod.KnowledgeBase.open = classmethod(lambda cls, cfg, store, log=None: (_ for _ in ()).throw(
+        AssertionError("built the root")))
+    try:
+        cfg = Config()
+        cfg.root = Path(tempfile.mkdtemp(prefix="aftd-explain-"))
+        cfg.db_path = cfg.root / "kb.sqlite3"
+        cfg.repl_base_maps, cfg.repl_map_margin = 65530 - 3, 0
+        st = Store(cfg.db_path)
+        for i in range(4):
+            st.add_node(name=f"u{i}", kind="theorem", topic="t", statement=f"theorem u{i} : True",
+                        proof=":= trivial", status="proved")
+        d = Daily(cfg, log=lambda m: None, publish=False, commit=False, day="2026-10-06")
+        d.store = st
+        check("past vm.max_map_count the root build is skipped", d.build_root() is False)
+    finally:
+        env_mod._max_map_count = real_max
+        kb_mod.KnowledgeBase.open = real_open
 
     store, nodes, day = run(compiled=True, n_nodes=2, workers=3)
     check("no more workers than theorems", len(StubEnv.preludes) == 2, str(StubEnv.preludes))

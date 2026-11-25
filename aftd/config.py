@@ -180,8 +180,12 @@ class Config:
     # The daily explain step: how many theorems are explained at once, each
     # worker with its own REPL. They start from the compiled knowledge base
     # (`import AFTD`) when `lake build AFTD` passes within the timeout, rather
-    # than replaying every proved node; otherwise one worker replays.
+    # than replaying every proved node; otherwise (or when the root would pass
+    # vm.max_map_count) `explain_replay_workers` replay on preload bundles.
     explain_workers: int = 3
+    # Workers when the root cannot be built and each replays the knowledge
+    # base on preload bundles instead (a REPL each, ~12-24 GB).
+    explain_replay_workers: int = 2
     explain_build_timeout: int = 1200
     # The explain step stops taking theorems after this many hours; the rest
     # wait for the next day's step. `scripts/daily.sh` kills the step outright

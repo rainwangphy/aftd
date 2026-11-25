@@ -942,7 +942,8 @@ class Daily:
         if not todo:
             return
         compiled = self.build_root()
-        workers = max(1, min(self.cfg.explain_workers if compiled else 1, len(todo)))
+        workers = max(1, min(self.cfg.explain_workers if compiled
+                             else self.cfg.explain_replay_workers, len(todo)))
         self.log(f"daily: explaining {len(todo)} theorem(s) with {workers} worker(s), "
                  + ("from the compiled knowledge base" if compiled
                     else "replaying the knowledge base"))
@@ -976,11 +977,22 @@ class Daily:
         Only the explanations use that environment; nothing is verified in it.
         """
         from .kb import KnowledgeBase
+        from .lean.env import _max_map_count
 
+        names = [n.name for n in self.store.nodes(status="proved")]
+        # `import AFTD` maps one .olean per module on top of Mathlib's: past
+        # vm.max_map_count Lean stops with "failed to read file" (every day
+        # from 3 November, at ~13k modules, ten minutes into the build).
+        # The workers replay on preload bundles instead, which fit.
+        limit = _max_map_count()
+        if limit is not None and len(names) > limit - self.cfg.repl_base_maps - self.cfg.repl_map_margin:
+            self.log(f"daily: {len(names)} modules would pass vm.max_map_count ({limit}) "
+                     "in `import AFTD`; not building the root, explaining by replay")
+            return False
         env = KnowledgeBase.open(self.cfg, self.store, log=self.log).env
         try:
             env.ensure_ready()
-            env.regenerate_root([n.name for n in self.store.nodes(status="proved")])
+            env.regenerate_root(names)
             ok, out = env.lake_build(["AFTD"], timeout=self.cfg.explain_build_timeout)
         except Exception as e:
             ok, out = False, f"{type(e).__name__}: {e}"
