@@ -184,7 +184,7 @@ class Config:
     # vm.max_map_count) `explain_replay_workers` replay on preload bundles.
     explain_workers: int = 3
     # Workers when the root cannot be built and each replays the knowledge
-    # base on preload bundles instead (a REPL each, ~12-24 GB).
+    # base on preload bundles instead (a REPL each, ~7-12 GB; recycled past +8 GB).
     explain_replay_workers: int = 2
     explain_build_timeout: int = 1200
     # The explain step stops taking theorems after this many hours; the rest
