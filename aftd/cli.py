@@ -138,7 +138,47 @@ def cmd_status(args, cfg: Config) -> int:
                 f"  {r['name']:<24}{r['proved']:>7}{r['stated']:>7}{r['stuck']:>6}"
                 f"{r['rejected']:>5}{r['target']:>7}"
             )
+    _status_history(store, args.days)
     return 0
+
+
+def _status_history(store, days: int = 0) -> None:
+    """Each reading day's output since the first (kb/day.py `history`)."""
+    from .kb.day import history
+
+    rows = history(store)
+    if not rows:
+        return
+    shown = rows[-days:] if days and days > 0 else rows
+    _p("")
+    _p(f"[history] {len(rows)} reading days since {rows[0]['day']} "
+       "(each day runs from 20:00 the evening before)")
+    _p("  proved = theorems Lean accepted that day, trusted axioms only; agents/claude/codex"
+       " = who stated them;")
+    _p("  defs = definitions; imported = library imports; stated = new theorems;"
+       " papers read; problems listed")
+    head = (f"  {'day':<11}{'proved':>7}{'agents':>7}{'claude':>7}{'codex':>6}{'defs':>6}"
+            f"{'imported':>9}{'stated':>7}{'papers':>7}{'probs':>6}{'cost $':>8}")
+    _p(head)
+    keys = ("proved", "agents", "claude", "codex", "defs", "imported", "stated",
+            "papers", "problems")
+
+    def fmt(label: str, r: dict) -> str:
+        return (f"  {label:<11}{r['proved']:>7}{r['agents']:>7}{r['claude']:>7}{r['codex']:>6}"
+                f"{r['defs']:>6}{r['imported']:>9}{r['stated']:>7}{r['papers']:>7}"
+                f"{r['problems']:>6}{r['cost']:>8.1f}")
+
+    for r in shown:
+        _p(fmt(r["day"], r))
+    total = {k: sum(r[k] for r in rows) for k in keys}
+    total["cost"] = sum(r["cost"] for r in rows)
+    _p("  " + "-" * (len(head) - 2))
+    _p(fmt("total", total))
+    full = [r for r in rows[-8:-1]]  # the last seven whole days, today's left out
+    if full:
+        avg = {k: round(sum(r[k] for r in full) / len(full)) for k in keys}
+        avg["cost"] = sum(r["cost"] for r in full) / len(full)
+        _p(fmt("7-day avg", avg))
 
 
 def cmd_domains(args, cfg: Config) -> int:
@@ -2467,8 +2507,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.set_defaults(fn=cmd_run)
 
-    p = sub.add_parser("status", help="counts and per-topic coverage")
+    p = sub.add_parser("status", help="counts, per-topic coverage, and each day's output")
     p.add_argument("--domain", help="comma-separated domains, or 'all'")
+    p.add_argument("--days", type=int, default=0,
+                   help="show only the last N days of the history (default: every day)")
     p.set_defaults(fn=cmd_status)
 
     p = sub.add_parser("domains", help="list the curriculum domains and their progress")
