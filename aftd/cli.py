@@ -1716,7 +1716,7 @@ def cmd_compute(args, cfg: Config) -> int:
     printed id in `evidence_ids`.
     """
     from .kb.memory import Memory
-    from .sandbox import Engine, engine, run_python
+    from .sandbox import Engine, _clip, engine, run_python
 
     def read_script() -> str | None:
         try:
@@ -1763,7 +1763,7 @@ def cmd_compute(args, cfg: Config) -> int:
     aid = mem.record_attempt(
         kind="experiment", outcome="ok" if res.ok else "error", name=args.about or "",
         agent=args.agent, channel=args.channel, approach=args.question, elapsed=res.elapsed,
-        meta={"language": eng.name, "code": code[:8000], "output": out[:8000],
+        meta={"language": eng.name, "code": code[:8000], "output": _clip(out, 7800),
               "topic": args.topic or "",
               **({"thread": args.thread.upper()} if getattr(args, "thread", "") else {})},
     )

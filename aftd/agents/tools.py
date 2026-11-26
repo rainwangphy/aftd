@@ -5,7 +5,7 @@ from __future__ import annotations
 from ..kb.store import join_body
 from ..lean import LeanEnv, banned_constructs, declared_names
 from ..lean.source import prepend_helpers
-from ..sandbox import Engine, engine, run_python, sage_configured, unavailable
+from ..sandbox import Engine, _clip, engine, run_python, sage_configured, unavailable
 from ..search import Corpus, Retrieval, fetch_arxiv
 from .base import Tool, ToolOutcome
 from .prompts import COMPUTING, COMPUTING_SAGE
@@ -565,7 +565,7 @@ def compute_tool(memory, cfg, *, agent: str, topic: str = "", max_runs: int = 0)
             channel=a.get("channel") or "computation",
             approach=(a.get("question") or "").strip(),
             elapsed=res.elapsed,
-            meta={"language": eng.name, "code": code[:8000], "output": out[:8000],
+            meta={"language": eng.name, "code": code[:8000], "output": _clip(out, 7800),
                   "topic": topic},
         )
         return ToolOutcome(f"(recorded in memory as experiment {aid}; cite it by that id)\n{out}")
