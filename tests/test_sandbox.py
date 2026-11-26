@@ -285,6 +285,27 @@ def test_engine_selection():
     assert FAILS == 0
 
 
+def test_long_output_keeps_its_final_result():
+    from aftd.sandbox import OUTPUT_LIMIT, _capture_output
+
+    data = b"start\n" + b"x" * OUTPUT_LIMIT + b"\nfinal counterexample"
+    captured = _capture_output(data)
+    assert captured.startswith("start\n")
+    assert captured.endswith("\nfinal counterexample")
+    assert "[output truncated]" in captured
+    assert len(captured) <= OUTPUT_LIMIT
+    assert _capture_output(b"short output") == "short output"
+
+
+def test_sandbox_long_output_keeps_its_final_result():
+    import pytest
+    if unavailable(PY):
+        pytest.skip(unavailable(PY))
+    r = run("print('start'); print('x' * 250000); print('final counterexample')")
+    assert r.ok and r.stdout.startswith("start\n")
+    assert r.stdout.endswith("final counterexample\n")
+
+
 def test_sage_in_sandbox():
     """pytest: a Sage run, skipped where Sage or bubblewrap is missing."""
     import pytest

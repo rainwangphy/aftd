@@ -159,7 +159,7 @@ def _launch(cfg, job: Job) -> int:
 
 def execute(cfg, store, ref: str) -> Job | None:
     """Run one job to its end in this process and record it as an experiment."""
-    from ..sandbox import Engine, engine, run_python
+    from ..sandbox import Engine, _clip, engine, run_python
     from .memory import Memory
 
     jobs = Jobs(store)
@@ -179,7 +179,7 @@ def execute(cfg, store, ref: str) -> Job | None:
         kind="experiment", outcome="ok" if res.ok else "error", name=j.about,
         agent=j.agent, channel=m.get("channel", "computation"), approach=j.question,
         elapsed=res.elapsed,
-        meta={"language": eng.name, "code": m["code"][:8000], "output": out[:8000],
+        meta={"language": eng.name, "code": m["code"][:8000], "output": _clip(out, 7800),
               "topic": m.get("topic", ""), "job": j.ref, "hours": j.hours, "threads": j.threads,
               **({"thread": m["thread"]} if m.get("thread") else {})})
     jobs.set(j, status="done" if res.ok else "failed", finished_at=time.time(), experiment=aid,

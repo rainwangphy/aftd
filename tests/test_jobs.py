@@ -80,6 +80,24 @@ def test_unavailable_process_check_does_not_mark_job_dead(monkeypatch):
     assert jb._alive(12345)
 
 
+def test_experiment_record_keeps_end_of_long_output(tmp_path, monkeypatch):
+    from aftd import sandbox
+
+    cfg = Config()
+    cfg.db_path, cfg.log_dir, cfg.root = tmp_path / "kb.sqlite3", tmp_path, tmp_path
+    store = Store(cfg.db_path)
+    job = jb.Jobs(store).queue(code="print(1)", question="long search", hours=1, threads=1)
+    monkeypatch.setattr(sandbox, "engine", lambda *args: sandbox.Engine("python", sys.executable, 1))
+    monkeypatch.setattr(sandbox, "run_python", lambda *args, **kwargs: sandbox.RunResult(
+        True, "start\n" + "x" * 20000 + "\nfinal counterexample", "", 0, 1))
+
+    done = jb.execute(cfg, store, job.ref)
+    row = store.conn.execute("SELECT json_extract(meta,'$.output') FROM attempts WHERE id=?",
+                             (done.experiment,)).fetchone()
+    assert "start" in row[0] and "final counterexample" in row[0]
+    assert "final counterexample" in done.meta["tail"]
+
+
 if __name__ == "__main__":
     test_queue_run_and_record()
     print("all passed")

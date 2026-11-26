@@ -78,6 +78,16 @@ def _clip(text: str, limit: int) -> str:
     return f"{text[:half].rstrip()}\n... [{len(text) - limit} characters cut] ...\n{text[-half:].rstrip()}"
 
 
+def _capture_output(data: bytes) -> str:
+    """Keep both ends of a long stream, including its final result."""
+    if len(data) <= OUTPUT_LIMIT:
+        return data.decode("utf-8", "replace")
+    marker = b"\n... [output truncated] ...\n"
+    first = (OUTPUT_LIMIT - len(marker)) // 2
+    last = OUTPUT_LIMIT - len(marker) - first
+    return (data[:first] + marker + data[-last:]).decode("utf-8", "replace")
+
+
 def unavailable(python: str | os.PathLike | None) -> str:
     """Why the sandbox cannot run here, or '' when it can."""
     if not python:
@@ -242,8 +252,8 @@ def run_python(code: str, *, python: str | os.PathLike, timeout: float = 120,
             out, err = proc.communicate()
             timed_out = True
         elapsed = time.monotonic() - t0
-        stdout = out[:OUTPUT_LIMIT].decode("utf-8", "replace")
-        stderr = err[:OUTPUT_LIMIT].decode("utf-8", "replace")
+        stdout = _capture_output(out)
+        stderr = _capture_output(err)
         if proc.returncode != 0 and "bwrap:" in stderr[:200]:
             return RunResult(False, stdout, stderr, proc.returncode, elapsed,
                              error=stderr.strip()[:500])
