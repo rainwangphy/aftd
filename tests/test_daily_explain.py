@@ -120,9 +120,9 @@ def main() -> int:
         store, nodes, day = run(compiled=False, n_nodes=4, workers=3)
     finally:
         kb_mod.KnowledgeBase.open = real_open
-    check("without a compiled root, explain_replay_workers (2)", len(StubEnv.preludes) == 2,
+    check("without a compiled root, explain_replay_workers (3)", len(StubEnv.preludes) == 3,
           str(StubEnv.preludes))
-    check("which replay from Mathlib", StubEnv.preludes == [["Mathlib"]] * 2, str(StubEnv.preludes))
+    check("which replay from Mathlib", StubEnv.preludes == [["Mathlib"]] * 3, str(StubEnv.preludes))
     check("and still explains everything", all(store.get(n.id).meta.get("interpretation") for n in nodes))
 
     # Past vm.max_map_count the root is not even built.

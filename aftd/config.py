@@ -185,7 +185,7 @@ class Config:
     explain_workers: int = 3
     # Workers when the root cannot be built and each replays the knowledge
     # base on preload bundles instead (a REPL each, ~7-12 GB; recycled past +8 GB).
-    explain_replay_workers: int = 2
+    explain_replay_workers: int = 3
     explain_build_timeout: int = 1200
     # The explain step stops taking theorems after this many hours; the rest
     # wait for the next day's step. `scripts/daily.sh` kills the step outright
