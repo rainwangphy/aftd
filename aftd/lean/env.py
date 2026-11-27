@@ -543,7 +543,8 @@ class LeanEnv:
         Fingerprints are only a lookup aid: `pp.maxSteps` can replace the end
         of two different large types by the same ellipsis. Ask Lean whether
         their actual types are definitionally equal before treating a match as
-        a duplicate. An inconclusive check must leave the memory gate closed.
+        a duplicate. Match up to four universe parameters under every renaming;
+        an inconclusive check must leave the memory gate closed.
         """
         names = [f"_aftd_cmp_{uuid.uuid4().hex[:10]}" for _ in range(2)]
         decls = []
@@ -562,7 +563,7 @@ class LeanEnv:
 run_meta do
   let a ← Lean.getConstInfo `{names[0]}
   let b ← Lean.getConstInfo `{names[1]}
-  if !a.levelParams.isEmpty || !b.levelParams.isEmpty then
+  if a.levelParams.length != b.levelParams.length || a.levelParams.length > 4 then
     Lean.logInfo "AFTD_TYPE_COMPARE_UNKNOWN"
   else
     let some av := a.value? | Lean.logInfo "AFTD_TYPE_COMPARE_UNKNOWN"; return
@@ -570,7 +571,15 @@ run_meta do
     let rec quantify : Lean.Expr → Lean.Expr
       | .lam name type body info => .forallE name type (quantify body) info
       | expr => expr
-    let equal ← Lean.Meta.isDefEq (quantify av) (quantify bv)
+    let levels := (List.range a.levelParams.length).map fun i =>
+      Lean.Level.param (Lean.Name.mkSimple s!"{names[0]}_u{{i}}")
+    let left := (quantify av).instantiateLevelParams a.levelParams levels
+    let mut equal := false
+    for order in levels.permutations do
+      let right := (quantify bv).instantiateLevelParams b.levelParams order
+      if ← Lean.Meta.isDefEq left right then
+        equal := true
+        break
     Lean.logInfo (if equal then "AFTD_TYPE_COMPARE_EQUAL" else "AFTD_TYPE_COMPARE_DIFFERENT")
 """
         res = self.elaborate(cmd)

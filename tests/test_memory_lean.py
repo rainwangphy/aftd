@@ -71,9 +71,20 @@ def main() -> int:
         check("different conclusions compare unequal", env.same_elaborated_type(a, different) is False)
         check("an ill-formed comparison is inconclusive",
               env.same_elaborated_type(a, "theorem cmp_bad : missing_constant") is None)
-        check("universe-polymorphic collisions remain blocked when inconclusive",
+        check("universe-polymorphic alpha renames compare equal",
               env.same_elaborated_type("theorem cmp_u {α : Type*} (x : α) : x = x",
-                                       "theorem cmp_v {β : Type*} (x : β) : x = x") is None)
+                                       "theorem cmp_v {β : Type*} (x : β) : x = x") is True)
+        check("different universe-polymorphic conclusions compare unequal",
+              env.same_elaborated_type("theorem cmp_u {α : Type*} (x : α) : x = x",
+                                       "theorem cmp_v {β : Type*} (x : β) : ∃ y : β, y = x") is False)
+        check("renamed and reordered universe parameters compare equal",
+              env.same_elaborated_type("theorem cmp_u.{u,v} (α : Type u) (β : Type v) : α = α ∧ β = β",
+                                       "theorem cmp_v.{v,u} (α : Type u) (β : Type v) : α = α ∧ β = β") is True)
+        too_many = ("theorem cmp_many.{u,v,w,x,y} (a : Type u) (b : Type v) "
+                    "(c : Type w) (d : Type x) (e : Type y) : "
+                    "a = a ∧ b = b ∧ c = c ∧ d = d ∧ e = e")
+        check("large universe comparisons remain safely inconclusive",
+              env.same_elaborated_type(too_many, too_many.replace("cmp_many", "cmp_many2")) is None)
         prefix = "let xs : Fin 400 → ℕ := ![" + ",".join(map(str, range(400))) + "]; "
         long_a = "theorem cmp_long_a : " + prefix + "∀ n : ℕ, xs 0 = n"
         long_b = "theorem cmp_long_b : " + prefix + "∃ n : ℕ, xs 0 = n"
