@@ -33,6 +33,77 @@ def blueprint_lemmas(text: str) -> list[str]:
     return list(seen)
 
 
+def route_lemmas(text: str) -> list[str]:
+    """The names on the blueprint's route (its `## Route` section), else every
+    name it mentions: the lemmas the main statement is said to need."""
+    m = re.search(r"^## Route\s*$(.*?)(?=^## |\Z)", text, re.M | re.S)
+    return blueprint_lemmas(m.group(1) if m else text)
+
+
+def _section(text: str, title: str) -> str | None:
+    m = re.search(rf"^## {title}\s*$(.*?)(?=^## |\Z)", text, re.M | re.S)
+    return m.group(1) if m else None
+
+
+def bottleneck_lemmas(text: str) -> list[str]:
+    """The statements the blueprint names as its bottleneck: the names on the
+    `Lean:` line that opens its `## Bottleneck` section (scripts/codex_deep.md);
+    [] when it names none."""
+    sec = _section(text, "Bottleneck") or ""
+    m = re.search(r"^\s*(?:[-*]\s*)?Lean\s*:(.*)$", sec, re.M)
+    return blueprint_lemmas(m.group(1)) if m else []
+
+
+def _statuses(store, names, skip: str) -> dict[str, str]:
+    out = {}
+    for x in names:
+        n = store.by_name(x)
+        if n is not None and x != skip:
+            out[x] = n.status
+    return out
+
+
+def route_snapshot(store, cfg, name: str) -> dict[str, str]:
+    """Each route lemma in the knowledge base -> its status now."""
+    p = blueprint_path(cfg, name)
+    if not p.exists():
+        return {}
+    text = p.read_text(errors="replace")
+    sec = _section(text, "Route")
+    return _statuses(store, blueprint_lemmas(sec if sec is not None else text), name)
+
+
+def bottleneck_snapshot(store, cfg, name: str) -> dict[str, str]:
+    """The bottleneck statements in the knowledge base -> their status now,
+    taken when a session starts."""
+    p = blueprint_path(cfg, name)
+    if not p.exists():
+        return {}
+    return _statuses(store, bottleneck_lemmas(p.read_text(errors="replace")), name)
+
+
+def lean_mark(store, snapshot: dict[str, str], t0: float, t1: float) -> str:
+    """Lean's mark for one session, not its note's: "moved" when a bottleneck
+    statement open at its start (`snapshot`) was proved -- the step, or the
+    negation the blueprint names beside it, refuting it -- between
+    `t0` (its start) and `t1` (the next session's start, or now), else
+    "unchanged" -- also when the blueprint named no bottleneck statement.
+    Lemmas around the bottleneck do not count (earlier campaigns proved 26 of
+    27 and left the main question where it was). The user, 2026-11-27, after
+    three campaigns ran 15 sessions (50-60 h) each, every note saying
+    "moved", none near its main statement."""
+    ids = [n.id for x, st in snapshot.items()
+           if st not in ("proved", "rejected") and (n := store.by_name(x)) is not None]
+    if not ids:
+        return "unchanged"
+    marks = ",".join("?" * len(ids))
+    hit = store.conn.execute(
+        f"SELECT 1 FROM events WHERE kind = 'node_proved' "
+        f"AND node_id IN ({marks}) AND ts >= ? AND ts < ? LIMIT 1",
+        [*ids, t0, t1]).fetchone()
+    return "moved" if hit else "unchanged"
+
+
 @dataclass
 class Campaign:
     name: str
@@ -46,6 +117,9 @@ class Campaign:
     open_items: int = 0              # prove items on its lemmas, waiting
     last_note: str = ""
     marks: list[str] = field(default_factory=list)  # each closed session's bottleneck mark
+    # Where each mark came from: "lean" (lean_mark) or "note" (a session
+    # taken before bottleneck snapshots, 2026-11-27, read from its note).
+    mark_sources: list[str] = field(default_factory=list)
     harvested: bool = False          # its harvest session has ended
 
     def counts(self) -> dict[str, int]:
@@ -62,14 +136,28 @@ def campaigns(store, cfg) -> list[Campaign]:
         n = store.by_name(name)
         c.status = n.status if n else ""
         rows = store.conn.execute(
-            "SELECT taken_at, closed_at, note, json_extract(meta,'$.harvest') FROM inbox "
+            "SELECT taken_at, closed_at, note, json_extract(meta,'$.harvest'), "
+            "json_extract(meta,'$.bottleneck_at_take') FROM inbox "
             "WHERE kind='deep' AND ref=? AND taken_at > 0 ORDER BY taken_at", (name,)).fetchall()
-        c.harvested = any(h and cl for _, cl, _, h in rows)
-        rows = [r[:3] for r in rows if not r[3]]
+        c.harvested = any(h and cl for _, cl, _, h, _ in rows)
+        rows = [(r[0], r[1], r[2], r[4]) for r in rows if not r[3]]
         c.sessions = len(rows)
-        c.hours = sum(((cl or time.time()) - t) for t, cl, _ in rows) / 3600
-        done = [r for r in rows if r[1]]
-        c.marks = [bottleneck_mark(r[2]) for r in done]
+        c.hours = sum(((cl or time.time()) - t) for t, cl, _, _ in rows) / 3600
+        starts = [r[0] for r in rows]
+        done = [(i, r) for i, r in enumerate(rows) if r[1]]
+        for i, (t0, _, note, snap) in done:
+            try:
+                snap = json.loads(snap) if snap else None
+            except ValueError:
+                snap = None
+            if isinstance(snap, dict):
+                t1 = starts[i + 1] if i + 1 < len(starts) else time.time()
+                c.marks.append(lean_mark(store, snap, t0, t1))
+                c.mark_sources.append("lean")
+            else:
+                c.marks.append(bottleneck_mark(note))
+                c.mark_sources.append("note")
+        done = [r for _, r in done]
         if done:
             c.last_closed = done[-1][1] or 0.0
             c.last_note = (done[-1][2] or "").strip()
@@ -265,7 +353,8 @@ def seed_blueprint(cfg, pick: dict, source: str = "") -> Path | None:
         + part("goal", "see the statement in the knowledge base."), "",
         "## Literature", part("literature", "Not checked yet: search before anything else."), "",
         "## Route", part("route", "None yet."), "",
-        "## Bottleneck", part("bottleneck", "Not identified yet."), "",
+        "## Bottleneck", "Lean: (name the bottleneck statement here)", "",
+        part("bottleneck", "Not identified yet."), "",
         "## Next", part("next", "Session 1: check the literature, compute the smallest open "
                                 "cases, choose the route.")
         + (f"\n\nSeeded from {source}; no session has worked this yet." if source else ""), ""]),
@@ -346,12 +435,22 @@ def report(store, cfg, now: float | None = None) -> str:
         state = ", given up" if given_up(c, cfg) else ", harvesting" if harvest_due(c, cfg) else ""
         lines.append(f"{c.name}  [{c.status or 'not in the KB'}{state}]")
         lines.append(f"  sessions: {c.sessions} ({c.hours:.0f} h)"
-                     + (f", bottleneck: {' '.join(m or '?' for m in c.marks[-5:])}" if c.marks else "")
+                     + (", bottleneck: " + " ".join(
+                         (m or "?") + ("" if src == "lean" else "*")
+                         for m, src in list(zip(c.marks, c.mark_sources))[-5:])
+                        + (" (* = its own note; the rest Lean's)" if "note" in c.mark_sources[-5:] else "")
+                        if c.marks else "")
                      + (f", the last ended {(now - c.last_closed) / 3600:.0f} h ago" if c.last_closed else ""))
         if c.blueprint is None:
             lines.append(f"  blueprint: none yet ({BLUEPRINT_DIR}/{c.name}.md)")
         else:
             k = c.counts()
+            route = route_snapshot(store, cfg, c.name)
+            bn = bottleneck_snapshot(store, cfg, c.name)
+            lines.append(f"  route: {sum(1 for v in route.values() if v != 'proved')} of "
+                         f"{len(route)} lemma(s) not proved; bottleneck: "
+                         + (", ".join(f"{x} [{v}]" for x, v in bn.items())
+                            or "no `Lean:` statement named (its sessions count as unchanged)"))
             lines.append(f"  blueprint: updated {(now - c.blueprint_mtime) / 3600:.0f} h ago; "
                          f"{len(c.lemmas)} lemma(s): "
                          + ", ".join(f"{v} {s}" for s, v in sorted(k.items()))

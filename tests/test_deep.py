@@ -288,6 +288,51 @@ def main() -> int:
     cfg.codex_give_up_stuck, cfg.campaign_harvest = False, True
     check("the report names what is not proved",
           "not proved: lemma_a2" in campaign.report(store5, cfg, now))
+
+    print("8. Lean, not the note, says whether a campaign session moved")
+    store8 = Store(tmp / "kb8.sqlite3")
+    cfg.codex_campaign = ["conj_m"]
+    cfg.codex_deep_sessions, cfg.campaign_stall_sessions, cfg.campaign_harvest = 2, 2, True
+    node(store8, "conj_m", status="stated")
+    side = node(store8, "side_lemma", status="stated")
+    step = node(store8, "step_b", status="stated")
+    bp = campaign.blueprint_path(cfg, "conj_m")
+    bp.write_text("# M\n\n## Route\n- `side_lemma`, `step_b`\n\n## Bottleneck\n"
+                  "Lean: `step_b`, `not_a_node`\n\nThe step everything waits on.\n")
+    check("the Lean: line names the bottleneck",
+          campaign.bottleneck_snapshot(store8, cfg, "conj_m") == {"step_b": "stated"})
+    inbox8 = ib.Inbox(store8)
+
+    def session(note: str, prove=None) -> None:
+        ib.campaign_fill(store8, cfg, inbox8)
+        it = inbox8.next(by="Codex", agent="codex", cfg=cfg)
+        assert it is not None and it.ref == "conj_m", it
+        if prove is not None:
+            store8.update(prove.id, status="proved")
+            store8.log("kb", "node_proved", prove.id)
+        inbox8.close(it, "returned", note)
+
+    session("Bottleneck: moved -- proved the side lemma", prove=side)
+    c = campaign.campaigns(store8, cfg)[0]
+    snap = store8.conn.execute("SELECT json_extract(meta, '$.bottleneck_at_take') FROM inbox "
+                               "WHERE ref='conj_m'").fetchone()[0]
+    check("the session's snapshot is kept", snap == '{"step_b":"stated"}', str(snap))
+    check("a lemma around the bottleneck proved, the note saying moved: unchanged",
+          c.marks == ["unchanged"] and c.mark_sources == ["lean"], f"{c.marks} {c.mark_sources}")
+    session("Bottleneck: unchanged", prove=step)
+    c = campaign.campaigns(store8, cfg)[0]
+    check("the bottleneck statement proved: moved, whatever the note says",
+          c.marks == ["unchanged", "moved"], str(c.marks))
+    bp.write_text("# M\n\n## Bottleneck\nNo Lean line here.\n")
+    session("Bottleneck: moved -- a new idea")
+    session("Bottleneck: moved -- another idea")
+    c = campaign.campaigns(store8, cfg)[0]
+    check("with no Lean: line, sessions are unchanged and the campaign stalls",
+          c.marks[-2:] == ["unchanged", "unchanged"] and campaign.harvest_due(c, cfg),
+          f"{c.marks} {campaign.stalled(c, cfg)!r}")
+    check("the report says no bottleneck statement is named",
+          "no `Lean:` statement named" in campaign.report(store8, cfg))
+
     print("\nALL PASSED" if not FAILS else f"\n{FAILS} FAILURE(S)")
     return 1 if FAILS else 0
 

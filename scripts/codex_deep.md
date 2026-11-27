@@ -51,15 +51,25 @@ it and points to the next route. Earlier campaigns proved 26 of 27
 blueprint lemmas and left the main question where it was: lemmas proved are
 not progress unless the bottleneck changed.
 
-**Say whether it moved.** The note you close with starts with one line,
-`Bottleneck: moved -- <what is now known about it that was not>` or
-`Bottleneck: unchanged`. Moved means the step is proved, reduced to a
-strictly smaller or finite question, refuted with a new route chosen, or
-a computation settled which way it goes -- not that lemmas around it were
-proved or the blueprint was rewritten. Be honest: after
-`campaign_stall_sessions` notes in a row that say unchanged (or say
-nothing), the campaign gets one last session to finish its partial
-results and then ends.
+**Name the bottleneck in Lean.** The blueprint's `## Bottleneck` section
+opens with one line, `Lean: \`name\``: the statement in the knowledge base
+that is the step the route stands or falls on, stated (with `aftd add`)
+before the session ends. If you think it may be false, name its negation
+too: `Lean: \`name\`, \`not_name\``. Replace it when the route changes.
+
+**Lean decides whether it moved, not the note.** A session moved when a
+statement on that `Lean:` line as the session began is proved before the
+next session begins -- by you, or by the agents you handed it to. Lemmas
+around it, a rewritten blueprint, a new `Lean:` line, a computation: none
+of these count by themselves (three campaigns ran 15 sessions each, every
+note saying "moved", and none came near its main statement). With no
+`Lean:` line the session counts as unchanged. After
+`campaign_stall_sessions` sessions in a row that did not move, the
+campaign gets one last session to finish its partial results and then
+ends. So pick a bottleneck statement one session can settle: the smallest
+step the route truly needs, not the whole problem. Still begin the closing
+note with `Bottleneck: moved -- <what>` or `Bottleneck: unchanged`, for the
+next session.
 
 A campaign has a blueprint, `state/campaigns/<statement>.md`, kept across
 sessions; read it before anything else and leave it current before you
@@ -74,8 +84,8 @@ there is none. Keep it short and true, in this order:
    reads their status from them), each marked proved, stated (whose:
    agents or you), or still informal. A route abandoned stays, one line
    saying why.
-4. **Bottleneck**: the one step the route stands or falls on, and what
-   has been tried on it.
+4. **Bottleneck**: first the `Lean:` line naming it (above), then the one
+   step the route stands or falls on, and what has been tried on it.
 5. **Next**: what the next session does first.
 
 Special cases count only as evidence or as lemmas of the general route:

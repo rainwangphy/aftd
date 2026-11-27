@@ -369,8 +369,11 @@ class Config:
     screen_promote: int = 7
     screen_sprint_sessions: int = 2
     # A campaign runs while its bottleneck moves (the user, 2026-11-04, after
-    # seven campaigns with no top result): each session's note says
-    # "Bottleneck: moved" or "unchanged". Past `codex_deep_sessions`, it ends
+    # seven campaigns with no top result). Since 2026-11-27 Lean says whether
+    # it moved (kb/campaign.py `lean_mark`): a statement on the blueprint's
+    # `Lean:` bottleneck line, open as the session began, proved before the
+    # next one; sessions taken earlier are read from their notes ("Bottleneck:
+    # moved" or "unchanged"). Past `codex_deep_sessions`, it ends
     # once its last `campaign_stall_sessions` notes all say unchanged (or say
     # nothing), or at `campaign_max_sessions`; with `campaign_harvest`, one
     # last session first finishes and reports its partial results.

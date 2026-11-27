@@ -235,6 +235,16 @@ class Inbox:
                     end = 0
                 if end > now:
                     meta["lease_until"] = end + SESSION_LEASE_GRACE
+            if cfg is not None and it.kind == "deep" and meta.get("campaign") \
+                    and not meta.get("harvest"):
+                # Its bottleneck statements now: the session is judged by
+                # whether Lean settles one (kb/campaign.py `lean_mark`).
+                from .campaign import bottleneck_snapshot
+
+                try:
+                    meta["bottleneck_at_take"] = bottleneck_snapshot(self.store, cfg, it.ref)
+                except Exception:  # noqa: BLE001 -- a missing blueprint never blocks a session
+                    pass
             with self.store.tx() as c:
                 took = c.execute("UPDATE inbox SET status='taken', taken_by=?, taken_at=?, meta=? "
                                  "WHERE id=? AND status='open'",
