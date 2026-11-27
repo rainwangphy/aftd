@@ -31,7 +31,7 @@ import json
 import re
 import time
 from dataclasses import dataclass
-from typing import Any, Iterable, Sequence
+from typing import Any, Callable, Iterable, Sequence
 
 from ..lean.source import DEFINITION_KINDS, _binder_region, canonical_statement, statement_fingerprint
 from .store import Node, Store
@@ -218,13 +218,17 @@ class Memory:
 
     def live_duplicate(self, fingerprint: str, elab_fp: str = "") -> Node | None:
         """A node not retired whose statement is this one."""
-        row = self.conn.execute(
+        return next(iter(self.live_duplicates(fingerprint, elab_fp)), None)
+
+    def live_duplicates(self, fingerprint: str, elab_fp: str = "") -> list[Node]:
+        """All live fingerprint matches, including possible elaboration collisions."""
+        rows = self.conn.execute(
             "SELECT * FROM nodes WHERE status != 'rejected' AND ("
             " json_extract(meta, '$.fingerprint') = ?"
-            " OR (? != '' AND json_extract(meta, '$.elab_fp') = ?)) LIMIT 1",
+            " OR (? != '' AND json_extract(meta, '$.elab_fp') = ?))",
             (fingerprint, elab_fp, elab_fp),
-        ).fetchone()
-        return Node.from_row(row) if row else None
+        ).fetchall()
+        return [Node.from_row(row) for row in rows]
 
     # ------------------------------------------------------------ attempts
     def record_attempt(
@@ -324,15 +328,20 @@ class Memory:
         ).fetchone()
         return self._row(r) if r else None
 
-    def lookup(self, fingerprint: str, elab_fp: str = "") -> dict[str, Any] | None:
+    def lookup(self, fingerprint: str, elab_fp: str = "", *,
+               accept: Callable[[dict[str, Any]], bool] | None = None) -> dict[str, Any] | None:
         """The live verdict on this statement, by either fingerprint."""
-        r = self.conn.execute(
+        rows = self.conn.execute(
             "SELECT * FROM statement_memory WHERE verdict != ? AND"
             " (fingerprint = ? OR (? != '' AND elab_fp = ?))"
-            " ORDER BY updated_at DESC LIMIT 1",
+            " ORDER BY updated_at DESC",
             (SETTLED, fingerprint, elab_fp, elab_fp),
-        ).fetchone()
-        return self._row(r) if r else None
+        ).fetchall()
+        for r in rows:
+            row = self._row(r)
+            if accept is None or accept(row):
+                return row
+        return None
 
     @staticmethod
     def _row(r) -> dict[str, Any]:
@@ -457,9 +466,10 @@ class Memory:
         elab_fp: str = "",
         strength: str = "agents",
         override: str = "",
+        accept: Callable[[dict[str, Any]], bool] | None = None,
     ) -> Gate | None:
         """What memory says about a statement about to enter. None: nothing known."""
-        row = self.lookup(fingerprint, elab_fp)
+        row = self.lookup(fingerprint, elab_fp, accept=accept)
         if row is None:
             return None
         fp, verdict = row["fingerprint"], row["verdict"]

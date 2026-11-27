@@ -367,7 +367,8 @@ class KnowledgeBase:
                     meta["elab_fp"] = elab
                     if retry is None:
                         refusal, retry = self._memory_gate(
-                            name, fp, elab, strength, override_memory, origin, meta
+                            name, fp, elab, strength, override_memory, origin, meta,
+                            statement=statement,
                         )
                         if refusal:
                             return AddResult(False, reason=refusal)
@@ -462,7 +463,7 @@ class KnowledgeBase:
     # ---------------------------------------------------------------- memory
     def _memory_gate(
         self, name: str, fp: str, elab: str, strength: str, override: str,
-        origin: str, meta: dict,
+        origin: str, meta: dict, statement: str = "",
     ) -> tuple[str, str | None]:
         """(refusal, fingerprint admitted as a retry). Both empty: nothing known.
 
@@ -472,7 +473,21 @@ class KnowledgeBase:
         admitted by `Memory.check`. Either refusal is recorded, so the rate of
         attempted repeats can be measured.
         """
-        live = self.memory.live_duplicate(fp, elab)
+        def same_type(other_statement: str, other_fp: str) -> bool:
+            if other_fp == fp or not elab or not statement:
+                return True
+            compare = getattr(self.env, "same_elaborated_type", None)
+            if compare is None:
+                return True
+            try:
+                # A failed or inconclusive comparison must not unblock a repeat.
+                return compare(statement, other_statement) is not False
+            except Exception as e:
+                self.log(f"kb: elaborated-type comparison failed: {e}")
+                return True
+
+        live = next((node for node in self.memory.live_duplicates(fp, elab)
+                     if same_type(node.statement, self.memory.node_fp(node))), None)
         if live is not None and meta.get("lean_from"):
             # Another project's declaration that reads like one we have: two
             # files of it may each define `Literal V` the same way, and what
@@ -498,7 +513,8 @@ class KnowledgeBase:
             # reason to refuse it.
             return "", None
         gate = self.memory.check(
-            fingerprint=fp, elab_fp=elab, strength=strength, override=override
+            fingerprint=fp, elab_fp=elab, strength=strength, override=override,
+            accept=(lambda row: same_type(row["statement"], row["fingerprint"])) if elab else None,
         )
         if gate is None:
             return "", None

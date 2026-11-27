@@ -33,6 +33,7 @@ from typing import Callable, Iterable, Sequence
 from ..config import Config, TRUSTED_AXIOMS
 from .repl import ReplError, ReplPool, ReplResponse, ReplTimeout
 from .source import (
+    _binder_region,
     banned_constructs,
     bound_names,
     module_of,
@@ -535,6 +536,52 @@ class LeanEnv:
             if m:
                 return " ".join(m.group(1).split())
         return ""
+
+    def same_elaborated_type(self, first: str, second: str) -> bool | None:
+        """Check an elaborated fingerprint collision without pretty-print truncation.
+
+        Fingerprints are only a lookup aid: `pp.maxSteps` can replace the end
+        of two different large types by the same ellipsis. Ask Lean whether
+        their actual types are definitionally equal before treating a match as
+        a duplicate. An inconclusive check must leave the memory gate closed.
+        """
+        names = [f"_aftd_cmp_{uuid.uuid4().hex[:10]}" for _ in range(2)]
+        decls = []
+        for statement, name in zip((first, second), names):
+            decl = rename_declaration(statement.strip().rstrip(":=").rstrip(), name)
+            head = _binder_region(decl)
+            if name not in head or len(head) == len(decl):
+                return None
+            body = decl[len(head) + 1:]
+            head, changed = re.subn(r"\b(?:theorem|lemma)\b", "noncomputable def", head, count=1)
+            if not changed:
+                return None
+            decls.append(f"{head} : Prop := {body}")
+        cmd = f"""{decls[0]}
+{decls[1]}
+run_meta do
+  let a ← Lean.getConstInfo `{names[0]}
+  let b ← Lean.getConstInfo `{names[1]}
+  if !a.levelParams.isEmpty || !b.levelParams.isEmpty then
+    Lean.logInfo "AFTD_TYPE_COMPARE_UNKNOWN"
+  else
+    let some av := a.value? | Lean.logInfo "AFTD_TYPE_COMPARE_UNKNOWN"; return
+    let some bv := b.value? | Lean.logInfo "AFTD_TYPE_COMPARE_UNKNOWN"; return
+    let rec quantify : Lean.Expr → Lean.Expr
+      | .lam name type body info => .forallE name type (quantify body) info
+      | expr => expr
+    let equal ← Lean.Meta.isDefEq (quantify av) (quantify bv)
+    Lean.logInfo (if equal then "AFTD_TYPE_COMPARE_EQUAL" else "AFTD_TYPE_COMPARE_DIFFERENT")
+"""
+        res = self.elaborate(cmd)
+        if not res.ok:
+            return None
+        messages = {d.text.strip() for d in res.diagnostics}
+        if "AFTD_TYPE_COMPARE_EQUAL" in messages:
+            return True
+        if "AFTD_TYPE_COMPARE_DIFFERENT" in messages:
+            return False
+        return None
 
     # Tried in order; each either closes the goal or fails, so `first` never
     # stops on a tactic that merely made progress.

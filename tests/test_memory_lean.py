@@ -63,6 +63,23 @@ def main() -> int:
         check("a statement that does not elaborate gives nothing",
               env.elaborated_type("theorem bad (n : ℕ) : n = undefined_thing") == "")
 
+        print("\n[1b] elaborated fingerprint collisions are checked in Lean")
+        a = "theorem cmp_a (n : ℕ) : n = n"
+        b = "theorem cmp_b : ∀ m : ℕ, m = m"
+        different = "theorem cmp_c (n : ℕ) : n + 1 = n + 1"
+        check("binder notation and names compare equal", env.same_elaborated_type(a, b) is True)
+        check("different conclusions compare unequal", env.same_elaborated_type(a, different) is False)
+        check("an ill-formed comparison is inconclusive",
+              env.same_elaborated_type(a, "theorem cmp_bad : missing_constant") is None)
+        check("universe-polymorphic collisions remain blocked when inconclusive",
+              env.same_elaborated_type("theorem cmp_u {α : Type*} (x : α) : x = x",
+                                       "theorem cmp_v {β : Type*} (x : β) : x = x") is None)
+        prefix = "let xs : Fin 400 → ℕ := ![" + ",".join(map(str, range(400))) + "]; "
+        long_a = "theorem cmp_long_a : " + prefix + "∀ n : ℕ, xs 0 = n"
+        long_b = "theorem cmp_long_b : " + prefix + "∃ n : ℕ, xs 0 = n"
+        check("long types with the same printed prefix remain distinct",
+              env.same_elaborated_type(long_a, long_b) is False)
+
         print("\n[2] the triviality probe")
         hb = cfg.trivial_probe_heartbeats
         r = env.trivial_probe("theorem p1 (n : ℕ) : n + 0 = n", hb)
