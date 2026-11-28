@@ -360,6 +360,12 @@ def main() -> int:
           ib.codex_model(store2, cfg2) == "sol")
     cfg2.codex_stuck_model = ""
     check("no stuck model set: the usual model", ib.codex_model(store2, cfg2) == "sol")
+    cfg2.codex_campaign_model = "astra2"
+    check("a campaign's item: the campaign model", ib.codex_model(store2, cfg2) == "astra2")
+    cfg2.codex_give_up_stuck = True
+    check("the campaign model even when stuck proofs are given up",
+          ib.codex_model(store2, cfg2) == "astra2")
+    cfg2.codex_campaign_model, cfg2.codex_give_up_stuck = "", False
 
     print("11. Codex gives up a stuck proof (codex_give_up_stuck)")
     cfg2.codex_stuck_model, cfg2.codex_give_up_stuck = "astra", True

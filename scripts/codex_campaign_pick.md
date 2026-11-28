@@ -42,9 +42,11 @@ So rank first **the central conjecture of a recent paper** (2023 or later,
 by authors others cite or at a good venue): the main open question its
 abstract or introduction poses, not a side remark. Few people have worked
 on it, its authors' method stops at a visible point, and small cases are
-often not yet computed. At least three of the five best must be of this
-kind. At most one decades-old named problem, and only with a foothold its
-literature lacks (rule 3, made concrete).
+often not yet computed. That is the record, not a quota: the choice is
+yours (the user, 2026-11-28: "让codex自己选题 自己campaign，我相信它能搞定").
+Rank by your own judgment of what gives a top result soonest; a
+decades-old named problem ranks high only with a foothold its literature
+lacks (rule 3, made concrete), and you say what it is.
 
 The campaign has a budget: it runs while each session moves its
 bottleneck and ends after two that do not (`campaign_stall_sessions`),

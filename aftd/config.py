@@ -333,6 +333,10 @@ class Config:
     # The model for a Codex session whose first item is a proof the agents are
     # stuck on (kb/inbox.py `stuck_proof`); "": `codex_model` for every session.
     codex_stuck_model: str = ""
+    # The model for choosing campaigns (scripts/campaign_pick.sh) and for a
+    # Codex session whose first item is a campaign's (the user, 2026-11-28:
+    # "让codex自己选题 自己campaign … 用astra"); "": `codex_model`.
+    codex_campaign_model: str = ""
     # Codex gives up a proof the agents are stuck on instead of working it (the
     # user, 2026-11-01: "卡住的证明就放弃就行了"): a stuck deep item is returned
     # unworked, a stuck `prove` item left for Claude Code, and a campaign past

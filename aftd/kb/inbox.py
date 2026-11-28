@@ -536,11 +536,16 @@ def give_up(store, cfg, it: Item, agent: str) -> bool:
 def codex_model(store, cfg) -> str:
     """The model for the Codex session about to start: `codex_stuck_model` when
     the item it will take first is a stuck proof (`stuck_proof`), `codex_model`
-    otherwise (the user, 2026-10-29: "只在证明stuck的时候用astra 其他的时候都还是sol")."""
-    if not cfg.codex_stuck_model or cfg.codex_give_up_stuck:
+    otherwise (the user, 2026-10-29: "只在证明stuck的时候用astra 其他的时候都还是sol");
+    `codex_campaign_model` when it is a campaign's."""
+    if not (cfg.codex_campaign_model or cfg.codex_stuck_model and not cfg.codex_give_up_stuck):
         return cfg.codex_model
     it = Inbox(store).peek(urgent_only=not in_hours(agent_hours(cfg, "codex")), agent="codex")
-    return cfg.codex_stuck_model if stuck_proof(store, cfg, it) else cfg.codex_model
+    if cfg.codex_campaign_model and it is not None and (it.meta or {}).get("campaign"):
+        return cfg.codex_campaign_model
+    if cfg.codex_stuck_model and not cfg.codex_give_up_stuck and stuck_proof(store, cfg, it):
+        return cfg.codex_stuck_model
+    return cfg.codex_model
 
 
 def agent_hours(cfg, agent: str = "claude") -> str:
