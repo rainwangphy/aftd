@@ -28,6 +28,20 @@ So a problem qualifies only if all of these hold:
    question, or a statement close to what the knowledge base already holds.
    A problem open for decades with no partial progress is not a campaign.
 4. **Lean-statable** in Mathlib today, faithfully, in at most ~40 lines.
+5. **The goal itself is top.** The statement you put in the knowledge base
+   is the general one -- for every n, a whole family, the conjecture as its
+   authors pose it -- so that proving or refuting it is top by the rule
+   above. A single instance, one parameter value or a finite search is
+   low by AFTD's rule even when it answers a paper's conjecture (N(5,7) =
+   52 against the conjectured 50 was rated low, 2026-11-28): such cases are
+   lemmas on the route, never the goal. Before you list a pick, ask how the
+   tier rule would rate a proof of exactly that statement; if not top, state
+   the general question instead or drop it.
+
+The aim is AFTD's first top result, as soon as possible (the user,
+2026-11-28: "以尽快得出第一个top为目标"). Rank by the chance a proof or
+refutation of the general goal comes within about ten sessions; a pick
+that is quick but not top does not serve that aim.
 
 ## Two kinds, and which to prefer
 
