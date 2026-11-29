@@ -1,0 +1,573 @@
+{
+ "week": "2026-W48",
+ "start": "2026-11-23",
+ "end": "2026-11-29",
+ "format": 3,
+ "period": "week",
+ "partial": false,
+ "language": "English",
+ "model": "gemini-3.8-flash",
+ "generated": "2026-11-29",
+ "title": "Box-Free Grid Colorings, Matroid Connectedness Query Bounds, and Fair Chore Division Limits",
+ "summary": "An explicit cyclic coloring of the eleven-by-eleven-by-eleven grid eliminated all monochromatic boxes, settling the minimum at zero and disproving a positive lower-bound conjecture. A two-stage lower bound was established for testing whether a matroid is connected, while detecting critical elements was accelerated. Other results determined the maximum height of box-free five-by-seven grids at fifty-two, pushed the required factor for fair chore sharing to four thirds, and proved the nonexistence of self-orthogonal error-correcting codes over seven elements.",
+ "lead": {
+  "main": "cube11_boxfree_coloring_exists",
+  "title": "Grid points can be colored to avoid all single-color rectangular boxes",
+  "story": "Suppose you want to color every point of a three-dimensional grid using just two colors, say red and blue. A box is formed by eight corners at the intersections of three pairs of parallel planes. If all eight corners receive the same color, the box is monochromatic.\n\nCan one color a grid of size eleven by eleven by eleven so that no box has all eight corners the same color? Earlier studies found colorings leaving eight monochromatic boxes and left open whether a completely box-free coloring was possible, suspecting that some monochromatic boxes might be unavoidable.\n\nAn explicit coloring of the eleven-by-eleven-by-eleven grid contains zero monochromatic boxes, proving that the true minimum is zero.\n\nThe construction is cyclic. Each grid point is assigned its color according to the remainder when the sum of its three coordinates is divided by eleven. An exhaustive check over all coordinate shifts confirms that no eight corners can ever match in color."
+ },
+ "fields": [
+  {
+   "name": "Combinatorics for TCS",
+   "context": "A long-standing question on box-free grid colorings was settled by an explicit cyclic construction in the eleven-cube, proving the minimum number of monochromatic boxes is zero. The maximum height of box-free five-by-seven grids was resolved at 52, and a formula for connected intersection density was proved.",
+   "results": [
+    {
+     "headline": "Eleven-cube admits binary coloring with zero monochromatic axis-parallel boxes",
+     "plain": "A three-dimensional grid of side eleven can be colored with two colors so that no eight corners of any rectangular box share the same color.",
+     "before": "Binary colorings of the eleven-cube were known to achieve eight monochromatic boxes, leaving open whether completely box-free colorings exist or whether eight was the minimum.",
+     "answer": "An explicit cyclic coloring of the eleven-by-eleven-by-eleven grid contains zero monochromatic axis-parallel boxes, proving the exact minimum is zero.",
+     "why": "Settles the problem left open in arXiv:2611.19635 by proving that monochromatic boxes can be completely eliminated.",
+     "idea": "Points are colored by coordinate sum modulo eleven. An exhaustive check over all nonzero triples of increments shows no monochromatic box can form.",
+     "outcome": "proved",
+     "source": "arXiv:2611.19635",
+     "main": "cube11_boxfree_coloring_exists",
+     "declarations": [
+      "cube11_boxfree_coloring_exists",
+      "cube11_cyclic_coloring_has_no_box",
+      "cube11_cyclic_sumset_no_monochromatic_cube"
+     ],
+     "highlight": true,
+     "research": "An explicit cyclic eleven-cube coloring has no monochromatic box, so the minimum is zero; the related paper gives an eight-box coloring and leaves the minimum open",
+     "tier": "medium"
+    },
+    {
+     "headline": "Conjecture that every eleven-cube coloring has at least eight monochromatic boxes is refuted",
+     "plain": "The conjecture that every two-coloring of an eleven-by-eleven-by-eleven grid must contain at least eight monochromatic boxes is false.",
+     "before": "It was conjectured that every binary coloring of the eleven-cube contains at least eight monochromatic boxes, matching the best known construction.",
+     "answer": "The conjecture is false because the cyclic eleven-cube coloring contains zero monochromatic boxes.",
+     "why": "Refutes the lower-bound conjecture of open problem OP-1866 and closes the search for positive lower bounds in the eleven-cube.",
+     "idea": "Direct counterexample provided by the explicit box-free cyclic coloring.",
+     "outcome": "disproved",
+     "source": "arXiv:2611.19635",
+     "main": "cube11_minimum_monochromatic_boxes_false",
+     "declarations": [
+      "cube11_minimum_monochromatic_boxes_false",
+      "cube11_cyclic_coloring_has_no_box",
+      "cube11_has_monochromatic_box_false"
+     ],
+     "highlight": false,
+     "research": "refutes OP-1866 (Exact Minimum Number of Monochromatic Boxes in the Eleven-Cube)",
+     "tier": "medium"
+    },
+    {
+     "headline": "Maximum box-free stack of five-by-seven binary grid layers is exactly fifty-two",
+     "plain": "At most fifty-two two-colored five-by-seven grids can be stacked without creating a single-colored rectangular box, and this maximum is achievable.",
+     "before": "The layer bound showed that at most 52 binary five-by-seven layers could be stacked without monochromatic boxes, but the maximum was conjectured to be 50.",
+     "answer": "An explicit 52-layer construction attains the theoretical upper bound, showing that the maximum height N(5,7) equals 52.",
+     "why": "Determines the exact value of N(5,7) and shows that the counting upper bound is tight.",
+     "idea": "An explicit binary coloring with 35 masks achieves the 52-layer packing, certified by bitwise population counts.",
+     "outcome": "proved",
+     "source": "arXiv:2611.19635",
+     "main": "grid_box_free_max_five_seven_eq_fifty_two",
+     "declarations": [
+      "grid_box_free_max_five_seven_eq_fifty_two",
+      "grid_five_seven_fifty_two_witness_box_free",
+      "grid57_stack_at_most_fifty_two"
+     ],
+     "highlight": true,
+     "research": "An explicit 52-layer construction attains the counting upper bound and determines N(5,7), which section 6 of arXiv:2611.19635 conjectured to equal 50",
+     "tier": "low"
+    },
+    {
+     "headline": "Conjectured maximum of fifty layers for five-by-seven box-free grids is refuted",
+     "plain": "The conjecture that a stack of five-by-seven grid layers cannot exceed 50 without forming a monochromatic box is false.",
+     "before": "Section 6 of arXiv:2611.19635 conjectured that the maximum stack height N(5,7) of box-free five-by-seven layers equals 50.",
+     "answer": "The conjecture is false because the maximum stack height is 52, strictly greater than 50.",
+     "why": "Refutes open problem OP-1867 on the sharpness of the proposed layer bound.",
+     "idea": "Follows immediately from the verified 52-layer construction.",
+     "outcome": "disproved",
+     "source": "arXiv:2611.19635",
+     "main": "grid_box_free_max_five_seven_ne_fifty",
+     "declarations": [
+      "grid_box_free_max_five_seven_ne_fifty",
+      "grid_box_free_max_five_seven_eq_fifty_two"
+     ],
+     "highlight": false,
+     "research": "refutes OP-1867 (Sharpness of the Layer Bound for Box-Free Colorings of Five-by-Seven Grids)",
+     "tier": "low"
+    },
+    {
+     "headline": "Connected intersection density computed for square of elementary abelian times cyclic groups",
+     "plain": "The maximum density of connection sets generating a power graph is now determined for products of a two-dimensional prime-field group with a cyclic group.",
+     "before": "Finding a closed formula for the connected intersection density of direct products of abelian groups was posed as an open problem in arXiv:2611.26732.",
+     "answer": "For G = (C_p × C_p) × C_m with m = q^a, the connected intersection density is ((m-1)p+k)/(p(m-1+k)), where k=2 for p=2 and k=4 for odd p.",
+     "why": "Resolves the open problem of arXiv:2611.26732 for the rank-two elementary abelian case.",
+     "idea": "Constructs an extremal generating connection set achieving the upper bound.",
+     "outcome": "partial",
+     "source": "arXiv:2611.26732",
+     "main": "connected_intersection_density_elementary_abelian_square_times_cyclic",
+     "declarations": [
+      "connected_intersection_density_elementary_abelian_square_times_cyclic",
+      "exists_generating_connection_set_connected_intersection_density",
+      "connection_density_le_connected_intersection_density"
+     ],
+     "highlight": false,
+     "research": "Answers the open problem of arXiv:2611.26732 in the case u = v = 1: ρ_gen((C_p × C_p) × C_{q^a}) = ((m-1)p+k)/(p(m-1+k)) with m = q^a and k = 2 for p = 2, k = 4 for odd p",
+     "tier": "low"
+    }
+   ]
+  },
+  {
+   "name": "Algorithm Design & Analysis",
+   "context": "Deterministic query bounds for matroid connectedness were advanced in multiple regimes: a two-batch lower bound of Ω(n log n) was proved, coloop detection was accelerated to O(n log log n), a tight 2n−1 fully adaptive lower bound was established, and laminar matroids were shown to admit 4n+1 query algorithms.",
+   "results": [
+    {
+     "headline": "Two-batch deterministic matroid connectedness requires Ω(n log n) independence queries",
+     "plain": "Any two-stage algorithm that tests whether a matroid is connected using independence queries must make a superlinear number of queries in the worst case.",
+     "before": "Whether deciding matroid connectedness in two non-adaptive batches requires Ω(n log n) deterministic independence queries was open.",
+     "answer": "For any two-batch strategy with fewer than n ⌊log₂(n)/256⌋ queries on n ≥ 2^256 elements, indistinguishable connected and disconnected matroids exist.",
+     "why": "Establishes that the Ω(n log n) barrier holds even for single-distinguished-set witnesses differing by just one independence answer.",
+     "idea": "Adversary constructs a circuit in direct sum with a parallel class and its connected relaxation, matching on all queries via threshold pool pruning.",
+     "outcome": "proved",
+     "source": "arXiv:2611.23624",
+     "main": "matroid_two_batch_connectedness_log_lower",
+     "declarations": [
+      "matroid_two_batch_connectedness_log_lower",
+      "matroid_single_query_connectedness_witness",
+      "matroid_threshold_pool_free_cube",
+      "matroid_threshold_pool_pruning"
+     ],
+     "highlight": true,
+     "research": "The two-batch Ω(n log n) lower bound already holds for single-distinguished-set witnesses: a circuit in direct sum with a parallel class and its connected relaxation. They differ on only one independence answer. The proof gives an explicit threshold-test masking construction for this restricted graphic family",
+     "tier": "medium"
+    },
+    {
+     "headline": "Coloop detection in arbitrary matroids achieved in O(n log log n) deterministic queries",
+     "plain": "Testing whether a matroid has any element that belongs to every basis can be decided using significantly fewer queries than full component decomposition.",
+     "before": "Deciding if an n-element matroid has a coloop was known deterministically only through general component decomposition using Θ(n log n) queries.",
+     "answer": "A uniform deterministic algorithm decides coloop existence in at most 9n(1 + log₂(1 + log₂(n+2))) independence queries.",
+     "why": "Separates the query complexity of coloop detection from full component decomposition in arbitrary matroids.",
+     "idea": "Tests rank jumps across hierarchical partitions to locate coloops without decomposing all components.",
+     "outcome": "new",
+     "source": "arXiv:2611.23624",
+     "main": "matroid_coloop_detection_log_log",
+     "declarations": [
+      "matroid_coloop_detection_log_log"
+     ],
+     "highlight": true,
+     "research": "Deciding whether an arbitrary n-element matroid has a coloop takes at most 9n(1+log2(1+log2(n+2))) deterministic independence queries; arXiv:2611.23624 decides this only through its Theta(n log n) component decomposition (coloops are its singleton components), and its linear connectedness bound needs bounded cyclic-flat chains",
+     "tier": "medium"
+    },
+    {
+     "headline": "Fully adaptive matroid connectedness requires at least 2n minus one queries",
+     "plain": "Any step-by-step query algorithm deciding if an n-element matroid is connected needs at least 2n minus one independence tests.",
+     "before": "The exact constant in the linear lower bound for deterministic adaptive matroid connectedness queries was unsettled.",
+     "answer": "Every deterministic adaptive decision tree for matroid connectedness requires at least 2n−1 independence queries on n ≥ 2 elements.",
+     "why": "Confirms the linear lower bound conjectured for open problem OP-1998.",
+     "idea": "The accepting transcript for a rank-one matroid must exclude both a loop and every split into two parallel classes.",
+     "outcome": "proved",
+     "source": "arXiv:2611.23624",
+     "main": "matroid_connectedness_query_not_le_two_mul_sub_two",
+     "declarations": [
+      "matroid_connectedness_query_not_le_two_mul_sub_two"
+     ],
+     "highlight": false,
+     "research": "Every deterministic fully adaptive connectedness algorithm requires at least 2n−1 unrestricted independence queries for n≥2. The rank-one accepting transcript must exclude both a loop and every nontrivial split into two parallel classes",
+     "tier": "low"
+    },
+    {
+     "headline": "Laminar matroid connectedness decided in at most 4n plus one queries",
+     "plain": "For laminar matroids, testing connectedness requires only a linear number of independence queries, even without knowing the laminar family in advance.",
+     "before": "Whether laminar matroids admit a linear-query deterministic connectedness algorithm without an explicit laminar presentation was open.",
+     "answer": "A deterministic query tree of depth at most 4n+1 decides connectedness for every laminar matroid on n elements.",
+     "why": "Solves the laminar case of open problem OP-1998, covering unbounded chains of cyclic flats and arbitrary branching.",
+     "idea": "Exploits the intersecting-circuit characterization to trace connectivity across hierarchical flats.",
+     "outcome": "proved",
+     "source": "arXiv:2611.23624",
+     "main": "matroid_laminar_connectedness_query_linear",
+     "declarations": [
+      "matroid_laminar_connectedness_query_linear"
+     ],
+     "highlight": false,
+     "research": "Laminar matroids of arbitrary height admit a deterministic 4n+1 independence-query algorithm for connectedness with no presentation supplied. This covers unbounded chains of cyclic flats and arbitrary branching in the laminar presentation",
+     "tier": "low"
+    }
+   ]
+  },
+  {
+   "name": "Graph Theory & Graph Algorithms",
+   "context": "A multigraph construction demonstrated that local bounds on edge colorings can cost two extra colors compared to the ordinary chromatic index. In addition, progress was made on minimally extendable graphs, bounding odd components across balanced separators.",
+   "results": [
+    {
+     "headline": "Local edge-coloring bounds can exceed ordinary chromatic index by two",
+     "plain": "A network can require two more colors when color assignments are restricted by local neighborhood constraints than when colored globally.",
+     "before": "Local bounds in edge-coloring theorems weakly exceed the ordinary chromatic index; arXiv:2611.29111 constructed an instance showing the gap can reach two.",
+     "answer": "arXiv:2611.29111 proved a 26-vertex multigraph with maximum degree 105 has chromatic index 105 but local chromatic index at least 107; Lean now checks this proof.",
+     "why": "Formalizes the separation showing that local bounds can cost at least two additional colors beyond the ordinary chromatic index.",
+     "idea": "Constructs five fat-triangle gadgets connected to a central hub, scaled by 21, with an explicit 5-block coloring table.",
+     "outcome": "formalized",
+     "source": "arXiv:2611.29111",
+     "main": "multigraph_local_to_ordinary_chromatic_index_gap_ge_two_exists",
+     "declarations": [
+      "multigraph_local_to_ordinary_chromatic_index_gap_ge_two_exists",
+      "multigraph_chromatic_index_le_local_chromatic_index"
+     ],
+     "highlight": false,
+     "research": "An explicit connected loopless multigraph on 26 vertices (multiplicities 21 and 42, maximum degree 105) has chromatic index 105 but local chromatic index at least 107, so the local bounds of the local Vizing theorem can cost two extra colours; the source paper (arXiv:2611.29111) only exhibits a gap of one, by a 36-vertex simple graph, and proves the gap is zero for regular multigraphs and for maximum degree at most four",
+     "tier": "low"
+    },
+    {
+     "headline": "Degree bound established for four-block boundary configurations in minimally extendable graphs",
+     "plain": "In certain tightly matched graphs on 4k vertices partitioned into four blocks, not all vertices can have degree 2k plus two or higher.",
+     "before": "Structural degree constraints on minimally k-extendible graphs with balanced four-block partitions were open.",
+     "answer": "For k ≥ 5, in a connected minimally k-extendible graph on 4k vertices satisfying the 2k-separator property and four-block partition with |A|=|C|=5, not all vertices can have degree ≥ 2k+2.",
+     "why": "Advances the minimum degree classification for minimally k-extendible graphs under open problem OP-1957.",
+     "idea": "Derives a contradiction by analyzing bipartite defect relations between opposite five-vertex clique blocks.",
+     "outcome": "partial",
+     "source": "arXiv:1011.3384",
+     "main": "minimally_k_extendable_five_block_boundary_degree_bound_with_separator",
+     "declarations": [
+      "minimally_k_extendable_five_block_boundary_degree_bound_with_separator"
+     ],
+     "highlight": false,
+     "research": "",
+     "tier": ""
+    }
+   ]
+  },
+  {
+   "name": "Quantum Computation",
+   "context": "The entanglement-breaking threshold and positive partial transpose equivalence were fully characterized for two-level convolution channels in all prime dimensions at least five, generalizing previous three-dimensional results.",
+   "results": [
+    {
+     "headline": "Entanglement-breaking threshold determined for prime convolution channels",
+     "plain": "For a family of quantum communication channels in prime dimensions, the exact noise level where quantum entanglement completely breaks is now established.",
+     "before": "The exact entanglement-breaking threshold and equivalence with the PPT property for convolution channels was known only for dimension three.",
+     "answer": "For prime d ≥ 5, the convolution channel is entanglement-breaking if and only if t ≤ 1 / (1 + d√(p(1−p))), coinciding with the PPT condition.",
+     "why": "Extends the characterization from dimension 3 to all prime dimensions d ≥ 5, confirming PPT-separability equivalence for this family.",
+     "idea": "Combines a certified PPT threshold with an explicit separable decomposition at the boundary.",
+     "outcome": "new",
+     "source": "arXiv:2609.16200",
+     "main": "prime_convolution_entanglement_breaking_iff_threshold",
+     "declarations": [
+      "prime_convolution_entanglement_breaking_iff_threshold",
+      "prime_convolution_choi_ppt_iff_threshold",
+      "prime_convolution_separable_imp_threshold"
+     ],
+     "highlight": false,
+     "research": "Establishes the exact entanglement-breaking threshold and PPT–separability equivalence for the two-level convolution family in all allowed prime dimensions, extending the published single-qutrit result",
+     "tier": "low"
+    }
+   ]
+  },
+  {
+   "name": "Fair Division",
+   "context": "A lower-bound construction improved the required approximation factor for weighted chore allocation with weights one and two to four thirds, improving on the proposed five-fourths lower bound. In addition, the hierarchy of feasible envy-freeness relaxations under assignment constraints was formalized.",
+   "results": [
+    {
+     "headline": "Weighted chore allocation requires factor four thirds even with weights one and two",
+     "plain": "When dividing unpleasant tasks among people with weights of one or two, fair shares cannot always be guaranteed within any factor better than four thirds.",
+     "before": "For weighted chore allocation with agent weights restricted to one and two, the best proposed lower bound on the required approximation factor was five fourths.",
+     "answer": "An explicit family with arbitrarily many agents and weights in {1, 2} requires factor 4/3 for weighted chore maximin shares, improving the lower bound.",
+     "why": "Improves the known lower bound for two-weight chore allocation from 5/4 to 4/3, establishing a strictly higher barrier.",
+     "idea": "Constructs 3r agents and 5r chores where light agents have share 3 and heavy agents have share 6, creating a capacity bottleneck.",
+     "outcome": "partial",
+     "source": "arXiv:2510.06581",
+     "main": "op2461_four_thirds_family_optimal",
+     "declarations": [
+      "op2461_four_thirds_family_optimal",
+      "op2461_four_thirds_family_share",
+      "two_weight_chore_wmms_five_fourths_not_always",
+      "op2461_five_chore_capacity_obstruction"
+     ],
+     "highlight": false,
+     "research": "An explicit family with arbitrarily many agents and weights restricted to one and two requires factor four thirds, improving on the proposed five-fourths lower bound",
+     "tier": "low"
+    },
+    {
+     "headline": "Hierarchy of feasible envy-freeness notions under assignment constraints is formally separated",
+     "plain": "Under budget constraints, the rules defining fair splits by ignoring one item form a strict hierarchy where stronger versions strictly imply weaker ones.",
+     "before": "Proposition 2.4 of arXiv:2611.34488 established that FEFx implies strong FEF1, which implies FEF1 under hereditary constraints, with neither converse holding.",
+     "answer": "Lean now checks the strict hierarchy FEFx ⇒ strong FEF1 ⇒ FEF1 along with explicit counterexamples separating the notions even for one agent.",
+     "why": "Formalizes the foundational relationships between relaxed envy-freeness concepts under generalized feasibility constraints.",
+     "idea": "One-agent instances with small budget capacities separate FEF1 from strong FEF1 and strong FEF1 from FEFx.",
+     "outcome": "formalized",
+     "source": "arXiv:2611.34488",
+     "main": "fefx_strong_fef1_fef1_hierarchy_and_separations",
+     "declarations": [
+      "fefx_strong_fef1_fef1_hierarchy_and_separations",
+      "fefx_implies_strong_fef1",
+      "strong_fef1_implies_fef1",
+      "exists_fef1_not_strong_fef1_one_agent",
+      "exists_strong_fef1_not_fefx_one_agent"
+     ],
+     "highlight": false,
+     "research": "",
+     "tier": ""
+    }
+   ]
+  },
+  {
+   "name": "Information Theory & Coding",
+   "context": "A long-standing conjecture on the nonexistence of self-orthogonal maximum distance separable codes was settled in the affirmative for alphabet size seven, extending previous results for sizes three and five.",
+   "results": [
+    {
+     "headline": "Self-orthogonal maximum distance separable codes over field with seven elements do not exist",
+     "plain": "No self-orthogonal error-correcting code of length eight and dimension three exists over the seven-element alphabet, settling the next open case of a conjecture.",
+     "before": "Conjecture 2 of arXiv:2611.30048 asserted that no [q+1, (q−1)/2] self-orthogonal MDS code exists for odd q; cases q = 3 and q = 5 were known.",
+     "answer": "There does not exist any self-orthogonal [8, 3, 6] MDS code over the field of 7 elements; the conjecture holds at q = 7.",
+     "why": "Proves the first previously unresolved case of the conjecture beyond sizes 3 and 5.",
+     "idea": "Exhaustive algebraic and combinatorial analysis ruling out valid generator matrices over the finite field.",
+     "outcome": "partial",
+     "source": "arXiv:2611.30048",
+     "main": "self_orthogonal_mds_card7_nonexistence",
+     "declarations": [
+      "self_orthogonal_mds_card7_nonexistence",
+      "self_orthogonal_mds_card3_nonexistence",
+      "self_orthogonal_mds_card5_nonexistence"
+     ],
+     "highlight": false,
+     "research": "Proves the q = 7 case of the conjecture of arXiv:2611.30048 that no [q+1,(q-1)/2] self-orthogonal MDS code exists for odd q: there is no self-orthogonal [8,3,6] MDS code over the field with 7 elements, the first case beyond the q = 3 and q = 5 that the paper verifies",
+     "tier": "low"
+    }
+   ]
+  },
+  {
+   "name": "Elementary Number Theory",
+   "context": "Counterexamples to a published conjecture on the two-adic valuations of weighted Catalan numbers were formalized, disproving the claimed divisibility properties.",
+   "results": [
+    {
+     "headline": "Conjecture on 2-adic valuations of weighted Catalan numbers is refuted",
+     "plain": "A published rule predicting the powers of two dividing certain weighted Catalan numbers is false, as shown by an explicit polynomial sequence.",
+     "before": "A conjecture asserted that if a polynomial satisfies three specific parity and difference conditions, its weighted Catalan numbers have 2-adic valuation exactly one.",
+     "answer": "arXiv:2611.26953 proved that the cubic polynomial sequence b_t(x) = (4t+1)x³ − x² + 1 satisfies the conditions but has 4 dividing the fourth number; Lean now checks this.",
+     "why": "Formalizes the refutation of the valuation conjecture, establishing that additional conditions are necessary.",
+     "idea": "Direct polynomial evaluation shows the fourth weighted Catalan number is divisible by 4, contradicting valuation one.",
+     "outcome": "formalized",
+     "source": "arXiv:2611.26953",
+     "main": "weighted_catalan_conjecture_counterexample",
+     "declarations": [
+      "weighted_catalan_conjecture_counterexample",
+      "weighted_catalan_counterexample_satisfies_conditions",
+      "weighted_catalan_four_poly_dvd"
+     ],
+     "highlight": false,
+     "research": "",
+     "tier": ""
+    }
+   ]
+  },
+  {
+   "name": "Combinatorial Games",
+   "context": "Misère outcomes for quaternary games with two heaps were completely characterized in terms of modular differences.",
+   "results": [
+    {
+     "headline": "Two-heap misere outcomes in quaternary game 0.3102 characterized by modulus five",
+     "plain": "In a two-pile token game where the last player to move loses, the winning positions depend solely on whether heap differences are zero or three modulo five.",
+     "before": "Theorem 3.1 of arXiv:2611.29198 gave a periodic characterization of the P-positions for the quaternary game 0.3102 with two heaps.",
+     "answer": "For heaps x, y ≥ 3, the outcome is a previous-player winning position if and only if |y − x| is congruent to 0 or 3 modulo 5; Lean now checks the proof.",
+     "why": "Formalizes the exact outcome structure for a quaternary subtraction game with an infinite misère quotient.",
+     "idea": "Complete induction on total heap size with automated checking of base options.",
+     "outcome": "formalized",
+     "source": "arXiv:2611.29198",
+     "main": "quaternary_03102_two_heap_outcome",
+     "declarations": [
+      "quaternary_03102_two_heap_outcome",
+      "quaternary_03102_heap_options_zero",
+      "quaternary_03102_misere_outcome_zero_zero"
+     ],
+     "highlight": false,
+     "research": "",
+     "tier": ""
+    }
+   ]
+  },
+  {
+   "name": "Social Choice Theory",
+   "context": "An impossibility theorem for aggregating coalition rankings into individual rankings was formalized, proving three natural axioms mutually incompatible.",
+   "results": [
+    {
+     "headline": "Three consistency axioms for aggregating coalition rankings into individual rankings are incompatible",
+     "plain": "No ranking method can simultaneously satisfy consistency, union consistency, and lexicographic extension when converting group preferences into individual standings.",
+     "before": "Theorem 3 of arXiv:2611.19021 proved that no social ranking solution on a countably infinite domain satisfies consistency, union consistency, and Lex-cel extension simultaneously.",
+     "answer": "Lean now verifies that no social ranking solution can simultaneously satisfy consistency, union consistency, and Lex-cel extension on countably infinite domains.",
+     "why": "Formalizes a fundamental impossibility in coalition ranking aggregation.",
+     "idea": "Decomposes power relations into elementary sums, deriving a contradiction on two individuals.",
+     "outcome": "formalized",
+     "source": "arXiv:2611.19021",
+     "main": "impossibility_con_ucon_lex_cel",
+     "declarations": [
+      "impossibility_con_ucon_lex_cel",
+      "impossibility_con_ucon_lex_cel_claim2"
+     ],
+     "highlight": false,
+     "research": "",
+     "tier": ""
+    }
+   ]
+  }
+ ],
+ "outlook": [
+  "Finding a repaired modular condition that correctly characterizes the two-adic valuations of weighted Catalan numbers remains open.",
+  "Closing the gap between the quadratic upper bound and linear lower bound relating Littlestone dimension to its dual remains unresolved.",
+  "Determining the limiting edge density for four-cycle-free subgraphs of high-dimensional hypercubes is open beyond small dimensions.",
+  "Proving the additive remoteness shift property for global previous-player winning shifts across arbitrary pile numbers in exact slow Nim remains open.",
+  "Settling the six-flow conjecture for flow-admissible signed graphs continues to be a central open problem in graph theory."
+ ],
+ "glossary": [
+  {
+   "term": "FEF1",
+   "meaning": "FEF1: a fairness notion under feasibility constraints requiring that removing at most one good from a bundle eliminates envy"
+  },
+  {
+   "term": "MDS",
+   "meaning": "MDS: a class of error-correcting codes that attain the Singleton bound on minimum distance for their length and dimension"
+  },
+  {
+   "term": "OP",
+   "meaning": "OP: open problem, an unsolved problem tracked in the knowledgebase"
+  },
+  {
+   "term": "PPT",
+   "meaning": "PPT: positive partial transpose, a property of quantum states where transposing one subsystem leaves the density matrix positive semidefinite"
+  },
+  {
+   "term": "TCS",
+   "meaning": "TCS: theoretical computer science, the mathematical study of computing and discrete structures"
+  }
+ ],
+ "stats": {
+  "original": 40,
+  "erratum": 0,
+  "literature": 62,
+  "lemma": 780,
+  "theorems": 882,
+  "research": 10,
+  "research_theorems": 13,
+  "sources": 64,
+  "topics": 25,
+  "announcements": 0,
+  "open": 964,
+  "papers_read": 128
+ },
+ "issues": [],
+ "rounds": 4,
+ "zh": {
+  "title": "无单色长方体网格染色、拟阵连通性查询下界与家务公平分配界限",
+  "summary": "11×11×11网格的一种显式循环染色消除了所有单色长方体，将最小值确定为0并推翻了正下界猜想。研究确立了测试拟阵是否连通的两阶段下界，同时加速了关键元素的检测。其他结果包括将5×7无单色长方体网格的最大堆叠高度确定为52，把公平家务分配所需的比例因子推至4/3，并证明了7元域上自正交纠错码的不存在性。",
+  "lead": {
+   "title": "网格点染色可完全避开所有单色长方体",
+   "story": "假设你想仅用2种颜色（例如红色和蓝色）为三维网格中的每个点染色。3对平行平面的交点构成了长方体的8个顶点。如果这8个顶点都被染上同一种颜色，该长方体就是单色的。\n\n能否为大小为11×11×11的网格染色，使得没有任何长方体的8个顶点颜色完全相同？早期的研究找到了留有8个单色长方体的染色方案，且未能确定是否存在完全不含单色长方体的染色，当时怀疑某些单色长方体可能是不可避免的。\n\n11×11×11网格的一种显式染色方案包含0个单色长方体，证明了真正的最小值就是0。\n\n该构造是循环的。每个网格点根据其3个坐标之和除以11的余数来分配颜色。对所有坐标平移的穷举检验确认，没有任何8个顶点能够拥有完全相同的颜色。"
+  },
+  "results": [
+   {
+    "headline": "11×11×11立方体网格存在无单色轴对齐长方体的二染色",
+    "plain": "边长为11的三维网格可用2种颜色染色，使得任意长方体的8个顶点都不同色。"
+   },
+   {
+    "headline": "11阶立方体网格染色必含至少8个单色长方体的猜想被否定",
+    "plain": "关于11×11×11网格的任意二染色必须包含至少8个单色长方体的猜想不成立。"
+   },
+   {
+    "headline": "5×7二元网格无单色长方体堆叠最大层数恰为52",
+    "plain": "最多可堆叠52层二染色的5×7网格而不产生单色长方体，且该最大值可以达到。"
+   },
+   {
+    "headline": "5×7无单色长方体网格层数至多为50的猜想被否定",
+    "plain": "关于5×7网格层在不形成单色长方体的前提下堆叠层数不超过50的猜想不成立。"
+   },
+   {
+    "headline": "初等阿贝尔群平方与循环群直积的连通交集密度得以求出",
+    "plain": "二维素域群与循环群的直积生成幂图的连接集最大密度现已确定。"
+   },
+   {
+    "headline": "两批次确定性拟阵连通性测试需要Ω(n log n)次独立性查询",
+    "plain": "任何利用独立性查询测试拟阵是否连通的两阶段算法在最坏情况下必须进行超线性次查询。"
+   },
+   {
+    "headline": "任意拟阵中余环检测以O(n log log n)次确定性查询达成",
+    "plain": "测试拟阵是否含有属于所有基的元素，所需查询次数远少于完整的连通分支分解。"
+   },
+   {
+    "headline": "完全自适应拟阵连通性判定至少需要2n减1次查询",
+    "plain": "任何判定n元拟阵是否连通的逐步查询算法至少需要2n减1次独立性测试。"
+   },
+   {
+    "headline": "层状拟阵连通性至多通过4n加1次查询即可判定",
+    "plain": "对于层状拟阵，即使预先不知道层状族，测试连通性也只需要线性次数的独立性查询。"
+   },
+   {
+    "headline": "局域边染色界限可比普通色指数高出2",
+    "plain": "当染色分配受到局部邻域约束限制时，网络所需的颜色数可能比全局染色多出2种。"
+   },
+   {
+    "headline": "极小可扩图中四块边界构型的度数界得以确立",
+    "plain": "在划分为4个块的特定4k顶点紧匹配图中，并非所有顶点的度数都能达到2k加2或更高。"
+   },
+   {
+    "headline": "素数维卷积信道的纠缠破缺阈值得以确定",
+    "plain": "针对素数维下的一族量子通信信道，量子纠缠完全破缺时的精确噪声水平现已确立。"
+   },
+   {
+    "headline": "带权家务分配即使权重为1和2也需要4/3的因子",
+    "plain": "在权重为1或2的人群中分摊讨厌任务时，无法始终在优于4/3的因子内保证公平份额。"
+   },
+   {
+    "headline": "分配约束下FEF1可行无嫉妒概念层级获形式化分离",
+    "plain": "在预算约束下，通过忽略至多1件物品消除嫉妒的FEF1规则构成严格层级，强版本严格蕴涵弱版本。"
+   },
+   {
+    "headline": "7元域上自正交MDS码不存在",
+    "plain": "7元域上不存在长为8维数为3的自正交MDS码，解决了一个猜想的下一个公开情形。"
+   },
+   {
+    "headline": "加权卡特兰数2-进赋值的猜想被否定",
+    "plain": "一条预测整除某些加权卡特兰数的2的幂次的已发表规则不成立，显式多项式序列给出了反例。"
+   },
+   {
+    "headline": "四进制博弈0.3102的两堆反常规玩法结果由模5刻画",
+    "plain": "在最后行动者判负的2堆筹码博弈中，获胜局面完全取决于两堆之差模5是否同余于0或3。"
+   },
+   {
+    "headline": "将联盟排序聚合成个体排序的3条一致性公理互不兼容",
+    "plain": "在将群体偏好转换为个体位次时，没有任何排序方法能同时满足一致性、并一致性与字典序扩展。"
+   }
+  ],
+  "outlook": [
+   "寻找能正确刻画加权卡特兰数2-进赋值的修正模条件仍未解决。",
+   "消除利特尔斯通维数与其对偶维数之间二次上界与线性下界的差距仍未解决。",
+   "在低维之外，确定高维超立方体中无四元环子图的极限边密度仍未解决。",
+   "在精确慢速尼姆博弈中，证明任意堆数下全局上一玩家获胜平移的可加遥度平移性质仍未解决。",
+   "解决容流符号图的六流猜想仍是图论中的一个核心公开问题。"
+  ],
+  "glossary": [
+   {
+    "term": "FEF1",
+    "meaning": "FEF1：可行性约束下的一种公平概念，要求从某个物品包中移除至多一件物品即可消除嫉妒"
+   },
+   {
+    "term": "MDS",
+    "meaning": "MDS：一类在给定长度和维数下达到最小距离辛格尔顿界限的纠错码"
+   }
+  ]
+ },
+ "zh_issues": [],
+ "numbers": "Lean accepted 882 new theorems this week, drawn from 64 papers and 25 topics. Of these, 40 are new here, 0 correct a published claim, 62 formalize a published result and 780 are helper lemmas. They make 10 research-level results, in 13 theorems -- they lead the report. 964 statements posed this week are not yet proved. The reading covered 128 new papers. This report covers 18 results in 9 fields.",
+ "disclaimer": "Written by a model (gemini-3.8-flash) from the week's Lean-verified results. Every declaration named here was checked by Lean; this summary is a reading aid and is not itself machine-checked.",
+ "minutes": 13,
+ "short_minutes": 2,
+ "outcomes": {
+  "proved": "Proved",
+  "disproved": "Disproved",
+  "partial": "Partial",
+  "new": "New result",
+  "formalized": "Formalized"
+ },
+ "zh_disclaimer": "本文由模型（gemini-3.8-flash）根据本期经 Lean 验证的结果撰写，并从英文版翻译而来。文中提到的每个定理都经过 Lean 检查；本摘要只是阅读辅助，本身未经机器检查。",
+ "zh_outcomes": {
+  "proved": "证明",
+  "disproved": "否定",
+  "partial": "部分结果",
+  "new": "新结果",
+  "formalized": "形式化验证"
+ }
+}

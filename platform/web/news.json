@@ -3,6 +3,20 @@
  "entries": [
   {
    "date": "2026-11-29",
+   "kind": "weekly",
+   "week": "2026-W48",
+   "title": "Week of 23–29 Nov 2026: Box-Free Grid Colorings, Matroid Connectedness Query Bounds, and Fair Chore Division Limits",
+   "body": "An explicit cyclic coloring of the eleven-by-eleven-by-eleven grid eliminated all monochromatic boxes, settling the minimum at zero and disproving a positive lower-bound conjecture. A two-stage lower bound was established for testing whether a matroid is connected, while detecting critical elements was accelerated. Other results determined the maximum height of box-free five-by-seven grids at fifty-two, pushed the required factor for fair chore sharing to four thirds, and proved the nonexistence of self-orthogonal error-correcting codes over seven elements.\n\nProved. Eleven-cube admits binary coloring with zero monochromatic axis-parallel boxes\n\nProved. Maximum box-free stack of five-by-seven binary grid layers is exactly fifty-two\n\nProved. Two-batch deterministic matroid connectedness requires Ω(n log n) independence queries\n\nNew result. Coloop detection in arbitrary matroids achieved in O(n log log n) deterministic queries\n\nLean accepted 882 new theorems this week, drawn from 64 papers and 25 topics. Of these, 40 are new here, 0 correct a published claim, 62 formalize a published result and 780 are helper lemmas. They make 10 research-level results, in 13 theorems -- they lead the report. 964 statements posed this week are not yet proved. The reading covered 128 new papers. This report covers 18 results in 9 fields.",
+   "declarations": [],
+   "links": [
+    {
+     "label": "Read the weekly report (13 min)",
+     "href": "weekly/2026-W48/"
+    }
+   ]
+  },
+  {
+   "date": "2026-11-29",
    "kind": "daily",
    "title": "Daily reading: 2 research-level, 113 proved, 24 open",
    "research": {
