@@ -2,6 +2,122 @@
  "about": "Announcements for the News section of the home page, newest first. kind is launch (something new on the site or in the machine), proof (a result Lean accepted), daily (written by `aftd daily`: what the day's reading posed, proved and left open) or weekly (written by `aftd interpret --week --write`: points at that week's report in weekly/, which the build checks like a proof entry). A proof entry must name the declarations it announces, and the build refuses one that names anything Lean has not verified. body is plain text: a blank line starts a new paragraph, `backticks` set code. links are optional; an href without a scheme is relative to the site root.",
  "entries": [
   {
+   "date": "2026-11-30",
+   "kind": "daily",
+   "title": "Daily reading: 0 research-level, 50 proved, 36 open",
+   "research": {
+    "results": 0,
+    "theorems": 0
+   },
+   "body": "No research-level result today. In graph theory and combinatorics, the minimum order of a bipartite hypotraceable graph in OP-1950 was bounded above by 200, OP-874 gained matching-cut obstructions, OP-309 received uncovered-density bounds, and OP-939 established that B_h sets are B_r sets for r <= h. In quantum measurements, OP-693 bounded the minimal size of subspace-compatible globally incompatible families by d^2 in dimension d, OP-691 added code certification results, and thread RT-1 conditionally reduced OP-205 via Boolean class models. Published theorems formalized in full include a broadcast completion time lower bound from arXiv:2611.37489 and weighted uncovered candidate step invariance from arXiv:2611.30683. The 25 papers read today addressed subjects such as tensor rank, deletion channels, and Monge graphs, introducing 70 open-problem entries; 36 statements remain open, including Littlestone dimensions of switch sequences.\n\nThe Proposer read 33 new paper(s) and listed 31 open problem(s); 39 new question(s) of AFTD's own were adopted onto the list; 6 list entries were stated in Lean, as were 10 results the papers prove; the Proposer posed 43 more from what the knowledgebase already holds (80 new theorem statement(s) in all, each checked against its English in both directions). The Prover proved 50 theorem(s), 29 of them helper lemmas, which are not listed below; 36 of today's statements are not yet proved and stay in the knowledgebase, marked as such.\n\nAnswers OP-1950. `op_1950_min_order_bipartite_hypotraceable_lt_two_hundred` (arXiv:2611.23018): Open Problem OP-1950: the minimum order of a bipartite hypotraceable graph on at least 3 vertices is strictly less than 200.\n\nPartial result on OP-874. `op874_monochromatic_factor_pentagon_no_two_four_state` (arXiv:2610.41950): A monochromatic factor five-cycle cannot occur in any compatible two-versus-four local state, because its five factor-edge colors would have to be distinct among four high colors.\n\nPartial result on OP-874. `op874_local_maximum_global_unselected_pair_obstruction` (arXiv:2610.41950): For the displayed locally maximum matching cut, even allowing factor edges to have two low owners, no compatible two-versus-four state with singly owned matching edges uses one fixed pair of high colors on every unselected factor edge.\n\nPartial result on OP-874. `op874_local_maximum_global_pair_obstruction_data` (arXiv:2610.41950): The displayed graph is simple, connected, cubic and bridgeless; its displayed matching cut has size eight, is locally maximal, and is not globally maximum because a cut of size twelve exists.\n\nPartial result on OP-309. `op309_near_extremal_p3_upper_arithmetic` (arXiv:2610.21868): At order 16+56m, the P3 congruence improves the cubic uncovered-density bound to 4+20m.\n\nPartial result on OP-309. `op309_twenty_splice_p3_upper_arithmetic` (arXiv:2610.21868): At order 20+56m, the P3 congruence improves the cubic uncovered-density bound to 5+20m.\n\nPartial result on OP-939. `is_bh_of_le` (arXiv:2611.01871): If h and r are natural numbers with r ≤ h, and A ⊆ ℕ is a nonempty B_h set of natural numbers, then A is also a B_r set.\n\nPartial result on OP-693. `subspace_incompatible_family_three_three` (arXiv:2610.37347): There exists a family of 3 binary measurements on C^3 that is incompatible on C^3 yet jointly measurable on every proper subspace of C^3, so has_subspace_compatible_incompatible_family 3 3 holds.\n\nThread RT-1. `cycle_power_dyadic_neighbourhood_compress_three`: Let j ≥ 1. In a tight, exactly dyadically covered, fully covered integer Boolean class model x at exponent j+3 (D = 2^(j+3), g = 2^j; x r a says that the class rooted at r contains offset a) with exactly j+4 classes through every vertex, suppose that every…\n\nThread RT-1. `cycle_power_three_local_model_no_island`: A local exponent-3 class model cannot contain the island {0, 3, 4, 7}. Let y : ℤ → ℕ → Bool, where y q b says the class rooted at q contains offset b (offsets 0..7). Suppose the classes y q with -7 ≤ q ≤ 7 are tight at exponent 3; for -1 ≤ v ≤ 5 each rank i…\n\nThread RT-1. `cycle_power_dyadic_optimal_count_no_middle_island_of_dyadic_neighbourhood`: Conditional proof of the island exclusion for every exponent j+3 ≥ 4, with D = 2^(j+3), g = 2^j. Hypotheses: (hN) without a count, an island class [0, g) ∪ [3g, 5g) ∪ [7g, D) rooted at p forces every root within 7g of p to have the canonical 2-adic shape…\n\nThread RT-1. `simple_graph_equivalence_covering_number_cycle_power_two_pow_even_not_dvd_of_dyadic_neighbourhood`: Conditional reduction of OP-205. With D = 2^(j+3), g = 2^j, suppose (hfull), without a vertex count and for j ≥ 3: in every tight, exactly dyadically covered, fully covered integer Boolean class model, a class with an offset in [D/4, 3D/4) contains [0, D/4)…\n\nThread RT-1. `simple_graph_equivalence_covering_number_cycle_power_two_pow_even_not_dvd_of_outer_full_and_dyadic_neighbourhood`: Conditional reduction of OP-205 to two count-free statements. With D = 2^(j+3), g = 2^j, suppose (hfull), for j ≥ 3: in every tight, exactly dyadically covered, fully covered integer Boolean class model, a class with an offset in [D/4, 3D/4) contains [0,…\n\nFormalized. `weighted_uncovered_step_invariance` (arXiv:2611.30683, Section 4, Theorem 4.3 proof): For any finite type of voters V and candidate type C with decidable equality, given a preference profile prof : V → LinearOrder C, a real parameter lam : ℝ satisfying (1 : ℝ) / 2 ≤ lam and lam ≤ 1, a candidate finset S : Finset C, a new candidate c_new : C…\n\nFormalized. `broadcast_completion_time_lower_bound` (arXiv:2611.37489 Theorem 1): For every broadcast instance consisting of a connected undirected simple graph G on a finite vertex set V, a source node s, k packets of size B bits with 1 ≤ B and |V| ≤ 2^B, every correct deterministic broadcast scheme that outputs the k packets at all…\n\nOpen. `normalization_of_computable_betting_strategies` (arXiv:2611.31004 Lemma 2): For every computable scan rule π : List Bool → ℕ and every computable fair non-negative rational capital function d with d([]) = 1, there exist a computable fair positive rational capital function D with D([]) = 1 and a computable signed wager fraction h…\n\nOpen. `weighted_uncovered_distortion_bound` (arXiv:2611.30683, Lemma 4.2; Munagala and Wang (2019)): For any finite voter type V and candidate type C, preference profile prof : V → LinearOrder C, and pseudometric space on V ⊕ C satisfying is_consistent_pseudometric V C prof, if candidate x satisfies is_weighted_uncovered prof ((Real.sqrt 5 - 1) / 2) S x for…\n\nOpen. `online_wus_winner_is_weighted_uncovered` (arXiv:2611.30683, Theorem 4.3 proof): For any finite voter type V, candidate type C with decidable equality, preference profile prof : V → LinearOrder C, injective candidate sequence c : ℕ → C satisfying Function.Injective c, and natural number t : ℕ, the candidate online_wus_winner prof c t…\n\nOpen. `prop6_switch_seq_one` (arXiv:2611.28727): For every natural number n ≥ 1, the Littlestone dimension of switch_seq n 1 equals 1 + Nat.log 2 n, cast to ℕ∞.\n\nOpen. `online_wus_metric_distortion` (arXiv:2611.30683, Theorem 4.3): In the full information incumbent-challenger model with finite voter type V, candidate type C with decidable equality, preference profile prof : V → LinearOrder C, consistent pseudometric space on V ⊕ C satisfying is_consistent_pseudometric V C prof, and an…\n\nOpen. `op_2208_switch_seq_littlestone_dim` (arXiv:2611.28727): For all natural numbers n ≥ 1 and odd k ≥ 3, the Littlestone dimension of the concept class switch_seq n k of binary sequences on Fin n with at most k switches equals 1 + switch_vk k n, cast to ℕ∞.",
+   "declarations": [
+    "op_1950_min_order_bipartite_hypotraceable_lt_two_hundred",
+    "exists_bipartite_hypotraceable_order_150",
+    "op874_monochromatic_factor_pentagon_no_two_four_state",
+    "op874_local_maximum_global_unselected_pair_obstruction",
+    "op874_local_maximum_global_pair_obstruction_data",
+    "op309_near_extremal_p3_upper_arithmetic",
+    "op309_twenty_splice_p3_upper_arithmetic",
+    "wager_fraction_squared_le_telescoping",
+    "is_weighted_uncovered_singleton",
+    "wager_fraction_squared_telescoping_sum",
+    "weighted_uncovered_step_invariance",
+    "list_switches_nil",
+    "switch_seq_one_zero_card",
+    "switch_qk_zero",
+    "switch_vk_zero",
+    "single_job_parallel_schedule_feasible",
+    "water_filling_load_exchange_sum_sq_diff",
+    "feasible_schedule_completion_time_ge_half_sum_sq_loads",
+    "is_bh_of_le",
+    "cluster_ratio_convex_of_spanner",
+    "gather_diam_spanner_le",
+    "cube_orthogonal_exists_norm_maximizer",
+    "cube_vector_pigeonhole_ones",
+    "euclidean_disk_contains_center",
+    "dyadic_hitting_recurrence_sum",
+    "subspace_incompatible_family_three_three",
+    "exists_randomized_online_hitting_algorithm",
+    "min_subspace_incompatible_family_size_le_three",
+    "min_subspace_incompatible_family_size_le_dim_sq",
+    "fourier_sparsity_eq_zero_iff",
+    "cycle_power_dyadic_neighbourhood_compress_three",
+    "cycle_power_three_local_model_no_island",
+    "cycle_power_dyadic_optimal_count_no_middle_island_of_dyadic_neighbourhood",
+    "hasTorusApproximationReal_zero",
+    "modularZeroTest_zero",
+    "simple_graph_equivalence_covering_number_cycle_power_two_pow_even_not_dvd_of_dyadic_neighbourhood",
+    "simple_graph_equivalence_covering_number_cycle_power_two_pow_even_not_dvd_of_outer_full_and_dyadic_neighbourhood",
+    "is_jointly_measurable_on_pullback",
+    "not_can_certify_noiseless_codes_zero",
+    "fwdDiff_q_periodic_dvd_prime",
+    "can_certify_noiseless_codes_ge_two",
+    "amalg_edge_symm",
+    "injective_transcript_card_le",
+    "even_linked_double_star_paired_path_forest",
+    "pk_free_hole_rotation_releases_guard",
+    "broadcast_completion_time_lower_bound",
+    "pk_free_hole_continuous_confinement_obstruction",
+    "pk_free_hole_two_mobile_fixed_block_obstruction",
+    "cop_win_from_guarded_region_with_induced_prefix",
+    "cop_win_of_guard_handoff_to_induced_prefix"
+   ],
+   "links": [
+    {
+     "label": "arXiv:2610.37347",
+     "href": "https://arxiv.org/abs/2610.37347"
+    },
+    {
+     "label": "arXiv:2611.01871",
+     "href": "https://arxiv.org/abs/2611.01871"
+    },
+    {
+     "label": "arXiv:2611.19632",
+     "href": "https://arxiv.org/abs/2611.19632"
+    },
+    {
+     "label": "arXiv:2611.28727",
+     "href": "https://arxiv.org/abs/2611.28727"
+    },
+    {
+     "label": "arXiv:2611.36704",
+     "href": "https://arxiv.org/abs/2611.36704"
+    },
+    {
+     "label": "arXiv:2611.36285",
+     "href": "https://arxiv.org/abs/2611.36285"
+    },
+    {
+     "label": "arXiv:2611.36585",
+     "href": "https://arxiv.org/abs/2611.36585"
+    },
+    {
+     "label": "arXiv:2611.36548",
+     "href": "https://arxiv.org/abs/2611.36548"
+    },
+    {
+     "label": "arXiv:2611.36743",
+     "href": "https://arxiv.org/abs/2611.36743"
+    },
+    {
+     "label": "arXiv:2611.37194",
+     "href": "https://arxiv.org/abs/2611.37194"
+    },
+    {
+     "label": "arXiv:2611.37170",
+     "href": "https://arxiv.org/abs/2611.37170"
+    },
+    {
+     "label": "arXiv:2611.35945",
+     "href": "https://arxiv.org/abs/2611.35945"
+    },
+    {
+     "label": "Open problems",
+     "href": "problems/"
+    }
+   ]
+  },
+  {
    "date": "2026-11-29",
    "kind": "weekly",
    "week": "2026-W48",
