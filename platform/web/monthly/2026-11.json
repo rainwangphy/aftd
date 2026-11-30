@@ -1,0 +1,328 @@
+{
+ "week": "2026-11",
+ "start": "2026-11-01",
+ "end": "2026-11-30",
+ "format": 3,
+ "period": "month",
+ "partial": false,
+ "language": "English",
+ "model": "gemini-3.8-flash",
+ "generated": "2026-11-30",
+ "title": "Box-Free Grids, Quantum Bounds, and Compensatory Picking Fairness",
+ "summary": "This month resolved key questions across combinatorics, quantum maps, and games. A coordinate coloring eliminated monochromatic boxes in grids. A conjectured spectral bound on quantum operations was disproved above dimension two. Sequential picking was proved fair in equilibrium, narrow networks proved hard, and cut games exhibited deviation cycles.",
+ "lead": {
+  "main": "cube11_minimum_monochromatic_boxes_false",
+  "title": "Cyclic Coloring Eliminates Monochromatic Boxes in Grids",
+  "story": "Can points in a three-dimensional grid be two-colored so no rectangular box has eight identically colored corners? On an eleven-by-eleven-by-eleven grid, previous colorings always left at least eight monochromatic boxes.\n\nResearchers conjectured that eight was the minimum, believing complete avoidance impossible.\n\nA new cyclic coloring refutes this by assigning colors according to the coordinate sum modulo eleven. Every box contains corners of both colors, proving the true minimum is zero."
+ },
+ "fields": [
+  {
+   "name": "Combinatorics for TCS",
+   "context": "Grid coloring lower bounds were resolved by an explicit construction.",
+   "results": [
+    {
+     "headline": "Conjectured minimum of eight monochromatic boxes in the eleven-cube is false",
+     "plain": "An eleven-by-eleven-by-eleven grid can be colored so no box has eight same-color corners.",
+     "before": "Every two-coloring of the eleven-cube was conjectured to have at least eight monochromatic boxes.",
+     "answer": "The claim is false: an explicit cyclic coordinate coloring contains zero monochromatic boxes.",
+     "why": "Refutes the lower-bound conjecture by showing that monochromatic boxes can be eliminated entirely.",
+     "idea": "Colors depend on coordinate sums modulo eleven, breaking all candidate boxes.",
+     "outcome": "disproved",
+     "source": "arXiv:2611.19635",
+     "main": "cube11_minimum_monochromatic_boxes_false",
+     "declarations": [
+      "cube11_minimum_monochromatic_boxes_false",
+      "cube11_boxfree_coloring_exists",
+      "cube11_cyclic_coloring_has_no_box",
+      "cube11_cyclic_sumset_no_monochromatic_cube"
+     ],
+     "highlight": true,
+     "research": "refutes OP-1866 (Exact Minimum Number of Monochromatic Boxes in the Eleven-Cube)",
+     "tier": "medium"
+    }
+   ]
+  },
+  {
+   "name": "Quantum Computation",
+   "context": "Universal spectral bounds were tested on positive trace-preserving maps.",
+   "results": [
+    {
+     "headline": "Positive trace-preserving maps violate universal spectral bound in all dimensions above two",
+     "plain": "Physical operations on quantum systems can exceed a proposed eigenvalue bound in dimension three and higher.",
+     "before": "Whether positive trace-preserving maps satisfy the bound holding for two-positive maps was open.",
+     "answer": "For every d ≥ 3, an explicit map strictly violates Tr Φ ≤ d m(Φ) + d² − d.",
+     "why": "Confirms that two-positivity is strictly necessary for the universal spectral inequality.",
+     "idea": "A diagonal contraction combined with scaled partial transposition creates large trace.",
+     "outcome": "proved",
+     "source": "arXiv:2610.37187",
+     "main": "exists_positive_tp_violating_universal_spectral_bound",
+     "declarations": [
+      "exists_positive_tp_violating_universal_spectral_bound",
+      "not_universal_spectral_bound_positive_trace_preserving",
+      "not_universal_spectral_bound_positive_tp_dim_three"
+     ],
+     "highlight": true,
+     "research": "Answers the question of arXiv:2610.37187 (Sec. 9, raised in arXiv:2506.02145) in every dimension: for each d ≥ 3 an explicit decomposable positive trace-preserving map violates the bound Tr Φ ≤ d m(Φ) + d² − d, which holds for all 2-positive trace-preserving maps, by 2/(d − 1); so 2-positivity cannot be weakened to positivity in that theorem",
+     "tier": "medium"
+    }
+   ]
+  },
+  {
+   "name": "Fair Division",
+   "context": "Equilibrium fairness in sequential picking games was settled.",
+   "results": [
+    {
+     "headline": "Block-snake picking guarantees compensatory fairness in two-agent equilibria",
+     "plain": "When two people take turns choosing items under a snake-like schedule, equilibrium play is fair.",
+     "before": "Whether subgame-perfect equilibria in two-agent picking games guarantee compensatory fairness was open.",
+     "answer": "Under block-snake picking on 2k+1 items, every subgame-perfect equilibrium satisfies NEL and EF1.",
+     "why": "Settles an open problem on fairness guarantees in strategic drafts.",
+     "idea": "Equilibrium root allocations match a reverse crossout procedure balancing values.",
+     "outcome": "proved",
+     "source": "arXiv:2611.09685",
+     "main": "block_snake_two_agent_spe_nel_ef1",
+     "declarations": [
+      "block_snake_two_agent_spe_nel_ef1",
+      "block_snake_two_agent_spe_nel_ef1_three_items",
+      "picking_two_agent_spe_eq_reverse_crossout"
+     ],
+     "highlight": true,
+     "research": "settles OP-1323 (Compensatory fairness of subgame-perfect equilibria in two-agent picking games)",
+     "tier": "medium"
+    }
+   ]
+  },
+  {
+   "name": "NP-Completeness & Reductions",
+   "context": "Complexity of narrow neural network verification was classified.",
+   "results": [
+    {
+     "headline": "Zero verification for width-three neural networks on the unit interval is hard",
+     "plain": "Checking whether a neural network with three neurons per layer ever outputs zero is hard.",
+     "before": "Verifying whether a neural network has a zero on the unit interval was open for width three.",
+     "answer": "An explicit width-three ReLU network has a zero if and only if subset-sum is solvable.",
+     "why": "Pinpoints the exact width threshold where neural network verification becomes intractable.",
+     "idea": "Seven-layer blocks extract digits and accumulate subset sums along the interval.",
+     "outcome": "proved",
+     "source": "arXiv:2610.06092",
+     "main": "op75_compact_network_subset_sum",
+     "declarations": [
+      "op75_compact_network_subset_sum",
+      "op75_network_eval",
+      "op75_fold_blocks",
+      "op75_compact_block_effect",
+      "op75_compact_subset_equivalence"
+     ],
+     "highlight": true,
+     "research": "Constructs an explicit width-three ReLU network on the entire unit interval whose zero test is equivalent to a given nonnegative integer subset-sum instance; the cited paper leaves this width open",
+     "tier": "medium"
+    }
+   ]
+  },
+  {
+   "name": "Equilibria in Games",
+   "context": "Coalitional dynamics in unweighted cut games were resolved.",
+   "results": [
+    {
+     "headline": "Unweighted three-color cut game exhibits cycle of minimal coalitional deviations",
+     "plain": "In unweighted network coloring games, players can cycle through improvements even using minimal groups.",
+     "before": "Whether unweighted cut games admit cycles of minimal profitable deviations was open.",
+     "answer": "An explicit 71-vertex unweighted graph admits an infinite 33-step cycle of minimal deviations.",
+     "why": "Rules out strong potential functions in unweighted cut games for minimal coalitions.",
+     "idea": "A 32-vertex core forces deviations that cycle without any proper subcoalition improving.",
+     "outcome": "proved",
+     "source": "arXiv:1810.09278",
+     "main": "maxcut_unweighted_minimal_deviation_cycle_exists",
+     "declarations": [
+      "maxcut_unweighted_minimal_deviation_cycle_exists",
+      "maxcut_cycle71_return_steps",
+      "maxcut_cycle71_minimal_cycle_steps",
+      "maxcut_unweighted_strong_deviation_cycle_exists"
+     ],
+     "highlight": false,
+     "research": "Exhibits an unweighted three-color Max-k-Cut game with a cycle of inclusion-minimal profitable deviations, ruling out a strong potential even when deviations are restricted to minimal coalitions",
+     "tier": "medium"
+    }
+   ]
+  },
+  {
+   "name": "Algorithm Design & Analysis",
+   "context": "Parallel independence query complexity for matroids was bounded.",
+   "results": [
+    {
+     "headline": "Two-batch matroid connectedness requires superlinear independence queries",
+     "plain": "Testing if a dependency structure is connected in two query rounds takes superlinear tests.",
+     "before": "The query complexity of deciding matroid connectedness in two batches was open.",
+     "answer": "Every deterministic two-batch independence query algorithm requires at least Ω(n log n) queries.",
+     "why": "Establishes a superlinear lower bound even for single-query distinguishing witnesses.",
+     "idea": "A circuit summed with a parallel class is indistinguishable from its relaxation.",
+     "outcome": "proved",
+     "source": "arXiv:2611.23624",
+     "main": "matroid_two_batch_connectedness_log_lower",
+     "declarations": [
+      "matroid_two_batch_connectedness_log_lower",
+      "matroid_single_query_connectedness_witness"
+     ],
+     "highlight": false,
+     "research": "The two-batch Ω(n log n) lower bound already holds for single-distinguished-set witnesses: a circuit in direct sum with a parallel class and its connected relaxation. They differ on only one independence answer. The proof gives an explicit threshold-test masking construction for this restricted graphic family",
+     "tier": "medium"
+    }
+   ]
+  },
+  {
+   "name": "Graph Theory & Graph Algorithms",
+   "context": "Weighted quasi-kernel coverage was extended beyond tournament-acyclic graphs.",
+   "results": [
+    {
+     "headline": "Oriented graphs with non-neighborhood kernels admit weighted half-neighborhood coverage",
+     "plain": "In certain directed networks with weighted nodes, separated nodes can reach half the weight.",
+     "before": "Weighted half-neighborhood coverage by quasi-kernels was known only for tournament-acyclic graphs.",
+     "answer": "When induced non-neighborhoods have out-kernels, every nonnegative integer weighting has a quasi-kernel covering half the weight.",
+     "why": "Extends weighted quasi-kernel coverage to a broad class of oriented graphs.",
+     "idea": "A vertex deletion argument preserves out-neighborhoods while ensuring two-step reachability.",
+     "outcome": "proved",
+     "source": "arXiv:2610.23487",
+     "main": "digraph_nonneighborhood_kernels_weighted_half_cover",
+     "declarations": [
+      "digraph_nonneighborhood_kernels_weighted_half_cover",
+      "digraph_quasikernel_neighborhood_preserving_completion"
+     ],
+     "highlight": false,
+     "research": "Establishes weighted half-neighborhood coverage for oriented graphs whose every induced non-neighborhood has an out-kernel, including graphs outside the tournament–acyclic class treated in arXiv:2610.23487",
+     "tier": "medium"
+    }
+   ]
+  },
+  {
+   "name": "Automata & Formal Languages",
+   "context": "Strategy compression in infinite tree games was established.",
+   "results": [
+    {
+     "headline": "Positional winning strategies exist when opponent has finitely many hidden choices",
+     "plain": "In games played on branching trees, memoryless strategies win when opponent choices are visible.",
+     "before": "Positional determinacy in prioritized tree games was open with unbounded states.",
+     "answer": "A winning strategy compresses to a positional one if opponent choices are eventually public.",
+     "why": "Removes state-space restrictions and branching bounds for strategy compression.",
+     "idea": "Visible branch histories allow reconstructing interaction states without storing memory.",
+     "outcome": "proved",
+     "source": "arXiv:2611.10136",
+     "main": "prioritized_borel_finite_hidden_opponent_choices_positional",
+     "declarations": [
+      "prioritized_borel_finite_hidden_opponent_choices_positional",
+      "prioritized_borel_eventually_visible_determined_positional"
+     ],
+     "highlight": false,
+     "research": "Shows that a winner has a positional strategy whenever every legal play has finitely many opponent choices hidden behind the public direction, without a uniform bound on those choices or any restriction on the state space",
+     "tier": "medium"
+    }
+   ]
+  }
+ ],
+ "outlook": [
+  "Can four disjoint directed cycles be guaranteed in dense oriented graphs?",
+  "Does the two-batch matroid lower bound extend to adaptive algorithms?",
+  "Do all two-thirds convex games admit simple core mechanisms?"
+ ],
+ "glossary": [
+  {
+   "term": "EF1",
+   "meaning": "Envy-free up to one item: any envy disappears once some single item is removed (a good from the envied bundle, or a chore from the envious agent's own)."
+  },
+  {
+   "term": "NEL",
+   "meaning": "NEL: an allocation fairness criterion ensuring no agent envies another after removing one good from the other bundle"
+  },
+  {
+   "term": "NP",
+   "meaning": "NP: a complexity class of decision problems whose solutions can be verified in polynomial time"
+  },
+  {
+   "term": "TCS",
+   "meaning": "TCS: theoretical computer science, the mathematical study of computation and discrete structures"
+  }
+ ],
+ "stats": {
+  "original": 203,
+  "erratum": 3,
+  "literature": 453,
+  "lemma": 3700,
+  "theorems": 4359,
+  "research": 33,
+  "research_theorems": 41,
+  "sources": 360,
+  "topics": 41,
+  "announcements": 0,
+  "open": 5738,
+  "papers_read": 629
+ },
+ "issues": [],
+ "rounds": 6,
+ "zh": {
+  "title": "无单色长方体网格、量子界限与补偿挑选公平性",
+  "summary": "本月解决了组合学、量子映射与博弈论中的关键问题。一种坐标染色消除了网格中的单色长方体。关于量子操作的猜想谱界在高于2维时被否定。顺序挑选被证明在均衡下具有公平性，窄神经网络被证明求解困难，割博弈则展现出偏离循环。",
+  "lead": {
+   "title": "循环染色消除网格中的单色长方体",
+   "story": "三维网格中的点能否染成2种颜色，使得没有任何长方体的8个顶点同色？在11×11×11的网格上，以往的染色方案总会留下至少8个单色长方体。\n\n此前有猜想认为8是最小值，并认为完全避免是不可能的。\n\n一种新的循环染色通过按坐标和模11分配颜色否定了这一猜想。每个长方体都包含两种颜色的顶点，从而证明真正的最小值是0。"
+  },
+  "results": [
+   {
+    "headline": "11×11×11网格中单色长方体最小值为8的猜想不成立",
+    "plain": "11×11×11网格可以被染色，使得没有任何长方体拥有8个同色顶点。"
+   },
+   {
+    "headline": "保迹正映射在所有高于2维的维度上均违反普适谱界",
+    "plain": "在3维及更高维度中，量子系统上的物理操作可以超出所提出的一项特征值界限。"
+   },
+   {
+    "headline": "分块蛇形挑选在双人均衡中保证补偿公平性",
+    "plain": "当两人按照类蛇形顺序轮流挑选物品时，均衡博弈是公平的。"
+   },
+   {
+    "headline": "单位区间上宽度为3的神经网络零点验证是困难的",
+    "plain": "检查每层具有3个神经元的神经网络是否会输出0是困难的。"
+   },
+   {
+    "headline": "无权三色割博弈中出现极小联盟偏离循环",
+    "plain": "在无权网络染色博弈中，参与者即使只使用极小群体也可以循环进行改进。"
+   },
+   {
+    "headline": "两批次拟阵连通性检验需要超线性独立性查询",
+    "plain": "在两轮查询中检验依赖结构是否连通需要超线性次数的测试。"
+   },
+   {
+    "headline": "非邻域具有核的定向图容许加权半邻域覆盖",
+    "plain": "在某些带权节点的有向网络中，分离的节点可以触及一半的权重。"
+   },
+   {
+    "headline": "对手隐藏选择有限时存在定位必胜策略",
+    "plain": "在分支树上进行的博弈中，当对手的选择可见时，无记忆策略即可获胜。"
+   }
+  ],
+  "outlook": [
+   "稠密定向图中能否保证存在4个不相交的有向环？",
+   "两批次拟阵下界能否推广到自适应算法？",
+   "所有2/3凸博弈是否都允许简单的核心机制？"
+  ],
+  "glossary": []
+ },
+ "zh_issues": [],
+ "numbers": "Lean accepted 4359 new theorems this month, drawn from 360 papers and 41 topics. Of these, 203 are new here, 3 correct a published claim, 453 formalize a published result and 3700 are helper lemmas. They make 33 research-level results, in 41 theorems -- they lead the report. 5738 statements posed this month are not yet proved. The reading covered 629 new papers. This report covers 8 results in 8 fields.",
+ "disclaimer": "Written by a model (gemini-3.8-flash) from the month's Lean-verified results. Every declaration named here was checked by Lean; this summary is a reading aid and is not itself machine-checked.",
+ "minutes": 5,
+ "short_minutes": 1,
+ "outcomes": {
+  "proved": "Proved",
+  "disproved": "Disproved",
+  "partial": "Partial",
+  "new": "New result",
+  "formalized": "Formalized"
+ },
+ "zh_disclaimer": "本文由模型（gemini-3.8-flash）根据本期经 Lean 验证的结果撰写，并从英文版翻译而来。文中提到的每个定理都经过 Lean 检查；本摘要只是阅读辅助，本身未经机器检查。",
+ "zh_outcomes": {
+  "proved": "证明",
+  "disproved": "否定",
+  "partial": "部分结果",
+  "new": "新结果",
+  "formalized": "形式化验证"
+ }
+}

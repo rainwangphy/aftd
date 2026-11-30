@@ -3,6 +3,20 @@
  "entries": [
   {
    "date": "2026-11-30",
+   "kind": "monthly",
+   "month": "2026-11",
+   "title": "November 2026: Box-Free Grids, Quantum Bounds, and Compensatory Picking Fairness",
+   "body": "This month resolved key questions across combinatorics, quantum maps, and games. A coordinate coloring eliminated monochromatic boxes in grids. A conjectured spectral bound on quantum operations was disproved above dimension two. Sequential picking was proved fair in equilibrium, narrow networks proved hard, and cut games exhibited deviation cycles.\n\nDisproved. Conjectured minimum of eight monochromatic boxes in the eleven-cube is false\n\nProved. Positive trace-preserving maps violate universal spectral bound in all dimensions above two\n\nProved. Block-snake picking guarantees compensatory fairness in two-agent equilibria\n\nProved. Zero verification for width-three neural networks on the unit interval is hard\n\nLean accepted 4359 new theorems this month, drawn from 360 papers and 41 topics. Of these, 203 are new here, 3 correct a published claim, 453 formalize a published result and 3700 are helper lemmas. They make 33 research-level results, in 41 theorems -- they lead the report. 5738 statements posed this month are not yet proved. The reading covered 629 new papers. This report covers 8 results in 8 fields.",
+   "declarations": [],
+   "links": [
+    {
+     "label": "Read the monthly report (5 min)",
+     "href": "monthly/2026-11/"
+    }
+   ]
+  },
+  {
+   "date": "2026-11-30",
    "kind": "daily",
    "title": "Daily reading: 0 research-level, 50 proved, 36 open",
    "research": {
