@@ -482,6 +482,13 @@ def negation_prop(statement: str) -> tuple[str, str]:
     region = _binder_region(rest)
     if region == rest:
         raise ValueError("no `:` before the conclusion")
-    binders, concl = region.strip(), rest[len(region) + 1 :].strip()
-    prop = f"¬ (∀ {binders}, {concl})" if binders else f"¬ ({concl})"
+    binders, raw_concl = region.strip(), rest[len(region) + 1 :]
+    concl = raw_concl.strip()
+    if concl.startswith("let ") and re.match(r"^[ \t]*\n", raw_concl):
+        # Keep the original layout: moving the first `let` after `∀ ...,`
+        # misaligns later bindings. Do not reindent the text, since whitespace
+        # inside quoted literals is part of the statement.
+        prop = f"¬ (∀ {binders},{raw_concl}\n)" if binders else f"¬ ({raw_concl}\n)"
+    else:
+        prop = f"¬ (∀ {binders}, {concl})" if binders else f"¬ ({concl})"
     return prefix, prop

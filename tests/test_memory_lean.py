@@ -148,6 +148,33 @@ def main() -> int:
         row = kb.memory.get(kb.memory.node_fp(store.by_name("fls")))
         check("and remembered as disproved", row is not None and row["verdict"] == "disproved", str(row))
 
+        let_statement = ("theorem fls_local (n : ℕ) :\n"
+                         "    let x := n\n"
+                         "    let y := x + 1\n"
+                         "    y < n")
+        local = kb.add_declaration(name="fls_local", kind="theorem", topic="t",
+                                   statement=let_statement, origin="proposer")
+        check("a false statement with local bindings goes in", local.ok, local.reason)
+        if local.ok:
+            local_ref = kb.add_refutation(local.node,
+                ":= by intro h; have bad := h 0; norm_num at bad",
+                "n = 0", origin="prover")
+            check("the local-binding refutation elaborates and proves",
+                  local_ref.ok and local_ref.node.status == "proved", local_ref.reason)
+            check("the local-binding original is retired",
+                  store.by_name("fls_local").status == "rejected")
+        closed_statement = ("theorem fls_local_closed :\n"
+                            "    let x : ℕ := 0\n"
+                            "    x > 0")
+        closed = kb.add_declaration(name="fls_local_closed", kind="theorem", topic="t",
+                                    statement=closed_statement, origin="proposer")
+        check("a closed false statement with a local binding goes in", closed.ok, closed.reason)
+        if closed.ok:
+            closed_ref = kb.add_refutation(closed.node,
+                ":= by intro h; norm_num at h", "0 is not positive", origin="prover")
+            check("the closed local-binding refutation proves",
+                  closed_ref.ok and closed_ref.node.status == "proved", closed_ref.reason)
+
         print("\n[5] record_counterexample checks the proof against the conjecture")
         from aftd.agents.proposer import Proposer
 

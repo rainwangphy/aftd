@@ -97,6 +97,23 @@ def main() -> int:
     prefix, prop = negation_prop("open Nat in theorem t (n : ℕ) (h : 2 < n) : P n")
     check("the negation quantifies the binders", prop == "¬ (∀ (n : ℕ) (h : 2 < n), P n)", prop)
     check("prefix commands are kept apart", prefix == "open Nat in", prefix)
+    let_statement = ("theorem local_bindings (n : ℕ) :\n"
+                     "    let x := n\n"
+                     "    let y := x + 1\n"
+                     "    y < n")
+    _, let_prop = negation_prop(let_statement)
+    check("multiline local bindings keep their relative layout",
+          let_prop == ("¬ (∀ (n : ℕ),\n"
+                       "    let x := n\n"
+                       "    let y := x + 1\n"
+                       "    y < n\n)"), let_prop)
+    _, closed_let = negation_prop("theorem local_closed :\n    let x := 0\n    x > 0")
+    check("closed multiline local bindings keep their layout",
+          closed_let == "¬ (\n    let x := 0\n    x > 0\n)", closed_let)
+    quoted = 'theorem local_text (n : ℕ) :\n    let x := "first\n      second"\n    x = x'
+    _, quoted_prop = negation_prop(quoted)
+    check("multiline quoted content is unchanged", '"first\n      second"' in quoted_prop,
+          quoted_prop)
     check("free-text reasons classify", classify_reason("retired after 2 decompositions at depth 1; "
           "target out of reach for now") == "out_of_reach" and
           classify_reason("OFFLINE BUILD REJECTED: ...") == "")
