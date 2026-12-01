@@ -12,6 +12,9 @@ Settling it must be a **top** result by AFTD's own rule:
     paper (its main conjecture, not a side remark or an appendix item), or
     brings a method that changes what can be proved: a result that would
     lead a paper at a leading venue of its field.
+    The problem must have stood: posed in a published paper or open for
+    about a year with others' attempts; the conjecture of a preprint months
+    old, whose own paper already proved most cases, is medium.
 
 So a problem qualifies only if all of these hold:
 
