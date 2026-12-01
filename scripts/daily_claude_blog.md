@@ -48,11 +48,12 @@ in the open-problem entry. Then:
     (its main conjecture, not a side remark or an appendix item), or brings a
     method that changes what can be proved -- a result that would lead a
     paper at a leading venue of its field.
-    The problem must have stood: posed in a published paper or open for
-    about a year with others' attempts. The conjecture of a preprint months
-    old, whose own paper already proved most cases, is medium (2026-12-02:
-    the even-linked double stars, posed two weeks earlier, rated medium --
-    "我们不要放卫星").
+    Judge the significance, not who posed the question or when: a
+    conjecture of AFTD's own can be top (the user, 2026-12-02: "你要衡量这个
+    结果的意义"). Ask what changes once it is known -- for the field, for
+    what specialists can prove next. Finishing the remaining cases of a
+    formula whose own paper proved most of them changes little and is medium
+    (the even-linked double stars, re-rated 2026-12-02: "我们不要放卫星").
   Rate what the Lean proves, not what the post says. When in doubt, take the
   lower tier: drafters overrate, and `top` should be rare. A low result
   still gets its post.
