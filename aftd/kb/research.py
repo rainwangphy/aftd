@@ -50,9 +50,10 @@ TIER_RULES = {
     "top": "settles a named, well-known problem or the central question of a paper (its "
            "main conjecture, not a side remark or an appendix item), or brings a method "
            "that changes what can be proved: a result that would lead a paper at a "
-           "leading venue of its field. The problem must have stood: posed in a published "
-           "paper or open for about a year with others' attempts; the conjecture of a "
-           "preprint months old, whose own paper already proved most cases, is medium",
+           "leading venue of its field. Judge the significance, not who posed the "
+           "question or when (a conjecture of AFTD's own can be top): ask what changes "
+           "once it is known; finishing the remaining cases of a formula whose paper "
+           "proved most of them changes little and is medium",
 }
 
 

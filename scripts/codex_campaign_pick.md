@@ -12,14 +12,16 @@ Settling it must be a **top** result by AFTD's own rule:
     paper (its main conjecture, not a side remark or an appendix item), or
     brings a method that changes what can be proved: a result that would
     lead a paper at a leading venue of its field.
-    The problem must have stood: posed in a published paper or open for
-    about a year with others' attempts; the conjecture of a preprint months
-    old, whose own paper already proved most cases, is medium.
+    Judge the significance, not who posed the question or when: ask what
+    changes once it is known. Finishing the remaining cases of a formula
+    whose own paper proved most of them changes little and is medium.
 
 So a problem qualifies only if all of these hold:
 
-1. **Recognized.** Named, or posed by well-known authors, or the main open
-   question of a paper others cite; an Erdős problem with a prize or with
+1. **Significant.** Its answer matters to the field: named, or the main
+   open question of a line of work, or -- AFTD's own question included --
+   one whose answer would change what specialists know or can prove (say
+   what, concretely); an Erdős problem with a prize or with
    several papers on it qualifies, an obscure remark does not.
 2. **Open today.** Search the web (erdosproblems.com and its forum, arXiv,
    MathOverflow, the authors' later papers, surveys) for a solution. In 2025
