@@ -119,7 +119,22 @@ main h3{margin:0;font-size:15px;font-weight:600}
 .badge.expl,.badge.st-accepted{color:var(--accent);border-color:var(--accent)}
 .badge.tier-low{color:var(--ink-2)}
 .badge.tier-medium{color:var(--proved);border-color:var(--proved)}
-.badge.tier-top{color:var(--accent);border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.badge.tier-top{color:var(--on-accent);border-color:var(--accent);background:var(--accent)}
+/* Top-tier results set apart (home band, pinned on the blog, flagged on the post) */
+.top-band{background:var(--accent-soft);border-block:1px solid color-mix(in srgb,var(--accent) 35%,transparent);padding-block:26px 30px}
+.top-band .shead{border-bottom-color:var(--accent)}
+.top-band .shead h2{color:var(--accent)}
+.top-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),540px));gap:16px;margin-top:14px}
+.top-card{background:var(--panel);border:1px solid var(--accent);border-left:5px solid var(--accent);border-radius:8px;padding:16px 18px}
+.top-card h3{margin:8px 0 6px;font-size:18px;line-height:1.35}
+.top-card h3 a{text-decoration:none;color:var(--ink)}
+.top-card h3 a:hover{color:var(--accent)}
+.top-meta{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:0;font-size:12.5px;color:var(--ink-3)}
+.top-why{margin:0 0 8px;font-size:14px;color:var(--ink-2)}
+.top-go{margin:0;font-size:13px;font-weight:600}
+.news-item.is-top{background:var(--accent-soft);border:1px solid var(--accent);border-left:6px solid var(--accent);padding-inline:18px;border-radius:8px;margin-block:8px}
+.news-item.is-top .news-main h3 a{color:var(--accent)}
+.top-flag{display:block;width:fit-content;margin:0 0 10px;padding:4px 12px;border-radius:999px;background:var(--accent);color:var(--on-accent);font-size:13px;font-weight:600}
 .badge.dom{text-transform:none;letter-spacing:0;font-weight:500;padding:2px 8px;border-radius:999px;background:none;display:inline}
 .badge.kind.thm{color:var(--ink-2)}
 .badge.kind.def{color:var(--comm);border-color:color-mix(in srgb,var(--comm) 45%,var(--rule))}
