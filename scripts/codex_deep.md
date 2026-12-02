@@ -14,6 +14,17 @@ decides, statements are faithful, no `sorry`, `axiom` or `native_decide`,
 proofs pass the offline build. Its parts about the pass itself (a list to
 choose from, a quota, a deadline) do not apply.
 
+## Reuse what AFTD learned (read first)
+
+- `state/techniques/INDEX.md`: the methods behind AFTD's own research
+  results, one note each, with the Lean declarations that carry them. Read
+  the notes near your problem before choosing a route; a route that reuses
+  one is preferred, and says which.
+- `$AFTD_PYTHON -m aftd tools list`: computations other sessions kept as
+  tools. Use one with `aftd compute SCRIPT --use NAME`; when you write a
+  computation others would write again, add it (`aftd tools add --file
+  MOD.py --by <you>`: docstring first, a `_selftest()`).
+
 ## Start from what is known
 
 - `$AFTD_PYTHON -m aftd show NAME` and `$AFTD_PYTHON -m aftd memory show NAME

@@ -1720,10 +1720,19 @@ def cmd_compute(args, cfg: Config) -> int:
 
     def read_script() -> str | None:
         try:
-            return Path(args.script).read_text()
+            code = Path(args.script).read_text()
         except (OSError, UnicodeError) as exc:
             _p(f"cannot read compute script {args.script}: {exc}")
             return None
+        names = [n.strip() for n in (getattr(args, "use", "") or "").split(",") if n.strip()]
+        if names:
+            from .kb.tools import prelude
+            try:
+                code = prelude(cfg, names, about=args.about or "", agent=args.agent) + code
+            except ValueError as exc:
+                _p(f"cannot compute: {exc}")
+                return None
+        return code
 
     if getattr(args, "long", 0):
         # Queued, not run here: the scheduler starts it (kb/jobs.py).
@@ -1926,6 +1935,92 @@ def cmd_screen(args, cfg: Config) -> int:
             _p(f"handed up: {ref}")
         return 0
     _p(screen.report(store, cfg, all_=args.all))
+    return 0
+
+
+def cmd_improve(args, cfg: Config) -> int:
+    """The improver (aftd/improve.py): the steps scripts/improve.sh runs."""
+    from . import improve as im
+    a, rest = args.action, args.args
+    cur = im.prover_policy(cfg)
+    if a == "hash":
+        print(im.phash(cur))
+    elif a == "current":
+        print(cur, end="")
+    elif a == "tag":
+        print(im.tag_for(cfg, im.phash(cur), rest[0] if rest else "dev"))
+    elif a == "complete":
+        return 0 if rest and im.complete(cfg, rest[0]) else 1
+    elif a == "register":
+        im.register(cfg, im.phash(cur), rest[0], rest[1])
+    elif a == "check":
+        why = im.check_candidate(cfg, Path(rest[0]).read_text(encoding="utf-8"))
+        _p(why or "ok")
+        return 1 if why else 0
+    elif a == "verdict":
+        ok, why = im.verdict(cfg, rest[1], rest[2], rest[0])
+        _p(why)
+        return 0 if ok else 1
+    elif a == "promote":
+        im.promote(cfg, Path(rest[0]), " ".join(rest[1:]) or "benched")
+        _p(f"promoted {rest[0]} -> {im.POLICY}")
+    elif a == "log":
+        im.log(cfg, " ".join(rest))
+    else:
+        p = Path(cfg.root) / im.IMPROVE / "log.md"
+        _p(f"current prover policy {im.phash(cur)} "
+           f"({'promoted' if (Path(cfg.root) / im.POLICY).is_file() else 'PROVER_SYSTEM'}); "
+           f"runs: {json.dumps(im.runs(cfg))}")
+        if p.is_file():
+            _p(p.read_text(encoding="utf-8").rstrip())
+    return 0
+
+
+def cmd_followup(args, cfg: Config) -> int:
+    """Research compounding (kb/followup.py)."""
+    from .kb import followup as fu
+    if args.action == "next":
+        r = fu.next_due(cfg)
+        if r is None:
+            return 1
+        if args.mark:
+            fu.mark_started(cfg, r["slug"])
+        print(r["slug"])
+        return 0
+    if args.action == "index":
+        _p(str(fu.write_index(cfg).relative_to(cfg.root)))
+        return 0
+    for r in fu.results(cfg):
+        st = "note written" if fu.done(cfg, r["slug"]) else "no note yet"
+        _p(f"{r['date']}  {r['tier']:<6} {r['slug']}  {st}  {r['title'][:70]}")
+    rows = fu.followup_picks(cfg)
+    if rows:
+        _p(f"\n{len(rows)} follow-up goal(s):")
+        for r in rows:
+            _p(f"  [{r['from_tier']}] rank {r.get('rank', '?')} {r['name']}  ({r['_src']})")
+    return 0
+
+
+def cmd_tools(args, cfg: Config) -> int:
+    """The agents' own tool library (kb/tools.py)."""
+    from .kb import tools as tl
+    if args.action == "add":
+        try:
+            path = tl.add(cfg, Path(args.file or ""), name=args.name_as or "", by=args.by)
+        except ValueError as e:
+            _p(f"not added: {e}")
+            return 1
+        _p(f"added {path.relative_to(cfg.root)}: `aftd compute SCRIPT --use {path.stem}` "
+           "puts its functions in front of SCRIPT")
+        return 0
+    if args.action == "show":
+        p = tl.path(cfg, args.name or "")
+        if not p.is_file():
+            _p(f"no tool {args.name!r}: `aftd tools list`")
+            return 1
+        print(p.read_text(encoding="utf-8"))
+        return 0
+    _p(tl.listing(cfg))
     return 0
 
 
@@ -2802,6 +2897,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--threads", type=int, default=0)
     p.add_argument("--thread", default="", metavar="RT-n",
                    help="the research thread the computation is for")
+    p.add_argument("--use", default="", metavar="TOOL[,TOOL]",
+                   help="put these tools' functions (state/tools, `aftd tools list`) in front of the script")
     p.add_argument("--long", type=float, default=0, metavar="HOURS",
                    help="queue it as a long job of up to HOURS, run in the background "
                         "(long_compute_*); the session goes on")
@@ -2880,6 +2977,31 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--shard", default="", help="run: i/k, the problems with id %% k == i")
     p.add_argument("--all", action="store_true", help="list: those with no signal too")
     p.set_defaults(fn=cmd_screen)
+
+    p = sub.add_parser("improve", help="the improver: the prover's policy, benched and promoted")
+    p.add_argument("action", nargs="?", default="status",
+                   choices=["status", "hash", "current", "tag", "complete", "register", "check",
+                            "verdict", "promote", "log"])
+    p.add_argument("args", nargs="*", help="tag SPLIT | complete TAG | register SPLIT TAG | "
+                   "check FILE | verdict dev|test BASE CAND | promote FILE WHY | log TEXT")
+    p.set_defaults(fn=cmd_improve)
+
+    p = sub.add_parser("followup", help="research compounding: a result's technique note "
+                       "and the follow-up questions it opens")
+    p.add_argument("action", nargs="?", default="list", choices=["list", "next", "index"],
+                   help="next: the result whose follow-up is due (exit 1: none); "
+                        "index: rewrite state/techniques/INDEX.md")
+    p.add_argument("--mark", action="store_true", help="next: record that its session starts")
+    p.set_defaults(fn=cmd_followup)
+
+    p = sub.add_parser("tools", help="the agents' own tool library: reusable compute "
+                       "functions, kept by use")
+    p.add_argument("action", nargs="?", default="list", choices=["list", "show", "add"])
+    p.add_argument("name", nargs="?", help="show: the tool")
+    p.add_argument("--file", help="add: the Python module (docstring first, a _selftest())")
+    p.add_argument("--as", dest="name_as", help="add: its name (default: the file's stem)")
+    p.add_argument("--by", default="", help="add: who wrote it")
+    p.set_defaults(fn=cmd_tools)
 
     p = sub.add_parser("campaign", help="the campaigns for a top-tier result: sessions, "
                        "blueprints, their lemmas")
@@ -2974,7 +3096,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--provider", help="run: gemini | deepseek | anthropic")
     p.add_argument("--model", help="run: the prover model")
     p.add_argument("--max-turns", type=int, help="run: the prover's turn budget")
-    p.add_argument("--system", help="run: a file replacing the prover's system prompt")
+    p.add_argument("--system", help="run: a file replacing the prover's base prompt (the policy)")
     p.add_argument("--workers", type=int, default=6)
     p.add_argument("--limit", type=int)
     p.add_argument("--keep-db", action="store_true", help="run: keep the database copy")
