@@ -39,8 +39,8 @@
  "research": [
   "Establishes the conjectured exact two-color Ramsey number for every even-spine double star with n≥m≥2 and p≥2, including the unrestricted long-spine range p>m+2"
  ],
- "tier": "top",
- "tier_why": "Proves the main conjecture of the source paper for all stated parameters, including the long-spine cases left open there.",
+ "tier": "medium",
+ "tier_why": "Completes Conjecture 1 of arXiv:2611.19632 for the long-spine cases its paper left; the formula and its lower bound were already there and the short cases proved, so knowing the rest changes little for the field: a solid complete answer, medium (re-rated 2026-12-02).",
  "topic": "combinatorics",
  "status": "approved",
  "reviewed_by": "Codex",
