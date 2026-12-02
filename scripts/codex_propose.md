@@ -5,6 +5,17 @@ knowledge base, edit code, or commit; others do that once the Referee has
 passed your questions. Use `$AFTD_PYTHON` for every `aftd` command. Stop starting new work
 when `date +%s` is past `$AFTD_SESSION_END` minus 10 minutes.
 
+## Reuse what AFTD learned (read first)
+
+- `state/techniques/INDEX.md`: the methods behind AFTD's own research
+  results, one note each, with the Lean declarations that carry them. Read
+  the notes near your problem before choosing a route; a route that reuses
+  one is preferred, and says which.
+- `$AFTD_PYTHON -m aftd tools list`: computations other sessions kept as
+  tools. Use one with `aftd compute SCRIPT --use NAME`; when you write a
+  computation others would write again, add it (`aftd tools add --file
+  MOD.py --by <you>`: docstring first, a `_selftest()`).
+
 ## Where questions come from
 
 Anywhere -- that is up to you. Name the source in each pitch:

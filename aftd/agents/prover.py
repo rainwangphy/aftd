@@ -85,9 +85,15 @@ class Prover(Agent):
         # `record_attempt`.
         self.debrief: dict = {}
 
+    def base_prompt(self) -> str:
+        """The prover's policy: the improver's promoted text (aftd/improve.py,
+        state/policy/prover_system.md) when there is one, else PROVER_SYSTEM."""
+        from ..improve import prover_policy
+        return prover_policy(self.cfg)
+
     def system_prompt(self) -> str:
-        return PROVER_SYSTEM + ("\n" + computing_text(self.cfg) + COMPUTING_PROVER
-                                if computing(self.cfg) else "")
+        return self.base_prompt() + ("\n" + computing_text(self.cfg) + COMPUTING_PROVER
+                                     if computing(self.cfg) else "")
 
     def tools(self) -> list[Tool]:
         helpers = (self.node.meta.get("helpers") or "") if self.node else ""

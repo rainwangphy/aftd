@@ -171,6 +171,16 @@ def due_jobs(cfg: Config, done: dict, now: float | None = None) -> list[tuple[st
         out.append(("bundles", hour, "scripts/bundles.sh", "the REPL's preload bundles"))
     if getattr(cfg, "screen_per_hour", 0) > 0 and t.tm_min >= 5 and done.get("screen") != hour:
         out.append(("screen", hour, "scripts/screen.sh", "the screen of the open problems"))
+    from .improve import due as improve_due
+    week = improve_due(cfg, done, now)
+    if week:
+        out.append(("improve", week, "scripts/improve.sh",
+                    "the improver: a candidate prover policy, benched against the current one"))
+    if getattr(cfg, "followup_per_day", 0) > 0 and t.tm_min >= 20 and done.get("followup") != hour:
+        from .kb.followup import next_due
+        if next_due(cfg, now) is not None:
+            out.append(("followup", hour, "scripts/followup.sh",
+                        "a result's follow-up: its technique note and the questions it opens"))
     if getattr(cfg, "campaign_autopick", False) and done.get("campaign pick") != date:
         from .kb import Store
         from .kb.campaign import pick_due

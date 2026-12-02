@@ -316,10 +316,24 @@ def goal_blocked(node) -> str:
 
 
 def adoptable(store, cfg) -> list[dict]:
-    """The latest picks not campaigned on yet whose statement can be a goal."""
+    """The goals not campaigned on yet whose statement can be a goal, in the
+    order they start: the follow-ups of a top result (kb/followup.py; a
+    result's method is the surest route to the next one), the latest picks,
+    then the follow-ups of medium results. Each carries `_src`, its file."""
+    from .followup import followup_picks
     done = tried(cfg)
-    return [r for r in picks(cfg)[1]
-            if r["name"] not in done and not goal_blocked(store.by_name(r["name"]))]
+    src, rows = picks(cfg)
+    fu = followup_picks(cfg)
+    order = ([r for r in fu if r["from_tier"] == "top"]
+             + [{**r, "_src": src.name if src else "picks"} for r in rows]
+             + [r for r in fu if r["from_tier"] != "top"])
+    out, seen = [], set()
+    for r in order:
+        if r["name"] in done or r["name"] in seen or goal_blocked(store.by_name(r["name"])):
+            continue
+        seen.add(r["name"])
+        out.append(r)
+    return out
 
 
 def make_goal(store, cfg, name: str, why: str) -> None:
@@ -393,12 +407,12 @@ def adopt(store, cfg, now: float | None = None) -> list[str]:
     room = cfg.campaign_slots - len(active(store, cfg))
     if room <= 0:
         return []
-    src, _ = picks(cfg)
     day = time.strftime("%Y-%m-%d", time.localtime(time.time() if now is None else now))
     started = []
     for pick in adoptable(store, cfg)[:room]:
-        make_goal(store, cfg, pick["name"], f"campaign goal from {day} ({src.name}, rank {pick.get('rank', '?')})")
-        seed_blueprint(cfg, pick, f"{BLUEPRINT_DIR}/{src.name}")
+        src = pick.get("_src", "picks")
+        make_goal(store, cfg, pick["name"], f"campaign goal from {day} ({src}, rank {pick.get('rank', '?')})")
+        seed_blueprint(cfg, pick, f"{BLUEPRINT_DIR}/{src}")
         started.append(pick["name"])
     if started:
         set_slate(cfg, list(cfg.codex_campaign or []) + started, day)

@@ -381,6 +381,27 @@ class Config:
     # once its last `campaign_stall_sessions` notes all say unchanged (or say
     # nothing), or at `campaign_max_sessions`; with `campaign_harvest`, one
     # last session first finishes and reports its partial results.
+    # The improver (aftd/improve.py, scripts/improve.sh; RSI loop L3): once a
+    # week on `improve_weekday` (0 Monday) a Codex session proposes one
+    # bounded edit (at most `improve_max_lines` lines) of the prover's base
+    # prompt; it is benched on `improve_suite`'s dev split against the current
+    # policy with `improve_workers` REPLs, and promoted only with a paired net
+    # gain of `improve_min_gain` items that holds on the test split.
+    improve_weekly: bool = False
+    improve_weekday: int = 2
+    improve_suite: str = "prover-v1"
+    improve_workers: int = 4
+    improve_min_gain: int = 3
+    improve_max_lines: int = 40
+    # Research compounding (kb/followup.py; the user, 2026-12-02, on RSI): a
+    # top result, and the newest medium one no older than
+    # `followup_medium_days`, gets a Codex session that writes its method as
+    # a technique note and states the follow-up questions it opens, which
+    # the campaigns start from; `followup_per_day` sessions a day (0: off),
+    # each result tried `followup_tries` times at most.
+    followup_per_day: int = 0
+    followup_medium_days: float = 7.0
+    followup_tries: int = 2
     campaign_stall_sessions: int = 2
     campaign_max_sessions: int = 15
     campaign_harvest: bool = True

@@ -4,6 +4,17 @@ mathematics, `$AFTD_PYTHON -m aftd --help`). You choose; you do not prove.
 A campaign gets long Codex sessions every day, for weeks, and the agents'
 lanes prove the lemmas it states, so the choice is worth a whole session.
 
+## Reuse what AFTD learned (read first)
+
+- `state/techniques/INDEX.md`: the methods behind AFTD's own research
+  results, one note each, with the Lean declarations that carry them. Read
+  the notes near your problem before choosing a route; a route that reuses
+  one is preferred, and says which.
+- `$AFTD_PYTHON -m aftd tools list`: computations other sessions kept as
+  tools. Use one with `aftd compute SCRIPT --use NAME`; when you write a
+  computation others would write again, add it (`aftd tools add --file
+  MOD.py --by <you>`: docstring first, a `_selftest()`).
+
 ## What a campaign problem is
 
 Settling it must be a **top** result by AFTD's own rule:

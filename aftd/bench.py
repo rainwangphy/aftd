@@ -260,8 +260,10 @@ class BenchProver(Prover):
         self.leaks: list[str] = []
         self.proof: dict[str, str] = {}
 
-    def system_prompt(self) -> str:
-        return self.system_override or super().system_prompt()
+    def base_prompt(self) -> str:
+        """The policy under test (`--system`): it replaces the prover's base
+        text; the computing part follows as in production."""
+        return self.system_override or super().base_prompt()
 
     def tools(self):
         return [t for t in super().tools() if t.name not in NO_MEMORY_TOOLS]

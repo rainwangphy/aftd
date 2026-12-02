@@ -13,6 +13,17 @@ do: blog posts to review (urgent: a result is research-level only once its
 post is approved), entries to state, statements to prove, questions to review,
 and the day's research -- a session on a research thread, posing questions.
 
+## Reuse what AFTD learned (read first)
+
+- `state/techniques/INDEX.md`: the methods behind AFTD's own research
+  results, one note each, with the Lean declarations that carry them. Read
+  the notes near your problem before choosing a route; a route that reuses
+  one is preferred, and says which.
+- `$AFTD_PYTHON -m aftd tools list`: computations other sessions kept as
+  tools. Use one with `aftd compute SCRIPT --use NAME`; when you write a
+  computation others would write again, add it (`aftd tools add --file
+  MOD.py --by <you>`: docstring first, a `_selftest()`).
+
 ## The loop
 
 1. `$AFTD_PYTHON -m aftd inbox next` takes the first item -- urgent ones
