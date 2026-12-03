@@ -25,6 +25,7 @@ import time
 import uuid
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from heapq import heapify, heappop, heappush
 from pathlib import Path
 from typing import Any, Iterator, Sequence
 
@@ -621,18 +622,20 @@ class Store:
                 preds[r["dst"]].add(r["src"])
                 succs[r["src"]].add(r["dst"])
         key = lambda i: (nodes[i].proved_seq, nodes[i].created_at, i)
-        ready = sorted([i for i, p in preds.items() if not p], key=key)
+        ready = [(key(i), i) for i, p in preds.items() if not p]
+        heapify(ready)
         out: list[Node] = []
+        done: set[str] = set()
         while ready:
-            cur = ready.pop(0)
+            _, cur = heappop(ready)
             out.append(nodes[cur])
-            for d in sorted(succs[cur], key=key):
+            done.add(cur)
+            for d in succs[cur]:
                 preds[d].discard(cur)
-                if not preds[d] and d not in [n.id for n in out]:
-                    ready.append(d)
-            ready = sorted(set(ready), key=key)
+                if not preds[d] and d not in done:
+                    heappush(ready, (key(d), d))
         if len(out) != len(nodes):  # a cycle slipped in among proved nodes
-            missing = [nodes[i] for i in nodes if i not in {n.id for n in out}]
+            missing = [nodes[i] for i in nodes if i not in done]
             out.extend(
                 sorted(missing, key=lambda n: (n.proved_seq, n.created_at, n.id))
             )
