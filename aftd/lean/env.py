@@ -456,7 +456,16 @@ class LeanEnv:
                 for n in check_axioms
             )
         t0 = time.time()
-        session = self.pool.acquire()
+        try:
+            session = self.pool.acquire()
+        except ReplTimeout:
+            return CheckResult(ok=False, timed_out=True, elapsed=time.time() - t0)
+        except ReplError as e:
+            return CheckResult(
+                ok=False,
+                elapsed=time.time() - t0,
+                diagnostics=[Diagnostic("error", 0, 0, f"Lean REPL error: {e}")],
+            )
         try:
             session.sync(self._committed_log(), timeout=self.cfg.commit_timeout)
             resp = session.run(
@@ -466,7 +475,12 @@ class LeanEnv:
                 infotree=infotree,
             )
         except ReplTimeout:
-            session.restart()
+            try:
+                session.restart()
+            except Exception:
+                # A failed restart must not replace the original timeout with
+                # a traceback or leave a half-started session in the pool.
+                session.stop()
             return CheckResult(ok=False, timed_out=True, elapsed=time.time() - t0)
         except ReplError as e:
             try:

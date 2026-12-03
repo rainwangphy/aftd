@@ -442,7 +442,11 @@ class ReplPool:
 
     def _spawn(self) -> ReplSession:
         s = ReplSession(self.lean_dir, log=self.log, **self._kwargs)
-        s.start()
+        try:
+            s.start()
+        except Exception:
+            s.stop()
+            raise
         self._all.append(s)
         return s
 
@@ -451,7 +455,12 @@ class ReplPool:
             if len(self._all) < self.size and self._free.empty():
                 return self._spawn()
         session = self._free.get(timeout=timeout)
-        self._recycle(session)
+        try:
+            self._recycle(session)
+        except Exception:
+            session.stop()
+            self._free.put(session)
+            raise
         return session
 
     def stop_idle(self) -> float:
