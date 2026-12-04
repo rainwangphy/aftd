@@ -28,7 +28,8 @@ def check(label: str, cond: bool) -> None:
 
 
 class StubEnv:
-    def __init__(self):
+    def __init__(self, root):
+        self.root = root
         self.build_ok = True
         self.files: set[str] = set()
 
@@ -55,7 +56,7 @@ class StubEnv:
 
 def main() -> int:
     store = Store(Path(tempfile.mkdtemp()) / "kb.sqlite3")
-    env = StubEnv()
+    env = StubEnv(store.path.parent)
     kb = KnowledgeBase(Config(), store, env)
     verified = CheckResult(ok=True, verified=True, axioms={"t": ["propext"]})
 
@@ -187,7 +188,7 @@ class BatchEnv(StubEnv):
     whatever imports them; Lean writes an `.olean` only for what built."""
 
     def __init__(self, store):
-        super().__init__()
+        super().__init__(store.path.parent)
         self.store = store
         self.bad: set[str] = set()
         self.oleans: set[str] = set()
