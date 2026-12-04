@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import re
 import unicodedata
+from collections.abc import Iterable
 
 
 def prepend_helpers(source: str, helpers: str = "") -> str:
@@ -199,6 +200,12 @@ def private_declared_names(source: str) -> set[str]:
     return {name for name, private in _declarations(source) if private}
 
 
+def private_name_collisions(errors: Iterable[str]) -> set[str]:
+    """Private names Lean reports as already declared in the shared REPL module."""
+    pattern = r"private declaration `([^`]+)` has already been declared"
+    return {name for error in errors for name in re.findall(pattern, error)}
+
+
 def rename_replay_private_names(source: str, names: set[str], owner: str) -> str:
     """Disambiguate simple private helpers when several modules are replayed.
 
@@ -206,11 +213,12 @@ def rename_replay_private_names(source: str, names: set[str], owner: str) -> str
     module. Only rewrite a name if it cannot also name a different declaration
     in this source. Lean checks the rewritten source again before committing.
     """
+    if not names:
+        return source
     declarations = list(_declarations(source))
     private = {name for name, is_private in declarations if is_private}
     safe = {name for name in names & private if "." not in name and
-            all(other == name or other.rsplit(".", 1)[-1] != name
-                for other, _ in declarations)}
+            sum(other.rsplit(".", 1)[-1] == name for other, _ in declarations) == 1}
     if not safe:
         return source
     tag = hashlib.sha256(owner.encode("utf-8")).hexdigest()[:16]

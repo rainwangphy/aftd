@@ -26,7 +26,6 @@ from __future__ import annotations
 import json
 import os
 import queue
-import re
 import subprocess
 import threading
 import time
@@ -35,10 +34,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Sequence
 
-from .source import rename_replay_private_names
+from .source import private_name_collisions, rename_replay_private_names
 
 REPL_REL = Path(".lake/repl/.lake/build/bin/repl")
-_PRIVATE_COLLISION = re.compile(r"private declaration `([^`]+)` has already been declared")
 
 
 class ReplError(RuntimeError):
@@ -357,8 +355,8 @@ class ReplSession:
             r = self.run(f"section\n{replay}\nend", timeout=timeout)
             if not r.has_error:
                 break
-            clashes = {name for m in r.messages if m.get("severity") == "error"
-                       for name in _PRIVATE_COLLISION.findall(str(m.get("data", "")))} - renamed
+            clashes = private_name_collisions(str(m.get("data", "")) for m in r.messages
+                                              if m.get("severity") == "error") - renamed
             revised = rename_replay_private_names(replay, clashes, node_id)
             if revised == replay:
                 break

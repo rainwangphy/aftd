@@ -24,7 +24,8 @@ from ..lean import (
     rename_declaration,
 )
 from ..lean.source import (module_suffix, name_anonymous_local_instances, negation_prop,
-                           prepend_helpers, type_fingerprint)
+                           prepend_helpers, private_name_collisions, rename_replay_private_names,
+                           type_fingerprint)
 from .curriculum import install as install_curriculum
 from .memory import FINAL, Memory, classify_reason
 from .store import _DECL_KEYWORD, BODYLESS_KINDS, Node, Store, join_body
@@ -343,7 +344,7 @@ class KnowledgeBase:
         helpers = (meta.get("helpers") or "").strip()
         if verify:
             helpers = name_anonymous_local_instances(helpers, name)
-            check = self.env.elaborate(
+            check = self._elaborate_candidate(
                 f"{helpers}\n\n{src_probe}" if helpers else src_probe,
                 allow_sorry=not is_definition,
                 check_axioms=[name] if is_definition else [],
@@ -921,13 +922,39 @@ class KnowledgeBase:
         """Stored definitions remain part of the target when a prover adds lemmas."""
         return prepend_helpers(helpers, node.meta.get("helpers") or "")
 
+    def _elaborate_candidate(self, source: str, *, check_axioms: Sequence[str],
+                             **options) -> CheckResult:
+        """Check module-local helpers against a REPL shared by several modules."""
+        check = self.env.elaborate(source, check_axioms=check_axioms, **options)
+        candidate = source
+        collisions: set[str] = set()
+        aliases: dict[str, str] = {}
+        while not check.ok:
+            new = private_name_collisions(d.text for d in check.errors) - collisions
+            if not new:
+                break
+            collisions.update(new)
+            revised = rename_replay_private_names(source, collisions, source)
+            if revised == candidate:
+                break
+            candidate = revised
+            aliases = dict(zip(declared_names(source), declared_names(candidate), strict=True))
+            names = [aliases.get(name, name) for name in check_axioms]
+            check = self.env.elaborate(candidate, check_axioms=names, **options)
+        for original, actual in aliases.items():
+            if actual != original:
+                for reports in (check.axioms, check.untrusted):
+                    if actual in reports:
+                        reports[original] = reports[actual]
+        return check
+
     def check_source(
         self, statement: str, proof: str, helpers: str = "", timeout: int | None = None
     ) -> CheckResult:
         """Elaborate a statement with its proof and helpers, checking the axioms
         of everything it declares. Nothing is stored."""
         source = proof_source(statement, proof, helpers)
-        return self.env.elaborate(source, check_axioms=declared_names(source), timeout=timeout)
+        return self._elaborate_candidate(source, check_axioms=declared_names(source), timeout=timeout)
 
     def accept_proof(
         self,
