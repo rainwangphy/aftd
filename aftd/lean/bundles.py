@@ -299,5 +299,11 @@ class Bundles:
         now = time.time()
         for f in (self.dir / PKG).glob("*"):
             stem = f.name.split(".")[0] or f.name.split(".")[1]
-            if stem not in live and now - f.stat().st_mtime > keep_s:
+            if stem in live:
+                continue
+            try:
+                age = now - f.lstat().st_mtime
+            except FileNotFoundError:
+                continue  # another cleanup removed it after globbing
+            if age > keep_s:
                 f.unlink(missing_ok=True)

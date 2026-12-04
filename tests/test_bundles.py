@@ -162,6 +162,21 @@ def test_old_bundle_files_are_removed_after_a_day(tmp_path, monkeypatch):
     assert not f.exists()
 
 
+def test_gc_handles_a_dangling_bundle_symlink(tmp_path, monkeypatch):
+    import os
+
+    b = make(tmp_path, monkeypatch, [])
+    directory = b.dir / B.PKG
+    directory.mkdir(parents=True)
+    stale = directory / "Bstale.olean"
+    stale.symlink_to(tmp_path / "missing.olean")
+    os.utime(stale, (0, 0), follow_symlinks=False)
+
+    b._gc({"bundles": []})
+
+    assert not stale.is_symlink()
+
+
 def test_env_prefers_bundles_and_falls_back_to_modules(tmp_path, monkeypatch):
     from aftd.lean.env import LeanEnv
 
