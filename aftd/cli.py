@@ -20,6 +20,7 @@ from .config import Config
 from .kb import KnowledgeBase, OpenProblems, Store, provenance
 from .kb.open_problems import LINK_ROLES, STORED_STATUSES, StatingPass
 from .kb.paper_results import PaperResults
+from .kb.store import join_body
 from .kb.questions import PATTERNS, check_axis, needs_axis
 from .kb.curriculum import DOMAIN_BY_NAME, DOMAIN_NAMES, all_topics
 from .kb.curriculum import install as install_curriculum
@@ -851,7 +852,7 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
                     lean = (it["statement"].strip() if it.get("kind", "theorem") == "theorem"
                             else f"{it['statement'].strip()} {it.get('body', '').strip()}")
                     res = rt.check(name=name, kind=it.get("kind", "theorem"), lean=lean,
-                                   informal=it.get("informal", ""))
+                                   informal=it.get("informal", ""), helpers=meta.get("helpers", ""))
                     meta["roundtrip"] = res.to_meta()
                     if not res.ok and res.verdict != "error":
                         _p(f"FAILED {name}: round trip\n{res.report()}")
@@ -1439,8 +1440,9 @@ def cmd_audit(args, cfg: Config) -> int:
         # of what it claims, and showing it only invites the reader to describe
         # the argument instead of the assertion. A definition is the opposite --
         # its body *is* its content.
-        lean = n.statement if n.kind == "theorem" else n.source()
-        res = rt.check(name=n.name, kind=n.kind, lean=lean, informal=n.informal)
+        lean = n.statement if n.kind == "theorem" else join_body(n.statement, n.proof or "")
+        res = rt.check(name=n.name, kind=n.kind, lean=lean, informal=n.informal,
+                       helpers=n.meta.get("helpers", ""))
         mark = "ok  " if res.ok else "FLAG"
         if not res.ok:
             flagged += 1

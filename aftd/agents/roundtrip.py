@@ -53,6 +53,7 @@ from typing import Any
 
 from ..config import Config, ModelSpec
 from ..kb import Store
+from ..kb.lean_import import definition_context
 from ..lean import DEFINITION_KINDS, LeanEnv, rename_declaration
 from .prompts import (
     BACKTRANSLATOR_SYSTEM,
@@ -174,7 +175,7 @@ _LEAN_JUDGE_SCHEMA = {
 }
 
 
-def symbol_context(store: Store, source: str, max_depth: int = 2) -> str:
+def symbol_context(store: Store, source: str, max_depth: int = 2, *, definitions: str = "") -> str:
     """Lean sources of the knowledge-base symbols this declaration mentions.
 
     Definitions are included with their bodies and expanded transitively: a
@@ -182,8 +183,8 @@ def symbol_context(store: Store, source: str, max_depth: int = 2) -> str:
     what this knowledge base means by `P` and by `NP`.
     """
     seen: set[str] = set()
-    blocks: list[str] = []
-    frontier = [(source, 0)]
+    blocks = [definitions] if definitions else []
+    frontier = [(source, 0), (definitions, 0)]
     while frontier:
         text, depth = frontier.pop(0)
         if depth > max_depth:
@@ -575,7 +576,7 @@ enough to license both.
 
     # ---------------------------------------------------------------- entry
     def check(
-        self, *, name: str, kind: str, lean: str, informal: str
+        self, *, name: str, kind: str, lean: str, informal: str, helpers: str = ""
     ) -> RoundTripResult:
         """Run both directions and combine them into one verdict.
 
@@ -593,7 +594,8 @@ enough to license both.
         res = RoundTripResult()
         is_definition = kind in DEFINITION_KINDS
         try:
-            context = symbol_context(self.store, lean)
+            definitions = definition_context(helpers)
+            context = symbol_context(self.store, lean, definitions=definitions)
             back = self.back_translate(lean=lean, context=context)
             res.reading = (back.get("reading") or "").strip()
             if not res.reading:

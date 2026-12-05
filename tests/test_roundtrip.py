@@ -71,6 +71,40 @@ class ScriptedVerifier:
         )
 
 
+def test_local_helper_definitions_reach_both_readers(tmp_path):
+    local_helpers = """
+namespace LocalTree
+def marker : String := "--literal/-"
+inductive Branch where
+  | leaf | pair (left right : Branch)
+def size : Branch → Nat
+  | .leaf => 1
+  | .pair x y => size x + size y
+/-- Caption from the submission. -/
+private theorem auxiliary_fact : size .leaf = 1 := rfl
+end LocalTree
+"""
+    llm = ScriptedVerifier([
+        {"reading": "A leaf has size one."}, {"verdict": "faithful", "issues": []},
+        {"statement": "theorem leaf_size_rt : LocalTree.size .leaf = 1"},
+        {"verdict": "equivalent", "issues": []},
+    ])
+    cfg = Config()
+    cfg.roundtrip_forward = True
+    cfg.roundtrip_lean_probe = False
+    RoundTrip(cfg, llm, Store(tmp_path / "kb.sqlite3")).check(
+        name="leaf_size", kind="theorem", helpers=local_helpers,
+        lean="theorem leaf_size : LocalTree.size .leaf = 1", informal="A leaf has size one.",
+    )
+    for reader in ("backtranslate", "formalize"):
+        prompt = next(text for agent, text in llm.prompts if agent == reader)
+        assert all(part in prompt for part in (
+            "namespace LocalTree", "inductive Branch", '"--literal/-"', "def size", "size x + size y",
+        ))
+        assert "auxiliary_fact" not in prompt
+        assert "Caption from the submission" not in prompt
+
+
 def main() -> int:
     tmp = Path(tempfile.mkdtemp(prefix="aftd-rt-"))
     cfg = Config()

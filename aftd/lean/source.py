@@ -97,8 +97,8 @@ def module_of(name: str, domain: str = "") -> str:
     return f"AFTD.Kb.{seg}{module_suffix(name)}"
 
 
-def _code_mask(source: str) -> str:
-    """Hide comments and literals without changing offsets or newlines."""
+def _code_mask(source: str, *, keep_literals: bool = False) -> str:
+    """Hide comments and optionally literals without changing offsets or newlines."""
     code = []
     i, depth, quoted = 0, 0, False
     while i < len(source):
@@ -121,23 +121,23 @@ def _code_mask(source: str) -> str:
             hashes = raw.group(1) or ""
             end = source.find('"' + hashes, raw.end())
             end = len(source) if end < 0 else end + 1 + len(hashes)
-            code.extend("\n" if ch == "\n" else " " for ch in source[i:end])
+            code.extend(ch if keep_literals or ch == "\n" else " " for ch in source[i:end])
             i = end
         elif (not depth and not quoted and source[i] == "'"
               and (i == 0 or not (source[i-1].isalnum() or source[i-1] in "_'"))
               and (char := _CHAR_LITERAL.match(source, i))):
-            code.extend(" " * (char.end() - i))
+            code.extend(source[i:char.end()] if keep_literals else " " * (char.end() - i))
             i = char.end()
         elif not depth and quoted and source[i] == "\\":
-            code.extend("  ")
+            code.extend(source[i:i+2] if keep_literals else "  ")
             i += 2
         else:
             ch = source[i]
             if not depth and ch == '"':
                 quoted = not quoted
-                code.append(" ")
+                code.append(ch if keep_literals else " ")
             else:
-                code.append(ch if not depth and not quoted or ch == "\n" else " ")
+                code.append(ch if (not depth and (not quoted or keep_literals)) or ch == "\n" else " ")
             i += 1
     return "".join(code)
 

@@ -32,7 +32,7 @@ import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from ..lean.source import _strip_comments
+from ..lean.source import DEFINITION_KINDS, _code_mask, _strip_comments
 
 COMMIT = re.compile(r"[0-9a-f]{40}\Z")
 _GITHUB = re.compile(r"https?://github\.com/([\w.-]+)/([\w.-]+?)(?:\.git)?/?\Z")
@@ -288,6 +288,29 @@ def syntax_only(text: str) -> bool:
     nothing the definition could be proved by)."""
     return all(_SYNTAX_ONLY.match(_strip_comments(chunk).strip()) or not _strip_comments(chunk).strip()
                for _, chunk in _chunks(text))
+
+def definition_context(text: str) -> str:
+    """Local definitions and their scopes, without helper theorems or captions."""
+    if not text:
+        return ""
+    lines = _code_mask(text, keep_literals=True).splitlines()
+    commands = _chunks(_code_mask(text))
+    out = []
+    has_definition = False
+    for i, (start, command) in enumerate(commands):
+        decl = _DECL.search(command)
+        if decl:
+            if decl.group(1) not in DEFINITION_KINDS:
+                continue
+            has_definition = True
+        elif not re.match(r"(?:(?:noncomputable|public|local|scoped)\s+)*"
+                          r"(?:namespace|section|mutual|end|open|universe|variable|notation\d*|"
+                          r"infix[lr]?|prefix|postfix)\b", command.strip()):
+            continue
+        stop = commands[i+1][0] - 1 if i+1 < len(commands) else len(lines)
+        out.append("\n".join(lines[start-1:stop]).strip())
+    return "\n\n".join(out) if has_definition else ""
+
 
 def blocks(text: str, path: str = "") -> list[Block]:
     """Every declaration in a Lean file, with the namespace it is declared in."""
