@@ -204,6 +204,23 @@ def main() -> int:
             check("uncommitted edits there are refused", False)
         except PublishError as err:
             check("uncommitted edits there are refused", "uncommitted changes" in str(err), str(err))
+        # A publish killed midway (a step's time cap) left its own files there
+        # and its mark: the next one goes over them.
+        (target / ".git" / "aftd-publish-unfinished").touch()
+        said = []
+        publish(target, snap(decl("alpha"), decl("gamma")), src_root=src, site_checks=False,
+                log=said.append)
+        check("what a killed publish left is published over",
+              not git(target, "status", "--porcelain")
+              and (target / "web/build.py").read_text() != "edited by hand"
+              and any("killed midway" in m for m in said), str(said))
+        check("and its mark is gone", not (target / ".git" / "aftd-publish-unfinished").exists())
+        put(target, "web/build.py", "edited by hand")
+        try:
+            publish(target, snap(decl("alpha"), decl("gamma")), src_root=src, site_checks=False, log=quiet)
+            check("so edits made after it are refused again", False)
+        except PublishError as err:
+            check("so edits made after it are refused again", "uncommitted changes" in str(err), str(err))
         git(target, "checkout", ".")
 
         # The agents keep proving while a publish runs: a module written before

@@ -345,6 +345,10 @@ class PublishError(Exception):
 
 
 TRAILER = "Published-from"
+# In the public checkout's .git while a publish has files of its own lying in
+# the working tree. One killed there (the explain step's time cap, 4 December)
+# leaves both, and the next publish goes over what it left instead of refusing.
+UNFINISHED = "aftd-publish-unfinished"
 
 
 def _ok(cwd: Path, *args: str, input: str | None = None) -> subprocess.CompletedProcess:
@@ -510,10 +514,12 @@ def publish(
     if not (target / ".git").exists():
         raise PublishError(f"{target} is not a git repository")
     if git(target, "status", "--porcelain").strip() and not force:
-        raise PublishError(
-            f"{target} has uncommitted changes. publish writes there itself; "
-            "commit or discard them first, or pass --force to overwrite."
-        )
+        if not (target / ".git" / UNFINISHED).exists():
+            raise PublishError(
+                f"{target} has uncommitted changes. publish writes there itself; "
+                "commit or discard them first, or pass --force to overwrite."
+            )
+        log(f"{target} holds what a publish killed midway left; publishing over it")
     if source_repo == "src_root":
         top = _git_toplevel(src_root)
         source_repo = src_root if top == src_root.resolve() else None
@@ -571,6 +577,9 @@ def _sync_and_commit(target: Path, snap: dict, src_root: Path, commit: bool,
     # then, or every publish would commit a new timestamp and nothing else.
     if old is not None and {**old, "generated": ""} == {**snap, "generated": ""}:
         snap = {**snap, "generated": old["generated"]}
+    unfinished = target / ".git" / UNFINISHED
+    if unfinished.parent.is_dir():
+        unfinished.touch()
     sync(src_root, target)
     # Declarations proved after the root was last regenerated: their modules
     # were held back by sync, so they wait for the next publish, and so does
@@ -588,6 +597,7 @@ def _sync_and_commit(target: Path, snap: dict, src_root: Path, commit: bool,
         # Not left in the working tree, where they would block every later
         # publish ("uncommitted changes"): stashed, to inspect if need be.
         _ok(target, "stash", "push", "-q", "--include-untracked", "-m", f"publish failed {stamp}")
+        unfinished.unlink(missing_ok=True)
         raise PublishError(
             "not committed -- the public CI would fail on this:\n  "
             + "\n  ".join(problems)
@@ -597,6 +607,10 @@ def _sync_and_commit(target: Path, snap: dict, src_root: Path, commit: bool,
 
     git(target, "add", "-A")
     changes = staged(target)
+    # From here the working tree is clean or what is in it is meant to be
+    # there (--no-commit leaves its diff to review).
+    if not commit or not changes.all():
+        unfinished.unlink(missing_ok=True)
     if not changes.all():
         log(f"nothing new to publish: {target} already matches")
         return None
@@ -607,6 +621,7 @@ def _sync_and_commit(target: Path, snap: dict, src_root: Path, commit: bool,
         return msg
     msg = msg.rstrip() + f"\n\n{TRAILER}: {stamp}\n"
     git(target, "commit", "-q", "-F", "-", input=msg)
+    unfinished.unlink(missing_ok=True)
     log(msg.rstrip())
     log(f"\ncommitted in {target}: {git(target, 'log', '--oneline', '-1').strip()}")
     return msg
