@@ -64,9 +64,10 @@ or ""), `title`, and what its blueprint starts from, a short paragraph each:
 `goal` (and why it would rate top), `literature` (what is known, with
 links, the date you checked), `route` (the method of `$SLUG` applied: name
 the reusable declarations in `backticks`), `bottleneck` (the one step the
-proof stands on), `next` (what session 1 does first). The campaigns start
-from this file by themselves; a follow-up of a top result goes before the
-week's picks.
+proof stands on), `next` (what session 1 does first). Codex's deep sessions
+take this file by themselves, a follow-up of a top result first. They are
+not campaigns: those are for goals picked as top, and a follow-up extends a
+result one step (every one campaigned on so far was rated medium).
 
 If no question qualifies, write the note anyway, write the JSON file as
 `[]`, and say why at the end of the note.

@@ -623,13 +623,36 @@ def deep_fill(store, cfg, now: float | None = None) -> list[str]:
         op = ops.get(f"OP-{n.meta['open_problem_id']}") if n.meta.get("open_problem_id") else None
         tract = op.tractability if op is not None else 3
         pool.append((goal_value(n, ctx.links, ctx.interest) * tract / 3, n))
+    # The follow-ups of AFTD's results (kb/followup.py): no longer campaigns
+    # (kb/campaign.py `adoptable`), deep sessions like the parked statements,
+    # those of a top result first. Never one a campaign took, or one queued.
+    from .campaign import goal_blocked, tried
+    from .followup import followup_picks
+    queued = {it.ref for it in inbox.items() if it.kind == "deep"}
+    camp, fu = tried(cfg), {}
+    queued |= {n.name for _, n in pool}
+    for r in followup_picks(cfg):
+        n = store.by_name(r["name"])
+        if (n is None or r["name"] in camp or r["name"] in queued or r["name"] in fu
+                or goal_blocked(n) or resolution(store, "deep", n.name)):
+            continue
+        k, last = past.get(n.name, (0, 0.0))
+        if k >= cfg.codex_deep_sessions or now - last < cfg.codex_deep_retry_days * 86400:
+            continue
+        fu[n.name] = r
+        pool.append((goal_value(n, ctx.links, ctx.interest) * (1.5 if r["from_tier"] == "top" else 1.0), n))
     pool.sort(key=lambda x: -x[0])
     for value, n in pool[:room]:
         k = past.get(n.name, (0, 0.0))[0]
+        if n.name in fu:
+            why = (f"a follow-up of AFTD's {fu[n.name]['from_tier']} result ({fu[n.name]['_src']}: "
+                   f"its route and first step): Codex's deep session {k + 1} of at most "
+                   f"{cfg.codex_deep_sessions}")
+        else:
+            why = (f"an open problem's main statement, parked out of the agents' reach: "
+                   f"Codex's deep session {k + 1} of at most {cfg.codex_deep_sessions}")
         inbox.add("deep", n.name, title=n.informal[:200], from_agent="daily", priority=value,
-                  why=f"an open problem's main statement, parked out of the agents' reach: "
-                      f"Codex's deep session {k + 1} of at most {cfg.codex_deep_sessions}",
-                  tried=(n.last_error or "")[:1000])
+                  why=why, tried=(n.last_error or "")[:1000])
         added.append(n.name)
     return added
 

@@ -78,7 +78,7 @@ def main() -> int:
     check("off: no job", "followup" not in jobs(t20))
     cfg.followup_per_day = 1
 
-    print("3. The campaigns' order: top follow-ups, the picks, medium follow-ups")
+    print("3. The campaigns take the picks; the follow-ups go to the deep queue")
     cdir = tmp / "state" / "campaigns"
     cdir.mkdir(parents=True, exist_ok=True)
     for name in ("goal_pick", "goal_top", "goal_med", "goal_proved"):
@@ -89,12 +89,20 @@ def main() -> int:
     (cdir / "followups-2026-11-20-top.json").write_text(json.dumps(
         [{"rank": 2, "name": "goal_proved"}, {"rank": 1, "name": "goal_top", "title": "T"}]))
     names = [r["name"] for r in cp.adoptable(store, cfg)]
-    check("order", names == ["goal_top", "goal_pick", "goal_med"], str(names))
+    check("only the pick can start a campaign", names == ["goal_pick"], str(names))
     cfg.campaign_autostart, cfg.campaign_slots = True, 2
     started = cp.adopt(store, cfg, now)
-    check("adopt starts the top follow-up and the pick", started == ["goal_top", "goal_pick"], str(started))
-    bp = cp.blueprint_path(cfg, "goal_top").read_text()
-    check("its blueprint names the follow-up file", "followups-2026-11-20-top.json" in bp)
+    check("adopt starts the pick alone", started == ["goal_pick"], str(started))
+    from aftd.kb.inbox import Inbox, deep_fill
+    cfg.cc_agents, cfg.codex_deep_open = ["claude", "codex"], 3
+    added = deep_fill(store, cfg, now)
+    deep = {it.ref: it for it in Inbox(store).items() if it.kind == "deep"}
+    check("the follow-ups wait as deep items, the top one's first, not the proved one",
+          [a for a in added if a != "goal_pick"] == ["goal_top", "goal_med"], str(added))
+    check("not as campaigns: their why names the result",
+          not deep["goal_top"].meta.get("campaign") and "follow-up of AFTD's top result" in deep["goal_top"].why,
+          deep["goal_top"].why)
+    check("queued once", deep_fill(store, cfg, now) == [])
 
     print("4. The tool library")
     good = tmp / "count_ones.py"

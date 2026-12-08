@@ -11,8 +11,9 @@ Codex session (scripts/followup.sh, scripts/codex_followup.md) that
 - states the follow-up questions the method opens (generalizations, the
   same method on neighbouring problems) in the knowledge base, ranked, in
   state/campaigns/followups-<slug>.json, the format of the pick session's
-  picks, so the campaigns start from them by themselves (kb/campaign.py
-  `adoptable`: follow-ups of a top result before the week's picks).
+  picks, which Codex's deep queue takes by itself (kb/inbox.py `deep_fill`,
+  a top result's first; since 2026-12-08 not the campaigns, whose slots are
+  for goals picked as top: kb/campaign.py `adoptable`).
 
 A result is tried at most `followup_tries` times; `followup_per_day`
 sessions a day at most, a top result first, then the newest medium one no

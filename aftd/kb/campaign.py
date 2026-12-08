@@ -317,16 +317,20 @@ def goal_blocked(node) -> str:
 
 def adoptable(store, cfg) -> list[dict]:
     """The goals not campaigned on yet whose statement can be a goal, in the
-    order they start: the follow-ups of a top result (kb/followup.py; a
-    result's method is the surest route to the next one), the latest picks,
-    then the follow-ups of medium results. Each carries `_src`, its file."""
-    from .followup import followup_picks
+    order they start: the latest picks only. Each carries `_src`, its file.
+
+    Follow-ups (kb/followup.py) no longer start campaigns (the user,
+    2026-12-08: "现在medium我们已经能稳定产出了 主要还是top"): from 12-02 to
+    12-06 nine of the slots went to AFTD's own follow-up questions, seven were
+    proved, and every one was rated medium, for the reason follow-ups exist:
+    each extends a result's method one step ("extending the earlier general
+    transition theorem", "a follow-up question of that paper rather than its
+    central topic"). The campaigns' hours are for goals picked as top; the
+    follow-ups go to the plain deep queue (kb/inbox.py `deep_fill`), whose
+    results are the medium ones."""
     done = tried(cfg)
     src, rows = picks(cfg)
-    fu = followup_picks(cfg)
-    order = ([r for r in fu if r["from_tier"] == "top"]
-             + [{**r, "_src": src.name if src else "picks"} for r in rows]
-             + [r for r in fu if r["from_tier"] != "top"])
+    order = [{**r, "_src": src.name if src else "picks"} for r in rows]
     out, seen = [], set()
     for r in order:
         if r["name"] in done or r["name"] in seen or goal_blocked(store.by_name(r["name"])):
