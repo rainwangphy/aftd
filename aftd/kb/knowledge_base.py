@@ -1611,7 +1611,22 @@ class KnowledgeBase:
         `rejected` would tell the site's readers the statement was refused. It
         is parked as `stuck` -- "needs help" -- and leaves the prove queue until
         someone unparks it.
+
+        A node whose proof is being accepted is not retired (False): the
+        accept would mark it proved after its module was removed here, and the
+        root would import a module that does not exist (2026-12-09).
         """
+        release = self._lock_node(node)
+        if release is None:
+            self.log(f"kb: a proof of {node.name} is being accepted; not retired")
+            return False
+        try:
+            return self._reject_locked(node, reason, agent, verdict)
+        finally:
+            release()
+
+    def _reject_locked(self, node: Node, reason: str, agent: str, verdict: str | None) -> bool:
+        """`reject` holding the node's accept lock."""
         verdict = classify_reason(reason) if verdict is None else verdict
         # A statement that is wrong as stated (vacuous, disproved, a duplicate)
         # is retired though it is an open problem's: only reach is no verdict.

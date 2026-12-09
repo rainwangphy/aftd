@@ -178,3 +178,22 @@ def test_a_failed_batch_releases_the_lock(kb, monkeypatch):
     with open(lock_file(kb, node), "a") as fh:
         fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)  # free again
     assert kb.store.get(node.id).status == "stated"
+
+
+def test_a_node_being_accepted_is_not_retired(kb):
+    """The manager retired a node while `aftd add` was building its proof: the
+    module went, the add then marked the node proved, and the publish found
+    `AFTD.lean` importing a module that did not exist (2026-12-09)."""
+    node = stated(kb, "mid_accept")
+    lock_file(kb, node).parent.mkdir(parents=True, exist_ok=True)
+    with open(lock_file(kb, node), "a") as fh:
+        fcntl.flock(fh, fcntl.LOCK_EX)  # another process, mid-accept
+        assert not kb.reject(node, "undefined identifiers", verdict="ill_formed")
+    assert kb.store.get(node.id).status == "stated"
+
+
+def test_a_free_node_is_retired(kb, monkeypatch):
+    monkeypatch.setattr(kb.env, "remove_node_file", lambda *_a: None)
+    node = stated(kb, "free_node")
+    assert kb.reject(node, "duplicate of another node", verdict="")
+    assert kb.store.get(node.id).status == "rejected"
