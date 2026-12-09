@@ -391,7 +391,14 @@ class ReplSession:
             pending = committed[len(self.applied) :]
         n = 0
         for node_id, source in pending:
-            r = self.commit(node_id, source, timeout=timeout)
+            try:
+                r = self.commit(node_id, source, timeout=timeout)
+            except ReplTimeout:
+                # Name the node: the session is restarted and replays into the
+                # same node again, and on 2026-12-09 every REPL looped there
+                # for hours with nothing in the log to say where.
+                self.log(f"repl: replaying proved node {node_id} did not finish within {timeout}s")
+                raise
             if r.has_error:
                 # A previously verified node no longer elaborates: refuse to
                 # silently continue on a broken environment.

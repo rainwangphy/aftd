@@ -87,3 +87,25 @@ def test_failed_spawn_stops_the_partial_session(tmp_path, monkeypatch):
     with pytest.raises(ReplTimeout):
         pool.acquire()
     assert sessions[0].stopped and not pool._all
+
+
+def test_replay_timeout_names_the_node():
+    """Every session restarts into the same node: the log must say which."""
+    from aftd.lean.repl import ReplSession
+
+    logged = []
+    session = object.__new__(ReplSession)
+    session.applied = []
+    session.log = logged.append
+
+    def commit(node_id, source, *, timeout):
+        if node_id == "heavy":
+            raise ReplTimeout(f"REPL did not answer within {timeout}s")
+        session.applied.append((node_id, source))
+        return SimpleNamespace(has_error=False)
+
+    session.commit = commit
+    with pytest.raises(ReplTimeout):
+        session.sync([("light", "a"), ("heavy", "b"), ("after", "c")], timeout=7)
+    assert session.applied == [("light", "a")]
+    assert any("heavy" in line and "7s" in line for line in logged)

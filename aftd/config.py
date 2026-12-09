@@ -118,7 +118,11 @@ class Config:
     repl_max_age_h: float = 6
     repl_startup_timeout: int = 1200  # `import Mathlib` takes ~90s cold
     check_timeout: int = 180  # one candidate proof elaboration
-    commit_timeout: int = 600  # replaying a proved node into the env
+    # Replaying a proved node into the env. A node Lean already accepted is
+    # not judged again here: one that does not fit restarts the session into
+    # the same node, for ever (2026-12-09: 60 KB `decide` certificates took
+    # 450 s each alone at load 200, and every REPL looped on them for hours).
+    commit_timeout: int = 1800
     lake_build_timeout: int = 7200  # full offline `lake build` re-verification
     # Build each newly proved node's module with `lake build` before it counts.
     # The REPL can accept what the offline build rejects -- a `match` the
