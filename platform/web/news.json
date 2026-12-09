@@ -2,6 +2,146 @@
  "about": "Announcements for the News section of the home page, newest first. kind is launch (something new on the site or in the machine), proof (a result Lean accepted), daily (written by `aftd daily`: what the day's reading posed, proved and left open) or weekly (written by `aftd interpret --week --write`: points at that week's report in weekly/, which the build checks like a proof entry). A proof entry must name the declarations it announces, and the build refuses one that names anything Lean has not verified. body is plain text: a blank line starts a new paragraph, `backticks` set code. links are optional; an href without a scheme is relative to the site root.",
  "entries": [
   {
+   "date": "2026-12-09",
+   "kind": "daily",
+   "title": "Daily reading: 7 research-level, 74 proved, 14 open",
+   "research": {
+    "results": 7,
+    "theorems": 9
+   },
+   "body": "Research-level results today: 7 (9 theorems). (medium tier) For any number of sorted complete factors, well-coveredness of all positive powers forces each alphabet after the first two to exceed the sum of the preceding deficits. Together with Theorem 5.7 this proves Conjecture 5.6; (medium tier) The 21-point general-position counterexample refutes the conjecture for three agents even with independent boundary choices on coincident cuts. Three explicit cuts suffice on the same instance; (medium tier) A failed recursive alphabet inequality followed by exactly two legal successor coordinates prevents well-coveredness of all positive powers, in every dimension and without an alphabet bound; (medium tier) A general-position configuration of three red and eighteen blue points requires three full lines for three agents, attaining the published upper bound and refuting both proposed two-line and k−1-line bounds; (medium tier) For every finite unit-step walk, the number of witnessed rises is at most four thirds of the number of descents, improving the published factor two and the independent factor three halves by a six-height excursion certificate averaged over all translates; (medium tier) For every square radius at least two, the conjectured planar Davenport upper bound and equality classification hold on a corner and the interiors of its two opposite edges with unbounded support size, extending the published three-site theorem on this family; …. Each research-level result is one Research Blog post; theorems that bear on the same open problem or paper share it.\n\nThe Proposer read 55 new paper(s) and listed 53 open problem(s); 59 new question(s) of AFTD's own were adopted onto the list; 7 list entries were stated in Lean, as were 2 results the papers prove; the Proposer posed 0 more from what the knowledgebase already holds (74 new theorem statement(s) in all, each checked against its English in both directions). The Prover proved 74 theorem(s), 42 of them helper lemmas, which are not listed below; 14 of today's statements are not yet proved and stay in the knowledgebase, marked as such.\n\nResearch-level. `op_1056_wcp_cartesian_product_complete_graphs_recursive_bound` (arXiv:2611.03956): Let t ≥ 5 and let 2 ≤ a 0 ≤ a 1 ≤ ... ≤ a (t-1) be a sequence of positive integers. If the Cartesian product graph K_{a 0} □ ... □ K_{a (t-1)} has the well-covered powers property, then the recursive alphabet-size inequality a j ≥ 1 + ∑_{i < j} (a i - 1)… — (medium tier) For any number of sorted complete factors, well-coveredness of all positive powers forces each alphabet after the first two to exceed the sum of the preceding deficits. Together with Theorem 5.7 this proves Conjecture 5.6\n\nResearch-level. `not_planar_necklace_k_sub_one_cuts`: The statement `planar_necklace_k_sub_one_cuts` is false: The statement is false for k = 3 and the 6 collinear points P = {(0,0), (1,0), (2,0), (3,0), (4,0), (5,0)} on the x-axis, colored red for x < 3 and blue for x ≥ 3 (so exactly 3 red and 3 blue points).… — (medium tier) The 21-point general-position counterexample refutes the conjecture for three agents even with independent boundary choices on coincident cuts. Three explicit cuts suffice on the same instance\n\nResearch-level. `op1056_antepenultimate_failure_two_lifts_obstruction` (arXiv:2611.03956): Let n≥2 and let a nondecreasing list of n+3 natural alphabet sizes at least two be given. At the third alphabet from the end, assume its size is at most the sum of the preceding sizes minus one per preceding alphabet. At each of the final two alphabets,… — (medium tier) A failed recursive alphabet inequality followed by exactly two legal successor coordinates prevents well-coveredness of all positive powers, in every dimension and without an alphabet bound\n\nResearch-level. `planar_necklace_radial_witness_no_two_cuts` (arXiv:2610.27956): For the listed 21 points, the first three red and the other eighteen blue, two straight lines cannot divide both colors equally among three agents. Each of the four Boolean sign patterns has one owner. Each point can independently choose either side of each… — (medium tier) A general-position configuration of three red and eighteen blue points requires three full lines for three agents, attaining the published upper bound and refuting both proposed two-line and k−1-line bounds\n\nResearch-level. `recaman_witness_descent_four_thirds`: In every finite integer unit-step walk, 3 times the number of witnessed rises is at most 4 times the number of descents. — (medium tier) For every finite unit-step walk, the number of witnessed rises is at most four thirds of the number of descents, improving the published factor two and the independent factor three halves by a six-height excursion certificate averaged over all translates\n\nResearch-level. `davenport_box_corner_opposite_sides_extremal` (arXiv:2610.16562): A minimal zero sum on a corner and the open interiors of the opposite two edges of the radius-m square, with all three parts nonempty, has length at most 4m²−q(m) for every m≥2. Equality forces a single offset on each side, with product q(m). There is no… — (medium tier) For every square radius at least two, the conjectured planar Davenport upper bound and equality classification hold on a corner and the interiors of its two opposite edges with unbounded support size, extending the published three-site theorem on this family\n\nResearch-level. `davenport_box_five_support_exact` (arXiv:2610.16562): For every natural number m at least two, the greatest cardinality among nonempty minimal zero-sum multisets of integer vectors in the closed square [-m,m]² with exactly five distinct vectors is 4m²−q(m)−3, where q(m) is the least prime not dividing m. A… — (medium tier) For every square radius at least two, this gives the exact maximum length with exactly five distinct sites, three below the conjectured unrestricted value, extending the published three-site theorem\n\nResearch-level. `davenport_square_five_support_exact_unpacked` (knowledgebase): For every integer radius m ≥ 2, the maximum length, counting multiplicity, of a minimal zero-sum multiset of integer vectors in [-m, m]² with exactly five distinct support points is 4m² - q(m) - 3, where q(m) is the least prime not dividing m: there exists… — (medium tier) settles OP-3231 (davenport square five support exact three deficit)\n\nResearch-level. `recaman_exponentially_dense_witnesses_in_strips`: For every natural h there are arbitrarily long closed sign walks entirely in the interval from −h−1 to 2 in which at least the fraction 1−(2/3)^h of all rises are witnessed. — (low tier) For every h there are arbitrarily long balanced walks in a strip of width h+3 with at least 1−(2/3)^h of their rises witnessed. Together with the verified Fibonacci bound on unwitnessed rises, this places the strip width needed for density 1−ε at logarithmic order in 1/ε\n\nPartial result on OP-309. `op309_acyclic_leaf_interaction_acyclic_source` (arXiv:2610.21868): If the simple leaf-link interaction graph is a forest and no pair of selected P3s has more than one link, then every valid canonical pairing has acyclic source graph.\n\nPartial result on OP-197. `planar_five_near_extremal_atom_has_weighted_pair` (arXiv:2610.16562): Fix natural m≥2, an injective array P : Fin 5 → ℤ × ℤ of five integer vectors all belonging to the radius-m integer square int_box_two m, and a strictly positive integer multiplicity x(i) for every index. Assume at least one pair of columns has nonzero…\n\nPartial result on OP-197. `signed_gap_generator_swap_saturates_one_layer` (arXiv:2610.16562): Suppose every affordable submultiset of slots in a completed generator layer uses at most half the available slots, and completed layers have loss at most H or at least W=L+H. Starting with one affordable completion, the stated pointwise loss bounds and…\n\nPartial result on OP-197. `group_atom_has_one_layer_in_frequent_generator_coordinates` (arXiv:2610.16562): In a minimal zero sum of residues on a full-order generator of order D, if at least half of D terms are that generator, the sum of the representatives in {1,...,D−1} is D.\n\nPartial result on OP-197. `signed_cost_quotient_atom_saturates_covered_triangle_layer` (arXiv:2610.16562): In a signed-cost quotient satisfying a gap, a positive minimal quotient subatom supplies a single full layer when its generator occurs at least D/2 times and all available block representatives meet one of the two stated slot-to-loss budgets.\n\nPartial result on OP-197. `signed_gap_supplies_frequent_generator_and_maximal_point` (arXiv:2610.16562): Given signed costs with the three-quarter gap in a group of order D, a positive quotient atom determines a full-order phase occurring at least D/2 times and a largest-cost representative of that phase costing at least L. At the endpoint D=4, a three-term…\n\nPartial result on OP-197. `primitive_near_square_triangle_has_swap_geometry` (arXiv:2610.16562): A primitive square triangle of signed area W strictly above 4m²−2m has bounded block representatives and the uniform swap budget relative to any ordered pair of its vertices, with the stated smaller deficit at radius two.\n\nPartial result on OP-197. `primitive_square_triangle_at_threshold_has_large_anchor_minor` (arXiv:2610.16562): At doubled area exactly 4m²−2m, each positive oriented anchor minor of a primitive square triangle is strictly greater than m.\n\nFormalized. `complete_bipartite_choosability_covering_criterion` (arXiv:2612.00371, Lemma 2.1 (Covering criterion)): Let α be a type with decidable equality and m ≥ 1, ℓ ≥ 1 natural numbers. (1) For every n ≥ 1 and every list assignment L : Fin m ⊕ Fin n → Finset α with (L v).card = ℓ for all v: the complete bipartite graph completeBipartiteGraph (Fin m) (Fin n) is not…\n\nFormalized. `greedy_by_agent_strategyproof_and_k_approximate` (arXiv:2612.01278, Proposition 4.2 (GreedyByAgent, Algorithm 2). The mechanism is stated for every consistent tie-breaking rule (any…): Let U be a type with decidable equality, n : ℕ, Indep : Finset U → Prop with is_independence_system Indep, pick : Finset U → Finset U → Finset U with is_max_card_extension_selector Indep pick, owner : U → Fin n, k : ℝ, and E : Finset U with is_k_system_on…\n\nProved. `recaman_connected_latest_windows_exceed_three_steps_per_descent`: For every natural m there is a finite sign walk of length 31m with exactly 10m descents. Every internal cut lies strictly after the start and at or before the target of some witnessed rise, with that start the latest witness at its target. Hence connected…\n\nProved. `recaman_balanced_witness_density_approaches_half`: For each nonnegative integer c there exists a finite unit-step integer walk which ends where it began and in which more than the fraction c/(2c+1) of all steps are witnessed rises. Thus the fraction can approach one half in balanced walks.\n\nProved. `recaman_strip_unwitnessed_rise_fibonacci_bound`: For every finite sign walk contained in a height interval of width H, let E count its rises having no witness. Then the number of vertices N+1 is at most Fibonacci(2H+2) times E+1, where Fibonacci(0)=0 and Fibonacci(1)=1.\n\nOpen. `planar_single_removable_coordinate_forces_large_triangle` (arXiv:2610.16562): Choose a distinguished point a and a multiset O in the radius-m integer square. Let the integer X satisfy Xa+sum O=0 and L=X+card O>max(1,2m). Assume every zero relation on a submultiset of O with arbitrary signed coefficient at a has signed total length at…\n\nOpen. `two_edge_connected_compatible_mod_three_flow_congruent_lift` (knowledgebase): Every finite 2-edge-connected bidirected signed multigraph with a modular flow f : E → {1, 2} whose vertex net flows and oriented negative-edge sum are divisible by 3 admits an integer flow φ with 1 ≤ |φ(e)| ≤ 2 and φ(e) ≡ f(e) (mod 3) on every edge.\n\nOpen. `recaman_eight_height_band_certificate_group_14`: In the eight-height first-crossing tree, all continuations of the displayed states are safe with the displayed remaining fuel. Each state records the current height, time, area, excursion epoch, visits, recorded losses and budget used.\n\nOpen. `planar_six_near_extremal_atom_has_two_removable_intervals` (arXiv:2610.16562): Let m be a natural number with m at least two. Let P index six pairwise distinct integer pairs in the closed square [-m,m]², with two of these vectors having nonzero determinant. Let x assign a strictly positive INTEGER to each index. Both coordinate sums…\n\nOpen. `recaman_balanced_fixed_prefix_witness_density`: For every nonnegative integer c there is a prefix length B such that, for every separation K, some finite balanced unit-step walk has more than the fraction c/(2c+1) of all its steps at indices t at least B+K which are witnessed rises and for which every…\n\nOpen. `signed_modular_flow_sharp_connectivity_all_moduli` (knowledgebase): For any integer q ≥ 3, every finite (q - 1)-edge-connected bidirected signed multigraph with an edge assignment f : E → ℤ satisfying 1 ≤ f(e) ≤ q - 1, whose vertex net flows and oriented negative-edge sum are divisible by q, admits an integer flow φ with 1 ≤…",
+   "declarations": [
+    "op_1056_wcp_cartesian_product_complete_graphs_recursive_bound",
+    "op309_acyclic_leaf_interaction_acyclic_source",
+    "not_planar_necklace_k_sub_one_cuts",
+    "cut_sign_of_mem_closure",
+    "planar_five_near_extremal_atom_has_weighted_pair",
+    "op1056_antepenultimate_failure_two_lifts_obstruction",
+    "signed_gap_generator_swap_saturates_one_layer",
+    "group_atom_has_one_layer_in_frequent_generator_coordinates",
+    "signed_cost_quotient_atom_saturates_covered_triangle_layer",
+    "signed_gap_supplies_frequent_generator_and_maximal_point",
+    "complete_bipartite_list_colorable_of_minimal_hitting_set_avoids_lists",
+    "primitive_near_square_triangle_has_swap_geometry",
+    "complete_bipartite_minimal_hitting_set_avoids_lists_of_list_colorable",
+    "primitive_square_triangle_at_threshold_has_large_anchor_minor",
+    "recaman_five_height_band_capacity",
+    "recaman_height_band_covers_span",
+    "near_signed_gap_on_equal_area_forces_one_phase_or_zero",
+    "planar_necklace_radial_witness_general_position",
+    "planar_necklace_separated_collinear_obstruction",
+    "planar_necklace_radial_witness_no_two_cuts",
+    "planar_necklace_radial_witness_three_cut_allocation",
+    "recaman_height_band_certificate_implies_capacity",
+    "planar_near_signed_gap_implies_retained_triangle_coarsening",
+    "recaman_eight_height_band_certificate_group_01",
+    "recaman_connected_latest_windows_exceed_three_steps_per_descent",
+    "recaman_height_band_averaging",
+    "recaman_six_height_band_capacity",
+    "recaman_eight_height_band_certificate_group_03",
+    "recaman_eight_height_band_certificate_group_04",
+    "recaman_eight_height_band_certificate_group_02",
+    "recaman_seven_height_band_certificate_group_01",
+    "recaman_two_backward_heights_and_ordinary_return_can_fail",
+    "recaman_balanced_witness_density_approaches_half",
+    "modular_short_first_block_partition",
+    "recaman_eight_height_band_certificate_group_24",
+    "recaman_eight_height_band_certificate_group_25",
+    "recaman_witness_descent_four_thirds",
+    "recaman_permanent_ascent_witness_transfer",
+    "recaman_eight_height_band_certificate_group_06",
+    "davenport_corner_two_side_near_offsets",
+    "recaman_strip_unwitnessed_rise_fibonacci_bound",
+    "davenport_box_corner_opposite_sides_extremal",
+    "recaman_bounded_span_fibonacci_counterexample_cutoff",
+    "recaman_exponentially_dense_witnesses_in_strips",
+    "radius_two_square_maximum_and_five_site_gap",
+    "recaman_seven_height_band_certificate_group_02",
+    "recaman_height_strip_ascending_bridge_reduction",
+    "davenport_box_five_support_exact",
+    "minimal_hitting_sets_exists_subset_of_hitting_set",
+    "complete_bipartite_choosability_covering_criterion",
+    "davenport_box_five_support_exact_radius_two",
+    "davenport_constant_support_five_int_box_two_eq",
+    "exists_max_card_extension_selector",
+    "is_k_system_on_of_subset",
+    "greedy_by_agent_prefix_independent_subset",
+    "davenport_square_five_support_exact_unpacked",
+    "greedy_by_agent_prefix_mono",
+    "greedy_by_agent_prefix_filter_owner",
+    "greedy_by_agent_prefix_eq_of_deviation",
+    "greedy_by_agent_strategyproof",
+    "greedy_by_agent_output_is_base",
+    "greedy_by_agent_strategyproof_and_k_approximate",
+    "op309_selected_component_is_p3",
+    "recaman_w_max_ge_walk",
+    "op309_cubic_outside_edge_count",
+    "recaman_w_max_zero_of_le_three",
+    "op309_cubic_leaf_two_outside_edges",
+    "op309_cubic_centre_unique_outside_edge",
+    "recaman_w_max_seven_mul_le_four_mul",
+    "op309_canonical_step_joins_p3_leaves",
+    "op309_canonical_class_p3_leaf_chain",
+    "matroid_hidden_anchored_hole_row_invisible",
+    "matroid_hidden_anchored_pivot_certifies_row",
+    "matroid_hidden_anchored_pair_test_certifies_row"
+   ],
+   "links": [
+    {
+     "label": "arXiv:2610.16562",
+     "href": "https://arxiv.org/abs/2610.16562"
+    },
+    {
+     "label": "arXiv:2610.27956",
+     "href": "https://arxiv.org/abs/2610.27956"
+    },
+    {
+     "label": "arXiv:2612.10649",
+     "href": "https://arxiv.org/abs/2612.10649"
+    },
+    {
+     "label": "arXiv:2612.11578",
+     "href": "https://arxiv.org/abs/2612.11578"
+    },
+    {
+     "label": "arXiv:2612.12817",
+     "href": "https://arxiv.org/abs/2612.12817"
+    },
+    {
+     "label": "arXiv:2612.12915",
+     "href": "https://arxiv.org/abs/2612.12915"
+    },
+    {
+     "label": "arXiv:2612.13182",
+     "href": "https://arxiv.org/abs/2612.13182"
+    },
+    {
+     "label": "arXiv:2612.13118",
+     "href": "https://arxiv.org/abs/2612.13118"
+    },
+    {
+     "label": "arXiv:2612.13445",
+     "href": "https://arxiv.org/abs/2612.13445"
+    },
+    {
+     "label": "arXiv:2612.13569",
+     "href": "https://arxiv.org/abs/2612.13569"
+    },
+    {
+     "label": "arXiv:2612.13631",
+     "href": "https://arxiv.org/abs/2612.13631"
+    },
+    {
+     "label": "arXiv:2612.13514",
+     "href": "https://arxiv.org/abs/2612.13514"
+    },
+    {
+     "label": "Open problems",
+     "href": "problems/"
+    }
+   ]
+  },
+  {
    "date": "2026-12-08",
    "kind": "daily",
    "title": "Daily reading: 8 research-level, 228 proved, 62 open",
