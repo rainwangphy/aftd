@@ -2,6 +2,164 @@
  "about": "Announcements for the News section of the home page, newest first. kind is launch (something new on the site or in the machine), proof (a result Lean accepted), daily (written by `aftd daily`: what the day's reading posed, proved and left open) or weekly (written by `aftd interpret --week --write`: points at that week's report in weekly/, which the build checks like a proof entry). A proof entry must name the declarations it announces, and the build refuses one that names anything Lean has not verified. body is plain text: a blank line starts a new paragraph, `backticks` set code. links are optional; an href without a scheme is relative to the site root.",
  "entries": [
   {
+   "date": "2026-12-10",
+   "kind": "daily",
+   "title": "Daily reading: 2 research-level, 92 proved, 36 open",
+   "research": {
+    "results": 2,
+    "theorems": 2
+   },
+   "body": "Research-level results today: 2. (medium tier) The source settles attainment of the Weyl interlacing bound only for p = 3 (attained, n = 6m) and p = 2 (not attained, 4 | n); this excludes attainment for every p >= 4 and every n coprime to floor(p/2)+1, for all edge sets; (low tier) The source settles attainment of the Weyl interlacing bound only for p = 3 and p = 2; this shows that for even p >= 4 attainment forces (p/2 + 1) | n (and then every added edge joins two vertices congruent modulo n/(p/2+1)). Each research-level result is one Research Blog post; theorems that bear on the same open problem or paper share it.\n\nThe Proposer read 31 new paper(s) and listed 28 open problem(s); 30 new question(s) of AFTD's own were adopted onto the list; 14 list entries were stated in Lean, as were 16 results the papers prove; the Proposer posed 61 more from what the knowledgebase already holds (126 new theorem statement(s) in all, each checked against its English in both directions). The Prover proved 92 theorem(s), 46 of them helper lemmas, which are not listed below; 36 of today's statements are not yet proved and stay in the knowledgebase, marked as such.\n\nResearch-level. `op3393_interlacing_bound_not_attained_of_coprime` (arXiv:2612.13631): Let p >= 4, k = floor(p/2) + 1, n > 2k, and let F be a set of p edges of the complement of the cycle graph C_n. Adding p edges raises the algebraic connectivity of C_n to at most the Weyl interlacing bound 4 sin^2(pi k / n) (the (p+2)-nd Laplacian eigenvalue… — (medium tier) The source settles attainment of the Weyl interlacing bound only for p = 3 (attained, n = 6m) and p = 2 (not attained, 4 | n); this excludes attainment for every p >= 4 and every n coprime to floor(p/2)+1, for all edge sets\n\nResearch-level. `op3393_interlacing_bound_not_attained_of_even_not_dvd` (arXiv:2612.13631): Let p >= 4, k = floor(p/2) + 1, n > 2k, and let F be a set of p edges of the complement of the cycle graph C_n. Adding p edges raises the algebraic connectivity of C_n to at most the Weyl interlacing bound 4 sin^2(pi k / n) (the (p+2)-nd Laplacian eigenvalue… — (low tier) The source settles attainment of the Weyl interlacing bound only for p = 3 and p = 2; this shows that for even p >= 4 attainment forces (p/2 + 1) | n (and then every added edge joins two vertices congruent modulo n/(p/2+1))\n\nPartial result on OP-1998. `matroid_hidden_anchored_balanced_randomized_linear` (arXiv:2611.23624): For any fixed multiplicity ratio R, there is a uniform constant C and a finite uniform distribution over deterministic raw-oracle trees of depth at most C(k+t), accepting with probability at least two thirds every fully colored t-row assignment for which…\n\nPartial result on OP-1998. `matroid_hidden_balanced_bounded_exclusion_adaptive_lower` (arXiv:2611.23624): For k≥16 colors, d≥1, and 1≤r≤floor(k/8), any deterministic adaptive raw-query tree that accepts every assignment with d rows of each color and rejects every assignment with a hole, while excluding at most r rows per query, has depth at least…\n\nPartial result on OP-1998. `matroid_hidden_class_few_large_linear` (arXiv:2611.23624): There is a universal C such that, for each D, H and n, a deterministic raw-query tree of depth at most C(D+H+1)n accepts every fully colored instance with k≥2 nonempty hidden classes in which at most H classes have size greater than D, and rejects all inputs…\n\nPartial result on OP-2680. `mst_max_comparison_depth_superadditive` (arXiv:2611.40522): For any two natural edge counts, the worst-case optimal deterministic comparison depth for the minimum spanning tree at their sum is at least the sum of the two worst-case optimal depths.\n\nPartial result on OP-2872. `recaman_high_record_all_positive_rises_witnessed` (arXiv:2612.03291): For every nonnegative integer k there is a finite integer sign walk starting at zero, staying at or above minus one and reaching height k+1 for the first time at the final vertex. Every upward step departing from a strictly positive height is witnessed.\n\nPartial result on OP-3405. `order_half_tsallis_mutual_information_n_one` (arXiv:2612.11578): For dimension n = 1, every real correlation ρ with 0 < |ρ| and |ρ| < 9/10, and every function g : (Fin 1 → Bool) → ℝ satisfying ∀ x, g x = 0 ∨ g x = 1, the order-1/2 Tsallis mutual information inequality holds: tsallis_order_half_b ((1 / (2 : ℝ) ^ 1) * ∑ x,…\n\nPartial result on OP-3366. `graph_conductance_k4` (arXiv:2612.13221): The conductance of the complete graph on 4 vertices is equal to 2/3.\n\nPartial result on OP-3366. `graph_conductance_k5` (arXiv:2612.13221): The conductance of the complete graph on 5 vertices is equal to 3/4.\n\nThread RT-1. `cycle_power_dyadic_middle_offset_outer_eighths_outer_full`: Conjecture (outer-eighths case of the fold step). Let G = 2^(j+1), D = 8G = 2^(j+4), and let x be a tight, exactly dyadically covered, fully covered integer Boolean class model x at exponent j+4 (x r a says that the class rooted at r contains offset a; no…\n\nThread RT-1. `cycle_power_dyadic_middle_offset_fold_island_impossible`: Conjecture (fold-island case of the fold step is empty). Let G = 2^(j+1), D = 8G = 2^(j+4), and let x be a tight, exactly dyadically covered, fully covered integer Boolean class model x at exponent j+4 (x r a says that the class rooted at r contains offset…\n\nThread RT-1. `cycle_power_dyadic_middle_offset_outer_full_or_island_of_inner_and_fold`: Conjecture (fold induction step of the outer-fullness leaf). Let G = 2^(j+1) and let x be a tight, exactly dyadically covered, fully covered integer Boolean class model x at exponent j+4 (x r a says that the class rooted at r contains offset a; no…\n\nThread RT-1. `cycle_power_dyadic_middle_offset_outer_full_or_island_of_inner_exponent_three`: Conjecture (base case of the fold induction, exponent 3, D = 8). Let x be a tight, exactly dyadically covered, fully covered integer Boolean class model at exponent 3 (no vertex-count hypothesis) in which every class with an offset in [3, 5) contains [0, 2)…\n\nThread RT-1. `cycle_power_dyadic_middle_offset_outer_eighths_near_quarter`: Conjecture (near-quarter half of the outer-eighths case of the fold step; the only part of cycle_power_dyadic_middle_offset_outer_eighths_outer_full still open). Let G = 2^(j+1), D = 8G = 2^(j+4), and let x be a tight, exactly dyadically covered, fully…\n\nThread RT-1. `cycle_power_dyadic_middle_offset_outer_eighths_near_quarter_step_low`: Let G = 2^(j+1), D = 8G = 2^(j+4), and let x be a tight, exactly dyadically covered, fully covered integer Boolean class model at exponent j+4 (x r a says that the class rooted at r contains offset a; no vertex-count hypothesis). Assume (hinner) every class…\n\nFormalized. `position_coeff_sum_le` (scout/2612-13182-the-price-of-anarchy-in-scheduling-games-under-mixed-spt-lp.md:345): For any natural numbers h, m, and q with 1 ≤ h, h ≤ m, and 1 ≤ q, the position-coefficient sums satisfy h * position_coeff_sum h q ≤ m * position_coeff_sum m q.\n\nFormalized. `is_cluster_graph_iff_cluster_editing_distance_eq_zero` (arXiv:2612.12043 Section 1 and Section 3): A finite simple graph G is a cluster graph if and only if its cluster editing distance tau(G) is zero.\n\nFormalized. `dyck_midpoint_height_nonneg` (arXiv:2612.13484 Section 2): For any Dyck word w of semilength n, the midpoint height H(w) satisfies 0 ≤ H(w) ≤ n.\n\nFormalized. `p_system_prefix_partition` (arXiv:2612.12415 Lemma 5): Combinatorial Prefix Partition for p-Systems (arXiv:2612.12415, Lemma 5). Let α be a type with decidable equality, I an independence system on Finset α, p a natural number, and E a finite subset of α on which I is a p-system (is_k_system_on I (p : ℝ) E). Let…\n\nFormalized. `consensus_clustering_input_cluster_unique_selected_atom_set` (arXiv:2612.11343 Lemma 3.2): For types V and L where V is a finite type with decidable equality and L has decidable equality, an ensemble of k partitions P : Fin k → V → L, a tolerance parameter θ ∈ ℝ with 0 < θ < 1, an input partition index i : Fin k, a cluster label c : L, and two…\n\nFormalized. `consensus_clustering_atom_clusters_pairwise_disjoint` (arXiv:2612.11343 Lemma 3.2): For types V and L where V is a finite type with decidable equality and L has decidable equality, an ensemble of k partitions P : Fin k → V → L, and a tolerance parameter θ ∈ ℝ with 0 < θ < 1, every input cluster contains at most one selected atom set (if…\n\nFormalized. `finite_local_ring_odd_char_neg_one_sum_two_squares` (arXiv:2612.11326 Lemma 3.1): In any nontrivial finite local commutative ring of odd characteristic, -1 is a sum of two squares.\n\nFormalized. `symmetric_matrix_factorization_finite_chain_ring_odd_char` (arXiv:2612.11326 Proposition 3.2): Let R be a finite chain ring of odd characteristic. Then for every symmetric n × n matrix A over R, there exists a natural number m and an n × m matrix B over R such that B * Bᵀ = A.\n\nOpen. `op_3187_fixed_cycle_rank_dense_missing_star_maximizer` (knowledgebase): For every fixed integer k ≥ 25, letting p be the smallest integer such that (p - 1)(p - 2) / 2 ≥ k and r = (p - 1)(p - 2) / 2 - k, there exists a threshold N such that for every n ≥ N, there is an arm length 1 ≤ a ≤ n - p - 1 such that the two-arm candidate…\n\nOpen. `mixed_spt_lpt_total_completion_time_le` (scout/2612-13182-the-price-of-anarchy-in-scheduling-games-under-mixed-spt-lp.md:370): For natural numbers m, h, n with 1 ≤ h, h < m, and 0 < n, processing times p : Fin n → ℝ with (∀ j, 0 < p j) and Monotone p, and strategy profile σ : Fin n → Fin m satisfying is_mixed_spt_lpt_pure_ne h p σ, the total completion time satisfies…\n\nOpen. `mixed_spt_lpt_price_of_anarchy` (scout/2612-13182-the-price-of-anarchy-in-scheduling-games-under-mixed-spt-lp.md:362): For natural numbers m and h with 1 ≤ h and h < m, the pure price of anarchy for the total completion time objective in the mixed SPT-LPT scheduling game satisfies mixed_spt_lpt_poa m h = (m : ℝ) / (h : ℝ).\n\nOpen. `op_3399_exact_total_completion_time_poa_mixed_spt_lpt` (arXiv:2612.13182): For any natural numbers m and h with 1 ≤ h < m, any nondecreasing positive speed vector s : Fin m → ℝ on m uniform machines, any number of jobs n with positive processing times p : Fin n → ℝ, any pure Nash equilibrium σ : Fin n → Fin m under the mixed…\n\nOpen. `conditional_uniform_mixed_spt_lpt_total_completion_time_le` (arXiv:2612.13182): For any natural numbers m and h with 1 ≤ h < m, any nondecreasing positive speed vector s : Fin m → ℝ on m uniform machines satisfying (2 * (h : ℝ) - 1) * s ⟨m - 1, by omega⟩ ≤ ∑ i : Fin m, s i, any number of jobs n with positive processing times p : Fin n →…\n\nOpen. `single_spt_machine_total_completion_time_le` (arXiv:2612.13182): For any natural number m with 1 < m and h = 1 SPT machine, any nondecreasing positive speed vector s : Fin m → ℝ on m uniform machines, any number of jobs n with positive processing times p : Fin n → ℝ, any pure Nash equilibrium σ : Fin n → Fin m under the…",
+   "declarations": [
+    "matroid_hidden_anchored_balanced_randomized_linear",
+    "matroid_hidden_balanced_bounded_exclusion_adaptive_lower",
+    "matroid_hidden_class_few_large_linear",
+    "mst_max_comparison_depth_superadditive",
+    "cycle_power_dyadic_middle_offset_outer_eighths_outer_full",
+    "cycle_power_dyadic_middle_offset_fold_island_impossible",
+    "cycle_power_dyadic_middle_offset_outer_full_or_island_of_inner_and_fold",
+    "cycle_power_dyadic_middle_offset_outer_full_or_island_of_inner_exponent_three",
+    "tree_core_interval_basepoint",
+    "tree_metric_hull_eq_biUnion_core",
+    "tree_star_hull_eq_metric_hull",
+    "cycle_power_dyadic_middle_offset_outer_eighths_near_quarter",
+    "recaman_high_record_all_positive_rises_witnessed",
+    "position_coeff_sum_le",
+    "exists_optimal_cluster_editing_setoid",
+    "tsallis_order_half_b_eq_two_mul_s1",
+    "is_cluster_graph_iff_cluster_editing_distance_eq_zero",
+    "order_half_tsallis_mutual_information_n_one",
+    "dyck_midpoint_height_nonneg",
+    "recaman_excursion_u_zero",
+    "independence_system_exists_basis_superset",
+    "k_system_feasible_card_le_mul_basis",
+    "p_system_prefix_partition",
+    "exists_polyhedral_rotation_system_complete_four",
+    "quadratic_partition_gadget_gap_identity",
+    "quadratic_partition_gadget_balanced_cost",
+    "quadratic_partition_gadget_unbalanced_cost",
+    "consensus_clustering_strict_majorities_intersect",
+    "consensus_clustering_input_cluster_unique_selected_atom_set",
+    "consensus_clustering_atom_clusters_pairwise_disjoint",
+    "graph_conductance_k4",
+    "graph_conductance_k5",
+    "odd_char_two_isUnit",
+    "finite_local_ring_odd_char_neg_one_sum_two_squares",
+    "greedy_basis_indices_linearIndependent",
+    "greedy_basis_indices_card_eq",
+    "symmetric_matrix_factorization_of_isUnit_two_of_sum_sq_neg_one",
+    "symmetric_matrix_factorization_finite_chain_ring_odd_char",
+    "dyck_prefix_trichotomy",
+    "simple_graph_algebraic_connectivity_of_card_lt_two",
+    "dyck_psi_swap_disjoint",
+    "dyck_swap_first_step_D_not_dyck",
+    "dyck_swap_UUD_step1_D_not_dyck",
+    "cycle_power_dyadic_middle_offset_outer_eighths_near_quarter_step_low",
+    "cycle_power_dyadic_middle_offset_outer_eighths_near_quarter_step_high",
+    "cycle_power_dyadic_middle_offset_outer_eighths_near_quarter_of_last",
+    "cycle_power_dyadic_middle_offset_outer_eighths_twin_shift",
+    "cycle_power_dyadic_middle_offset_outer_eighths_near_quarter_last",
+    "cycle_power_dyadic_middle_offset_fold_island_third_neighbour_no_middle",
+    "single_machine_schedule_sum_identity_two",
+    "cycle_power_dyadic_fold_island_third_neighbour_outer_eighths_false",
+    "single_machine_schedule_sum_identity_three",
+    "cycle_power_dyadic_fold_island_third_neighbour_last_low",
+    "single_machine_schedule_sum_identities",
+    "single_machine_schedule_sum_identity_one",
+    "cycle_power_three_count_free_offset_two_imp_one",
+    "cycle_power_three_count_free_offset_five_imp_six",
+    "simple_graph_equivalence_covering_number_cycle_power_two_pow_even_not_dvd_of_inner_half",
+    "op3393_interlacing_bound_not_attained_of_coprime",
+    "op3354_airplane_refueling_two_jobs_order_iff",
+    "op3354_airplane_refueling_two_jobs_decision_iff",
+    "mst_tree_optimal_of_same_edge_order",
+    "op3393_interlacing_bound_not_attained_of_even_not_dvd",
+    "firstPriceRevenueShortfallBound_of_le",
+    "firstPriceRevenueShortfallBound_of_ge",
+    "firstPriceWinProb_add_le_one",
+    "op3440_longest_cycle_length_le_longest_path_length_add_one",
+    "op3440_k_connected_longest_cycle_length_gt",
+    "firstPriceFloorGain_sum_ge_of_lt",
+    "not_is_maximally_entangled_zero",
+    "is_maximally_entangled_phase",
+    "subtraction_game_losing_set_disjoint_add",
+    "is_maximally_entangled_local_unitary",
+    "subtraction_game_compl_losing_set_subset_add",
+    "maximally_entangled_eigenvector_criterion",
+    "subtraction_game_losing_set_of_compl_eq_add",
+    "complete_four_is_admissible",
+    "pk_free_hole_dominated_region_loss_excludes_pure_five_step_gate",
+    "base_subset_sum_rank_le",
+    "subset_sum_rank_base_two",
+    "symmetric_power_stability_j_strict_anti_on",
+    "cut_multiroot_block_terminal_compression_shape_of_terminal_outward_fibers",
+    "winkler_bound_twenty_four_eq",
+    "winkler_bound_two_eq",
+    "finset_transversal_deficit_le_two_structure",
+    "uniform_transversal_weight_center_triangle_over_disjoint",
+    "uniform_transversal_weight_five_lists_over_isolated",
+    "uniform_transversal_weight_deficit_le_one",
+    "uniform_transversal_weight_deficit_two_of_type_bounds",
+    "uniform_transversal_weight_deficit_two_of_two_centers",
+    "perm_label_fiber_card",
+    "perm_two_block_fiber_card"
+   ],
+   "links": [
+    {
+     "label": "arXiv:2610.36290",
+     "href": "https://arxiv.org/abs/2610.36290"
+    },
+    {
+     "label": "arXiv:2612.00029",
+     "href": "https://arxiv.org/abs/2612.00029"
+    },
+    {
+     "label": "arXiv:2612.10649",
+     "href": "https://arxiv.org/abs/2612.10649"
+    },
+    {
+     "label": "arXiv:2612.11309",
+     "href": "https://arxiv.org/abs/2612.11309"
+    },
+    {
+     "label": "arXiv:2612.10695",
+     "href": "https://arxiv.org/abs/2612.10695"
+    },
+    {
+     "label": "arXiv:2612.11938",
+     "href": "https://arxiv.org/abs/2612.11938"
+    },
+    {
+     "label": "arXiv:2612.10978",
+     "href": "https://arxiv.org/abs/2612.10978"
+    },
+    {
+     "label": "arXiv:2612.13221",
+     "href": "https://arxiv.org/abs/2612.13221"
+    },
+    {
+     "label": "arXiv:2612.12823",
+     "href": "https://arxiv.org/abs/2612.12823"
+    },
+    {
+     "label": "arXiv:2612.13631",
+     "href": "https://arxiv.org/abs/2612.13631"
+    },
+    {
+     "label": "arXiv:2612.13182",
+     "href": "https://arxiv.org/abs/2612.13182"
+    },
+    {
+     "label": "arXiv:2612.11578",
+     "href": "https://arxiv.org/abs/2612.11578"
+    },
+    {
+     "label": "Open problems",
+     "href": "problems/"
+    }
+   ]
+  },
+  {
    "date": "2026-12-09",
    "kind": "daily",
    "title": "Daily reading: 7 research-level, 74 proved, 14 open",
