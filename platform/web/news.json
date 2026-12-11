@@ -2,6 +2,155 @@
  "about": "Announcements for the News section of the home page, newest first. kind is launch (something new on the site or in the machine), proof (a result Lean accepted), daily (written by `aftd daily`: what the day's reading posed, proved and left open) or weekly (written by `aftd interpret --week --write`: points at that week's report in weekly/, which the build checks like a proof entry). A proof entry must name the declarations it announces, and the build refuses one that names anything Lean has not verified. body is plain text: a blank line starts a new paragraph, `backticks` set code. links are optional; an href without a scheme is relative to the site root.",
  "entries": [
   {
+   "date": "2026-12-11",
+   "kind": "daily",
+   "title": "Daily reading: 1 research-level, 83 proved, 61 open",
+   "research": {
+    "results": 1,
+    "theorems": 1
+   },
+   "body": "Research-level results today: 1. (low tier) refutes OP-3286 (Signed Positivity of Two-Color Partitions for Multiplicity at Least Two and Degrees k >= 3). Each research-level result is one Research Blog post; theorems that bear on the same open problem or paper share it.\n\nThe Proposer read 33 new paper(s) and listed 35 open problem(s); 21 new question(s) of AFTD's own were adopted onto the list; 13 list entries were stated in Lean, as were 18 results the papers prove; the Proposer posed 62 more from what the knowledgebase already holds (146 new theorem statement(s) in all, each checked against its English in both directions). The Prover proved 83 theorem(s), 38 of them helper lemmas, which are not listed below; 61 of today's statements are not yet proved and stay in the knowledgebase, marked as such.\n\nResearch-level. `not_signed_positivity_two_color_partitions` (arXiv:2612.10649): It is not true that for all integers k ≥ 3 and m ≥ 2 the signed count C'(k, m, n) of two-colour partitions (two_color_c_prime) is non-negative for every n ≥ m and strictly positive for all sufficiently large n. (Negation of the main statement of OP-3286.… — (low tier) refutes OP-3286 (Signed Positivity of Two-Color Partitions for Multiplicity at Least Two and Degrees k >= 3)\n\nPartial result on OP-3437. `op_3437_square_chromatic_le_nine_of_card_le_nine` (arXiv:2612.15150): For every finite simple graph G on at most 9 vertices, the square graph G^2 has chromatic number at most 9.\n\nPartial result on OP-3413. `qary_symmetric_critical_order_gt_one` (arXiv:2612.13851): For every natural number q ≥ 3 and real parameters v > 0 and u > 0 with u ≠ v, the critical order threshold satisfies 1 < qary_symmetric_critical_order q v u.\n\nPartial result on OP-3412. `op3412_alternating_transitive_density_one` (arXiv:2612.14000): For every natural number n ≥ 1, every tournament T on Fin n, and every 2-colouring c : Fin n → Bool, the alternating transitive density of 1-sets is 1.\n\nPartial result on OP-3412. `op3412_alternating_transitive_count_two_le` (arXiv:2612.14000): For every natural number n, every tournament T on Fin n, and every 2-colouring c : Fin n → Bool, the number of alternating transitive 2-sets is at most n^2 / 4.\n\nPartial result on OP-3408. `is_weighted_coverage_imp_normalized_monotone_submodular` (arXiv:2612.14349): Every weighted-coverage valuation on Finset (Fin m) is normalized (evaluates to 0 on the empty set), monotone with respect to inclusion, and submodular.\n\nPartial result on OP-3408. `op_3408_submodular_infimum_at_m_equals_n_plus_two_negation` (arXiv:2612.14349): It is not the case that for every integer n at least 2, every normalized monotone submodular valuation profile v on n agents and n+2 goods admits an allocation that is (5/6)-PMMS when n = 2 and (6/7)-PMMS when n at least 3.\n\nPartial result on OP-3323. `winkler_two_eq_bound` (arXiv:2612.11309): In Winkler's puzzle of sorting pairs of cards across 2 bins arranged in a line, where bin i initially contains two cards labeled with its reverse destination 1 - i and adjacent bins can exchange single cards, the shortest path distance in the transition…\n\nPartial result on OP-3408. `op_3408_coverage_two_agents_alpha_le_three_fourths` (arXiv:2612.14349): There exists a profile of weighted-coverage valuations for 2 agents over 4 goods such that any α-PMMS allocation satisfies α ≤ 3/4.\n\nThread RT-5. `two_color_c_prime_eq_smallest_part_table_sum`: For m ≥ 1 the signed two-colour count C'(k, m, n) is the sum, over the odd s with s·m ≤ n (the smallest part), of the table value tc_T2 k m n s: the coefficient of x^(n − s·m) in the product of the blue series ∏_{odd i ≥ s} 1/(1 − x^i) · ∏_{even i ≥ s + 2k −…\n\nThread RT-5. `two_color_table_value_3_13_241_part_one`: Kernel evaluation of the smallest-part table values tc_T2 3 13 241 s (terms of C'(3, 13, 241)) for the listed odd s.\n\nThread RT-5. `two_color_table_value_3_13_241_part_three`: Kernel evaluation of the smallest-part table values tc_T2 3 13 241 s (terms of C'(3, 13, 241)) for the listed odd s.\n\nThread RT-5. `two_color_table_value_3_13_241_parts_five_seven`: Kernel evaluation of the smallest-part table values tc_T2 3 13 241 s (terms of C'(3, 13, 241)) for the listed odd s.\n\nThread RT-5. `two_color_table_value_3_13_241_parts_nine_to_seventeen`: Kernel evaluation of the smallest-part table values tc_T2 3 13 241 s (terms of C'(3, 13, 241)) for the listed odd s.\n\nThread RT-1. `cycle_power_three_count_free_no_class_three_one_without_six`: Let x be a tight, exactly dyadically covered, fully covered integer Boolean class model at exponent 3, D = 8 (x r a says that the class rooted at r contains offset a; tight: cycle_power_dyadic_class_weight of every class equals its size; exact: for i < 3 and…\n\nFormalized. `subtraction_game_criterion_for_losing_set` (arXiv:2612.10523, Lemma 2.1): In a normal-play subtraction game on h ≥ 1 heaps with a finite subtraction set S ⊆ ℕ^h \\ {0}, a subset A ⊆ ℕ^h is equal to the set of losing positions (P-positions) if and only if the complement of A equals A + S.\n\nFormalized. `equivariant_simplicial_map_barycentric_to_join` (arXiv:2612.13068 Proposition 3.7): Let p be a prime and n >= 0. If Y of type AbstractSimplicialComplex V is a free ZMod p-simplicial complex with dimension at most n, then there exists a vertex map ψ from {s : Finset V // s ∈ Y} to ZMod p × Fin (n + 1) which is a simplicial map from the…\n\nFormalized. `extension_complexity_upper_bound_nonneg_rank` (arXiv:2612.14834 Lemma 2.1): Let P = conv{v_j : j ∈ J} ⊂ ℝ^m be the convex hull of finitely many points with at least two distinct, and let h_i : ℝ^m → ℝ for i ∈ I be affine functions satisfying h_i(v_j) ≥ 0 for all i ∈ I and j ∈ J. Then the slack matrix S = (h_i(v_j))_{i ∈ I, j ∈ J}…\n\nFormalized. `word_insertions_agree_disagree` (arXiv:2612.14075, Lemma 3.3): For every word t over {0, 1}, the words obtained by symmetrically inserting words into the 72-letter base word W satisfy P_I(u, v) ≠ P_J(u, v) for (u, v) = (F(t), t), and P_I(u, v) = P_J(u, v) for (u, v) in {(t, t), (t, F(t)), (F(F(t)), t)}, where F(t) =…\n\nFormalized. `diagonal_algebra_no_rank_two_scalar_compression` (arXiv:2612.14414 Proposition 3 -- Rank-two scalar compressions and the dimension threshold for a correctable qubit): For any finite type n with decidable equality, the diagonal subalgebra of complex n-by-n matrices admits no rank-two scalar compression: if P is a rank-two orthogonal projection (P * P = P and P.IsHermitian with P.rank = 2), then it is not the case that for…\n\nOpen. `op_3437_wegner_planar_max_degree_four` (arXiv:2612.15150): For every finite simple planar graph G with maximum degree at most 4, the square graph G^2 has chromatic number at most 9.\n\nOpen. `op_3437_planar_max_degree_three_square_chromatic_le_nine` (arXiv:2612.15150): For every finite simple planar graph G with maximum degree at most 3, the square graph G^2 has chromatic number at most 9.\n\nOpen. `four_independent_word_equations_three_variables` (arXiv:2612.14075 Theorem 1): There exists a system S of four constant-free word equations in three variables and four nonerasing, nonperiodic substitutions h_0, h_1, h_2, h_3 into a two-letter alphabet such that h_i solves S_j if and only if i ≠ j for all i, j in {0, 1, 2, 3}.\n\nOpen. `op_3413_qary_symmetric_jeffreys_renyi_critical_order` (arXiv:2612.13851): For every natural number q ≥ 3, real transition probabilities v > 0 and u > 0 with u ≠ v and v + (q - 1 : ℝ) * u = 1, and order ρ > 0 with ρ ≠ 1, the Jeffreys-Rényi SDPI coefficient jeffreys_renyi_sdpi q v u ρ equals (v - u)^2 / (v + u) if and only if ρ ≤…\n\nOpen. `qary_symmetric_jeffreys_renyi_sdpi_sub_one` (arXiv:2612.13851): For every natural number q ≥ 3, real transition probabilities v > 0 and u > 0 with u ≠ v and v + (q - 1 : ℝ) * u = 1, and order ρ such that 0 < ρ and ρ < 1, the Jeffreys-Rényi SDPI coefficient satisfies jeffreys_renyi_sdpi q v u ρ = (v - u)^2 / (v + u).\n\nOpen. `op3412_alternating_transitive_limiting_density` (arXiv:2612.14000): For every integer m ≥ 1 and every real ε > 0, there exists a threshold N such that for every n ≥ N, every tournament T on Fin n and 2-colouring c : Fin n → Bool has alternating transitive m-set density at most 2^{1-m} + ε.",
+   "declarations": [
+    "not_signed_positivity_two_color_partitions",
+    "subtraction_game_criterion_for_losing_set",
+    "equivariant_simplicial_map_barycentric_to_join",
+    "op_3437_square_chromatic_le_nine_of_card_le_nine",
+    "sum_std_basis_projector",
+    "std_basis_projector_rank_le_one",
+    "rank_mul_mul_le_middle",
+    "qary_symmetric_critical_order_gt_one",
+    "is_alternating_transitive_set_singleton",
+    "tournament_is_parity_coloured_singleton",
+    "op3412_alternating_transitive_density_one",
+    "op3412_alternating_transitive_count_two_le",
+    "three_token_cycle_fiber_mem",
+    "f2_vec_char_sum_eq_zero_of_ne_zero",
+    "gl_row_ne_zero",
+    "is_weighted_coverage_imp_normalized_monotone_submodular",
+    "op_3408_submodular_infimum_at_m_equals_n_plus_two_negation",
+    "polyhedral_extension_nonneg_factorization",
+    "extension_complexity_upper_bound_nonneg_rank",
+    "clock_auction_two_groups_ratio_bound",
+    "winkler_two_eq_bound",
+    "clock_auction_winners_mem_of_valid",
+    "disjoint_groups_elimination",
+    "word_insertions_agree_disagree",
+    "op_3408_coverage_two_agents_alpha_le_three_fourths",
+    "op_3408_coverage_two_agents_not_five_sixths",
+    "rank_sandwich_le",
+    "op_3408_coverage_infimum_at_m_equals_n_plus_two_negation",
+    "scalar_compression_rank_one_proj_zero",
+    "op_3312_conjectured_bound_ge_sq",
+    "sum_diagonal_single_one",
+    "rank_diagonal_single_le_one",
+    "diagonal_algebra_no_rank_two_scalar_compression",
+    "cluster_editing_has_asymptotic_pair_zero_zero",
+    "regular_graph_two_mul_induced_edges_add_cut_eq",
+    "rounding_to_whole_groups_cut_ge_two_mul_diff",
+    "clique_internal_edges_gain_ge",
+    "clique_internal_edges_loss_le",
+    "clique_net_internal_gain",
+    "exists_nearest_neighbor_oracle",
+    "reconstruction_of_isolating_queries",
+    "quantum_sync_correlation_matrices_fin_zero",
+    "quantum_sync_correlation_matrices_fin_symmetric",
+    "necklace_fair_bisection_complement",
+    "lazebnik_ustimenko_lambda_graph_adj_inl_inr",
+    "lazebnik_ustimenko_lambda_graph_not_adj_same_side",
+    "symmetric_power_stability_j_even",
+    "lazebnik_ustimenko_lambda_graph_four_zmod_three_girth_eq_twelve",
+    "secretary_q_three_one",
+    "lazebnik_ustimenko_lambda_graph_two_girth_eq_six",
+    "two_color_c_prime_eq_smallest_part_table_sum",
+    "two_color_table_value_3_13_241_part_one",
+    "two_color_table_value_3_13_241_part_three",
+    "two_color_table_value_3_13_241_parts_five_seven",
+    "two_color_table_value_3_13_241_parts_nine_to_seventeen",
+    "cycle_power_three_count_free_no_class_three_one_without_six",
+    "cycle_power_three_count_free_no_class_three_six_without_one",
+    "cycle_power_three_count_free_no_class_three_alone",
+    "cycle_power_three_count_free_no_class_four_six_without_one",
+    "cycle_power_three_count_free_no_class_four_one_without_six",
+    "cycle_power_three_count_free_no_class_four_alone",
+    "cycle_power_three_inner_offset_outer_full_or_island",
+    "cycle_power_three_middle_offset_outer_full_or_island",
+    "cycle_power_dyadic_missing_half_offset_pair_false",
+    "numerical_semigroup_top_conductor",
+    "numerical_semigroup_top_embedding_dimension",
+    "op_3492_geometric_bound_at_half",
+    "op_3492_optimal_ratio_symmetry",
+    "necklace_flip_adjacent_symm",
+    "op_3492_optimal_ratio_le_nine",
+    "necklace_flip_graph_walk_refl",
+    "necklace_flip_graph_walk_end",
+    "necklace_flip_graph_one_colour_walk",
+    "repeated_degree_edge_count_bot",
+    "moment_separation_four_point_family",
+    "moment_separation_constant_ge_four_div_sqrt_three",
+    "moment_separation_degree_le_div_add_one",
+    "moment_separation_six_point_family",
+    "marked_adjacency_sharpness_graph_adj_iff",
+    "moment_separation_constant_ge_sqrt_six",
+    "marked_adjacency_sharpness_graph_mem_four_clique",
+    "marked_adjacency_sharpness_graph_clique_num",
+    "marked_adjacency_sharpness_graph_not_pos_semidef"
+   ],
+   "links": [
+    {
+     "label": "arXiv:2612.08455",
+     "href": "https://arxiv.org/abs/2612.08455"
+    },
+    {
+     "label": "arXiv:2612.08169",
+     "href": "https://arxiv.org/abs/2612.08169"
+    },
+    {
+     "label": "arXiv:2612.09956",
+     "href": "https://arxiv.org/abs/2612.09956"
+    },
+    {
+     "label": "arXiv:2612.09484",
+     "href": "https://arxiv.org/abs/2612.09484"
+    },
+    {
+     "label": "arXiv:2612.12043",
+     "href": "https://arxiv.org/abs/2612.12043"
+    },
+    {
+     "label": "arXiv:2612.11309",
+     "href": "https://arxiv.org/abs/2612.11309"
+    },
+    {
+     "label": "arXiv:2612.14349",
+     "href": "https://arxiv.org/abs/2612.14349"
+    },
+    {
+     "label": "arXiv:2612.14000",
+     "href": "https://arxiv.org/abs/2612.14000"
+    },
+    {
+     "label": "arXiv:2612.13851",
+     "href": "https://arxiv.org/abs/2612.13851"
+    },
+    {
+     "label": "arXiv:2612.15150",
+     "href": "https://arxiv.org/abs/2612.15150"
+    },
+    {
+     "label": "arXiv:2612.16388",
+     "href": "https://arxiv.org/abs/2612.16388"
+    },
+    {
+     "label": "arXiv:2612.15984",
+     "href": "https://arxiv.org/abs/2612.15984"
+    },
+    {
+     "label": "Open problems",
+     "href": "problems/"
+    }
+   ]
+  },
+  {
    "date": "2026-12-10",
    "kind": "daily",
    "title": "Daily reading: 2 research-level, 92 proved, 36 open",
