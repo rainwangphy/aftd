@@ -223,6 +223,14 @@ def main() -> int:
     cfg.codex_give_up_stuck = True
     cfg.campaign_autopick = True
     check("a campaign given up is not active", "conj_a" not in [c.name for c in active(store5, cfg)])
+    node(store5, "not_conj_b", status="proved", refutes="conj_b")
+    cb = store5.by_name("conj_b")
+    store5.update(cb.id, status="stuck", meta={**cb.meta, "disproved_by": "not_conj_b"})
+    check("a refuted campaign (stuck, disproved_by a proved node) is not active",
+          "conj_b" not in [c.name for c in active(store5, cfg)])
+    check("and the checks call it settled",
+          any("conj_b is settled (refuted by not_conj_b)" in f
+              for f in checks.check_campaigns(cfg, store5, now)))
     written = write_postmortems(store5, cfg)
     pm = postmortem_path(cfg, "conj_a")
     check("its post-mortem is written once, with its lemmas and last notes",

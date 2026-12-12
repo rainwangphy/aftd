@@ -257,8 +257,8 @@ def check_campaigns(cfg: Config, store, now: float) -> list[str]:
     for c in campaigns(store, cfg):
         if not c.status:
             out.append(f"campaign {c.name} is not in the knowledge base")
-        elif c.status in ("proved", "rejected"):
-            out.append(f"campaign {c.name} is settled ({c.status}): choose the next one")
+        elif c.settled:
+            out.append(f"campaign {c.name} is settled ({c.settled}): choose the next one")
         elif given_up(c, cfg):
             out.append(f"campaign {c.name} given up after {c.sessions} session(s) "
                        f"({stalled(c, cfg)}): choose the next one or take it out")

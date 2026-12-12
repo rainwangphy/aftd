@@ -121,6 +121,16 @@ class Campaign:
     # taken before bottleneck snapshots, 2026-11-27, read from its note).
     mark_sources: list[str] = field(default_factory=list)
     harvested: bool = False          # its harvest session has ended
+    # The proved refutation of the main statement (its `disproved_by`), or "":
+    # a refuted goal stays `stuck` in the KB but the campaign is over.
+    refuted_by: str = ""
+
+    @property
+    def settled(self) -> str:
+        """How the main statement got settled, or "": proved, rejected or refuted."""
+        if self.status in ("proved", "rejected"):
+            return self.status
+        return f"refuted by {self.refuted_by}" if self.refuted_by else ""
 
     def counts(self) -> dict[str, int]:
         out: dict[str, int] = {}
@@ -135,6 +145,9 @@ def campaigns(store, cfg) -> list[Campaign]:
         c = Campaign(name)
         n = store.by_name(name)
         c.status = n.status if n else ""
+        if n is not None and (r := n.meta.get("disproved_by")):
+            refutation = store.by_name(str(r))
+            c.refuted_by = str(r) if refutation is not None and refutation.status == "proved" else ""
         rows = store.conn.execute(
             "SELECT taken_at, closed_at, note, json_extract(meta,'$.harvest'), "
             "json_extract(meta,'$.bottleneck_at_take') FROM inbox "
@@ -193,7 +206,7 @@ def stalled(c: Campaign, cfg) -> str:
     leaving the bottleneck where it was, or at `campaign_max_sessions`. Not
     tied to `codex_give_up_stuck` (stuck plain proofs): turning that off on
     2026-11-11 must not revive campaigns already harvested."""
-    if c.status in ("proved", "rejected"):
+    if c.settled:
         return ""
     if c.sessions >= cfg.campaign_max_sessions:
         return f"{c.sessions} sessions (campaign_max_sessions)"
@@ -217,9 +230,10 @@ def given_up(c: Campaign, cfg) -> bool:
 
 
 def active(store, cfg) -> list[Campaign]:
-    """The campaigns still worked: in the KB, not settled, not given up."""
+    """The campaigns still worked: in the KB, not settled (proved, rejected or
+    refuted), not given up."""
     return [c for c in campaigns(store, cfg)
-            if c.status and c.status not in ("proved", "rejected") and not given_up(c, cfg)]
+            if c.status and not c.settled and not given_up(c, cfg)]
 
 
 def postmortem_path(cfg, name: str) -> Path:
@@ -450,7 +464,8 @@ def report(store, cfg, now: float | None = None) -> str:
         return "no campaign (`codex_campaign` is empty)"
     lines = []
     for c in cs:
-        state = ", given up" if given_up(c, cfg) else ", harvesting" if harvest_due(c, cfg) else ""
+        state = (f", refuted by {c.refuted_by}" if c.refuted_by
+                 else ", given up" if given_up(c, cfg) else ", harvesting" if harvest_due(c, cfg) else "")
         lines.append(f"{c.name}  [{c.status or 'not in the KB'}{state}]")
         lines.append(f"  sessions: {c.sessions} ({c.hours:.0f} h)"
                      + (", bottleneck: " + " ".join(
