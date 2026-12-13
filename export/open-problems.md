@@ -1,10 +1,10 @@
 # Open problems
 
-Generated 2026-12-12 20:00 from the knowledge base (`aftd problems export`). 3529 entries; the scout has screened 13714 papers and read 1348 in full.
+Generated 2026-12-13 20:00 from the knowledge base (`aftd problems export`). 3547 entries; the scout has screened 13714 papers and read 1348 in full.
 
 *stated*: the source poses it (the quote is checked against the text). *proposed*: raised by the scout from what the source proves. Only a Lean proof settles an entry here.
 
-## Open (1936)
+## Open (1930)
 
 ### OP-1262 · Polylogarithmic depth and matrix-multiplication size division-free circuits for characteristic polynomial
 
@@ -2402,17 +2402,6 @@ Let $q_{od}^{eu}(n)$ be the number of non-unitary partitions of $n$ (all parts $
 
 *In Lean:* The definitions rely on `Nat.Partition n` from `Mathlib.Combinatorics.Enumerative.Partition.Basic`. One defines predicates on `Nat.Partition n` checking that all parts are at least 2, and that the odd and even parts satisfy the respective separation and distinctness conditions under Convention (BW) or Convention (A). Since `Nat.Partition n` is a `Fintype`, each counting function is computable, and any finite range of $n$ can be verified by `decide`. Proving the conjecture requires either an explicit injection with a large cokernel or analytic partition asymptotics.
 
-### OP-2635 · Supremum of Expected Minimum Fractional Part in a Random Dilate
-
-- **topic** combinatorics · **origin** stated · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2611.36835, Question 7.3 — *Improved bounds for non-vanishing transversals*
-
-For a finite non-empty subset $A \subset \mathbb{N}$ of size $n$, let $f_A(U) = \min_{a \in A} \{a U\}$, where $U$ is a uniform random variable on $[0, 1)$ and $\{x\} = x - \lfloor x \rfloor$ denotes the fractional part, so $\mathbb{E}[f_A(U)] = \int_0^1 \min_{a \in A} \{a \theta\} \, d\theta$. What is the asymptotic behavior of the supremum of $\mathbb{E}[f_A(U)]$ as $A$ ranges over all $n$-element subsets of $\mathbb{N}$ as $n \to \infty$? In particular, is $\sup_{A \subset \mathbb{N}, |A| = n} \mathbb{E}[f_A(U)] \sim \frac{3 \log n}{\pi^2 n}$ (the asymptotic value achieved by the initial segment $A = \{1, \dots, n\}$)?
-
-> For a given positive integer $n$ , what is the supremum of $\E\bigl[f_{A}(U)\bigr]$ as $A$ ranges over all $n$ -element subsets of $\mathbb{N}$ ?
-
-*In Lean:* In Lean 4 with Mathlib's `MeasureTheory.MeasureSpace.volume` on `Set.Ico (0:ℝ) 1`, the expectation $\mathbb{E}[f_A(U)]$ is defined as `∫ θ in Set.Ico 0 1, (A.inf' hA (fun a => Fract.fract (a * θ)))`. The problem asks for the asymptotic behaviour of $\sup_{A \subset \mathbb{N}, |A| = n} \mathbb{E}[f_A(U)]$. For any fixed finite set $A$, the integral is piecewise linear with rational break points, making small cases computationally evaluable.
-
 ### OP-2640 · Strong Log-Concavity of the Gamma-Polynomial of Preorders
 
 - **topic** combinatorics · **origin** stated · **tractability** 3/5 · **interest** 4/5
@@ -2423,58 +2412,6 @@ Let $\tau$ be a preorder on $[n]$ and $q = \lfloor n/2 \rfloor$. Let $\gamma_k(\
 > Let $\tau$ be a preorder on $[n]$ , and set  $q=\lfloor n/2\rfloor$ . Then, for every  $1\leq k\leq q-1$
 
 *In Lean:* Represent a preorder $\tau$ on `Fin n` by `Preorder (Fin n)`. The bipartite graph $G_\tau$ has edge relation `i ≤ j`. The set $\Gamma^{(k)}(\tau)$ of disjoint pairs of subsets $(S, T)$ with $|S| = |T| = k$ admitting a perfect matching is computable as a `Finset`. The coefficients $\gamma_k(\tau) = |\Gamma^{(k)}(\tau)|$ are computable integers, and the strong log-concavity inequalities for any fixed preorder can be evaluated and checked by `decide`.
-
-### OP-2701 · Disconnectedness of the Flip Graph of Reduced Bumpless Pipe Dreams for All Orders at Least Nine
-
-- **topic** combinatorics · **origin** stated · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2611.40589, Sec. 3, final paragraph — *A counterexample to connectivity under local flips of reduced bumpless pipe dreams*
-
-Let $\Gamma_n$ be the flip graph whose vertices are the reduced bumpless pipe dreams of size $n$, with an edge between two pipe dreams whenever they differ by a $2 \times 2$ flip that preserves reducedness. Is $\Gamma_n$ disconnected for every integer $n \geq 9$?
-
-> The padded copies of the $16$ RBPDs of order $9$ are not themselves a closed set: new flips at the seam leave it. We do not claim that $\Gamma_{n}$ is disconnected for every $n\geq 9$ .
-
-*Why:* The authors show that Γ_n is connected for n ≤ 8 and disconnected for n = 9, 10, 11, 12, but leave open whether Γ_n is disconnected for all n ≥ 9.
-
-*In Lean:* In Lean 4, formalize bumpless pipe dreams of size n as tilings of an n × n grid by the six tiles satisfying south-to-east path conditions. Define reducedness (no two paths cross more than once) and the 16 local 2 × 2 flip operations. Define the flip graph Γ n as a `SimpleGraph (ReducedBumplessPipeDream n)`. The statement is `∀ n ≥ 9, ¬ SimpleGraph.Connected (Γ n)`. For small cases like n = 10, 11, 12, 13, component sizes are decidable by computation (`decide` on the BFS reachability relation).
-
-### OP-2739 · Equality of unrestricted and coordinate-symmetric bracket ceilings for Hales-Jewett numbers
-
-- **topic** combinatorics · **origin** stated · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2612.00469, Sec. 8 — *Upper bounds and bracket ceilings for Hales-Jewett numbers: $\mathrm{HJ}(4,2)\le 134$, $\mathrm{HJ}_{\mathrm{sym}}(4,2)\le 48$, and $\mathrm{HJ}(3,r)<r^{2^r}$*
-
-Let $t, r \ge 2$ be integers. Let $\kappa_{\mathrm{all}}(t,r)$ be the supremum of all $K \in \mathbb{N}$ such that for every dimension $n \ge 1$, there exists an $r$-colouring of $[t]^n$ containing no monochromatic combinatorial line with at most $K$ active coordinates. Let $\kappa_{\mathrm{sym}}(t,r)$ be the supremum of all $K \in \mathbb{N}$ such that for every dimension $n \ge 1$, there exists a coordinate-symmetric $r$-colouring of $[t]^n$ containing no monochromatic combinatorial line with at most $K$ active coordinates. Does $\kappa_{\mathrm{all}}(4,2) = \kappa_{\mathrm{sym}}(4,2)$? Does $\kappa_{\mathrm{all}}(3,3) = \kappa_{\mathrm{sym}}(3,3)$?
-
-> Closing the remaining factor of $2.79$ between $\mathrm{HJ}_{\mathrm{sym}}(4,2)\leq 48$ and $\mathrm{HJ}(4,2)\leq 134$ , or deciding whether $\kappa_{\mathrm{all}}(t,r)=\kappa_{\mathrm{sym}}(t,r)$ for $(t,r)\in\{(3,3),(4,2)\}$ , remains an inviting problem.
-
-*Why:* The paper proves 12 <= kappa_sym(4,2) <= 19 and 12 <= kappa_all(4,2) <= 45, and 12 <= kappa_sym(3,3) <= 159 and 12 <= kappa_all(3,3) <= 464, leaving open whether the unrestricted and coordinate-symmetric bracket ceilings coincide.
-
-*In Lean:* Let t, r : ℕ with t, r ≥ 2. Define CombinatorialLine in (Fin n → Fin t) with active coordinate set I. For K : ℕ, an r-coloring is K-line-free if no monochromatic combinatorial line has active coordinate count between 1 and K. Define kappa_all t r as the supremum of K such that for all n, there exists a K-line-free r-coloring of (Fin n → Fin t). Define kappa_sym t r similarly restricted to symmetric colorings (invariant under permutation of coordinates). The problem asks whether kappa_all 4 2 = kappa_sym 4 2 and kappa_all 3 3 = kappa_sym 3 3. Finite cases can be framed as SAT or SDP certificates as in the paper.
-
-### OP-2760 · Cubic Formula for Leximin Double Occurrence Words with Pattern Recurrence Index Two
-
-- **topic** combinatorics · **origin** stated · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2612.00880, Conjecture 6.1 — *Pattern Recurrence Indices of Double Occurrence Words*
-
-Let a double occurrence word (DOW) of size $n$ be a word of length $2n$ over an alphabet of $n$ distinct symbols in which each symbol appears exactly twice. Two DOWs are equivalent if one is obtained from the other by a permutation of the alphabet, and the lexicographically least representative of each equivalence class is called a leximin DOW. A repeat pattern is a nonempty subword $\alpha$ such that $w = u \alpha v \alpha z$, and a return pattern is a nonempty subword $\alpha$ such that $w = u \alpha v \alpha^R z$ (where $\alpha^R$ is the reversal of $\alpha$). A reduction deletes both occurrences of $\alpha$ (or $\alpha$ and $\alpha^R$), leaving $uvz$. The pattern recurrence index $\operatorname{PI}(w)$ is the minimum number of reductions required to reduce $w$ to the empty word $\varepsilon$. For every integer $n \geq 3$, is the number of leximin DOWs of size $n$ with pattern recurrence index $\operatorname{PI}(w) = 2$ equal to $\frac{7}{3}n^3 - 6n^2 - \frac{7}{3}n + 10$?
-
-> For every integer $n\geq 3$ , the number of leximin DOWs of size $n$ with pattern recurrence index two is
-
-*Why:* The authors verify the cubic formula a_{n,2} = (7/3)n^3 - 6n^2 - (7/3)n + 10 for sizes 3 through 20 (exhaustive up to 9, sample-checked through 20), motivated by reversing reductions from index-1 DOWs.
-
-*In Lean:* Represent double occurrence words of size n as lists of length 2n where each symbol in {0, ..., n-1} appears exactly twice. Leximin words are canonical representatives under symbol permutation (first appearances in increasing order). Define the pattern recurrence index PI(w) computably via shortest path to the empty word under repeat and return reductions. State the conjecture as: for all n ≥ 3, the number of leximin DOWs of size n with PI(w) = 2 is (7 * n^3 - 18 * n^2 - 7 * n + 30) / 3. For any fixed small n, this statement is decidable by `decide` on the finite type of leximin DOWs.
-
-### OP-2808 · Optimal Packing Number for Well-Separated 2-Weakly Compatible Split Systems
-
-- **topic** combinatorics · **origin** stated · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2612.01710, Sec. 6, item 1 — *A near-quadratic upper bound for 2-weakly compatible split systems*
-
-Let X be an n-element set. For two splits s_1 = A | (X \ A) and s_2 = B | (X \ B), their split distance is d(s_1, s_2) = min(|A \triangle B|, |A \triangle (X \ B)|). Let \rho \in (0, 1/2). Let P be a 2-weakly compatible split system on X such that every pair of distinct splits in P has split distance at least \rho n. Does there exist an absolute constant C_1 > 0, independent of n and \rho, such that |P| <= C_1 \rho^{-2}?
-
-> The packing bound. Lemma 7 gives $|\mathcal{P}|=O(\rho^{-2}(\log n)^{2})$ for $\rho n$ -separated families. It seems plausible that the true packing number is $O(\rho^{-2})$ , which would save the factor $(\log n)^{2}$ in Step 2 of the proof.
-
-*Why:* Lemma 7 bounds the packing number of rho*n-separated splits in an F_2-free system by O(rho^{-2} (log n)^2) via a random sampling step. The author notes that removing the (log n)^2 factor to obtain O(rho^{-2}) is plausible and is one of the two bottlenecks to establishing a quadratic upper bound.
-
-*In Lean:* Define split distance `d(s_1, s_2) = min(|A \triangle B|, |A \triangle B^c|)` on splits `s_1 = A|A^c` and `s_2 = B|B^c` in Mathlib. A split system `\mathcal{P}` on an `n`-element set is `\rho n`-separated if every pair of distinct splits in `\mathcal{P}` has split distance at least `\rho n`. The property states: `\exists C_1 > 0, \forall \rho \in (0, 1/2], \forall n \ge 1`, any `F_2`-free split system `\mathcal{P}` with pairwise distance at least `\rho n` has `|\mathcal{P}| \le C_1 \rho^{-2}`. Small instances are decidable by computing maximum independent sets in distance graphs.
 
 ### OP-2987 · Equality of maximum Boolean Bruhat interval dimension and maximum good edge labelling size
 
@@ -8993,15 +8930,6 @@ For each integer m >= 1 determine the Olson constant Ol(C_3 ⊕ C_{3m}), the lea
 
 *Why:* Han and Zhong's December 2026 resolution of Eggleton–Erdős determines Ol(C_n) for all sufficiently large n and proves that it bounds Ol(G), with strict inequality for noncyclic G on their exceptional sequence, but does not determine the constants of this fixed-rank noncyclic family. This asks for an exact invariant for an infinite and structurally basic family, directly measuring how the new cyclic extremality theorem fails to be an equality. Older subgroup constructions already determine many small instances but choosing the best subgroup is nontrivial. Neither the universal subset-sum lower bound nor the cyclic extremal classification alone supplies the exact value on the remaining m. Evidence: Exhaustive independent subset-sum search gives maximum zero-sum-free sizes 3,5,6,8 for m=1,2,3,4, consistent with known small-group computations. For m=5,6 it found sizes 9,10 without establishing optimality. A simple C3-coset construction falls short of these witnesses at m=4 and 6, making subgroup choice a real issue; a second scan compares that construction against the new universal bound through m=120.
 
-### OP-3529 · planar box near extremal zero sum orbits euler product
-
-- **topic** elementary_number_theory · **origin** proposed · **tractability** 1/5 · **interest** 5/5
-- **source** proposed here, building on knowledgebase; the paper does not ask it
-
-Conjecture. Fix m≥2 and T=4m²−2m. For each integer d≤2m and s≥3 count, modulo rotations and reflections of the square, the nonempty multisets of integer vectors in [−m,m]² summing to zero with no nonempty proper zero-sum submultiset, of length 4m²−d and support size s. Is the count [x^d y^s] of the following series, taking the coefficient to be zero if d<0? φ(m)x^(2m)y³ + Σ_{a,b} x^(ab)y³ ∏_{c∈C(a,b)} (1+y x^h/(1−x^h)), where φ is Euler's totient, 1≤a≤b are integers with ab<2m and gcd((a+b)m−ab,m(2m−b),m(2m−a))=1. Put A=(m,m), B=(−m,m−a), C=(m−b,−m). The factors are indexed by all triples c=(u,v,w) of nonnegative integers with h=h(c)=u+v+w−1 in [1,2m−ab] and uA+vB+wC in the square outside {0,A,B,C}. Use one factor per triple even when h repeats.
-
-*Why:* The fixed-support results and even the proposed unconstrained maximum do not determine the number or structure of long atoms. This asks for the full joint distribution over an interval growing linearly in the radius. It makes the consequence of a missing triangle ancestor measurable in an individual coefficient. AFTD gets a retained primitive triangle when two coordinates can be freed in the signed relation test. The parity argument stops at five sites, and six-site atoms can need every bound at short lengths. Counting arbitrary partitions of the loss misses genuine extra orbits, including two distinct cost-83 merges at m=159 inside the near range. The proposed product instead has no multiplicity caps despite the finite inventory of each vertex. An answer would give both a structural test for the long two-row integer relations in the square problem and predictions at unbounded support. It moves The Davenport constant of low-dimensional boxes, arXiv:2610.16562 Conjecture 1 (AFTD OP-197) along stronger_result: Count every square-symmetry orbit at every length at least 4m²−2m, refined by support, with a totient boundary term and one factor per allowable merger. The longest length and its orbit are only the leading term.. Evidence: 59053 matches all 208 D4 orbits across the 48 nonempty length/support bins of complete top-tail censuses at m=2..5. 59054 generated 52357 distinct balanced orbits without collisions through m=13. At m=6..10 all five-site coefficients match the 2666 orbits of the earlier triangle-containing search 56440, which is a restricted test. Knapsack checks 59045 found no depleted vertex for 8661 primitive corner triangles through m=100. 59046 isolated the totient correction. 59048 and 59050 detected and independently reconstructed the failure of ordinary partitions.
-
 ### OP-2326 · Regret Lower Bound for Randomized Learning Dynamics in Matrix Games
 
 - **topic** equilibria · **origin** stated · **tractability** 2/5 · **interest** 5/5
@@ -9277,19 +9205,6 @@ In an earning-restricted chore market $(N, M, D, e, c)$, each agent $i \in N = \
 > Thus the iteration bound gives an FPTAS for equal earnings, but extending it to arbitrary earning requirements remains open.
 
 *In Lean:* Define an earning-restricted chore market in Lean 4 via finite types `Agent` and `Chore`, earning requirements `e : Agent → ℚ>0`, earning limits `c : Chore → ℚ>0`, and disutility matrix `d : Agent → Chore → ℚ>0`. An approximate ER equilibrium consists of prices `p : Chore → ℚ>0` and fractional assignments `x : Agent → Chore → ℚ` satisfying the MPB condition, capped chore payouts `min (p j) (c j)`, agent earnings within `[(1-δ) * e i, (1+δ) * e i]`, and total earnings conservation. The open problem asks whether an algorithm exists computing such an equilibrium in time polynomial in the input bit length and `1/δ`.
-
-### OP-2763 · Fixed-parameter tractability of prescribed-quota WEF1 and fPO chore allocation parameterized by quota surplus
-
-- **topic** fair_division · **origin** stated · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2612.00556, Sec. 8 — *Computing Fair and Efficient Indivisible Chore Allocations with Bounded Surplus*
-
-Let N = {1, ..., n} be a set of agents with positive weights α_i > 0 and M = {1, ..., m} a set of indivisible chores with strictly positive additive costs c_{ij} ∈ ℚ_{>0}. Let q ∈ ℤ_{≥0}^n be a prescribed quota vector with ∑_{i=1}^n q_i = m, and let S(q) = ∑_{i=1}^n max{q_i - 1, 0} denote the quota surplus of q. Does there exist a fixed-parameter tractable (FPT) algorithm running in time f(S(q)) * poly(n, m), for some computable function f, that decides whether there exists an allocation A = (A_1, ..., A_n) partitioning M such that |A_i| = q_i for all i, A is weighted envy-free up to one chore (WEF1), and A is fractionally Pareto optimal (fPO), and outputs one if it exists?
-
-> This leaves two natural open questions. First, can the dependence on $S(q)$ be improved to $f(S(q))\mathrm{poly}(n,m)$ ?
-
-*Why:* Theorem 4.1 gives an XP algorithm running in time m^{S(q)} poly(n, m), and Theorem 7.1 shows strong NP-hardness when S(q) is unbounded. The paper explicitly poses whether the problem is fixed-parameter tractable parameterized by S(q).
-
-*In Lean:* Can be formalized in Lean with agent type `Fin n`, chore type `Fin m`, cost matrix `Fin n → Fin m → ℚ`, entitlement vector `Fin n → ℚ`, and quota vector `Fin n → ℕ`. The existence of a quota-respecting WEF1 and fPO allocation is decidable by exhaustive search over functions `Fin m → Fin n`. The problem asks whether there exists a decision algorithm running in time bounded by f(S(q)) * (n + m)^c for some computable f and constant c.
 
 ### OP-238 · Universal approximation factor for weighted maximin share of chores
 
@@ -10435,30 +10350,6 @@ Let $P_r \mathbin{\square} P_r$ denote the Cartesian product of two paths of len
 > Is $\eta(P_{r}\,\square\,P_{r})=r(r+2)$ for all $r\geq 3$ ? The answer is yes for $r=3,4$ (Section 4 ), and the problem is open for every $r\geq 5$ .
 
 *In Lean:* Using Mathlib's `SimpleGraph.pathGraph` and `SimpleGraph.boxProd`, define the grid $G_r = P_r \mathbin{\square} P_r$ on vertex type `Fin r \times Fin r`. The statement is $\forall r \ge 3, \eta(P_r \mathbin{\square} P_r) = r * (r + 2)$. The upper bound $\le r(r+2)$ is constructively proven; each fixed small $r$ lower bound can be verified computationally via SAT encoding.
-
-### OP-2644 · Properly Colored Hamiltonian Path from a Cycle Factor in Balanced Bipartite Graphs
-
-- **topic** graphs · **origin** stated · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2611.38955, Question 16 — *Properly Colored Hamiltonian Paths in Edge-Colored Complete Bipartite Graphs*
-
-Let $K_{n,n}$ be an edge-colored complete balanced bipartite graph. Suppose that $K_{n,n}$ admits a properly colored cycle factor (that is, a spanning collection of pairwise vertex-disjoint properly colored cycles). Does $K_{n,n}$ necessarily contain a properly colored Hamiltonian path?
-
-> Does every edge-colored complete balanced bipartite graph with a PC cycle factor contain a PCHP?
-
-*Why:* The paper shows that the 1-path-cycle factor characterization fails for complete balanced bipartite graphs, but notes that all counterexamples lack a PC cycle factor. It remains open whether the stronger hypothesis of having a PC cycle factor guarantees a PCHP.
-
-*In Lean:* In Lean 4, this problem can be stated for complete bipartite graphs over `Fin n ⊕ Fin n` with edge-coloring `c : Fin n → Fin n → Color`. A cycle factor is a family of disjoint cycles covering all vertices, each properly colored (adjacent cycle edges have distinct colors). A properly colored Hamiltonian path is an alternating simple walk of length 2n-1 with distinct adjacent colors. Finite small cases are decidable by computation.
-
-### OP-2744 · Lower Bound on Root-Containing Connected Induced Subgraphs of 2-Connected Graphs
-
-- **topic** graphs · **origin** stated · **tractability** 3/5 · **interest** 4/5
-- **source** arXiv:2612.00029, Conjecture 51 — *Graphs with a given number of cut vertices and the fewest connected induced subgraphs*
-
-Let B be a 2-connected finite simple graph on k vertices, and let S ⊆ V(B) be a non-empty subset of vertices of size |S| = ℓ ≥ 1. Let N(B)_S denote the number of non-empty vertex subsets X ⊆ V(B) such that the induced subgraph B[X] is connected and S ⊆ X. For integers ℓ ≥ 1 and m ≥ 0, write m = qℓ + ρ with 0 ≤ ρ < ℓ and define μ_ℓ(m) = (ℓ - ρ) (q + 1 choose 2) + ρ (q + 2 choose 2). Does every 2-connected graph B and subset S satisfy N(B)_S ≥ 1 + μ_ℓ(k - ℓ)?
-
-> If $B$ is 2-connected of order $k$ and $S\subseteq V(B)$ with $|S|=\ell\geq 1$ , then $N(B)_{S}\geq 1+\mu_{\ell}(k-\ell)$ .
-
-*In Lean:* Stated in Lean 4 for a finite simple graph B on type V with `Fintype V` and `DecidableRel B.Adj`. 2-connectivity of B means B is connected and has no cut vertices (`∀ v : V, (B.induce ({v}ᶜ : Set V)).Connected`). For S : Finset V, N(B)_S is `Finset.card {X : Finset V | S ⊆ X ∧ (B.induce (X : Set V)).Connected}`. The function μ_ℓ(m) is defined via integer arithmetic: let q = m / ℓ and r = m % ℓ; then μ_ℓ(m) = (ℓ - r) * (q + 1).choose 2 + r * (q + 2).choose 2. For any fixed order k ≤ 10, the statement can be verified computationally with `decide`.
 
 ### OP-114 · Hamilton cycle threshold for digraph connectivity in terms of two-cycle independence number
 
@@ -14637,6 +14528,24 @@ Let $a, b \ge 1$ be positive integers and $\tau > 0$ a real parameter. For graph
 
 *In Lean:* Stated in Lean using Mathlib's `SimpleGraph` and real symmetric `Matrix` spectrum. For fixed orders $a, b$, by the Kelmans reduction (Theorem 4.1), the problem reduces to searching over pairs of threshold graphs $(G, H) \in T_a \times T_b$, which is a finite set of size $2^{a-1} \times 2^{b-1}$. For small algebraic $\tau$, finite cases are decidable by comparing the Perron roots of equitable quotients.
 
+### OP-3539 · fixed core sparse spanning observations sharp invariant width
+
+- **topic** graphs · **origin** proposed · **tractability** 2/5 · **interest** 4/5
+- **source** proposed here, building on knowledgebase; the paper does not ask it
+
+Let K be any finite unit tree with q≥2 degree-one terminals. Put R=ℚ[X_v:v∈V(K)]^Aut(K), R_k its homogeneous degree k part and D_k=Σ_{i=1}^{k−1} R_i R_{k−i} (linear span of products). For 1≤k≤q consider all length m=q+k words of vertices visiting every terminal. For specified prefix times and prescribed edge counts of their minimal spanning subtrees, form the sum over matching words of ∏_v X_v^{#occurrences of v − 1_{v terminal}}, counting each vertex word once. Put b=min(m−2,max(2,k)). Is R_k/D_k always spanned by the images of just these polynomials for times {2,...,b}∪{j}, b<j<m, over all j and counts? Is max(2,k) sharp uniformly, in the sense that for each k≥1 some K with q≥max(2,k) fails to span the quotient even using ALL choices of ≤max(2,k)−1 times from 2,...,m−1?
+
+*Why:* For Evans–Lanoue reconstruction this would identify all leaf placements on a known core from a prefix of at most 2q draws, independently of subdivisions and total leaf count. Spanning probabilities divided by the terminal product give these coordinates. Induction then recovers invariant orbit sums through degree q, including the separating antichains after rooting at the center (subdivide a central edge by a dummy root for the symmetry argument). Lin's Proposition G.5 compares full laws at a bound counting connected sets, potentially exponential, and does not give identification. Lin's one-extra test cannot resolve symmetric vertices. Even full linear orbit rank in OP-2803 leaves differences within an orbit invisible. The surplus here is a sharp observation count at each degree for recovering polynomial invariants. It makes the higher-degree bottleneck testable, including mixed valences. This is a width claim for invariant generation, not a lower bound on identifying integer placements by all possible statistics. Evidence: 59800 reached every invariant dimension modulo 1000003 through degree q for all 200 unlabelled trees of orders 2–10. 59787 used full-word projection on 261 trees through degree min(4,q). 59788 stressed subdivided stars, double forks and paths, including all 196 degree-two coordinates on a 27-site path. Exact rational matrices in 59797 show one-time versus joint ranks 9/10 on tripod (2,3,4) at k=1 and 24/25 including products on the nine-site path at k=2.
+
+### OP-3545 · two connected simultaneous marked tail two cycle domination
+
+- **topic** graphs · **origin** proposed · **tractability** 2/5 · **interest** 4/5
+- **source** proposed here, building on knowledgebase; the paper does not ask it
+
+Conjecture. For every finite simple 2-vertex-connected graph B on n≥3 vertices, there exist two cycles C and D on exactly the same labeled vertex set, allowed to coincide and not required to use edges of B, such that simultaneously for every S⊆V(B), including ∅, and every integer 1≤k≤n, N_C(S,k)+N_D(S,k) ≤ 2 N_B(S,k). Here N_H(S,k) counts subsets X of the vertex set with S⊆X, |X|≥k and H[X] connected. Is two the sharp universal number of equally weighted cyclic orders, with one already impossible on K_{2,3}?
+
+*Why:* Alghafri and Dossou-Olory explicitly identify the loss when the block has three or more attachment sites. Their gluing polynomial uses all marked sets together. Separate minima need incompatible placements even on a cycle. This would make a cycle optimal for every nonnegative mixture of marked upper tails, in particular for a block with arbitrary fixed rooted attachments by expanding the gluing weights, and would permit size cutoffs after gluing by conditioning on the selected off-block vertices. A bipolar order gets the interval injection only when its source is among the marks. Even a single common order for the totals fails on K₂,₃. Exact-size domination would force every cycle edge into B by testing marked pairs at size two. Upper tails retain the size information needed in gluing while allowing compensation at larger sizes. Evidence: Exact enumeration by open ears through n=12 found 831 edge-minimal 2-connected graphs. A single order failed on 15, all theta graphs, but an equal pair succeeded on every one. For one order it suffices to check each proper cyclic gap separately, as deletions inside distinct gaps are disjoint events for nonempty deletions. The pair checks directly compare all masks and cutoffs. An independent geng scan through n=9 and an intermediate rational-mixture search led to the two-order formulation.
+
 ### OP-107 · Fractional majority coloring bound of 8/3 for digraphs without terminal directed triangles
 
 - **topic** graphs · **origin** stated · **tractability** 2/5 · **interest** 3/5
@@ -18362,17 +18271,6 @@ In online makespan minimization on identical parallel machines with bounded migr
 
 *In Lean:* Define an online makespan scheduler on m identical machines with migration factor beta(epsilon) as maintaining assignments sigma_t : Fin t -> Fin m such that at each step t the reassigned job volume is at most beta(epsilon) * p_t and the makespan is at most (1 + epsilon) * OPT(p_1, ..., p_t). The problem asks whether there exists C > 0 such that for all epsilon in (0, 1), there is an online algorithm with beta(epsilon) <= 2^(C / epsilon), independent of m.
 
-### OP-3377 · Deficit of deterministic competitive ratio in multislope ski rental
-
-- **topic** online_algorithms · **origin** stated · **tractability** 2/5 · **interest** 4/5
-- **source** arXiv:2612.13287, Conjecture 7.1 — *Multislope Ski Rental: The Deterministic Ratio Tends to 4, and How Fast*
-
-In the multislope ski rental problem with $n+1$ options, let $v_{n+1}$ denote the optimal deterministic competitive ratio. Does there exist an absolute constant $c > 0$ such that $4 - v_{n+1} \ge c\, n^{-2/3}$ for all $n \ge 1$, so that the deficit satisfies $4 - v_{n+1} = \Theta(n^{-2/3})$?
-
-> Given Theorem 1.3 , Conjecture 7.1 is equivalent, by Theorem 6.7 , to a statement about integer matrices: there is $c>0$ such that $\rho(C_{p})\leq 3-c\,m^{-2/3}$ for every table $p$ of every length $m$ .
-
-*In Lean:* Can be stated via the spectral radius of the predecessor table matrices $C_p$ using Mathlib linear algebra: for any length $m \ge 1$ and nondecreasing table $p \in \mathcal{T}_m$ with $p(j) < j$, $\rho(C_p) \le 3 - c m^{-2/3}$. Alternatively, it can be formulated via the value $W_n$ of the level-bidding game. Small instances are decidable by computing eigenvalues of explicit integer matrices.
-
 ### OP-3378 · Deficit of competitive ratio for online bidding on finite universes
 
 - **topic** online_algorithms · **origin** stated · **tractability** 2/5 · **interest** 4/5
@@ -20154,14 +20052,32 @@ Is r the sharp maximum number of attracting interior entanglement levels for a c
 
 *Why:* Can identical fixed-quality local resources create multiple stable nonzero entanglement levels under hierarchical substitution, and what network feature limits their number? OP-3057 has a single repelling crossing when every leaf scales with the source. The new link is a finite squeezed-state resource governed by the same series rule. Its normalized odds decrease with x, so the strict comparison in that theorem fails. Even an unbounded construction would leave the design cost in distinct lengths undetermined. The proposed ceiling is independent of branch multiplicities and path lengths, whereas the polynomial degree can be arbitrarily large at fixed r. A sharp construction needs only six paths per length. Evidence: 58880 independently checked multipliers via the binary rule. For dᵢ=2·64^(i−1), η=1/2, bᵢ=6, outward dyadic bounds in 58885 put output/input odds above 1.014 at 1−1/(5dᵢ) and below .646 at 1−1/(24dᵢ) for all i≤r≤128. Exact coefficient screens in 58884 found ≤2r−1 sign variations for the cleared log derivative in odds. In 35000 numerical designs in 58887 the largest detected number of downward crossings equaled r at all seven tested r.
 
-### OP-3525 · tripartite stabilizer graph ensemble exact entropy likelihood rule
+### OP-3531 · dv critical multiplier balanced flower and divisor extremizers
 
 - **topic** quantum_mechanics · **origin** proposed · **tractability** 2/5 · **interest** 4/5
 - **source** proposed here, building on knowledgebase; the paper does not ask it
 
-Conjecture. Fix a prime p and parties A,B,C of sizes a≥b≥c≥1, N=a+b+c. Compare two random subspaces L of F_p^N ⊕ F_p^N. In ensemble S, L is a uniformly random N-dimensional totally isotropic subspace for the form x·z′−z·x′. In ensemble G, L={(x,Γx)} for a symmetric zero-diagonal Γ with independent uniform interparty entries above the diagonal and all intraparty entries zero. Write V_D for the subspace supported on D in both coordinates. Observe s_D=|D|−dim(L∩V_D) for D=A,B,C and g=N−dim(∑_D(L∩V_{Dᶜ})). For every tuple (s_A,s_B,s_C,g) occurring in either ensemble, its probability is strictly larger under G precisely if (s_A,s_B,s_C)=(min(a,b+c),b,c), or if p=2, a=b+c and (s_A,s_B,s_C)=(a−1,b,c). On every other attainable tuple its probability is strictly larger under S.
+Conjecture. For each integer m≥4, let H range over binary series-parallel two-terminal motifs with m elementary links, shortest terminal path at least two and no terminal bridge. At common leaf concurrence c evaluate F_H by multiplication in series and P(x,y)=2√(z(1−z)) in parallel, with z=max(1/2,L(x)L(y)) and L(x)=(1+√(1−x²))/2. Let r_H be its unique fixed point in (0,1) and λ_H=F_H'(r_H). For B_m consisting of two parallel paths of lengths floor(m/2) and ceil(m/2), is λ_H≤λ_{B_m}, with the following exact equality cases up to associativity of each operation and child permutations? For odd m only B_m. For m=2d precisely a series chain of a copies of the parallel pair of paths of length b each, for any positive integers a,b with ab=d. A path of length one is a single link and a chain of one block is the block itself.
 
-*Why:* When can a uniform random graph state stand in for a uniform stabilizer state? Here s are the three bipartite entropies in base p and g is the extractable GHZ count. The conjecture says that for equal priors, even an observer given all four invariants can optimally distinguish the ensembles from the three entropies alone, despite different conditional GHZ distributions. It predicts the exact decision event, including an exceptional qubit stratum at the triangle boundary. The comparison of single-edge probabilities in the cited paper and even agreement of limiting GHZ laws do not decide these finite signs. OP-3067 treats only one graph ensemble limit. Everything can be stated as inequalities of finite counts, without measurement theory or limits. It moves Zhang and Zhang, arXiv:2608.03102 §III, Eqs. (12)–(15), (20) and (26)–(27) along bridge: Replace asymptotic graph modeling of GHZ statistics by an exact finite-size likelihood test for all tripartitions and every prime local dimension.. Evidence: 58946 tested the integer counting model on 18015831 joint outcomes over p=2,3,5,7,11, through N=66,45,36,32,30 respectively, with zero sign mismatches. There were 272 exceptional binary outcomes. 58941 first isolated the exception. Direct enumeration checks of the count models include all binary Lagrangians through five qubits (58937), small binary graphs (58935), and all 91840 four-qutrit Lagrangians plus small odd-prime graphs (58944).
+*Why:* At depth h the derivative at criticality is λ_H^h for m^h elementary resources. Optimizing this response is a finite-budget design problem for hierarchical entanglement percolation. The thresholds of tied designs can differ substantially, so location of a transition does not select its steepest response. He et al. give regularity, and OP-3077 locates the basins separately for each motif. OP-3092 asks about scaling for one motif at a time. Even a bound on squared input sensitivities by one would yield only √m by Cauchy-Schwarz, missing the constant and every equality case. Cyclic composition explains the divisor ties but gives no bound on genuinely nested mixtures. The nearest weaker optimization over flowers excludes serial mixtures which come within a few parts per million of the optimum and excludes most even-budget maximizers. It moves dv_sp_hierarchical_phase_classification along quantitative: Determine the sharp maximum of the critical derivative at each link budget and all motifs attaining it.. Evidence: 59418 exhausts 234,562 reduced motifs for m=4 through 14 by direct differentiation in negative log concurrence, including internal saturation. The near-maximum counts at tolerance 1e−8 are 2,1,2,1,3,1,2,1,4,1,2, with precisely the predicted shapes. 59413 independently checks binary motifs through 10 and explores long flowers. 59417 checks 285 divisor factorizations and 3,955 competing designs up to 4,096 links. No rival won, and all predicted ties agreed to relative error below 2e−11. These are floating-point comparisons.
+
+### OP-3540 · cv diamond critical response gaussian noise decorrelation profile
+
+- **topic** quantum_mechanics · **origin** proposed · **tractability** 2/5 · **interest** 4/5
+- **source** proposed here, building on knowledgebase; the paper does not ask it
+
+In the CV diamond with squared ratio-negativity, series xy and parallel max(x,y)/(max(x,y)+(1−x)(1−y)), let r∈(0,1) solve r³+r²=1. Define Y₀(x)=x. On four disjoint blocks of 4ⁿ leaves put U=Yₙ(block 1)+Yₙ(block 2), V=Yₙ(block 3)+Yₙ(block 4), Yₙ₊₁=r² max(U,V)+r⁴ min(U,V). This is the one-sided first variation at the homogeneous fixed point. For independent standard Gaussian vectors X,Z in dimension 4ⁿ put G=2(r⁴+r⁸), dₙ=Var(Yₙ(X))/Gⁿ and Cₙ(t)=Corr(Yₙ(X),Yₙ(e^(−t)X+sqrt(1−e^(−2t))Z)). Does dₙ₊₁/dₙ tend to a constant θ∈(0,1), with Cₙ(sdₙ) converging for all s≥0 to a continuous strictly decreasing function C satisfying C(0)=1, C′(0+)=-1 and lim_{s→∞}C(s)=0?
+
+*Why:* How reproducible is the entanglement response of a deep repeater when the elementary imperfections are almost perfectly correlated between calibrations? A positive answer gives the noise scale in physical link count 4ⁿ and a crossover for the output itself. This survives taking disorder strength to zero at each fixed depth, so no out-of-range Gaussian link qualities are assumed. The deterministic odds comparison in OP-3057 controls common changes. OP-3060 asks for an average threshold shift in a single disordered network. Neither controls a pair. The natural objection is Gaussian interpolation: the squared gradient norm equals Gⁿ almost everywhere, hence −Cₙ′(0)=1/dₙ. This fixes a slope only. A tiny high-degree Hermite tail can carry that slope while the output stays correlated. Even decorrelation of gradients at fixed noise would leave the output profile unresolved. The parallel tie gives a nonsmooth recursion at every depth, unlike a linear central limit calculation. It moves cv_negativity_hierarchical_unique_transition_sp_motifs along bridge: At the clean critical point couple two samples of infinitesimal link disorder. Determine the scale and limiting profile of the correlation of the resulting output fluctuations.. Evidence: 59793 estimates the standardized fluctuation gain near 0.907 despite changes in the input law. Paired Gaussian populations in 59801 show correlation at fixed 1% decorrelation falling from roughly .90 at depth 60 to .02–.04 at 240. In 59812 three seeds of 120000 pairs at depths 240, 360, 480 give dₙ^(1/n) about .956, correlation near .71 at s≈1 and .48 at s≈4, and normalized gradient overlap near .14 and .04 there. The large-s tail has visible sampling and depth effects. These are Monte Carlo estimates.
+
+### OP-3546 · werner two copy weak xx steering sharp noise law
+
+- **topic** quantum_mechanics · **origin** proposed · **tractability** 2/5 · **interest** 4/5
+- **source** proposed here, building on knowledgebase; the paper does not ask it
+
+For two independent copies of W(v)=v|ψ⁻⟩⟨ψ⁻|+(1−v)I₄/4 (ψ⁻ the singlet), let v*(s) be the supremum of v∈[0,1/2] admitting a common local hidden state model from A₁A₂ to B₁B₂ for the following rank-one projective measurements. Use all bases (U⊗V) exp(−iθ X⊗X){|ab⟩: a,b∈{0,1}}, X the Pauli X, U,V arbitrary single-qubit unitaries, θ∈{0, arcsin(s)/2}. The model uses one probability law on arbitrary two-qubit Bob states, with setting-dependent stochastic responses reproducing every unnormalized conditional state. Is lim_{s→0+}(1/2−v*(s))/s² = sup_{c≥1} (1/(4J(c))−1/2)/(2+c+h(c)/κ) ≈ 0.02264015, where J(c)=∫₀¹(1−x²)/(1+cx) dx, h(c)=(c²J(c)−1)/2 and κ=sup_{−1<c≤0} [−h(c)/(2+c)]?
+
+*Why:* How much preparation noise can a weak entangling measurement tolerate? The critical-state argument forces pure hidden marginals and exact parity saturation at v=1/2. Its below-threshold argument gives an unspecified neighborhood of product bases by compactness. Neither controls the cost of slightly entangled hidden states. This is the actual weak interaction in their activation proof, with local basis controls, and is distinct from OP-2938's optimization over arbitrary measurements. Product hidden states alone predict a coefficient near 0.06541, nearly three times as large. A sharp result would separate an experimentally tunable steering threshold from what one infers by imposing separability on the hidden pairs, even though the weakly steered conditional states are themselves separable. It moves Zhang & Chen, Critical properties of EPR steering, arXiv:2611.09321, Theorem 1, eqs. (8)–(14) and Corollary 1 along quantitative: A sharp visibility loss as a function of the common basis-vector concurrence for the activating XX rotation.. Evidence: A grid of Schmidt orbits in the second-order support problem picks vanishing hidden concurrence. Direct Sobol integration of the finite-angle scores with a common-mixture LP at s=0.0125 gave deficit/s² ≈0.02269 versus 0.06513 for products only. A variance-reduced check at s=0.000625 gave 0.022640 and 0.022674 for the two proposed active witnesses. These are numerical tests of the variational prediction, not certificates of feasibility against all witnesses.
 
 ### OP-1368 · tree graph state joint multientropy purity exponential fibers
 
@@ -21713,7 +21629,7 @@ For one-pass random-order streaming maximization of a nonnegative (possibly nonm
 
 *In Lean:* Formalize nonmonotone submodular functions on down-closed families in Lean. The problem asks for the existence of an algorithm achieving an approximation ratio of (e/(e-1))p + O(1) rather than (e/(e-1))p + O(sqrt(p)) on all p-systems, matching the bound known for p-extendible systems.
 
-## Formalized (a Lean statement exists, not yet settled) (583)
+## Formalized (a Lean statement exists, not yet settled) (601)
 
 ### OP-100 · Maximal secant variety order testable by linear flattenings in even dimensions
 
@@ -22071,19 +21987,6 @@ Put c=(2+sqrt(2))/4. Fix any integer q>=2, any probability vector p with all q e
 *Why:* Tokenizer designers need performance guarantees for statistical sources, not only worst-case strings. This asks for one sharp compression-utility factor across every finite alphabet, source distribution, merge budget, and greedy tie rule. Baliga-Xie-Byju obtain 0.361 for arbitrary strings and 3/4 as the exact arbitrary-string two-merge guarantee; neither is the claimed iid-source factor. Prior iid BPE questions OP-1533 and OP-1536 address large dictionaries and critical-window fluctuations, not approximation to the optimal merge sequence for every fixed budget. Evidence: An independently checked stationary finite-state calculation over 33,000 sampled source laws for alphabets of sizes 2-8 found no two-merge ratio below c; on p=(a,(1-a)/2,(1-a)/2) with a just above sqrt(2)-1 the ratio approaches c. Direct long-string computations agree with the stationary calculation. Exact three- and four-merge searches on 500 and 160 sampled ternary instances, and beam-search competitors for 2-6 symbols and budgets through 8 and 2-4 symbols through 14, found no violation. The latter searches under-approximate the optimum and do not certify the all-budget bound.
 
 *Nodes:* `iid_bpe_sharp_factor_bounds` (partial), `bpe_steps_greedy_imp_full_steps` (partial), `op_1604_iid_greedy_bpe_bound` (statement), `op_1604_iid_bpe_factor_sharpness` (partial), `op_1604_iid_greedy_bpe_budget_one` (partial)
-
-### OP-3182 · Sharpness of the WSEPT variance curve for the stochastic water-filling LP
-
-- **topic** approximation · **origin** proposed · **tractability** 4/5 · **interest** 5/5
-- **source** proposed here, building on von Aspern, Schulz and Vairo, arXiv:2611.30731, Theorem 3, Lemmas 2–4 and LP (8); related order-of-growth lower bound by Cheung, Fischer, Matuschke and Megow (2014); the paper does not ask it
-
-For every squared coefficient-of-variation bound Delta >= 0, can independent two-point jobs approach the piecewise WSEPT upper bound of Theorem 3 for the ratio of WSEPT cost to LP (8)? For Delta <= 1, can the same family attain the curve relative to a feasible nonanticipatory reverse-order policy as well, giving the exact worst-case approximation ratio?
-
-*Why:* The proposed matching lower family would determine the full dependence on variance achievable against this LP and give the actual WSEPT performance ratio throughout the low-variance regime. Experiment 55278 tests two independent binomial success counts. This is distinct from OP-2335, which asks for the high-variance leading constant against an optimal policy.
-
-*In Lean:* For every Delta and positive tolerance exhibit a finite Bernoulli instance with success probability 1/(1+Delta) and weights equal to means. Compare the forward expected cost to LP (8), and also to the reversed list when Delta <= 1.
-
-*Nodes:* `bernoulli_job_expectation` (definition), `wsept_variance_upper_curve` (definition), `bernoulli_mean_weight_water_filling_lp` (definition), `bernoulli_mean_weight_list_cost` (definition), `bernoulli_wsept_variance_curve_sharp` (statement)
 
 ### OP-3181 · A strict exponential WSEPT guarantee against the stochastic water-filling LP
 
@@ -23408,6 +23311,79 @@ Let $V$ be a finite set. Let $C_1$ and $C_2$ be connected 2-regular simple graph
 
 *Nodes:* `cycleGraph_three_has_cooperative_coloring_triple` (partial), `cooperative_coloring_three_hamiltonian_cycles` (partial), `cooperative_coloring_two_hamiltonian_cycles_one_two_factor` (statement)
 
+### OP-2635 · Supremum of Expected Minimum Fractional Part in a Random Dilate
+
+- **topic** combinatorics · **origin** stated · **tractability** 3/5 · **interest** 4/5
+- **source** arXiv:2611.36835, Question 7.3 — *Improved bounds for non-vanishing transversals*
+
+For a finite non-empty subset $A \subset \mathbb{N}$ of size $n$, let $f_A(U) = \min_{a \in A} \{a U\}$, where $U$ is a uniform random variable on $[0, 1)$ and $\{x\} = x - \lfloor x \rfloor$ denotes the fractional part, so $\mathbb{E}[f_A(U)] = \int_0^1 \min_{a \in A} \{a \theta\} \, d\theta$. What is the asymptotic behavior of the supremum of $\mathbb{E}[f_A(U)]$ as $A$ ranges over all $n$-element subsets of $\mathbb{N}$ as $n \to \infty$? In particular, is $\sup_{A \subset \mathbb{N}, |A| = n} \mathbb{E}[f_A(U)] \sim \frac{3 \log n}{\pi^2 n}$ (the asymptotic value achieved by the initial segment $A = \{1, \dots, n\}$)?
+
+> For a given positive integer $n$ , what is the supremum of $\E\bigl[f_{A}(U)\bigr]$ as $A$ ranges over all $n$ -element subsets of $\mathbb{N}$ ?
+
+*In Lean:* In Lean 4 with Mathlib's `MeasureTheory.MeasureSpace.volume` on `Set.Ico (0:ℝ) 1`, the expectation $\mathbb{E}[f_A(U)]$ is defined as `∫ θ in Set.Ico 0 1, (A.inf' hA (fun a => Fract.fract (a * θ)))`. The problem asks for the asymptotic behaviour of $\sup_{A \subset \mathbb{N}, |A| = n} \mathbb{E}[f_A(U)]$. For any fixed finite set $A$, the integral is piecewise linear with rational break points, making small cases computationally evaluable.
+
+*Nodes:* `dilate_expected_min_fract_sup_one` (partial), `dilate_expected_min_fract_icc_le_sup` (partial), `dilate_expected_min_fract_sup_upper_bound` (partial), `op_2635_supremum_expected_min_fract_asymptotic` (statement)
+
+### OP-2701 · Disconnectedness of the Flip Graph of Reduced Bumpless Pipe Dreams for All Orders at Least Nine
+
+- **topic** combinatorics · **origin** stated · **tractability** 3/5 · **interest** 4/5
+- **source** arXiv:2611.40589, Sec. 3, final paragraph — *A counterexample to connectivity under local flips of reduced bumpless pipe dreams*
+
+Let $\Gamma_n$ be the flip graph whose vertices are the reduced bumpless pipe dreams of size $n$, with an edge between two pipe dreams whenever they differ by a $2 \times 2$ flip that preserves reducedness. Is $\Gamma_n$ disconnected for every integer $n \geq 9$?
+
+> The padded copies of the $16$ RBPDs of order $9$ are not themselves a closed set: new flips at the seam leave it. We do not claim that $\Gamma_{n}$ is disconnected for every $n\geq 9$ .
+
+*Why:* The authors show that Γ_n is connected for n ≤ 8 and disconnected for n = 9, 10, 11, 12, but leave open whether Γ_n is disconnected for all n ≥ 9.
+
+*In Lean:* In Lean 4, formalize bumpless pipe dreams of size n as tilings of an n × n grid by the six tiles satisfying south-to-east path conditions. Define reducedness (no two paths cross more than once) and the 16 local 2 × 2 flip operations. Define the flip graph Γ n as a `SimpleGraph (ReducedBumplessPipeDream n)`. The statement is `∀ n ≥ 9, ¬ SimpleGraph.Connected (Γ n)`. For small cases like n = 10, 11, 12, 13, component sizes are decidable by computation (`decide` on the BFS reachability relation).
+
+*Nodes:* `bpd_flip_graph_not_connected_nine` (partial), `bpd_flip_graph_not_connected_of_nine_le` (statement)
+
+### OP-2739 · Equality of unrestricted and coordinate-symmetric bracket ceilings for Hales-Jewett numbers
+
+- **topic** combinatorics · **origin** stated · **tractability** 3/5 · **interest** 4/5
+- **source** arXiv:2612.00469, Sec. 8 — *Upper bounds and bracket ceilings for Hales-Jewett numbers: $\mathrm{HJ}(4,2)\le 134$, $\mathrm{HJ}_{\mathrm{sym}}(4,2)\le 48$, and $\mathrm{HJ}(3,r)<r^{2^r}$*
+
+Let $t, r \ge 2$ be integers. Let $\kappa_{\mathrm{all}}(t,r)$ be the supremum of all $K \in \mathbb{N}$ such that for every dimension $n \ge 1$, there exists an $r$-colouring of $[t]^n$ containing no monochromatic combinatorial line with at most $K$ active coordinates. Let $\kappa_{\mathrm{sym}}(t,r)$ be the supremum of all $K \in \mathbb{N}$ such that for every dimension $n \ge 1$, there exists a coordinate-symmetric $r$-colouring of $[t]^n$ containing no monochromatic combinatorial line with at most $K$ active coordinates. Does $\kappa_{\mathrm{all}}(4,2) = \kappa_{\mathrm{sym}}(4,2)$? Does $\kappa_{\mathrm{all}}(3,3) = \kappa_{\mathrm{sym}}(3,3)$?
+
+> Closing the remaining factor of $2.79$ between $\mathrm{HJ}_{\mathrm{sym}}(4,2)\leq 48$ and $\mathrm{HJ}(4,2)\leq 134$ , or deciding whether $\kappa_{\mathrm{all}}(t,r)=\kappa_{\mathrm{sym}}(t,r)$ for $(t,r)\in\{(3,3),(4,2)\}$ , remains an inviting problem.
+
+*Why:* The paper proves 12 <= kappa_sym(4,2) <= 19 and 12 <= kappa_all(4,2) <= 45, and 12 <= kappa_sym(3,3) <= 159 and 12 <= kappa_all(3,3) <= 464, leaving open whether the unrestricted and coordinate-symmetric bracket ceilings coincide.
+
+*In Lean:* Let t, r : ℕ with t, r ≥ 2. Define CombinatorialLine in (Fin n → Fin t) with active coordinate set I. For K : ℕ, an r-coloring is K-line-free if no monochromatic combinatorial line has active coordinate count between 1 and K. Define kappa_all t r as the supremum of K such that for all n, there exists a K-line-free r-coloring of (Fin n → Fin t). Define kappa_sym t r similarly restricted to symmetric colorings (invariant under permutation of coordinates). The problem asks whether kappa_all 4 2 = kappa_sym 4 2 and kappa_all 3 3 = kappa_sym 3 3. Finite cases can be framed as SAT or SDP certificates as in the paper.
+
+*Nodes:* `hales_jewett_bracket_ceiling_unrestricted_eq_symmetric` (statement), `kappa_sym_le_kappa_all` (partial), `hales_jewett_bracket_ceiling_three_two_eq` (partial), `kappa_sym_four_two_bounds` (partial)
+
+### OP-2760 · Cubic Formula for Leximin Double Occurrence Words with Pattern Recurrence Index Two
+
+- **topic** combinatorics · **origin** stated · **tractability** 3/5 · **interest** 4/5
+- **source** arXiv:2612.00880, Conjecture 6.1 — *Pattern Recurrence Indices of Double Occurrence Words*
+
+Let a double occurrence word (DOW) of size $n$ be a word of length $2n$ over an alphabet of $n$ distinct symbols in which each symbol appears exactly twice. Two DOWs are equivalent if one is obtained from the other by a permutation of the alphabet, and the lexicographically least representative of each equivalence class is called a leximin DOW. A repeat pattern is a nonempty subword $\alpha$ such that $w = u \alpha v \alpha z$, and a return pattern is a nonempty subword $\alpha$ such that $w = u \alpha v \alpha^R z$ (where $\alpha^R$ is the reversal of $\alpha$). A reduction deletes both occurrences of $\alpha$ (or $\alpha$ and $\alpha^R$), leaving $uvz$. The pattern recurrence index $\operatorname{PI}(w)$ is the minimum number of reductions required to reduce $w$ to the empty word $\varepsilon$. For every integer $n \geq 3$, is the number of leximin DOWs of size $n$ with pattern recurrence index $\operatorname{PI}(w) = 2$ equal to $\frac{7}{3}n^3 - 6n^2 - \frac{7}{3}n + 10$?
+
+> For every integer $n\geq 3$ , the number of leximin DOWs of size $n$ with pattern recurrence index two is
+
+*Why:* The authors verify the cubic formula a_{n,2} = (7/3)n^3 - 6n^2 - (7/3)n + 10 for sizes 3 through 20 (exhaustive up to 9, sample-checked through 20), motivated by reversing reductions from index-1 DOWs.
+
+*In Lean:* Represent double occurrence words of size n as lists of length 2n where each symbol in {0, ..., n-1} appears exactly twice. Leximin words are canonical representatives under symbol permutation (first appearances in increasing order). Define the pattern recurrence index PI(w) computably via shortest path to the empty word under repeat and return reductions. State the conjecture as: for all n ≥ 3, the number of leximin DOWs of size n with PI(w) = 2 is (7 * n^3 - 18 * n^2 - 7 * n + 30) / 3. For any fixed small n, this statement is decidable by `decide` on the finite type of leximin DOWs.
+
+*Nodes:* `dow_leximin_pi_two_cubic_formula` (statement), `dow_leximin_pi_two_n_three` (partial), `dow_leximin_pi_two_n_four` (partial)
+
+### OP-2808 · Optimal Packing Number for Well-Separated 2-Weakly Compatible Split Systems
+
+- **topic** combinatorics · **origin** stated · **tractability** 3/5 · **interest** 4/5
+- **source** arXiv:2612.01710, Sec. 6, item 1 — *A near-quadratic upper bound for 2-weakly compatible split systems*
+
+Let X be an n-element set. For two splits s_1 = A | (X \ A) and s_2 = B | (X \ B), their split distance is d(s_1, s_2) = min(|A \triangle B|, |A \triangle (X \ B)|). Let \rho \in (0, 1/2). Let P be a 2-weakly compatible split system on X such that every pair of distinct splits in P has split distance at least \rho n. Does there exist an absolute constant C_1 > 0, independent of n and \rho, such that |P| <= C_1 \rho^{-2}?
+
+> The packing bound. Lemma 7 gives $|\mathcal{P}|=O(\rho^{-2}(\log n)^{2})$ for $\rho n$ -separated families. It seems plausible that the true packing number is $O(\rho^{-2})$ , which would save the factor $(\log n)^{2}$ in Step 2 of the proof.
+
+*Why:* Lemma 7 bounds the packing number of rho*n-separated splits in an F_2-free system by O(rho^{-2} (log n)^2) via a random sampling step. The author notes that removing the (log n)^2 factor to obtain O(rho^{-2}) is plausible and is one of the two bottlenecks to establishing a quadratic upper bound.
+
+*In Lean:* Define split distance `d(s_1, s_2) = min(|A \triangle B|, |A \triangle B^c|)` on splits `s_1 = A|A^c` and `s_2 = B|B^c` in Mathlib. A split system `\mathcal{P}` on an `n`-element set is `\rho n`-separated if every pair of distinct splits in `\mathcal{P}` has split distance at least `\rho n`. The property states: `\exists C_1 > 0, \forall \rho \in (0, 1/2], \forall n \ge 1`, any `F_2`-free split system `\mathcal{P}` with pairwise distance at least `\rho n` has `|\mathcal{P}| \le C_1 \rho^{-2}`. Small instances are decidable by computing maximum independent sets in distance graphs.
+
+*Nodes:* `optimal_packing_two_weakly_compatible_splits` (statement), `near_quadratic_packing_two_weakly_compatible_splits` (partial), `split_system_card_le_one_of_dist_gt_half` (partial)
+
 ### OP-2824 · Leading Coefficient of Linear-Growth Set-Coloring Erdős–Gyárfás Function for Cliques of Order at Least Five
 
 - **topic** combinatorics · **origin** proposed · **tractability** 3/5 · **interest** 4/5
@@ -23674,21 +23650,6 @@ Let $n \ge 3$ be an integer. For each integer $i$ with $2 \le i \le n$, let $r_i
 
 *Nodes:* `prefix_reversal_group_contains_alternating_of_primitive` (partial)
 
-### OP-2807 · Quadratic Upper Bound for 2-Weakly Compatible Split Systems
-
-- **topic** combinatorics · **origin** stated · **tractability** 2/5 · **interest** 5/5
-- **source** arXiv:2612.01710, Sec. 6, paragraph 1 — *A near-quadratic upper bound for 2-weakly compatible split systems*
-
-Let X be an n-element ground set. A split of X is an unordered bipartition {A, X \ A} of X. A split system S on X is 2-weakly compatible (or F_2-free) if no restriction of S to a 6-element subset X' \subseteq X is isomorphic to {123|456, 124|356, 125|346, 126|345}. Let M(n) denote the maximum cardinality of a 2-weakly compatible split system on an n-element ground set. Does there exist an absolute constant C_0 > 0 such that M(n) <= C_0 * n^2 for all n >= 1?
-
-> While Theorem 1 narrows the upper bound on the maximum size of a 2-weakly compatible split system to $n^{2}\exp\bigl(B(\log\log n)^{2}\bigr)$ , determining the true quadratic behavior remains open: it is not yet known whether there exists an absolute constant $C_{0}>0$ such that $M(n)\leq C_{0}n^{2}$ for all $n\geq 1$ .
-
-*Why:* The paper proves M(n) <= n^2 exp(B(log log n)^2) and notes circular split systems achieve (n choose 2). It leaves open whether the log log n growth factor can be completely eliminated to achieve a true quadratic bound O(n^2).
-
-*In Lean:* In Lean 4 with Mathlib, define a split of a finite type `\alpha` as an unordered bipartition `{A, \alpha \setminus A}`, or as an equivalence class of subsets `Finset \alpha` modulo complementation. Define restriction `\mathcal{S}|_{X'}` to a subset `X' \subseteq \alpha`, and define the forbidden configuration `F_2` on 6 elements as `{123|456, 124|356, 125|346, 126|345}`. A split system is 2-weakly compatible if no 6-element restriction is isomorphic to `F_2`. Define `M(n)` as the maximum cardinality of such a system on an `n`-element set. The conjecture states: `\exists C_0 > 0, \forall n \ge 1, M(n) \le C_0 * n^2`. Small values of `M(n)` for n <= 6 are decidable by finite exhaustive search or SAT encoding.
-
-*Nodes:* `split_sides_two_weakly_compatible` (definition), `two_weakly_compatible_split_system_quadratic_bound` (statement)
-
 ### OP-2872 · Witness-Descent Inequality for Finite Sign Words
 
 - **topic** combinatorics · **origin** stated · **tractability** 2/5 · **interest** 5/5
@@ -23702,7 +23663,7 @@ Let a walk of length $N$ be a sequence $u : \{0, \dots, N\} \to \mathbb{Z}$ such
 
 *In Lean:* Can be stated in Lean 4 on `List Bool` or finite sequences in Mathlib. The witness condition for a step $t$ involves a finite bounded sum of integer differences. The counts $W$ and $D$ are computable functions, so for any fixed $N$, the universal statement $\forall w \in \mathrm{Word}_N, W(w) \le D(w)$ is decidable by exhaustive computation (`decide`). The paper confirms this holds for all lengths $N \le 30$ and for all rungs $K \le 28$ via cycle detection on de Bruijn graphs.
 
-*Nodes:* `recaman_witness_descent_inequality` (statement), `recaman_shortest_band_one_hall_implies_witness_descent` (partial), `recaman_shortest_band_one_hall` (partial), `recaman_shortest_band_one_hall_false` (partial), `recaman_witness_window_contains_downcrossing` (partial), `recaman_witness_length_mod_four` (partial), `recaman_same_height_band_one_matching` (partial), `recaman_extreme_height_matching_obstruction` (partial), `recaman_backward_augment_implies_band_hall` (partial), `recaman_backward_augment` (partial), `recaman_backward_augment_false` (partial), `recaman_height_repair_short_obstruction` (partial), `recaman_earliest_greedy_short_obstruction` (partial), `recaman_one_sided_shortest_hall_false` (partial), `recaman_shortest_band_private_descent_false` (partial), `recaman_band_neighborhood_height_time_separation` (partial), `recaman_band_unique_minimum_private_descent` (partial), `recaman_singleton_descent_late_owners` (partial), `recaman_singleton_owner_has_backward_exit` (partial), `recaman_nonincreasing_height_extreme_gap_crossing` (partial), `recaman_backward_augment_small_closure` (partial), `recaman_repeated_witness_forces_lower_crossing` (partial), `recaman_negative_mod_four_witness_bound_false` (partial), `recaman_singleton_neighborhood_is_local` (partial), `recaman_unique_lower_descent_level_bound` (partial), `recaman_same_height_one_sided_matching` (partial), `recaman_same_height_one_sided_count_counterexample` (partial), `recaman_same_height_one_sided_matching_false` (partial), `recaman_one_height_one_sided_ratio_unbounded` (partial), `recaman_one_height_lower_descents_ratio_unbounded` (partial), `recaman_witness_descent_three_halves` (partial), `recaman_valley_deletion_loses_two_witnesses` (partial), `recaman_backward_block_witness_classification` (partial), `recaman_one_forward_augment_property` (partial), `recaman_one_forward_implies_band_hall` (partial), `recaman_one_forward_augment` (partial), `recaman_one_forward_augment_false` (partial), `recaman_immediate_descent_is_free` (partial), `finite_hall_deficiency_saturates_prior_matching` (partial), `recaman_strict_upward_direct_exchange_property` (partial), `recaman_strict_upward_direct_exchange_false` (partial), `recaman_strict_upward_block_witness_classification` (partial), `recaman_higher_direct_repair_property` (partial), `recaman_higher_direct_implies_one_forward` (partial), `recaman_higher_direct_repair` (partial), `recaman_higher_direct_repair_false` (partial), `recaman_higher_earlier_window_downcrossing` (partial), `recaman_nested_witness_area_balance` (partial), `recaman_higher_private_pair_property` (partial), `recaman_higher_private_pair_false` (partial), `recaman_shallow_area_partial_matching` (partial), `recaman_drawdown_two_witness_descent` (partial), `recaman_deep_singleton_unreserved_band_descent` (partial), `recaman_sharp_prefix_shallow_implies_witness_descent` (partial), `recaman_arbitrary_sharp_block_concatenation` (partial), `recaman_extended_sharp_block_concatenation` (partial), `recaman_deep_window_two_unreserved_descents` (partial), `recaman_shallow_saturation_forces_block_language` (partial), `recaman_local_shallow_charge_density` (partial), `recaman_shallow_saturation_iff_sharp_blocks` (partial), `recaman_drawdown_two_equality_iff_sharp_blocks` (partial), `recaman_ceiling_deep_window_strict_expansion` (partial), `recaman_witness_layer_negative_variation` (partial), `recaman_arbitrarily_many_deep_targets_with_unique_common_source` (partial), `recaman_shallow_witness_three_tenths` (partial), `recaman_high_record_all_positive_rises_witnessed` (partial)
+*Nodes:* `recaman_witness_descent_inequality` (statement), `recaman_shortest_band_one_hall_implies_witness_descent` (partial), `recaman_shortest_band_one_hall` (partial), `recaman_shortest_band_one_hall_false` (partial), `recaman_witness_window_contains_downcrossing` (partial), `recaman_witness_length_mod_four` (partial), `recaman_same_height_band_one_matching` (partial), `recaman_extreme_height_matching_obstruction` (partial), `recaman_backward_augment_implies_band_hall` (partial), `recaman_backward_augment` (partial), `recaman_backward_augment_false` (partial), `recaman_height_repair_short_obstruction` (partial), `recaman_earliest_greedy_short_obstruction` (partial), `recaman_one_sided_shortest_hall_false` (partial), `recaman_shortest_band_private_descent_false` (partial), `recaman_band_neighborhood_height_time_separation` (partial), `recaman_band_unique_minimum_private_descent` (partial), `recaman_singleton_descent_late_owners` (partial), `recaman_singleton_owner_has_backward_exit` (partial), `recaman_nonincreasing_height_extreme_gap_crossing` (partial), `recaman_backward_augment_small_closure` (partial), `recaman_repeated_witness_forces_lower_crossing` (partial), `recaman_negative_mod_four_witness_bound_false` (partial), `recaman_singleton_neighborhood_is_local` (partial), `recaman_unique_lower_descent_level_bound` (partial), `recaman_same_height_one_sided_matching` (partial), `recaman_same_height_one_sided_count_counterexample` (partial), `recaman_same_height_one_sided_matching_false` (partial), `recaman_one_height_one_sided_ratio_unbounded` (partial), `recaman_one_height_lower_descents_ratio_unbounded` (partial), `recaman_witness_descent_three_halves` (partial), `recaman_valley_deletion_loses_two_witnesses` (partial), `recaman_backward_block_witness_classification` (partial), `recaman_one_forward_augment_property` (partial), `recaman_one_forward_implies_band_hall` (partial), `recaman_one_forward_augment` (partial), `recaman_one_forward_augment_false` (partial), `recaman_immediate_descent_is_free` (partial), `finite_hall_deficiency_saturates_prior_matching` (partial), `recaman_strict_upward_direct_exchange_property` (partial), `recaman_strict_upward_direct_exchange_false` (partial), `recaman_strict_upward_block_witness_classification` (partial), `recaman_higher_direct_repair_property` (partial), `recaman_higher_direct_implies_one_forward` (partial), `recaman_higher_direct_repair` (partial), `recaman_higher_direct_repair_false` (partial), `recaman_higher_earlier_window_downcrossing` (partial), `recaman_nested_witness_area_balance` (partial), `recaman_higher_private_pair_property` (partial), `recaman_higher_private_pair_false` (partial), `recaman_shallow_area_partial_matching` (partial), `recaman_drawdown_two_witness_descent` (partial), `recaman_deep_singleton_unreserved_band_descent` (partial), `recaman_sharp_prefix_shallow_implies_witness_descent` (partial), `recaman_arbitrary_sharp_block_concatenation` (partial), `recaman_extended_sharp_block_concatenation` (partial), `recaman_deep_window_two_unreserved_descents` (partial), `recaman_shallow_saturation_forces_block_language` (partial), `recaman_local_shallow_charge_density` (partial), `recaman_shallow_saturation_iff_sharp_blocks` (partial), `recaman_drawdown_two_equality_iff_sharp_blocks` (partial), `recaman_ceiling_deep_window_strict_expansion` (partial), `recaman_witness_layer_negative_variation` (partial), `recaman_arbitrarily_many_deep_targets_with_unique_common_source` (partial), `recaman_shallow_witness_three_tenths` (partial), `recaman_high_record_all_positive_rises_witnessed` (partial), `recaman_witness_layer_tripled_variation` (partial), `recaman_witness_descent_nine_sevenths` (partial), `recaman_witness_descent_span_nine` (partial), `recaman_dyadic_strip_unwitnessed_rise_bound` (partial), `recaman_height_two_rises_exceed_all_lower_descents` (partial), `recaman_three_height_irreducible_bridge_boundary_doubling` (partial), `recaman_two_extreme_donors_suffice_for_permanent_ascent_budget` (partial), `recaman_permanent_ascent_budget_iff_two_extreme_donors` (partial), `recaman_rounded_import_condition_implies_witness_descent` (partial)
 
 ### OP-179 · Additive Basis Bound for C_p + C_np Sufficient for the Zero-Sum Conjecture
 
@@ -23928,6 +23889,17 @@ For an integer $n \ge 1$, arrange a permutation $\sigma(1), \ldots, \sigma(n)$ o
 *In Lean:* Reuse cycle_labeling_complete (n : ℕ) (L : List ℕ) : Prop (L is a permutation of 1..n and every k in 1..n(n+1)/2 is an arc sum of L ++ L). The question is ∀ n, ∃ L, cycle_labeling_complete n L (the retired exists_cycle_labeling_complete). Single n are decidable by a witness and `decide`; a proof for all n needs an explicit construction, e.g. for an infinite family of n first.
 
 *Nodes:* `cycle_labeling_complete` (definition), `exists_cycle_labeling_complete_ge_eight` (partial), `cycle_labeling_complete_nine` (partial), `cycle_labeling_complete_ten` (partial)
+
+### OP-3547 · two weakly compatible circular completion exact maximum
+
+- **topic** combinatorics · **origin** proposed · **tractability** 2/5 · **interest** 4/5
+- **source** proposed here, building on knowledgebase; the paper does not ask it
+
+Conjecture. Fix any cyclic ordering of n≥8 distinct labels. Among families of distinct unordered bipartitions of these labels, including the empty split and containing every split into complementary circular intervals, the maximum cardinality subject to 2-weak compatibility is exactly (3n²−11n+16)/2. Here 2-weak compatibility forbids six distinct labels p,q,a,b,c,d for which, for each x in {a,b,c,d}, some split restricts to {p,q,x} versus the other three. Added splits may be noncircular.
+
+*Why:* The complete circular system is the classical extremizer for ordinary weak compatibility and the explicit lower-bound example for Wu's larger class. How much extra information can coexist with every one of these splits? The proposed construction also raises the leading coefficient of the cited unrestricted lower bound from 1/2 to 3/2. The quadratic theorem for OP-2807 has a very large unspecified constant and its exceptions can swallow an entire extremal family here. Even doubling every circular split on n−1 taxa by putting the last taxon on either side, then adjoining all size-two splits, falls short by exactly two. The six-label constraints involving three or more additions matter even after pair conflicts have been excluded. It moves two_weakly_compatible_split_system_quadratic_bound along new_assumption: Determine the exact capacity for adding arbitrary splits to a complete circular system under the relaxed six-label trace rule.. Evidence: Exact clique search with residual six-label constraints gives 60, 80, 103, 129, 158, 190 at n=8,…,13. The formula overshoots at 6 and 7. A two-run construction attained it for every tested 2≤a≤b with a+b=n−4 through n=18. The cheapest single-label deletion on the tested extremal constructions costs 3n−7 for n=9,…,24, even though individual losses can be quadratic.
+
+*Nodes:* `circular_split_sides_two_weakly_compatible` (partial), `two_weakly_compatible_circular_completion_upper_bound` (partial), `two_weakly_compatible_circular_completion_exact_maximum` (statement), `two_weakly_compatible_circular_completion_eight` (partial)
 
 ### OP-597 · even odd cycle strong product equivalence cover eq five
 
@@ -24204,7 +24176,7 @@ Let $m \ge 2$ be an integer. Let $B_m = \llbracket -m, m \rrbracket^2 = \{ (x, y
 
 *In Lean:* Can be formalized using Mathlib's `Multiset (Fin 2 → ℤ)`. Define `IsZeroSum (s : Multiset (Fin 2 → ℤ)) : Prop := s.sum = 0`, and `IsMinimalZeroSum (s : Multiset (Fin 2 → ℤ)) : Prop := s ≠ 0 ∧ IsZeroSum s ∧ ∀ t < s, t ≠ 0 → ¬ IsZeroSum t`. The box is `box m := Finset.Icc (-m) m ×ˢ Finset.Icc (-m) m`. The Davenport constant `davenportConst (X : Finset (Fin 2 → ℤ))` is the supremum of `Multiset.card s` over minimal zero-sum sequences with `∀ x ∈ s, x ∈ X`. The function `q(m)` is the smallest prime `p` with `¬ (p ∣ m)`. Finite instances for small `m` (e.g. m=2, 3) are decidable by bounded combinatorial search using `decide`.
 
-*Nodes:* `davenport_constant_int_box_two_eq` (statement), `davenport_constant_int_box_two_ge` (partial), `davenport_box_four_support_strict_bound` (partial), `integer_atom_strict_sum_bound_of_two_primitive_rays` (partial), `davenport_box_four_support_strict_bound_false` (partial), `davenport_extremal_support_symmetry_overlap` (partial), `davenport_four_count_atom_to_multiset` (partial), `davenport_multiset_four_support_to_counts` (partial), `four_point_kernel_atom_strict_if_boundary_gap` (partial), `davenport_four_boundary_circuit_upper_bound` (partial), `davenport_four_boundary_circuits_strict_gap` (partial), `davenport_box_minimal_zero_sum_card_le_four_mul_sq` (partial), `integer_box_near_max_triangle_boundary_corner` (partial), `integer_box_parallel_chords_oriented_gap` (partial), `integer_box_parallel_chord_large_area_axis` (partial), `primitive_proportional_integer_multiple` (partial), `primitive_positive_triangle_cofactors` (partial), `primitive_large_triangle_unscaled` (partial), `integer_box_parallel_nonaxis_gap` (partial), `equal_large_primitive_triangles_force_parallel` (partial), `integer_box_parallel_large_vertical_side` (partial), `integer_box_parallel_large_area_sides` (partial), `nat_least_prime_not_dvd_lt_twice` (partial), `integer_box_primitive_parallel_chord_gap` (partial), `integer_box_equal_large_primitive_triangle_circuits_impossible` (partial), `canonical_triangle_corner_normal_form` (partial), `primitive_two_bounded_opposites` (partial), `primitive_two_box_vectors_length` (partial), `triangle_bound_from_corner_arithmetic` (partial), `near_triangle_attains_all_square_sides` (partial), `triangle_four_faces_normalize` (partial), `triangle_data_permute` (partial), `four_column_long_primitive_support_at_least_three` (partial), `four_point_same_zero_equal_sum_kernels_eq` (partial), `four_column_positive_boundary_pair_independent` (partial), `four_point_equal_long_boundary_circuits_impossible` (partial), `four_point_boundary_upper_of_triangle_bound` (partial), `submultiset_lifts_through_map` (partial), `multiset_minimal_zero_sum_map_of_reflects` (partial), `integer_zero_free_partial_sums` (partial), `integer_interval_atom_card_le` (partial), `planar_integer_counts_of_minimal_multiset` (partial), `fin_four_equiv_sending_first_pair` (partial), `minimal_zero_sum_merge_pair` (partial), `minimal_zero_sum_merge_new_support` (partial), `davenport_box_extremal_sequence_properties` (partial), `planar_five_near_extremal_atom_has_weighted_pair` (partial), `integer_square_four_column_atom_strict_bound` (partial), `minimal_zero_sum_split_pair_iff` (partial), `long_unit_multiplicity_forces_cyclic_index_one` (partial), `planar_length_le_area_of_outside_pair` (partial), `lattice_lift_coordinate_nonneg_of_small_negative_part` (partial), `planar_pair_lattice_subrelation_lifts` (partial), `planar_three_block_signed_area_identity` (partial), `planar_three_block_capacity_implies_triangle` (partial), `davenport_box_four_support_exact` (partial), `davenport_triangle_weight` (partial), `davenport_triangle_primitive_of_weight_one` (partial), `davenport_triangle_weight_dvd_third_coefficient` (partial), `planar_triangle_coarsening_has_weighted_pair` (partial), `near_corner_triangle_coarsening_has_weighted_pair` (partial), `primitive_triangle_positive_lattice_representatives` (partial), `near_corner_triangle_square_subsum` (partial), `near_corner_five_atom_two_singletons_has_weighted_pair` (partial), `five_point_near_atom_without_small_cramer_leakage` (partial), `primitive_signed_box_triangle_bound` (partial), `planar_box_strict_of_weighted_pair_bound` (partial), `planar_box_strict_of_near_extremal_weighted_pair` (partial), `normalized_max_large_triangle_subsum_or_parallelogram` (partial), `primitive_noncollinear_square_parallelogram_area_bound` (partial), `large_normalized_maximum_square_triangle_covers_point` (partial), `bounded_oscillation_integer_layer_selection` (partial), `half_reserve_forces_single_integer_layer` (partial), `symmetric_integer_slab_parity_selection` (partial), `planar_five_integral_kernel` (definition), `five_point_atom_has_two_removable_coordinate_intervals` (partial), `positive_cost_quotient_subatom` (partial), `finite_group_near_full_atom_cost_bound` (partial), `planar_half_reserve_triangle_coarsening` (partial), `near_corner_half_reserve_atom_has_weighted_pair` (partial), `planar_box_length_bound_from_two_removable_intervals` (partial), `davenport_box_five_support_upper_bound` (partial), `davenport_box_five_support_three_below` (partial), `three_quarter_group_atom_has_frequent_generator` (partial), `finite_group_three_quarter_atom_cost_bound` (partial), `planar_circuit_objective` (definition), `planar_removable_pair_detects_large_primitive_circuit` (partial), `planar_five_large_objective_detects_primitive_circuit` (partial), `davenport_box_five_support_above_threshold_contains_corner` (partial), `extremal_five_square_atom_point_on_maximal_triangle` (partial), `corner_opposite_offset_family` (definition), `sharp_prime_deficit_triangle_has_corner_offset_family` (partial), `canonical_five_counts_at_box_maximum_have_short_diagonal` (partial), `radius_two_five_maximal_triangles_share_corner_family` (partial), `davenport_box_five_support_strict_bound` (partial), `six_point_square_atom_can_require_all_but_one_coordinate_interval` (partial), `signed_gap_generator_swap_saturates_one_layer` (partial), `group_atom_has_one_layer_in_frequent_generator_coordinates` (partial), `signed_cost_quotient_atom_saturates_covered_triangle_layer` (partial), `signed_gap_supplies_frequent_generator_and_maximal_point` (partial), `square_swap_rep` (definition), `primitive_near_square_triangle_has_swap_geometry` (partial), `primitive_square_triangle_at_threshold_has_large_anchor_minor` (partial), `near_signed_gap_on_equal_area_forces_one_phase_or_zero` (partial), `planar_near_signed_gap_implies_retained_triangle_coarsening` (partial), `planar_single_removable_coordinate_forces_large_triangle` (partial), `planar_corner_opposite_side_sequence` (definition), `modular_short_first_block_partition` (partial), `davenport_corner_two_side_near_offsets` (partial), `planar_six_near_extremal_atom_has_two_removable_intervals` (partial), `davenport_box_corner_opposite_sides_extremal` (partial), `radius_two_square_maximum_and_five_site_gap` (partial), `davenport_box_five_support_exact` (partial)
+*Nodes:* `davenport_constant_int_box_two_eq` (statement), `davenport_constant_int_box_two_ge` (partial), `davenport_box_four_support_strict_bound` (partial), `integer_atom_strict_sum_bound_of_two_primitive_rays` (partial), `davenport_box_four_support_strict_bound_false` (partial), `davenport_extremal_support_symmetry_overlap` (partial), `davenport_four_count_atom_to_multiset` (partial), `davenport_multiset_four_support_to_counts` (partial), `four_point_kernel_atom_strict_if_boundary_gap` (partial), `davenport_four_boundary_circuit_upper_bound` (partial), `davenport_four_boundary_circuits_strict_gap` (partial), `davenport_box_minimal_zero_sum_card_le_four_mul_sq` (partial), `integer_box_near_max_triangle_boundary_corner` (partial), `integer_box_parallel_chords_oriented_gap` (partial), `integer_box_parallel_chord_large_area_axis` (partial), `primitive_proportional_integer_multiple` (partial), `primitive_positive_triangle_cofactors` (partial), `primitive_large_triangle_unscaled` (partial), `integer_box_parallel_nonaxis_gap` (partial), `equal_large_primitive_triangles_force_parallel` (partial), `integer_box_parallel_large_vertical_side` (partial), `integer_box_parallel_large_area_sides` (partial), `nat_least_prime_not_dvd_lt_twice` (partial), `integer_box_primitive_parallel_chord_gap` (partial), `integer_box_equal_large_primitive_triangle_circuits_impossible` (partial), `canonical_triangle_corner_normal_form` (partial), `primitive_two_bounded_opposites` (partial), `primitive_two_box_vectors_length` (partial), `triangle_bound_from_corner_arithmetic` (partial), `near_triangle_attains_all_square_sides` (partial), `triangle_four_faces_normalize` (partial), `triangle_data_permute` (partial), `four_column_long_primitive_support_at_least_three` (partial), `four_point_same_zero_equal_sum_kernels_eq` (partial), `four_column_positive_boundary_pair_independent` (partial), `four_point_equal_long_boundary_circuits_impossible` (partial), `four_point_boundary_upper_of_triangle_bound` (partial), `submultiset_lifts_through_map` (partial), `multiset_minimal_zero_sum_map_of_reflects` (partial), `integer_zero_free_partial_sums` (partial), `integer_interval_atom_card_le` (partial), `planar_integer_counts_of_minimal_multiset` (partial), `fin_four_equiv_sending_first_pair` (partial), `minimal_zero_sum_merge_pair` (partial), `minimal_zero_sum_merge_new_support` (partial), `davenport_box_extremal_sequence_properties` (partial), `planar_five_near_extremal_atom_has_weighted_pair` (partial), `integer_square_four_column_atom_strict_bound` (partial), `minimal_zero_sum_split_pair_iff` (partial), `long_unit_multiplicity_forces_cyclic_index_one` (partial), `planar_length_le_area_of_outside_pair` (partial), `lattice_lift_coordinate_nonneg_of_small_negative_part` (partial), `planar_pair_lattice_subrelation_lifts` (partial), `planar_three_block_signed_area_identity` (partial), `planar_three_block_capacity_implies_triangle` (partial), `davenport_box_four_support_exact` (partial), `davenport_triangle_weight` (partial), `davenport_triangle_primitive_of_weight_one` (partial), `davenport_triangle_weight_dvd_third_coefficient` (partial), `planar_triangle_coarsening_has_weighted_pair` (partial), `near_corner_triangle_coarsening_has_weighted_pair` (partial), `primitive_triangle_positive_lattice_representatives` (partial), `near_corner_triangle_square_subsum` (partial), `near_corner_five_atom_two_singletons_has_weighted_pair` (partial), `five_point_near_atom_without_small_cramer_leakage` (partial), `primitive_signed_box_triangle_bound` (partial), `planar_box_strict_of_weighted_pair_bound` (partial), `planar_box_strict_of_near_extremal_weighted_pair` (partial), `normalized_max_large_triangle_subsum_or_parallelogram` (partial), `primitive_noncollinear_square_parallelogram_area_bound` (partial), `large_normalized_maximum_square_triangle_covers_point` (partial), `bounded_oscillation_integer_layer_selection` (partial), `half_reserve_forces_single_integer_layer` (partial), `symmetric_integer_slab_parity_selection` (partial), `planar_five_integral_kernel` (definition), `five_point_atom_has_two_removable_coordinate_intervals` (partial), `positive_cost_quotient_subatom` (partial), `finite_group_near_full_atom_cost_bound` (partial), `planar_half_reserve_triangle_coarsening` (partial), `near_corner_half_reserve_atom_has_weighted_pair` (partial), `planar_box_length_bound_from_two_removable_intervals` (partial), `davenport_box_five_support_upper_bound` (partial), `davenport_box_five_support_three_below` (partial), `three_quarter_group_atom_has_frequent_generator` (partial), `finite_group_three_quarter_atom_cost_bound` (partial), `planar_circuit_objective` (definition), `planar_removable_pair_detects_large_primitive_circuit` (partial), `planar_five_large_objective_detects_primitive_circuit` (partial), `davenport_box_five_support_above_threshold_contains_corner` (partial), `extremal_five_square_atom_point_on_maximal_triangle` (partial), `corner_opposite_offset_family` (definition), `sharp_prime_deficit_triangle_has_corner_offset_family` (partial), `canonical_five_counts_at_box_maximum_have_short_diagonal` (partial), `radius_two_five_maximal_triangles_share_corner_family` (partial), `davenport_box_five_support_strict_bound` (partial), `six_point_square_atom_can_require_all_but_one_coordinate_interval` (partial), `signed_gap_generator_swap_saturates_one_layer` (partial), `group_atom_has_one_layer_in_frequent_generator_coordinates` (partial), `signed_cost_quotient_atom_saturates_covered_triangle_layer` (partial), `signed_gap_supplies_frequent_generator_and_maximal_point` (partial), `square_swap_rep` (definition), `primitive_near_square_triangle_has_swap_geometry` (partial), `primitive_square_triangle_at_threshold_has_large_anchor_minor` (partial), `near_signed_gap_on_equal_area_forces_one_phase_or_zero` (partial), `planar_near_signed_gap_implies_retained_triangle_coarsening` (partial), `planar_single_removable_coordinate_forces_large_triangle` (partial), `planar_corner_opposite_side_sequence` (definition), `modular_short_first_block_partition` (partial), `davenport_corner_two_side_near_offsets` (partial), `planar_six_near_extremal_atom_has_two_removable_intervals` (partial), `davenport_box_corner_opposite_sides_extremal` (partial), `radius_two_square_maximum_and_five_site_gap` (partial), `davenport_box_five_support_exact` (partial), `square_atom_heavy_triangle_has_no_outward_side` (partial), `square_atom_two_site_concentration_threshold_is_sharp` (partial), `length_of_a_square_atom_with_few_occurrences_off_a_line_through_zero` (partial), `near_square_atom_concentrated_on_three_sites_expands_into_one_primitive_triangle` (partial), `few_outsiders_cost_length_and_free_all_three_anchor_intervals` (partial), `linear_outside_count_forces_primitive_expansion_and_three_removable_intervals` (partial), `six_site_square_atoms_can_exceed_the_unrestricted_three_site_penalty` (partial), `planar_large_multiplicities_admit_positive_weights_with_near_unit_gap` (partial), `large_multiplicities_free_three_sites_in_planar_square_atoms` (partial), `frequent_planar_sites_realize_intermediate_prices_for_small_targets` (partial), `planar_frequent_core_square_length_bound` (partial), `top_pair_signed_gap_does_not_require_minimal_quotient` (partial), `planar_atom_small_sums_on_disjoint_blocks` (partial), `square_atom_low_multiplicity_tail_is_uniformly_small` (partial), `integer_atom_sign_counts_product_le_positive_sum` (partial), `projected_opposite_pair_is_bounded_multiple_of_ray` (partial), `square_triangle_vertex_norm_from_doubled_area` (partial), `square_atom_fixed_support_asymptotic_upper_bound` (partial), `square_atom_unrestricted_asymptotic_upper_bound` (partial), `near_maximal_cost_gap_in_a_finite_group_has_one_signed_layer` (partial), `two_dominant_sites_leave_a_shifted_area_gap` (partial), `almost_unit_character_prices_are_positive_at_a_large_frequent_determinant` (partial), `opposite_dominant_sites_are_removable_in_near_square_atoms` (partial), `near_square_atoms_concentrate_on_two_sites_or_have_a_large_frequent_determinant` (partial), `three_equal_prices_with_a_relation_gap_give_a_primitive_character` (partial), `near_square_atoms_with_a_large_frequent_determinant_have_almost_unit_prices` (partial), `davenport_constant_int_box_two_eventual_value_and_small_support` (partial)
 
 ### OP-716 · Exact Davenport Constant of C3 Plus Elementary 2-Group Outside Solved Intervals
 
@@ -24369,6 +24341,17 @@ Does there exist an integer n ≥ 3 such that the n × n square admits an admiss
 *In Lean:* In Lean 4, define an axis-aligned integer rectangle as a quadruple (x₁, y₁, x₂, y₂) of natural numbers with x₁ < x₂ ≤ n and y₁ < y₂ ≤ n. An admissible Mondrian partition of the n × n square is a finite set 𝒫 of at least 2 such rectangles with disjoint interiors whose union equals [0, n]², such that for distinct R, R' ∈ 𝒫, their unordered dimension multisets {x₂ - x₁, y₂ - y₁} and {x'₂ - x'₁, y'₂ - y'₁} are distinct. The defect is the difference between maximum and minimum rectangle area in 𝒫, and M(n) is the minimum defect over all admissible partitions. The statement M(n) = 0 asserts the existence of an admissible partition where all rectangles have equal area n² / |𝒫|. For any fixed n, this property is a bounded finite search and is decidable by computation (`decide` on a finitary model); nonexistence has been verified by SAT solvers up to n = 1000.
 
 *Nodes:* `mondrian_no_perfect_partition` (statement), `mondrian_no_perfect_prime_power` (partial), `mondrian_large_prime_descent` (partial), `mondrian_perfect_partition_large_prime_iff` (partial), `mondrian_no_perfect_six_mul_prime_pow` (partial), `mondrian_perfect_prime_free_side_counts` (partial), `mondrian_perfect_min_width_layer_count` (partial), `mondrian_no_perfect_prime_mul_prime_pow` (partial), `mondrian_no_perfect_two_prime_powers` (partial), `mondrian_no_perfect_prime_power_area` (partial), `mondrian_no_perfect_two_prime_area` (partial), `mondrian_perfect_area_three_prime_factors` (partial), `mondrian_no_perfect_three_prime_area_one_factor` (partial)
+
+### OP-3529 · planar box near extremal zero sum orbits euler product
+
+- **topic** elementary_number_theory · **origin** proposed · **tractability** 1/5 · **interest** 5/5
+- **source** proposed here, building on knowledgebase; the paper does not ask it
+
+Conjecture. Fix m≥2 and T=4m²−2m. For each integer d≤2m and s≥3 count, modulo rotations and reflections of the square, the nonempty multisets of integer vectors in [−m,m]² summing to zero with no nonempty proper zero-sum submultiset, of length 4m²−d and support size s. Is the count [x^d y^s] of the following series, taking the coefficient to be zero if d<0? φ(m)x^(2m)y³ + Σ_{a,b} x^(ab)y³ ∏_{c∈C(a,b)} (1+y x^h/(1−x^h)), where φ is Euler's totient, 1≤a≤b are integers with ab<2m and gcd((a+b)m−ab,m(2m−b),m(2m−a))=1. Put A=(m,m), B=(−m,m−a), C=(m−b,−m). The factors are indexed by all triples c=(u,v,w) of nonnegative integers with h=h(c)=u+v+w−1 in [1,2m−ab] and uA+vB+wC in the square outside {0,A,B,C}. Use one factor per triple even when h repeats.
+
+*Why:* The fixed-support results and even the proposed unconstrained maximum do not determine the number or structure of long atoms. This asks for the full joint distribution over an interval growing linearly in the radius. It makes the consequence of a missing triangle ancestor measurable in an individual coefficient. AFTD gets a retained primitive triangle when two coordinates can be freed in the signed relation test. The parity argument stops at five sites, and six-site atoms can need every bound at short lengths. Counting arbitrary partitions of the loss misses genuine extra orbits, including two distinct cost-83 merges at m=159 inside the near range. The proposed product instead has no multiplicity caps despite the finite inventory of each vertex. An answer would give both a structural test for the long two-row integer relations in the square problem and predictions at unbounded support. It moves The Davenport constant of low-dimensional boxes, arXiv:2610.16562 Conjecture 1 (AFTD OP-197) along stronger_result: Count every square-symmetry orbit at every length at least 4m²−2m, refined by support, with a totient boundary term and one factor per allowable merger. The longest length and its orbit are only the leading term.. Evidence: 59053 matches all 208 D4 orbits across the 48 nonempty length/support bins of complete top-tail censuses at m=2..5. 59054 generated 52357 distinct balanced orbits without collisions through m=13. At m=6..10 all five-site coefficients match the 2666 orbits of the earlier triangle-containing search 56440, which is a restricted test. Knapsack checks 59045 found no depleted vertex for 8661 primitive corner triangles through m=100. 59046 isolated the totient correction. 59048 and 59050 detected and independently reconstructed the failure of ordinary partitions.
+
+*Nodes:* `planar_box_near_extremal_zero_sum_orbits_euler_product` (statement), `planar_box_near_extremal_zero_sum_orbits_radius_two_d_three` (partial), `planar_box_near_extremal_zero_sum_orbits_radius_two_below_deficit` (partial), `planar_box_euler_series_coeff_of_neg` (partial)
 
 ### OP-3399 · Exact Total-Completion-Time Price of Anarchy for Mixed SPT-LPT Beyond the Sufficient Speed Condition
 
@@ -24656,6 +24639,33 @@ Mathlib and this repository's complexity theory (`np_completeness`, `complexity_
 Fair division instances under budget constraints are parameterized by vectors of item sizes, agent budgets, and valuations (typically rational or real numbers). Formalizing polynomial-time computability via Mathlib's `Turing.TM2ComputableInPolyTime` would require a comprehensive encoding scheme for multi-agent instances with variable dimensions and numerical values into bitstrings, plus a library verifying that arithmetic operations on these encodings run within polynomial time on Turing machines. Neither Mathlib nor the repository possesses such an encoding theory or arithmetic complexity library.
 
 Therefore, stating the open problem faithfully requires a substantial new foundational theory of computational complexity for search problems and numerical instance encodings.
+
+### OP-2763 · Fixed-parameter tractability of prescribed-quota WEF1 and fPO chore allocation parameterized by quota surplus
+
+- **topic** fair_division · **origin** stated · **tractability** 3/5 · **interest** 4/5
+- **source** arXiv:2612.00556, Sec. 8 — *Computing Fair and Efficient Indivisible Chore Allocations with Bounded Surplus*
+
+Let N = {1, ..., n} be a set of agents with positive weights α_i > 0 and M = {1, ..., m} a set of indivisible chores with strictly positive additive costs c_{ij} ∈ ℚ_{>0}. Let q ∈ ℤ_{≥0}^n be a prescribed quota vector with ∑_{i=1}^n q_i = m, and let S(q) = ∑_{i=1}^n max{q_i - 1, 0} denote the quota surplus of q. Does there exist a fixed-parameter tractable (FPT) algorithm running in time f(S(q)) * poly(n, m), for some computable function f, that decides whether there exists an allocation A = (A_1, ..., A_n) partitioning M such that |A_i| = q_i for all i, A is weighted envy-free up to one chore (WEF1), and A is fractionally Pareto optimal (fPO), and outputs one if it exists?
+
+> This leaves two natural open questions. First, can the dependence on $S(q)$ be improved to $f(S(q))\mathrm{poly}(n,m)$ ?
+
+*Why:* Theorem 4.1 gives an XP algorithm running in time m^{S(q)} poly(n, m), and Theorem 7.1 shows strong NP-hardness when S(q) is unbounded. The paper explicitly poses whether the problem is fixed-parameter tractable parameterized by S(q).
+
+*In Lean:* Can be formalized in Lean with agent type `Fin n`, chore type `Fin m`, cost matrix `Fin n → Fin m → ℚ`, entitlement vector `Fin n → ℚ`, and quota vector `Fin n → ℕ`. The existence of a quota-respecting WEF1 and fPO allocation is decidable by exhaustive search over functions `Fin m → Fin n`. The problem asks whether there exists a decision algorithm running in time bounded by f(S(q)) * (n + m)^c for some computable f and constant c.
+
+*Nodes:* `chore_eliminated_cost_of_card_le_one` (partial), `wef1_chore_allocation_of_quota_surplus_zero` (partial), `op_2763_prescribed_quota_wef1_fpo_fpt` (definition), `prescribed_quota_wef1_fpo_fixed_parameter_tractable` (definition)
+
+*Note:* not formalizable: OP-2763 asks whether deciding the existence of a prescribed-quota WEF1 and fPO chore allocation is fixed-parameter tractable (FPT) parameterized by quota surplus S(q), running in time f(S(q)) * poly(n, m) for a computable function f.
+
+This problem cannot be stated faithfully in Lean 4 with what Mathlib and the knowledge base provide, because it requires a foundational theory of parameterized computational complexity and an operational cost model:
+
+1. Lack of a computational cost model: In Lean's type theory, functions do not carry an inherent execution cost. High-level formalizations (such as defining an algorithm as a structure with an `eval : Instance → Bool × ℕ` returning a self-reported step count) lack any connection between the boolean decision and the step count. In this knowledge base, a previous attempt (#59767) defined `PrescribedQuotaWEF1FPODecisionAlgorithm` in this manner and was immediately proven in one line using `Classical.propDecidable` with reported cost 0; this was subsequently dropped at review (#59782) as mathematically vacuous.
+
+2. Lack of parameterized complexity in Mathlib: Mathlib has no definitions for parameterized languages, parameterized decision problems (L, κ), or fixed-parameter tractability (FPT). The only time-bounded computational model in Mathlib (`Turing.TM2ComputableInTime`) is restricted to unary running-time bounds `time : ℕ → ℕ` evaluated on input length `time (ea a).length`; it cannot accommodate two-parameter bounds of the form f(k) * |x|^c.
+
+3. Lack of concrete machine encodings: Even if parameterized time bounds were defined on multi-tape Turing machines, Mathlib possesses no concrete encodings of instances of chore division (rational matrices, agent entitlements, quota vectors) into tape alphabets, nor any library of non-trivial polynomial-time Turing machines (the only TM constructed in Mathlib is `idComputer`).
+
+Because OP-2763 is inherently an algorithmic time-complexity question about a finite decision problem whose non-complexity existence is already trivially decidable by exhaustive search, it cannot be formulated faithfully without building a large new theory of parameterized complexity.
 
 ### OP-2785 · Uniqueness of snake-like maximal universal drafting orders for complete graphs
 
@@ -25076,6 +25086,17 @@ For each modulus q≥3, connectivity t≥1 and magnitude bound B≥0, does every
 
 *Nodes:* `bidirected_oriented_negative_sum` (definition), `bidirected_modular_flow_has_bounded_lift` (definition), `prescribed_signed_flow_lift_sharp_bound_at_connectivity` (statement)
 
+### OP-3536 · Paired polynomial divisor formula for edge cycle counts in D(k,q)
+
+- **topic** graphs · **origin** proposed · **tractability** 4/5 · **interest** 5/5
+- **source** proposed here, building on https://doi.org/10.3390/axioms15080626, Proposed formula for the target length in Yang, Cai, Zhang and Sun, Problem 1; the paper does not ask it
+
+For every finite field F of order q and k ≥ 2 put n = ⌊(k+5)/2⌋. Is the number of simple 2n-cycles on each edge of D(k,q) equal to (q−1) times the number of ordered (B,Y,Z,K) over F with B monic of degree n−1, Y and Z of degree below n−1, K a nonzero scalar, B dividing (X^n−Y)Z−K, and both (X^n−Y,B) and (X^n−Z,B) straight in the sense of lu_linear_fraction? Require Y=Z except when k ≡ 3 mod 4, where X(Z−Y) may be any scalar multiple of B.
+
+*Why:* This would give an exact arithmetic count in both adjacent dimensions and all characteristics, computing the edge-girth-regular parameter whenever the girth equals the standard lower bound.
+
+*Nodes:* `lu_paired_straight_count` (definition), `lu_edge_cycle_paired_divisor_formula` (statement)
+
 ### OP-1917 · Minimum Order of a Non-Regular Resistance-Regular Graph
 
 - **topic** graphs · **origin** stated · **tractability** 4/5 · **interest** 4/5
@@ -25125,6 +25146,17 @@ Fix k ≥ 2 and D > 0. For all n > 2k, suppose 2k−2 distinct non-cycle edges o
 *In Lean:* Use simple_graph_algebraic_connectivity. Assign a label in Fin (2*k) separately to each end of each edge. Use a lifted integer distance inequality modulo n and constancy of functions along label edges to express connectivity of each parity class.
 
 *Nodes:* `cycle_even_chord_interlacing_stability` (statement), `cycle_chords_near_parity_trees` (definition)
+
+### OP-3537 · Inverse spectral problem for periodic Jacobi products over finite fields
+
+- **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 5/5
+- **source** proposed here, building on https://arxiv.org/abs/math-ph/0011051, Original finite-field question related to Theorem 5.4 on the periodic KM system; the paper does not ask it
+
+Is there an absolute positive integer C such that for every n ≥ 3 and every odd finite field F of order q > Cn, every monic degree n polynomial T with T(−X)=(−1)^n T(X) and every K ≠ 0 in F with T²−4K squarefree are realized as trace and determinant of a product of n matrices [[X,−c],[1,0]], with each c in F nonzero, if and only if n is odd or z²−T(0)z+K has a root in F?
+
+*Why:* Prescribing every smooth spectral polynomial and the determinant would extend the girth construction to an inverse theorem for the whole periodic recurrence over finite fields.
+
+*Nodes:* `lu_periodic_jacobi_inverse_spectral` (statement)
 
 ### OP-119 · Exact value of optimal oriented diameter for diameter 4 graphs
 
@@ -25901,6 +25933,21 @@ For every integer r ≥ 2, does there exist a snark G (a finite bridgeless cubic
 
 *Nodes:* `weak_oddness_le_two_mul_resistance_sub_two` (partial), `op_2378_partial_r_two` (partial), `op_2378_weak_oddness_resistance_tightness` (statement)
 
+### OP-2644 · Properly Colored Hamiltonian Path from a Cycle Factor in Balanced Bipartite Graphs
+
+- **topic** graphs · **origin** stated · **tractability** 3/5 · **interest** 4/5
+- **source** arXiv:2611.38955, Question 16 — *Properly Colored Hamiltonian Paths in Edge-Colored Complete Bipartite Graphs*
+
+Let $K_{n,n}$ be an edge-colored complete balanced bipartite graph. Suppose that $K_{n,n}$ admits a properly colored cycle factor (that is, a spanning collection of pairwise vertex-disjoint properly colored cycles). Does $K_{n,n}$ necessarily contain a properly colored Hamiltonian path?
+
+> Does every edge-colored complete balanced bipartite graph with a PC cycle factor contain a PCHP?
+
+*Why:* The paper shows that the 1-path-cycle factor characterization fails for complete balanced bipartite graphs, but notes that all counterexamples lack a PC cycle factor. It remains open whether the stronger hypothesis of having a PC cycle factor guarantees a PCHP.
+
+*In Lean:* In Lean 4, this problem can be stated for complete bipartite graphs over `Fin n ⊕ Fin n` with edge-coloring `c : Fin n → Fin n → Color`. A cycle factor is a family of disjoint cycles covering all vertices, each properly colored (adjacent cycle edges have distinct colors). A properly colored Hamiltonian path is an alternating simple walk of length 2n-1 with distinct adjacent colors. Finite small cases are decidable by computation.
+
+*Nodes:* `op_2644_pchp_of_cycle_factor` (statement), `op_2644_pchp_of_cycle_factor_two` (partial), `op_2644_pchp_of_cycle_factor_three` (partial)
+
 ### OP-2664 · Optimal Order-Subtractive Term for Even Induced Subgraph Edge Count
 
 - **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 4/5
@@ -26317,7 +26364,18 @@ Let $k \ge 8$ be an integer. Let $G = (V, E)$ be a finite simple graph with vert
 
 *In Lean:* In Lean 4 using Mathlib's `SimpleGraph`: define $k$-vertex connectivity as `∀ S : Finset V, S.card < k → (G.induce (Sᶜ : Set V)).Preconnected` with `k + 1 ≤ Fintype.card V` (or using `ghz_graph_vertex_connectivity`). A detour $P$ is a path maximizing `P.length` and a cummerbund $C$ is a cycle maximizing `C.length`. The condition is `k ≤ (P.support.toFinset ∩ C.support.toFinset).card`. For each fixed finite graph this is decidable, but the general conjecture over all $k \ge 8$ requires structural graph theory.
 
-*Nodes:* `op3440_longest_cycle_length_le_longest_path_length_add_one` (partial), `op3440_k_connected_longest_cycle_length_gt` (partial), `op3440_detour_cummerbund_common_vertices` (statement), `op3440_detour_cummerbund_common_vertices_two_le_seven` (partial), `op3440_detour_cummerbund_bound_sharp` (partial), `two_disjoint_paths_of_avoids_one` (partial), `op3440_zone_pair_blocker` (partial), `op3440_fixed_path_cycle_separator_bound` (partial), `op3440_detour_cummerbund_quadratic_intersection` (partial), `disjoint_paths_avoiding_small_cuts` (partial), `op3440_parallel_track_separation` (partial), `op3440_fixed_path_cycle_three_fifths` (partial), `op3440_off_path_cycle_scale` (partial), `op3440_short_cycles_two_vertex_cut` (partial), `op3440_two_fixed_paths_linear_intersection` (partial), `op3440_detour_cummerbund_linear_intersection` (partial), `op3440_fixed_path_cycle_two_thirds` (partial), `op3440_external_path_circumference` (partial), `op3440_mixed_intersection_order` (partial), `op3440_mixed_intersection_small_order` (partial), `op3440_mixed_intersection_nine_order` (partial), `op3440_matched_interval_separator` (partial), `op3440_mixed_intersection_superlinear_order` (partial), `op3440_mixed_intersection_quadratic_order` (partial), `op3440_mixed_intersection_endpoint_neighbors` (partial)
+*Nodes:* `op3440_longest_cycle_length_le_longest_path_length_add_one` (partial), `op3440_k_connected_longest_cycle_length_gt` (partial), `op3440_detour_cummerbund_common_vertices` (statement), `op3440_detour_cummerbund_common_vertices_two_le_seven` (partial), `op3440_detour_cummerbund_bound_sharp` (partial), `two_disjoint_paths_of_avoids_one` (partial), `op3440_zone_pair_blocker` (partial), `op3440_fixed_path_cycle_separator_bound` (partial), `op3440_detour_cummerbund_quadratic_intersection` (partial), `disjoint_paths_avoiding_small_cuts` (partial), `op3440_parallel_track_separation` (partial), `op3440_fixed_path_cycle_three_fifths` (partial), `op3440_off_path_cycle_scale` (partial), `op3440_short_cycles_two_vertex_cut` (partial), `op3440_two_fixed_paths_linear_intersection` (partial), `op3440_detour_cummerbund_linear_intersection` (partial), `op3440_fixed_path_cycle_two_thirds` (partial), `op3440_external_path_circumference` (partial), `op3440_mixed_intersection_order` (partial), `op3440_mixed_intersection_small_order` (partial), `op3440_mixed_intersection_nine_order` (partial), `op3440_matched_interval_separator` (partial), `op3440_mixed_intersection_superlinear_order` (partial), `op3440_mixed_intersection_quadratic_order` (partial), `op3440_mixed_intersection_endpoint_neighbors` (partial), `op3440_mixed_intersection_exterior_cycles` (partial), `op3440_mixed_intersection_exterior_fans` (partial), `op3440_exterior_set_circumference` (partial), `op3440_mixed_intersection_exterior_set` (partial), `op3440_two_fixed_paths_seventy_four` (partial), `op3440_detour_cummerbund_seventy_four` (partial), `op3440_two_exterior_sets_circumference` (partial), `op3440_mixed_intersection_two_exterior_sets` (partial), `op3440_independent_attachment_packing` (partial), `op3440_two_fixed_paths_run_product` (partial), `op3440_mixed_intersection_graded_exterior` (partial), `op3440_mixed_intersection_graded_set` (partial)
+
+### OP-3538 · A common determinant for all Lazebnik–Ustimenko half-lengths in odd characteristic
+
+- **topic** graphs · **origin** proposed · **tractability** 2/5 · **interest** 5/5
+- **source** proposed here, building on https://arxiv.org/abs/2612.15984, Original strengthening of Conjecture 1 in odd characteristic, OP-3475; the paper does not ask it
+
+Over every odd finite field F of order at least five, does every n ≥ 3 admit a length n list of nonzero weights with product −1 and pure Jacobi trace, in the sense of LUJac.Valid (the reverse product of steps [[x,−c],[1,0]] has trace x^n for every nonconstant x in F[X])?
+
+*Why:* One fixed determinant for the entire family would imply the remaining odd-characteristic girth conjecture and eliminate determinant selection even over the smallest fields.
+
+*Nodes:* `lu_jacobi_pure_product_neg_one` (statement)
 
 ### OP-80 · Exploration time lower bound for temporal graphs with path snapshots
 
@@ -26660,6 +26718,38 @@ Conjecture. Let G be a finite simple bipartite graph with fixed parts H,L, |H|�
 
 *Nodes:* `sharp_bipartite_cubic_side_edge_count_eq` (partial), `sharp_cubic_side_two_immune_five_common_neighbor_connected` (statement), `sharp_cubic_side_two_immune_of_five_common_neighbor_connected` (partial), `sharp_cubic_side_two_immune_five_common_neighbor_card_three` (partial)
 
+### OP-3530 · signed mod six zero mean six lifts sharp cut weight
+
+- **topic** graphs · **origin** proposed · **tractability** 2/5 · **interest** 4/5
+- **source** proposed here, building on knowledgebase; the paper does not ask it
+
+Is eight the sharp even cut threshold for the following exact decomposition? Let G be a finite connected bidirected signed multigraph, allowing loops and parallel edges. Let D count the two ends of each edge with +1 for an outgoing end and -1 for an incoming end. Fix f:E→{1,2,3,4,5} with Df divisible by 6 at every vertex and an even number of odd-f edges whose two end signs agree. Assume every nonempty proper vertex set S has sum over e in δ(S) of min(f(e),6−f(e)) at least 8. Must there be six, possibly repeated, integer flows g_1,...,g_6 such that Dg_i=0, g_i(e) belongs to {f(e), f(e)−6} and sum_i g_i(e)=0 on every edge? Sharpness means failure for some such instance of minimum cut weight 6. All cut weights are even by modular conservation.
+
+*Why:* After the signed 8-flow breakthrough and OP-3190, one can round a prescribed flow once. Can one realize all its rounding marginals with exactly the denominator six? This is an integer decomposition problem. The odd-cut certificate at weight eight suggests fractional averaging, but neither it nor iterating a single rounding controls the denominator. In fact a weight-six Petersen instance accepts twelve lifts with equal weights and rejects six. The question reaches a separate packing problem. For ANY 8-edge-connected Eulerian multigraph and any even set T, take every end outward, f=1 on the original edges, and at each vertex add one outward loop of residue r chosen so that degree+2r equals 6 mod 12 on T and 0 mod 12 elsewhere (omit if r=0). The six sets where the negative representative is used on original edges must partition them into six T-joins. The classical half-minimum-T-cut guarantee supplies just four at minimum eight. This includes the eight-regular, eight-edge-connected case of Rizzi's packing conjecture. A weight condition also tests merged parallel copies, where the same color cannot be spent twice on a single original edge. Evidence: 59410 used the Petersen graph with every end outward and f=1 plus the multiplicities of three distinct perfect matchings. Minimum weight 6, one lift found, six infeasible, twelve feasible. With five matchings instead, all 512 even loop-parity targets succeeded. Adding any complementary 2-factor to the first instance passed 192 further tests. 59407 checked 80 triangle instances at weight 8 and 534 tight weighted samples of orders 4 to 20, including residues 2 and 3. Every returned family had all divergences and column sums checked.
+
+*Nodes:* `signed_mod_six_zero_mean_six_lifts_exists_at_cut_weight_eight` (partial), `signed_mod_six_zero_mean_six_lifts_fails_at_cut_weight_six` (partial), `signed_mod_six_zero_mean_six_lifts_sharp_cut_weight` (statement)
+
+### OP-3543 · fixed diameter inverse eccentricity sharp pruning threshold
+
+- **topic** graphs · **origin** proposed · **tractability** 2/5 · **interest** 4/5
+- **source** proposed here, building on knowledgebase; the paper does not ask it
+
+Conjecture. Fix integers D≥9, Δ≥3, c=Δ−2, b=Δ−1, C=⌈D/2⌉ and c≤K≤3C. Among trees of order n=D+1+K, diameter D and maximum degree exactly Δ, maximize ξ=∑ᵥ ecc(v)/deg(v). Form the following list. For each integer c≤s≤min(K,(D−1)c), attach s new vertices to the internal sites j of a D-edge path numbered 0,...,D in increasing order of (min(j,D−j),j), filling c at each site before proceeding. Each new vertex at site j roots a complete b-ary tree of height min(j,D−j)−1, with all leaves at that depth. Visit these s roots once in decreasing height, breaking ties by attachment order. Delete all proper descendants of the current root if doing so leaves at least n vertices. Retain the result only if its order is n. The list is nonempty, and a tree in the class maximizes ξ iff its multiset of pairs (deg(v),ecc(v)) equals that of some highest-scoring list member. At K=3C+1 the list still gives the exact maximum value for every c≤K except c=C. In this exceptional case the true maximum exceeds the list maximum by c(6+(c+3)(2c−D))/(2(c+1)(c+2)) and is attained by attaching s=2c+1 vertices as above and giving just the one attached at j=2 exactly c children, with no further additions.
+
+*Why:* The recent solution of the maximum problem for negative degree exponent changes the diameter when it eliminates branching. Remark 4.8 explicitly leaves the prescribed-diameter comparison outside that argument. Even when a caterpillar fits, its optimality can disappear and reappear at consecutive orders. At D=30 and Δ=4 an expanded tree gains 2/3 at K=19 and the caterpillar wins again at K=20. A rooted-tree knapsack can evaluate a finite instance. It gives no reason that one greedy representative per s suffices or that the first loss occurs at an exact order with just one offending degree. Equality by shape would already be false at order 21. The histogram captures the freedom to redistribute descendants at equal eccentricity. It moves Rupnik Poklukar, arXiv:2612.16448, Lemma 3.1, Proposition 4.6, Remark 4.8 and Theorem 4.9. AFTD's OP-3500 optimizes over diameters. along new_assumption: Impose the diameter as well as order and maximum degree. Find all extremal degree and eccentricity distributions, and the first order at which a partially filled branch is indispensable.. Evidence: 59888 matched the predicted values in all 93,437 independent branch optimizations for D=9..61 through K=3C+1. 59872 kept every maximizing histogram through D=41 and 59905 counted optimal layer profiles in 779,760 cases through D=200, Δ=30. Both found a single extra tie at (D,Δ,K)=(11,3,19), beyond the equality range. 59889 found a rewired optimizer with no such branch shape on any of 16 longest paths. 59863 checked the gap on actual trees up to D=2000 and found a 1/6 miss at (8,3,12). 59838 tested the depth rule. Of 28,922,387 triples in the shorter range K≤⌊3D/2⌋, 59862 left six small relaxation gaps resolved by 59888. The partial-parent comparison in 59892 left three cases at Δ≤7 and K≤4300, all with D≤19 at first contact.
+
+*Nodes:* `simple_graph_inverse_eccentricity_sum` (definition), `simple_graph_degree_eccentricity_histogram` (definition), `is_tree_with_diameter_and_max_degree` (definition), `pruning_list_retained` (definition), `fixed_diameter_inverse_eccentricity_pruning_list_threshold` (statement), `pruning_list_retained_self_of_le` (partial), `heap_branch_path_graph_is_tree` (partial)
+
+*Note:* not formalizable: OP-3543 (fixed diameter inverse eccentricity sharp pruning threshold) cannot be stated faithfully in Lean with what Mathlib and the current knowledge base provide. Specifically:
+
+1. **Tree grafting and pruning infrastructure is entirely missing**: The conjecture relies on an algorithmic procedure that starts with a path graph $P_D$, attaches $s$ roots to internal sites ordered by $(\min(j, D-j), j)$ up to capacity $c = \Delta - 2$, roots a complete $b$-ary tree of height $\min(j, D-j) - 1$ at each root, visits roots in order of decreasing height, deletes proper descendants of a root if the remaining vertex count is at least $n$, and retains the graph if its order equals $n$. Mathlib's `SimpleGraph` has no representation of complete $b$-ary trees, no grafting or attachment operations along a path, and no subtree deletion/pruning operations.
+
+2. **Metric and eccentricity preservation under branch modifications**: Even if the adjacency relation of such a grafted/pruned tree were defined directly on `Fin n`, establishing that the resulting graph is a tree (`SimpleGraph.IsTree`), that its diameter is strictly $D$ (`SimpleGraph.diam G = D`), that its maximum degree is exactly $\Delta$, and determining the eccentricities of all vertices (to compute the multiset of $(\operatorname{deg}(v), \operatorname{ecc}(v))$ pairs and $\xi = \sum_v \operatorname{ecc}(v)/\operatorname{deg}(v)$) requires a extensive theory of tree metrics under branch grafting and pruning that Mathlib completely lacks.
+
+3. **Absence of caterpillar and broom graph foundations**: Unlike the unconstrained diameter problem (where earlier nodes only formalized candidate evaluation formulas for the global caterpillar), the fixed-diameter problem explicitly optimizes over actual trees with branching. Mathlib has no definitions or lemmas for caterpillars, brooms, or general trees with prescribed diameter and maximum degree.
+
+As noted in the prior peer review (#59908), formalizing the pruned-tree construction and the diameter-constrained optimization requires substantial foundational infrastructure that is currently absent.
+
 ### OP-334 · Exact edge-connectivity threshold $c(n)$ for positive Lin-Lu-Yau curvature, general $n$
 
 - **topic** graphs · **origin** proposed · **tractability** 2/5 · **interest** 3/5
@@ -26891,7 +26981,18 @@ Let p > 2 be an odd prime number, m >= 1 an integer, and q = p^m. For every inte
 
 *In Lean:* In Lean 4, formalize D(k, q) as a SimpleGraph with bipartite vertex classes L_k and R_k embedded in Fin (k + 1) -> F_q for an odd prime power q = p^m. Define the girth via SimpleGraph.girth or minimal cycle length. Small cases (e.g. k = 4, 5, 6 and q = 3, 5) can be checked computationally using decide on computable graph representations.
 
-*Nodes:* `lazebnik_ustimenko_lambda_graph` (definition), `lazebnik_ustimenko_lambda_graph_girth_odd_characteristic` (statement), `lazebnik_ustimenko_lambda_graph_egirth_lower_bound` (partial), `lazebnik_ustimenko_lambda_graph_four_zmod_three_girth_eq_twelve` (partial), `lazebnik_ustimenko_lambda_graph_two_girth_eq_six` (partial), `lu_girth_mixed_prime_powers` (partial), `lu_girth_dimensions_27_28` (partial), `lu_girth_doubled_mixed_powers` (partial), `lu_girth_large_fields` (partial), `lu_girth_norm_one_divisors` (partial), `lu_girth_factor_criterion` (partial), `lu_girth_shift_count` (partial), `lu_girth_linear_fields` (partial), `lu_girth_smooth_parts` (partial)
+*Nodes:* `lazebnik_ustimenko_lambda_graph` (definition), `lazebnik_ustimenko_lambda_graph_girth_odd_characteristic` (statement), `lazebnik_ustimenko_lambda_graph_egirth_lower_bound` (partial), `lazebnik_ustimenko_lambda_graph_four_zmod_three_girth_eq_twelve` (partial), `lazebnik_ustimenko_lambda_graph_two_girth_eq_six` (partial), `lu_girth_mixed_prime_powers` (partial), `lu_girth_dimensions_27_28` (partial), `lu_girth_doubled_mixed_powers` (partial), `lu_girth_large_fields` (partial), `lu_girth_norm_one_divisors` (partial), `lu_girth_factor_criterion` (partial), `lu_girth_shift_count` (partial), `lu_girth_linear_fields` (partial), `lu_girth_smooth_parts` (partial), `lu_girth_smooth_cofactor` (partial), `lu_girth_reflected_powers` (partial)
+
+### OP-3534 · even cycle shortcuts eventual two stars and optimal gap coefficient
+
+- **topic** graphs · **origin** proposed · **tractability** 1/5 · **interest** 5/5
+- **source** proposed here, building on knowledgebase; the paper does not ask it
+
+Conjecture. Fix k≥3, N=2k and r∈{0,…,N−1}. For n=Nm+r let a_k(n) be the maximum second-smallest combinatorial Laplacian eigenvalue of the simple cycle C_n augmented by N−2 distinct unit-weight nonedges. Define L_{k,r} by minimizing, over odd 1≤g≤k and h∈ℤ^N with Σ_j h_j=r, the maximum over y∈ℝ^N with Σ_j y_j=0 and Σ_j y_j²=1 of the expression Σ_{1≤j<N, j≠g}(y_{j−1}+y_j)² + Σ_{j=0}^{N−1}h_j y_j². Then a_k(n)=4 sin²(π/(2(m+L_{k,r})))+O_k(n⁻⁵) as m→∞. Moreover for all sufficiently large m every maximizer has precisely N distinct chord endpoints v_0,…,v_{N−1} in cyclic order, numbered in a suitable direction and from a suitable starting point, with m+h_j cycle edges from v_j to v_{j+1 mod N} for some minimizing pair (g,h). The added edges join v_0 to every other even-indexed endpoint and v_g to every other odd-indexed endpoint.
+
+*Why:* Adding a fixed number of shortcuts to a ring is a basic test of spectral network design. The paper gives the leading term globally and an n⁻³ deficit for each tree pair on an exactly uniform grid when N divides n. Its stars minimize an upper bound on that coefficient. Even optimizing over all those exact grids would miss the true design if this conjecture holds. For four shortcuts at r=0, adjusting gaps by (2,0,−1,0,−1,0) at g=1 gives 2.284324 versus 2.618034 for the best uniform grid. The first deficit coefficient relative to interlacing, in units of 16π²k³/n³, is predicted to be L_{k,r}−r/N. OP-3393 concerns mere attainment. Even the proposed stability in OP-3526 would leave all parity trees and allow each occurrence of a hub at a different physical site. Here the two stars must be actual subgraphs. Only two paths of sizes g and N−g enter the optimization. Testing the projected coordinate vectors bounds each h_j above at fixed objective, so this is a finite search independent of n. It moves Pérez Álvaro and Shen, arXiv:2612.13631, Theorems 2.1 and 5.1 and Proposition 5.3 along quantitative: Find the true optimum through order n^-4 for every residue and identify the eventual maximizing topology over arbitrary chord sets. Allow integer changes even when the construction needs no rounding.. Evidence: 59490 screened all parity-tree pairs and compatible nested hub splits in the proposed limiting model at k=3,…,8, every residue. No rival met the two-star target after integer spacing optimization. Targets from 59466 and 59487 include g=1 at (5,0) but g=3 at (5,7). 59475 compared the model to an independent endpoint expansion on 800 random samples, including split marks. 59501 tested the O(n⁻⁵) prediction on 69 proposed designs. Unrestricted Green-matrix searches 59468, 59469, 59489, 59499 found the chosen design wins for four chords at all n=6m+r with m=50,200 and six chords at n=216. Non-star winners occur at n=30–32 with four chords and n=99 with six. At n=179 the best six chords form two stars with different spacing from the chosen design. In 59505 the ordering of those two patterns reverses between m=22 and 30. All spectral tests are numerical.
+
+*Nodes:* `op3534_interlacing_upper_bound` (partial), `op3534_conjecture` (statement), `op3534_two_star_edges_card` (partial), `op3534_optimal_coeff_le` (partial)
 
 ### OP-593 · cycle proportional choice number eq three
 
@@ -27833,6 +27934,19 @@ For each n>=2 compare two stochastic processes. In the first, n facilities occup
 
 *Nodes:* `cycle_greedy_linear_probing_joint_cost_law` (statement), `cycle_greedy_linear_probing_joint_cost_law_two` (partial)
 
+### OP-3377 · Deficit of deterministic competitive ratio in multislope ski rental
+
+- **topic** online_algorithms · **origin** stated · **tractability** 2/5 · **interest** 4/5
+- **source** arXiv:2612.13287, Conjecture 7.1 — *Multislope Ski Rental: The Deterministic Ratio Tends to 4, and How Fast*
+
+In the multislope ski rental problem with $n+1$ options, let $v_{n+1}$ denote the optimal deterministic competitive ratio. Does there exist an absolute constant $c > 0$ such that $4 - v_{n+1} \ge c\, n^{-2/3}$ for all $n \ge 1$, so that the deficit satisfies $4 - v_{n+1} = \Theta(n^{-2/3})$?
+
+> Given Theorem 1.3 , Conjecture 7.1 is equivalent, by Theorem 6.7 , to a statement about integer matrices: there is $c>0$ such that $\rho(C_{p})\leq 3-c\,m^{-2/3}$ for every table $p$ of every length $m$ .
+
+*In Lean:* Can be stated via the spectral radius of the predecessor table matrices $C_p$ using Mathlib linear algebra: for any length $m \ge 1$ and nondecreasing table $p \in \mathcal{T}_m$ with $p(j) < j$, $\rho(C_p) \le 3 - c m^{-2/3}$. Alternatively, it can be formulated via the value $W_n$ of the level-bidding game. Small instances are decidable by computing eigenvalues of explicit integer matrices.
+
+*Nodes:* `multislope_ski_rental_cubic_perron_gap` (statement)
+
 ### OP-891 · cycle greedy all moments polynomial mean structure
 
 - **topic** online_algorithms · **origin** proposed · **tractability** 1/5 · **interest** 5/5
@@ -27898,6 +28012,17 @@ For t=5 and t=7 define c_t(k) as follows. An instance has n>=k items with activa
 *Why:* The rank-one case of limited-independence contention resolution is studied in Gupta et al.; AFTD OP-3050 asks for the much different growing-rank, marginal-only guarantees at independence orders two and three. This question asks whether additional independence produces a genuine second threshold in the high-capacity limit, connecting uniform matroid selection to sharp Gaussian moment bounds. The five-wise prediction is not a routine consequence of the three-wise case: its matching hard priors must satisfy two extra joint-moment constraints. The seven-wise constant is strictly below 1/2 and corresponds to four Hermite nodes, revealing a new quantitative phase rather than merely asking for another small parameter. Evidence: Experiment 50660 optimizes discrete approximations to Gaussian moment problems: prescribed moments through order four approach 1/2 while moments through order six give about 0.444036. Experiment 50662 identifies the candidate with four standard Gaussian quadrature nodes and checks a numerical upper polynomial. Experiment 50661 optimizes finite conditional-count laws through rank 256: sqrt(k) losses for t=5 and t=7 are 0.49765 and 0.44462, respectively. The finite LPs use truncated supports and floating-point arithmetic, so neither their optimality over all priors nor their limits is established.
 
 *Nodes:* `marginal_only_contention_five_wise_asymptotics` (partial), `contention_gaussian_moment_gamma_lt_half` (partial), `even_normal_quadrature_positive_part_two` (partial), `marginal_only_contention_seven_wise_asymptotics` (partial), `marginal_only_contention_gaussian_moment_phase_ladder` (statement)
+
+### OP-3541 · secretary runner up shortlist sharp robustness curve
+
+- **topic** online_algorithms · **origin** proposed · **tractability** 1/5 · **interest** 4/5
+- **source** proposed here, building on knowledgebase; the paper does not ask it
+
+Conjecture. Fix ℓ≥1. A randomized secretary rule knows n≥ℓ+1, a distinguished label a, a set L of ℓ other labels, and forecasts A>B>0. Distinct positive values arrive with labels in a uniform random permutation. The rule sees each value on arrival and can choose at most one, irrevocably. It must select a almost surely whenever v_a=A and the second largest value is B attained in L, with a the maximum. Define R_ℓ as the supremum over such rule families of the infimum, over n, advice and arbitrary actual values, of the probability of selecting the maximum. Then R_ℓ=min{S*,W_ℓ}, where S*=R₁ is Chen–Tang's sentinel value and W_ℓ=(1+exp(−2))/4 + ∫_{1/e}^1 (1+log t)(1−t)t^ℓ dt. In particular, full robustness survives exactly up to list size three.
+
+*Why:* The new optimal-prediction theorem leaves a large distinction between knowing a second value and knowing the second identity. A list models ambiguity in matching a forecast to a candidate. The exact curve would give an information requirement even at the optimal guarantee, independent of the number of candidates. A natural upper bound is the forced wait until the earlier of a and the last list arrival on inputs below B with those labels negligible. The other upper bound ignores ambiguity. Taking their minimum as achievable is substantive: the last list arrival can itself be best, the algorithm cannot tell that list names are negligible, and stopping too early spoils protection against previously unseen values above A. Guessing a name can violate perfect consistency. The paper's early exception for a known runner-up and the one-signal waiting proof do not handle this. Even a proof for ℓ≤3 alone misses the strictly decreasing branch and its limiting rate. It moves Chen and Tang, arXiv:2612.14669, Theorems 2.2–2.3 and Appendix on the second value without identity, resolving OP-3390 along new_assumption: The identity of the runner-up is disclosed only up to a list of ℓ names. Determine exactly how much ambiguity is free, and the entire robustness curve thereafter.. Evidence: 59811 finds W₃=0.31220903 and W₄=0.30514560 with finite wait values approaching them. 59815–17 detect failures of common cutoffs, including a fixed delayed cutoff on long lists. 59822 finds no shortfall beyond 1e−11 with a calibrated rule across 2,475,000 all-low rank pairs and lengths ℓ≤250. 59819 and 59821 integrate ordinary patterns and screen stopping survival for small n. 59824 shows that even the revised rule can miss pointwise survival by about 1.24e−5 on a limiting seven-name family, within the available S*−W₇ slack. No universal feasibility claim is inferred from these tests.
+
+*Nodes:* `op3541_statement` (statement), `op3541_robustness_le_wait_bound` (partial), `op3541_robustness_le_sentinel` (partial), `op3541_full_robustness_up_to_three` (partial)
 
 ### OP-983 · Separation of bounded-bias and general depth-three AMC at constant shift
 
@@ -28307,16 +28432,27 @@ For x,y in F_3 let U|x,y> = |x+y,x+2y>. For every single-qutrit density matrix s
 
 *Nodes:* `qutrit_convolution_choi` (definition), `matrix_is_separable` (definition), `has_ppt_bosonic_extension` (definition), `qutrit_convolution_choi_eq_channel_choi` (partial), `qutrit_convolution_choi_trace` (partial), `qutrit_convolution_choi_pos_semidef` (partial), `matrix_is_separable_has_ppt_bosonic_extension` (partial), `qutrit_convolution_choi_ppt_iff_wigner_nonneg` (partial), `qutrit_convolution_ppt_bosonic_extension_hierarchy_never_exact` (statement), `qutrit_witness_gram_block_0_0` (definition), `qutrit_witness_gram_block_0_0_residual_certificate` (partial), `hermitian_l1_residual_factorization_pos_semidef` (partial), `qutrit_witness_gram_block_1_2` (definition), `qutrit_witness_gram_block_1_2_residual_certificate` (partial), `qutrit_witness_gram_block_2_1` (definition), `qutrit_witness_gram_block_2_1_residual_certificate` (partial), `qutrit_witness_gram_block_2_2` (definition), `qutrit_witness_gram_block_2_2_residual_certificate` (partial), `qutrit_witness_gram_block_2_0` (definition), `qutrit_witness_gram_block_2_0_residual_certificate` (partial), `qutrit_witness_gram_block_3_0` (definition), `qutrit_witness_gram_block_3_0_residual_certificate` (partial), `qutrit_rational_witness_gram_polynomial_identity` (partial), `product_witness_negative_expectation_implies_entangled` (partial), `qutrit_rational_witness_nonnegative_on_ppt_three_extension` (partial), `qutrit_rational_extension_omega_0_residual_certificate` (partial), `qutrit_rational_extension_omega_1_residual_certificate` (partial), `qutrit_rational_extension_omega_2_residual_certificate` (partial)
 
-### OP-3100 · Thresholds and Cantor coding for generation-dependent concurrence percolation
+### OP-3542 · fraction graph indefinite schatten compression sharp bound
 
-- **topic** quantum_mechanics · **origin** proposed · **tractability** 3/5 · **interest** 5/5
-- **source** proposed here, building on AFTD OP-3077, He et al., arXiv:2612.01750 §4.6, Hu et al., Science Advances 11 eadt2404, and Diggans et al., Phys. Rev. E 101 052315; the paper does not ask it
+- **topic** quantum · **origin** proposed · **tractability** 1/5 · **interest** 5/5
+- **source** proposed here, building on knowledgebase; the paper does not ask it
 
-Consider any finite nonempty family of homogeneous two-terminal series-parallel concurrence maps F_i, each bridge-free with shortest path length at least two. Write r_i for its unique interior fixed point and J for the closed interval between the smallest and largest r_i. For every infinite schedule w of motifs let x_0=c and x_{n+1}=F_{w_n}(x_n), with a single motif chosen for each entire generation. Is there a threshold R(w) whose orbit stays in J forever, with convergence to zero from each smaller positive input and exact finite-time saturation from each larger interior input? Are there constants C>0 and 0<q<1 for the family such that thresholds for schedules agreeing for the first n generations differ by at most C q^n? Is the set of attainable thresholds all of J exactly when each x in J has F_i(x) in J for some i? Finally, when the r_i are pairwise distinct, does repeating every symbol in blocks of k generations make the threshold encode the entire infinite symbol sequence injectively for every sufficiently large k? With two or more symbols this would give a Cantor set of critical concurrences in the blocked hierarchy.
+Conjecture. For all integers q≥2, n≥2q, d≥1, all real p≥1, any Hermitian d by d complex matrix S and any orthogonal projections Q_i (i∈ℤ/nℤ, each self-adjoint and idempotent), assume Q_i S Q_j=0 whenever the circular distance min(|i−j|, n−|i−j|) is at least q, using representatives 0,...,n−1. Then ∑_i Tr|Q_i S Q_i|^p ≤ q Tr|S|^p, where Tr|H|^p denotes the sum of |λ|^p over the eigenvalues of H with multiplicity. Equivalently Li's O_p(E_{n/q})=n/q on every fraction graph with adjacency at distances 1,...,q−1. Equality in the inequality is attained using S=I_n and Q_i projecting onto q cyclically consecutive coordinates starting at i.
 
-*Why:* A deterministic schedule can have a moving critical orbit. A proof would identify all its basins for every schedule and give a finite-prefix precision guarantee and a geometric test for a continuous spectrum of thresholds. Experiment 54118 found overlapping single-letter intervals and disjoint doubled-letter intervals for the two smallest motifs.
+*Why:* Li just separated entanglement-assisted Shannon capacity from Lovász theta, with a continuum of spectral upper bounds that can differ on the same graph. Fraction graphs encode rational numbers in the cohomomorphism order and include every odd cycle and, up to isomorphism, its complement. An exact evaluation identifies a whole family where no member can improve the fractional clique cover, or a counterexample identifies a new way around that barrier. Already O₁(C₅)=5/2 would separate this bound from the known capacity √5. Averaging by direct sum over cyclic shifts equalizes all denominators, so the sum inequality is operationally exact. Independent sets only give floor(n/q). The positive-matrix pentagon result relies on ordinary orthogonality after taking a square root. Here neighboring ranges can overlap and even distant ranges need be orthogonal only for an indefinite form. The analogous q=2 claim for all triangle-free graphs fails by the Hoffman–Singleton spectrum. A local clique-number argument is thus inadequate. It moves Yinan Li, arXiv:2612.15316, Theorems 7, 10, 19 and Eq. (22), and Mghirbi–Douglas, arXiv:2610.20775, Theorem B along new_setting: Evaluate the new indefinite Schatten family simultaneously on all fraction graphs via a finite matrix inequality. Even its trace-norm pentagon instance permits indefinite orthogonality.. Evidence: 59826 rules out the triangle-free extension numerically (24.2 versus 25). 59830 screened 1,817,444 scalar Fourier vertex tests through n=22 at p=1,2,4,10. 59829 optimized noncommuting complex blocks in local dimensions q and 2q on nine graphs. 59831 perturbed the interval construction and its oppositely signed double at p=1,1.5,2,4, recovering the predicted value to within 0.00003 in relative terms at the best start per graph and order. No smaller value appeared. These floating-point searches do not certify the bound.
 
-*Nodes:* `dv_sp_scheduled_orbit` (definition), `dv_sp_scheduled_phase_coding` (statement)
+*Nodes:* `fraction_graph_indefinite_schatten_compression_sharp_bound` (statement), `fraction_graph_schatten_compression_c5` (partial), `fraction_graph_schatten_compression_c4` (partial), `fraction_graph_schatten_compression_p2` (partial)
+
+### OP-3544 · qubit scalar compression critical dimension dephasing extremum
+
+- **topic** quantum · **origin** proposed · **tractability** 1/5 · **interest** 5/5
+- **source** proposed here, building on knowledgebase; the paper does not ask it
+
+Conjecture. Let n≥3. For any n−1 traceless Hermitian n by n complex matrices A₁,…,Aₙ₋₁ satisfying Tr(AᵢAⱼ)=δᵢⱼ, put L(A)=min_{Q∈ℂ^{n×2}, Q†Q=I₂} ∑ⱼ ‖Q†AⱼQ−Tr(Q†AⱼQ)I₂/2‖²_F, where † denotes adjoint and ‖X‖²_F=Tr(X†X). Then L(A)≤2/n, with equality if and only if the Aⱼ commute pairwise, equivalently the complex span of I and the Aⱼ is a unitary conjugate of the diagonal algebra.
+
+*Why:* How badly can a qubit miss the exact Knill–Laflamme conditions as soon as the dimension guarantee expires? Hilbert–Schmidt normalization makes Liu's objective intrinsic to the observable space. It measures residuals in the error products, distinct from a decoder fidelity. The diagonal example has loss ½∑ₐ (QQ†)ₐₐ² minimized at flat diagonal 2/n. Mere nonexistence of a perfect code cannot distinguish it from many noncommuting systems. For instance, rank-one projections onto n−1 linearly independent nonorthogonal vectors force any perfect code into a common kernel of dimension one. Haar averaging only gives 3/(n+1), strictly larger. Liu uses a quaternionic orthogonal complement of real dimension at least 4(n−2)−4(m−1), which can vanish at m=n−1. Zhang's approximate search operates in a dimension regime guaranteeing zero loss. The conjecture gives both the exact worst value here and rigidity of the dephasing example. It moves Bowei Liu, arXiv:2612.14414, Theorem 1, Corollary 2, Proposition 3 and Eq. (3). The rank-two case of Weaver's lower quantum Turán problem was just settled. along quantitative: Determine the largest unavoidable squared scalar-compression residual at the first operator-system dimension at which an exact qubit can fail, and classify the worst systems.. Evidence: 59909 tested 400 random or perturbed diagonal systems in 8 dimensions through n=16. 59912 tested nonorthogonal rank-one filters with no exact code. In 59911, 30 subspace ascent runs against minimizing frames in n=3,4,5,6,8,10 gave no violation upon retesting with 144 fresh starts. Values near 2/n came with small commutators. These are numerical upper estimates of L. 59913 found exact derivative coefficient ranks n−2 for every n=3..49 and selected n through 128. 59914 checked both signs for 84 transverse perturbations and derivative errors below 10⁻¹⁰.
+
+*Nodes:* `qubit_compression_loss` (definition), `qubit_compression_loss_critical_dimension_le_two_div_iff_commute` (statement), `qubit_compression_loss_le_of_common_zero_diagonal_basis` (partial), `qubit_compression_loss_diagonal_family_ge` (partial), `qubit_compression_loss_three_le_two_thirds` (partial), `qubit_compression_loss_commuting_family_ge` (partial), `qubit_compression_loss_diagonal_family_attains` (partial), `qubit_compression_loss_three_ge_two_thirds_imp_commute` (partial), `qubit_compression_loss_hollow_extremum_row_orthogonality` (partial), `qubit_compression_loss_three_rigidity_of_total_energy` (partial), `qubit_compression_loss_rigidity_of_common_zero_diagonal_basis` (partial), `qubit_compression_loss_flat_phase_bound` (partial), `qubit_compression_loss_strict_near_diagonal` (partial), `qubit_compression_loss_off_diagonal_upper_bound` (partial), `qubit_compression_loss_critical_dimension_uniform_bound` (partial)
 
 ### OP-794 · tree graph state max tripartite information claw packing
 
@@ -28724,6 +28860,17 @@ Let H be any finite binary two-terminal series-parallel motif with m>=4 elementa
 *Why:* Entanglement-percolation researchers need a finite-resource exponent and prefactor, not only the eventual phase. AFTD's just-settled OP-3077 gives the unique phase boundary and finite-time saturation, but strict crossing does not by itself imply a derivative greater than one or convergence of a renormalized inverse window. He et al. Theorem 4.27 gives scaling conditional on local iteration properties, rather than this all-motif interior critical window. The Schmidt cap can make internal submodules saturate even while the overall fixed point remains interior, so a uniform differentiability and expansion argument has content. This treats every finite motif, not a single flower; the analogous CV result OP-3076 is not a DV theorem. Evidence: Experiment 53667 enumerated all 462 qualifying unordered binary motifs on 4 through 8 leaves, numerically estimating critical multipliers between approximately 1.553 and 2.415 with matching one-sided slopes at numerical resolution. Experiment 53668 iterated inverse maps for the diamond, its series-parallel dual, and a motif containing a saturated decoration; lambda^n times both window widths stabilized through n=20. These are numerical observations, not a proof.
 
 *Nodes:* `dv_sp_inverse_window_input` (definition), `dv_sp_hyperbolic_critical_window` (statement)
+
+### OP-3525 · tripartite stabilizer graph ensemble exact entropy likelihood rule
+
+- **topic** quantum_mechanics · **origin** proposed · **tractability** 2/5 · **interest** 4/5
+- **source** proposed here, building on knowledgebase; the paper does not ask it
+
+Conjecture. Fix a prime p and parties A,B,C of sizes a≥b≥c≥1, N=a+b+c. Compare two random subspaces L of F_p^N ⊕ F_p^N. In ensemble S, L is a uniformly random N-dimensional totally isotropic subspace for the form x·z′−z·x′. In ensemble G, L={(x,Γx)} for a symmetric zero-diagonal Γ with independent uniform interparty entries above the diagonal and all intraparty entries zero. Write V_D for the subspace supported on D in both coordinates. Observe s_D=|D|−dim(L∩V_D) for D=A,B,C and g=N−dim(∑_D(L∩V_{Dᶜ})). For every tuple (s_A,s_B,s_C,g) occurring in either ensemble, its probability is strictly larger under G precisely if (s_A,s_B,s_C)=(min(a,b+c),b,c), or if p=2, a=b+c and (s_A,s_B,s_C)=(a−1,b,c). On every other attainable tuple its probability is strictly larger under S.
+
+*Why:* When can a uniform random graph state stand in for a uniform stabilizer state? Here s are the three bipartite entropies in base p and g is the extractable GHZ count. The conjecture says that for equal priors, even an observer given all four invariants can optimally distinguish the ensembles from the three entropies alone, despite different conditional GHZ distributions. It predicts the exact decision event, including an exceptional qubit stratum at the triangle boundary. The comparison of single-edge probabilities in the cited paper and even agreement of limiting GHZ laws do not decide these finite signs. OP-3067 treats only one graph ensemble limit. Everything can be stated as inequalities of finite counts, without measurement theory or limits. It moves Zhang and Zhang, arXiv:2608.03102 §III, Eqs. (12)–(15), (20) and (26)–(27) along bridge: Replace asymptotic graph modeling of GHZ statistics by an exact finite-size likelihood test for all tripartitions and every prime local dimension.. Evidence: 58946 tested the integer counting model on 18015831 joint outcomes over p=2,3,5,7,11, through N=66,45,36,32,30 respectively, with zero sign mismatches. There were 272 exceptional binary outcomes. 58941 first isolated the exception. Direct enumeration checks of the count models include all binary Lagrangians through five qubits (58937), small binary graphs (58935), and all 91840 four-qutrit Lagrangians plus small odd-prime graphs (58944).
+
+*Nodes:* `tripartite_stabilizer_graph_ensemble_exact_entropy_likelihood_rule` (statement), `graph_subspace_is_lagrangian` (partial), `prob_graph_pos_imp_prob_stabilizer_pos` (partial), `tripartite_stabilizer_graph_ensemble_qubit_boundary_case` (partial)
 
 ### OP-2046 · wishart majorization cube root environment crossover
 
@@ -29201,6 +29348,17 @@ Let G be any finite bridgeless cubic simple graph on n vertices. Assign an arbit
 *Why:* This asks for an exact far-from-equilibrium dissipation law and a graph-theoretic computation of its coefficient, rather than a numerical constant or another weak-drive variance bound. Bridgeless cubic graphs have a perfect matching and hence a two-factor, supplying feasible currents at all J<n by scaling cycle flows. Salazar's graph-independent current/activity bound remains finite at J=n because |E|=3n/2, so it cannot capture the predicted divergence. OP-1535 concerns the quadratic coefficient as J->0 and does not address this boundary. The finite half-integral problem links the divergence to cycle structure and graph frustration; the triangular prism attains the proposed frustration bound, while K4 has a strictly larger coefficient, so the exact invariant contains more information than the lower bound. It moves Salazar, arXiv:2204.00875, proves a graph-independent lower bound in terms of total current and activity; OP-1535 studies a frustration penalty only in the weak-current quadratic regime. along new_setting: Identify the exact graph-dependent logarithmic entropy-production coefficient at the opposite, maximal-current limit.. Evidence: Experiments 24034 and 24042 solve the finite half-integral optimization and compute max-cuts for every connected cubic graph through 14 vertices, including all 509 at order 14; no violation of b(G)>=ceil((n+f(G))/2) is observed. The triangular prism has n=6, f=2, b=4, so it attains the lower bound; K4 has n=4, f=2, b=4. Experiments 24036 and 24039 numerically optimize the continuous entropy on K4, the prism and an eight-vertex non-bipartite graph at current fractions up to .999, with normalized values approaching their candidate coefficients 4,4,8; nonlinear optimization is numerical. Experiment 24044 independently evaluates scaled half-integral certificates down to current gap 10^-12. These computations do not establish the limiting law.
 
 *Nodes:* `op_1560_cubic_markov_saturated_current_entropy_topology` (statement), `op_1560_entropy_upper_bound_of_half_integral` (partial), `op_1560_half_integral_cycle_frustration_bound` (partial)
+
+### OP-3533 · thermal cluster path genuine entanglement and ppt mixture second order
+
+- **topic** statistical_mechanics · **origin** proposed · **tractability** 1/5 · **interest** 4/5
+- **source** proposed here, building on knowledgebase; the paper does not ask it
+
+Conjecture. On the open path with n≥3 qubits write |C_n⟩=(∏_{i=1}^{n−1} CZ_{i,i+1})|+⟩^{⊗n}. Let ρ_n(p)=∑_{S⊆[n]} p^{|S|}(1−p)^{n−|S|} Z_S |C_n⟩⟨C_n| Z_S, where Z_S applies Pauli Z exactly on S and 0≤p≤1/2. This is the Gibbs state of −∑_i X_i ∏_{j:|j−i|=1} Z_j at p=1/(1+exp(2β)). Let b_n be the least p for which ρ_n(p) is a convex combination of states separable across nontrivial bipartitions, allowing the cut to vary and to be noncontiguous. Let d_n be the analogous least p allowing components positive under partial transpose across their respective cuts. Then lim n²(1/n−b_n)=lim n²(1/n−d_n)=7/2 as n tends to infinity.
+
+*Why:* This gives a temperature scale for loss of genuine n-party entanglement in a thermal quantum wire and tests whether the tractable PPT-mixture relaxation resolves its first finite-size correction. The constant-depth Gibbs result bounds block size at fixed temperature. OP-2908 optimizes endpoint measurements. Neither gives the convex decomposition threshold for a cooling chain. Single graph-state fidelity detects only np below log 2 asymptotically. Counting a single error and nearby pairs suggests the correct leading scale but misses the proposed coefficient by 1/2. Correlated four-state mixtures across two separated crossings appear to supply the missing mass. General bipartitions can have arbitrarily many crossing edges. Two-qubit PPT exactness or a witness for one contiguous cut does not control their convex hull. It moves Gühne, Jungnitsch, Moroder and Weinstein, arXiv:1107.4863 Theorem 3 and Proposition 5, graph-basis biseparability and small cluster states along bridge: Determine the threshold for genuine multipartite entanglement and the accuracy of the PPT-mixture relaxation on the full thermal path, including the first term contributed by correlated errors on separate bonds.. Evidence: 59455 reconstructed and integer-checked dual inequalities for the proposed sparse-error PPT witness on all 73 separated crossing-run types of binary cut rank 1 through 5, including alternating cuts. 59451 optimized explicit graph-basis pairs and quadruples through n=11 and in the weight-at-most-three truncation at sampled n through 30. In the latter at odds t=1/n the available zero mass followed nt+(2n−3)t²+n(n−3)t³/2 throughout. 59456 checked every nonzero budget exactly in the finite full-state tests and bracketed unit zero mass. 59453 compares the proposed bounding expressions. The large-n tests of truncated expressions do not decide membership.
+
+*Nodes:* `op_3533_thermal_cluster_path_second_order_asymptotics` (statement), `thermal_cluster_ppt_mixture_le_biseparable_threshold` (partial), `op_3533_leading_order_asymptotic_threshold` (partial)
 
 ### OP-737 · Operational Capacity Characterization of Thermally Reachable States for Degenerate Hamiltonians
 
@@ -29725,7 +29883,7 @@ Does there exist an absolute constant $\varepsilon > 0$ such that for all suffic
 and refutes Yoneda and Yoneda’s conjecture of an $n^{o(1)}$ bound under adversarial
 arrivals [ 20 , Conjecture 27] ." Theorem 3 proves that R(n, 3) >= n^(18/89) for all sufficiently large n, settling the open question of whether a polynomial lower bound n^ε holds for online coloring of 3-colorable graphs.
 
-## Settled in Lean (104)
+## Settled in Lean (110)
 
 ### OP-63 · Is the deterministic lower bound for finding minimal elements of a poset tight?
 
@@ -29739,6 +29897,19 @@ Given n elements of an unknown partial order of width at most w, accessible thro
 *Why:* Theorem 16 gives the adversary lower bound (w + 1)n/2 - w and Theorem 11 an algorithm with at most wn queries, so the leading constant is known only up to a factor of about 2.
 
 *Nodes:* `pm_conjecture_false` (negation), `pm_exact_complexity` (partial), `pm_lower_bound` (partial)
+
+### OP-3182 · Sharpness of the WSEPT variance curve for the stochastic water-filling LP
+
+- **topic** approximation · **origin** proposed · **tractability** 4/5 · **interest** 5/5
+- **source** proposed here, building on von Aspern, Schulz and Vairo, arXiv:2611.30731, Theorem 3, Lemmas 2–4 and LP (8); related order-of-growth lower bound by Cheung, Fischer, Matuschke and Megow (2014); the paper does not ask it
+
+For every squared coefficient-of-variation bound Delta >= 0, can independent two-point jobs approach the piecewise WSEPT upper bound of Theorem 3 for the ratio of WSEPT cost to LP (8)? For Delta <= 1, can the same family attain the curve relative to a feasible nonanticipatory reverse-order policy as well, giving the exact worst-case approximation ratio?
+
+*Why:* The proposed matching lower family would determine the full dependence on variance achievable against this LP and give the actual WSEPT performance ratio throughout the low-variance regime. Experiment 55278 tests two independent binomial success counts. This is distinct from OP-2335, which asks for the high-variance leading constant against an optimal policy.
+
+*In Lean:* For every Delta and positive tolerance exhibit a finite Bernoulli instance with success probability 1/(1+Delta) and weights equal to means. Compare the forward expected cost to LP (8), and also to the reversed list when Delta <= 1.
+
+*Nodes:* `bernoulli_job_expectation` (definition), `wsept_variance_upper_curve` (definition), `bernoulli_mean_weight_water_filling_lp` (definition), `bernoulli_mean_weight_list_cost` (definition), `bernoulli_wsept_variance_curve_sharp` (statement), `water_filling_energy_le_capped_volume_charges` (partial), `bernoulli_mean_weight_list_cost_realized_wait_identity` (partial), `bernoulli_mean_weight_water_filling_lp_le_capped_volume_charges` (partial)
 
 ### OP-2336 · Relaxation Gap of the Water-Filling LP Relaxation for Identical Parallel Machine Scheduling
 
@@ -30170,6 +30341,21 @@ Let $n$ and $r$ be integers with $r \ge 4$ and $n \ge r + 3$. Let $I_n$ denote t
 
 *Nodes:* `cube_rips_faces` (definition), `finite_face_elementary_collapse` (definition), `shukla_hypercube_rips_collapsibility` (statement)
 
+### OP-2807 · Quadratic Upper Bound for 2-Weakly Compatible Split Systems
+
+- **topic** combinatorics · **origin** stated · **tractability** 2/5 · **interest** 5/5
+- **source** arXiv:2612.01710, Sec. 6, paragraph 1 — *A near-quadratic upper bound for 2-weakly compatible split systems*
+
+Let X be an n-element ground set. A split of X is an unordered bipartition {A, X \ A} of X. A split system S on X is 2-weakly compatible (or F_2-free) if no restriction of S to a 6-element subset X' \subseteq X is isomorphic to {123|456, 124|356, 125|346, 126|345}. Let M(n) denote the maximum cardinality of a 2-weakly compatible split system on an n-element ground set. Does there exist an absolute constant C_0 > 0 such that M(n) <= C_0 * n^2 for all n >= 1?
+
+> While Theorem 1 narrows the upper bound on the maximum size of a 2-weakly compatible split system to $n^{2}\exp\bigl(B(\log\log n)^{2}\bigr)$ , determining the true quadratic behavior remains open: it is not yet known whether there exists an absolute constant $C_{0}>0$ such that $M(n)\leq C_{0}n^{2}$ for all $n\geq 1$ .
+
+*Why:* The paper proves M(n) <= n^2 exp(B(log log n)^2) and notes circular split systems achieve (n choose 2). It leaves open whether the log log n growth factor can be completely eliminated to achieve a true quadratic bound O(n^2).
+
+*In Lean:* In Lean 4 with Mathlib, define a split of a finite type `\alpha` as an unordered bipartition `{A, \alpha \setminus A}`, or as an equivalence class of subsets `Finset \alpha` modulo complementation. Define restriction `\mathcal{S}|_{X'}` to a subset `X' \subseteq \alpha`, and define the forbidden configuration `F_2` on 6 elements as `{123|456, 124|356, 125|346, 126|345}`. A split system is 2-weakly compatible if no 6-element restriction is isomorphic to `F_2`. Define `M(n)` as the maximum cardinality of such a system on an `n`-element set. The conjecture states: `\exists C_0 > 0, \forall n \ge 1, M(n) \le C_0 * n^2`. Small values of `M(n)` for n <= 6 are decidable by finite exhaustive search or SAT encoding.
+
+*Nodes:* `split_sides_two_weakly_compatible` (definition), `two_weakly_compatible_split_system_quadratic_bound` (statement), `two_weakly_compatible_split_crossing_bound` (partial), `two_weakly_compatible_split_projection_with_marker` (partial), `two_weakly_compatible_quadratic_bound_of_no_opposite_extensions` (partial), `two_weakly_compatible_single_extension_triple_bound` (partial), `two_weakly_compatible_split_system_logarithmic_bound` (partial), `two_weakly_compatible_split_deletion_exceptions_bound` (partial)
+
 ### OP-1866 · Exact Minimum Number of Monochromatic Boxes in the Eleven-Cube
 
 - **topic** combinatorics · **origin** stated · **tractability** 2/5 · **interest** 4/5
@@ -30482,6 +30668,17 @@ For every rooted connected simple graph on p≥2 vertices with m edges, does the
 
 *Nodes:* `simple_walk_rooted_splice_sharp_density_dichotomy` (statement)
 
+### OP-3535 · Uniform edge multiplicity of target-length cycles in Lazebnik–Ustimenko graphs
+
+- **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 5/5
+- **source** proposed here, building on https://doi.org/10.3390/axioms15080626, Original uniform asymptotic version of Yang, Cai, Zhang and Sun, Problem 1; the paper does not ask it
+
+Is there an absolute natural number C such that, over every odd finite field of order q, for every k ≥ 2 with n = ⌊(k+5)/2⌋ ≤ q, the number of simple 2n-cycles through each edge of D(k,q) differs from q^d by at most C n q^(d−1), where d = ⌈n/2⌉+1+[k ≡ 3 mod 4]? Count zero if there is no cycle of that length.
+
+*Why:* The first general main term with a power saving for fixed dimension would determine edge multiplicity even in growing dimensions k = o(q), and explain the different count one dimension below a multiple of four.
+
+*Nodes:* `simple_graph_cycles_starting_with_edge` (definition), `lu_edge_cycle_uniform_asymptotic` (statement), `lu_edge_six_cycle_count_dimension_two` (partial), `lu_edge_cycle_count_uniform_main_term_dimension_two` (partial), `lu_edge_eight_cycle_count_dimension_three_prime_field` (partial), `lu_edge_cycle_count_uniform_main_term` (statement), `lu_edge_ten_cycle_count` (partial)
+
 ### OP-164 · Edge-connectivity lower bound via distance-d Lin-Lu-Yau curvature
 
 - **topic** graphs · **origin** proposed · **tractability** 3/5 · **interest** 4/5
@@ -30645,6 +30842,19 @@ What is the minimum positive integer $\ell$ such that there exists a finite digr
 *In Lean:* Stated in Lean 4 as determining the minimum integer $\ell$ admitting a digraph $D$ with `maxPathOrder D = \ell` and having no independent set that intersects every maximum-order directed path. Known lower bounds ($\ell \ge 4$ for general digraphs, $\ell \ge 6$ for oriented graphs) and upper bounds ($\ell \le 26$ general, $\ell \le 28$ oriented) can be formalized as universal/existential graph properties. Small values of $\ell$ on restricted order can be examined computationally.
 
 *Nodes:* `op_2676_exists_oriented_counterexample_between_six_and_twenty_seven` (statement), `oriented_graph_no_counterexample_le_five` (partial), `oriented_graph_exists_counterexample_twenty_eight` (partial), `oriented_graph_exists_counterexample_twenty` (partial)
+
+### OP-2744 · Lower Bound on Root-Containing Connected Induced Subgraphs of 2-Connected Graphs
+
+- **topic** graphs · **origin** stated · **tractability** 3/5 · **interest** 4/5
+- **source** arXiv:2612.00029, Conjecture 51 — *Graphs with a given number of cut vertices and the fewest connected induced subgraphs*
+
+Let B be a 2-connected finite simple graph on k vertices, and let S ⊆ V(B) be a non-empty subset of vertices of size |S| = ℓ ≥ 1. Let N(B)_S denote the number of non-empty vertex subsets X ⊆ V(B) such that the induced subgraph B[X] is connected and S ⊆ X. For integers ℓ ≥ 1 and m ≥ 0, write m = qℓ + ρ with 0 ≤ ρ < ℓ and define μ_ℓ(m) = (ℓ - ρ) (q + 1 choose 2) + ρ (q + 2 choose 2). Does every 2-connected graph B and subset S satisfy N(B)_S ≥ 1 + μ_ℓ(k - ℓ)?
+
+> If $B$ is 2-connected of order $k$ and $S\subseteq V(B)$ with $|S|=\ell\geq 1$ , then $N(B)_{S}\geq 1+\mu_{\ell}(k-\ell)$ .
+
+*In Lean:* Stated in Lean 4 for a finite simple graph B on type V with `Fintype V` and `DecidableRel B.Adj`. 2-connectivity of B means B is connected and has no cut vertices (`∀ v : V, (B.induce ({v}ᶜ : Set V)).Connected`). For S : Finset V, N(B)_S is `Finset.card {X : Finset V | S ⊆ X ∧ (B.induce (X : Set V)).Connected}`. The function μ_ℓ(m) is defined via integer arithmetic: let q = m / ℓ and r = m % ℓ; then μ_ℓ(m) = (ℓ - r) * (q + 1).choose 2 + r * (q + 2).choose 2. For any fixed order k ≤ 10, the statement can be verified computationally with `decide`.
+
+*Nodes:* `conjecture_51_two_connected_root_containing_subgraphs` (statement), `conjecture_51_half_order_subset` (partial), `conjecture_51_single_root` (partial)
 
 ### OP-2848 · Maximum Connected Single-Edge Repair Cost of Perfect Codes for Order At Least Eight
 
@@ -30896,6 +31106,17 @@ Does randomized greedy achieve doubly exponential discrepancy tails on every obl
 
 *Nodes:* `carpool_forest_edge_sequence_nil` (partial), `op_1106_forest_carpooling_random_greedy_double_exponential_tail` (statement), `op_1106_forest_carpooling_single_edge_max_discrepancy` (partial), `op_1106_forest_carpooling_length_two_bound` (partial)
 
+### OP-3532 · prior blind exact poisson minimax and first plateau lattice splitting
+
+- **topic** online_algorithms · **origin** proposed · **tractability** 1/5 · **interest** 5/5
+- **source** proposed here, building on knowledgebase; the paper does not ask it
+
+Conjecture. Fix integer capacity k≥1 and independence order t≥2. For n≥k, x in [0,1]^n with sum at most k and at least one positive coordinate, an offline randomized selector knows x and the realized active set R and selects at most k members of R. Let c_t(k) be the infimum over n,x of the best guarantee, where one selector for x must achieve Pr(i selected | i active) at least the guarantee for every positive-marginal i under every t-wise independent activation law with those marginals. Then 1−c_t(k) equals the supremum of E[(H+1−k)_+/(H+1)] over finitely supported nonnegative integer laws H with E[binom(H,j)]=k^j/j! for 0≤j<t. Moreover, for t=3,4,5,6, put u=dist(√k,ℤ) and w=u(1−u)/4. As k→∞ through the integers, 1−c_t(k)=1/(2√k)−A_t(u)/k^(3/2)+o(k^(−3/2)), where A_3=A_4=−1/2+w, A_6=11/8+w, and A_5=19/32−u²/4 for 0≤u≤1/4 and 5/8−w for 1/4≤u≤1/2.
+
+*Why:* The OP-3053 campaign has a sharp adversary based on a distinguished rare item but its selector route has to control heterogeneous moments uniformly in dimension. Can the same count problem solve both sides at every capacity? This would give designers a one-variable minimax benchmark at fixed k, bypassing a uniform normal approximation. The proved leading term cannot distinguish the extra independence assumptions. Here order five would reverse the sign of the first correction and introduce a change of formula at a quarter lattice spacing. Even if the exact reduction succeeds, Gaussian quadrature alone loses integer rounding and the cost of matching skewness and kurtosis via rare remote counts. A weak convergence argument would miss both effects. The claim concerns selection under all matching priors, not a bound for uniform truncation on exchangeable inputs. It moves prior_blind_contention_finite_poisson_certificate along stronger_result: Conjecture sharpness of the entire Poisson obstruction for arbitrary heterogeneous marginals at finite capacity, with an explicit oscillating next term distinguishing the first four independence orders.. Evidence: 59442 solves rational moment LPs at 17 phases on each of three scales. At √k about 10^6 the largest absolute error in k(1/2−√k loss) was below 3.45e−6. The exact polynomial majorants passed the infinite-lattice check at t=3,5,6. At t=4 the k³ cutoff gave a primal value within 1.3e−24 in scaled units of the t=3 upper bound on the largest scale. Nineteen supports transferred to finite priors. 59439 shows the moving support patterns, including a zero atom at order six. 59441 checks a proposed selector's capacity constraint exactly on 2112 active-set and parameter combinations with unequal marginals.
+
+*Nodes:* `prior_blind_exact_poisson_minimax_and_first_plateau_lattice_splitting` (statement), `prior_blind_poisson_square_optimum` (partial), `prior_blind_exact_poisson_minimax` (partial), `prior_blind_first_plateau_lattice_error_le_four` (partial)
+
 ### OP-733 · Universal spectral bound for positive trace-preserving maps in dimension at least three
 
 - **topic** quantum · **origin** stated · **tractability** 3/5 · **interest** 4/5
@@ -30954,6 +31175,17 @@ Determine the global phase diagram under iteration of the standard discrete-vari
 *Why:* Single-module saturation and flower thresholds leave the phase boundary under general substitution unknown. Experiment 52596 checked all 845 unordered binary motifs through seven leaves, including the first neutral interval and both four-edge transitions.
 
 *Nodes:* `dv_sp_large_schmidt` (definition), `dv_sp_parallel` (definition), `dv_sp_concurrence_eval` (definition), `sp_tree_terminal_bridge_count` (definition), `dv_sp_hierarchical_phase_classification` (statement)
+
+### OP-3100 · Thresholds and Cantor coding for generation-dependent concurrence percolation
+
+- **topic** quantum_mechanics · **origin** proposed · **tractability** 3/5 · **interest** 5/5
+- **source** proposed here, building on AFTD OP-3077, He et al., arXiv:2612.01750 §4.6, Hu et al., Science Advances 11 eadt2404, and Diggans et al., Phys. Rev. E 101 052315; the paper does not ask it
+
+Consider any finite nonempty family of homogeneous two-terminal series-parallel concurrence maps F_i, each bridge-free with shortest path length at least two. Write r_i for its unique interior fixed point and J for the closed interval between the smallest and largest r_i. For every infinite schedule w of motifs let x_0=c and x_{n+1}=F_{w_n}(x_n), with a single motif chosen for each entire generation. Is there a threshold R(w) whose orbit stays in J forever, with convergence to zero from each smaller positive input and exact finite-time saturation from each larger interior input? Are there constants C>0 and 0<q<1 for the family such that thresholds for schedules agreeing for the first n generations differ by at most C q^n? Is the set of attainable thresholds all of J exactly when each x in J has F_i(x) in J for some i? Finally, when the r_i are pairwise distinct, does repeating every symbol in blocks of k generations make the threshold encode the entire infinite symbol sequence injectively for every sufficiently large k? With two or more symbols this would give a Cantor set of critical concurrences in the blocked hierarchy.
+
+*Why:* A deterministic schedule can have a moving critical orbit. A proof would identify all its basins for every schedule and give a finite-prefix precision guarantee and a geometric test for a continuous spectrum of thresholds. Experiment 54118 found overlapping single-letter intervals and disjoint doubled-letter intervals for the two smallest motifs.
+
+*Nodes:* `dv_sp_scheduled_orbit` (definition), `dv_sp_scheduled_phase_coding` (statement)
 
 ### OP-1727 · thermomajorization sparse probe sharp missed trace error
 
