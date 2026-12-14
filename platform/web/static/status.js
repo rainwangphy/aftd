@@ -108,6 +108,8 @@
     // As the day's News entry counts them (aftd/kb/day.py); what else Lean
     // accepted -- definitions, other sessions' lemmas -- beside them.
     const more = (n) => n ? `+<b>${n}</b> definitions &amp; lemmas` : "";
+    // Split by tier, highest first; a status file from before 14 December has none.
+    const tiers = (c) => c ? ["top", "medium", "low"].map((k) => `<b>${c[k] ?? 0}</b> ${k}`).join(" · ") : "";
     const adopted = t.adopted ?? t.posed ?? 0;  // "posed" until 27 October
     const card = (n, k, cls, sub) => `<div class="st-card ${cls}"><span class="v">${n ?? 0}</span>
       <span class="k">${k}</span>${sub ? `<span class="s">${sub}</span>` : ""}</div>`;
@@ -115,7 +117,7 @@
       `<p class="st-cap">Since the last release, counted as its News entry will count them</p><div class="st-cards">
        ${card(t.proved, "theorems proved", "proved", more(t.proved_other))}
        ${card(t.stated, "theorems stated", "stated", more(t.stated_other))}
-       ${card(t.research, "research-level results", "research")}
+       ${card(t.research, "research-level results", "research", tiers(t.research_tiers))}
        ${card(adopted + (t.problems ?? 0) + (t.results ?? 0), "questions & results", "read",
               `<b>${adopted}</b> adopted · <b>${t.problems ?? 0}</b> listed<br><b>${t.results ?? 0}</b> results read`)}
        ${card(t.handed_up, "sent to frontier", "up", `<b>${t.closed ?? 0}</b> closed`)}

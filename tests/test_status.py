@@ -15,7 +15,7 @@ from aftd.config import Config  # noqa: E402
 from aftd.daily import Daily  # noqa: E402
 from aftd.kb import Store  # noqa: E402
 from aftd.kb import day as kbday  # noqa: E402
-from aftd.status import _runs  # noqa: E402
+from aftd.status import _research_tiers, _runs  # noqa: E402
 
 DAY = "2026-10-27"
 
@@ -61,6 +61,31 @@ def test_counts_as_the_news_entry() -> None:
         d.tally()
         assert sorted(d.report.proved) == ["a", "e"], d.report.proved
         assert len([n for n in d.todays() if n.kind == "theorem"]) == got["stated"]
+
+
+def test_research_results_split_by_tier() -> None:
+    """One per post, as the card's number counts them; a post at its highest tier."""
+    with tempfile.TemporaryDirectory(prefix="aftd-status-") as t:
+        store = Store(Path(t) / "kb.sqlite3")
+        store.upsert_topic("graphs", "tcs", "Graphs")
+        t0 = time.time() - 60
+
+        def add(name, post, tier, at=t0 + 1):
+            meta = {"blog": post, "blog_approved": at}
+            if tier:
+                meta["tier"] = tier
+            store.add_node(name=name, kind="theorem", topic="graphs", origin="proposer",
+                           statement=f"theorem {name} : True", status="proved", meta=meta)
+
+        add("a1", "p-a", "top")
+        add("a2", "p-a", "top")        # same post: one result
+        add("b", "p-b", "medium")
+        add("c1", "p-c", "low")
+        add("c2", "p-c", "medium")     # mixed tiers: counted at its highest
+        add("d", "p-d", "low")
+        add("e", "p-e", "")            # no tier yet: in the total, in no tier
+        add("old", "p-old", "top", at=t0 - 3600)  # approved before the release
+        assert _research_tiers(store.conn, t0) == {"top": 1, "medium": 2, "low": 1}
 
 
 def runs_of(log: str) -> list[dict]:

@@ -392,6 +392,7 @@ def snapshot(cfg: Config, now: float | None = None) -> dict:
         # Questions of AFTD's own adopted onto the list (origin proposed): the
         # proposing lane pitches them, the Referee adopts them. The News entry's
         # "new question(s) of AFTD's own were adopted".
+        "research_tiers": _research_tiers(conn, t0),
         "adopted": q("SELECT COUNT(*) FROM open_problems WHERE found_at >= ? AND origin = 'proposed'", t0),
         # Listed: the open problems papers pose.
         "problems": q("SELECT COUNT(*) FROM open_problems WHERE found_at >= ? AND origin = 'stated'", t0),
@@ -433,3 +434,28 @@ def snapshot(cfg: Config, now: float | None = None) -> dict:
             "release_at": cfg.daemon_publish, "cc_hours": hours,
             "lanes": lanes, "today": today, "schedule": sched,
             "events": events}
+
+
+def _research_tiers(conn, t0: float) -> dict[str, int]:
+    """The research-level results approved since `t0`, counted as `research`
+    counts them (one per blog post) and split by the post's tier (kb/research.py
+    TIERS); a post whose theorems carry different tiers counts at its highest."""
+    from .kb.research import TIER_RANK, TIERS
+
+    best: dict[str, str] = {}
+    try:
+        rows = conn.execute(
+            "SELECT COALESCE(json_extract(meta, '$.blog'), name), "
+            "LOWER(COALESCE(json_extract(meta, '$.tier'), '')) FROM nodes WHERE "
+            "CAST(json_extract(meta, '$.blog_approved') AS REAL) >= ?", (t0,)).fetchall()
+    except Exception:  # noqa: BLE001 -- as `q`: a database without the table yet
+        rows = []
+    for post, tier in rows:
+        t = tier if tier in TIER_RANK else ""
+        if post not in best or (t and (not best[post] or TIER_RANK[t] > TIER_RANK[best[post]])):
+            best[post] = t
+    out = {t: 0 for t in reversed(TIERS)}
+    for t in best.values():
+        if t:
+            out[t] += 1
+    return out
