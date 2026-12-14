@@ -317,6 +317,30 @@ def main() -> int:
         check("carried once, not again", git(src, "rev-parse", "HEAD") == head
               and (target / "web/build.py").read_text() == "print('fixed there')\n")
 
+        # A change made both here and there by hand, built on here since: the
+        # hand commit's patch no longer applies, but nothing is lost either.
+        put(src, "platform/web/news.json", "[\nold\n]\n")
+        git(src, "add", "-A")
+        git(src, "commit", "-q", "-m", "News")
+        publish(target, s1, src_root=src, push=True, site_checks=False, log=quiet)
+        put(src, "platform/web/news.json", "[\nweek\nold\n]\n")
+        put(src, "platform/web/weekly/w.json", "report\n")
+        git(src, "add", "-A")
+        git(src, "commit", "-q", "-m", "A report, written here")
+        git(other, "pull", "-q", "origin", "main")
+        put(other, "web/news.json", "[\nweek\nold\n]\n")
+        put(other, "web/weekly/w.json", "report\n")
+        git(other, "add", "-A")
+        git(other, "commit", "-q", "-m", "The same report, pushed there by hand")
+        git(other, "push", "-q", "origin", "HEAD:main")
+        put(src, "platform/web/news.json", "[\nday\nweek\nold\n]\n")
+        git(src, "commit", "-q", "-am", "The next day")
+        head = git(src, "rev-parse", "HEAD")
+        publish(target, s1, src_root=src, push=True, site_checks=False, log=quiet)
+        check("a hand change made here too is not carried back, and does not stop the publish",
+              git(src, "rev-parse", "HEAD") == head
+              and (target / "web/news.json").read_text() == "[\nday\nweek\nold\n]\n")
+
         # A hand fix to a file that changed here too: refused, nothing undone.
         git(other, "pull", "-q", "origin", "main")
         put(other, "web/build.py", "print('theirs')\n")

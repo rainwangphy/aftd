@@ -411,6 +411,23 @@ def source_path(rel: str, src_root: Path) -> str | None:
     return f"platform/{rel}" if (src_root / "platform" / rel.split("/")[0]).exists() else None
 
 
+def _made_here_too(target: Path, c: str, mapped: dict[str, str], repo: Path) -> bool:
+    """Whether every file hand commit `c` touched once held, in `repo`'s history,
+    exactly what the commit left it holding: the same change was made here as
+    well, perhaps built on since, so carrying it back would undo nothing and its
+    patch need not apply to the file as it is now (a news list that has grown
+    since, say). A file the commit deleted is left to the patch check."""
+    for f, here in mapped.items():
+        r = _ok(target, "rev-parse", "-q", "--verify", f"{c}:{f}")
+        if r.returncode != 0:
+            return False
+        h = _ok(repo, "log", "--format=", "--raw", "--no-abbrev", "--no-renames",
+                "HEAD", "--", here)
+        if h.returncode != 0 or r.stdout.strip() not in h.stdout.split():
+            return False
+    return True
+
+
 def backport(target: Path, commits: list[str], dests: list[Path], repo: Path | None,
              git_lock: str = "", log=print) -> list[str]:
     """Apply each hand commit to every tree in `dests`, and commit it in `repo`
@@ -423,6 +440,9 @@ def backport(target: Path, commits: list[str], dests: list[Path], repo: Path | N
         mapped = {f: source_path(f, dests[0]) for f in files}
         mapped = {f: s for f, s in mapped.items() if s}
         if not mapped:
+            continue
+        if repo is not None and _made_here_too(target, c, mapped, repo):
+            log(f"{target.name} commit {subject} was made here too; nothing to carry back")
             continue
         # `git show` names the files as the public repository does; `platform/`
         # files take the prefix here, `lean/` ones keep their path.
