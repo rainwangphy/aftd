@@ -580,6 +580,12 @@ def render_material(m: Material, language: str) -> str:
                      f"{p.max_words} words. The weekly reports already list the rest, so "
                      f"leave the minor results out rather than merging them in, and not "
                      f"every announcement needs a result of its own.")
+    n_posts = len({t.post or t.name for t in m.theorems if t.research})
+    if p.cover_all and n_posts > p.max_results:
+        parts.append(f"This {w} has {n_posts} research-level results, more than the "
+                     f"{p.max_results} results a report may have: give the {p.max_results} "
+                     f"most important (highest tier first) a result each and leave the rest "
+                     f"out; the blog already has every one.")
     parts += [
         "",
         f"### The {w}'s numbers (computed; printed with the report)",
@@ -596,12 +602,19 @@ def render_material(m: Material, language: str) -> str:
     if m.partial:
         parts.append(f"- the {w} is not over: this is the report so far")
     # Heaviest first: the lead goes to the highest tier.
-    research = sorted((t for t in m.theorems if t.research),
-                      key=lambda t: -TIER_RANK.get(t.tier, -1))
-    parts += ["", f"### Research-level results this {w} (each the `main` of a result of its own; "
-                  "the tier says how much it weighs -- say no more than it does)"]
-    parts += [f"- {t.name} ({t.tier or 'untiered'} tier): {_clip(t.research, 240)}"
-              for t in research] or ["(none)"]
+    # One per blog post: a post may hold several theorems (same-conjecture
+    # posts were merged 12 December), and one of them is the result's `main`,
+    # the rest its declarations.
+    posts: dict[str, list[Theorem]] = {}
+    for t in m.theorems:
+        if t.research:
+            posts.setdefault(t.post or t.name, []).append(t)
+    research = sorted(posts.values(), key=lambda ts: -max(TIER_RANK.get(t.tier, -1) for t in ts))
+    parts += ["", f"### Research-level results this {w} (one per line, each a result of its "
+                  "own with one of the line's theorems as `main` and the others among its "
+                  "declarations; the tier says how much it weighs -- say no more than it does)"]
+    parts += [f"- {', '.join(t.name for t in ts)} ({ts[0].tier or 'untiered'} tier): "
+              f"{_clip(ts[0].research, 240)}" for ts in research] or ["(none)"]
     parts += ["", "### Fields (use exactly these names for `fields[].name`)"]
     parts += [f"- {f}" for f in m.fields()]
     parts += ["", f"### Announcements published this {w}"
@@ -1084,17 +1097,26 @@ def check_report(rep: WeeklyReport, m: Material) -> list[str]:
         elif papers and r["source"] and r["source"] != papers[0]:
             issues.append(f"{where}: its theorems come from {papers[0]}, not {r['source']}")
     mains = {r["main"] for r in results}
-    research = [t.name for t in m.theorems if t.research]
-    if period.cover_all:
-        for name in research:
-            if name not in mains:
-                issues.append(f"{name} is a research-level result: give it a result of its "
-                              f"own, with it as `main`")
+    # A research-level result is a blog post, which may hold several theorems
+    # (W50: 76 theorems in 55 posts): one of them as `main` covers it.
+    posts: dict[str, list[str]] = {}
+    for t in m.theorems:
+        if t.research:
+            posts.setdefault(t.post or t.name, []).append(t.name)
+    covered = sum(1 for names in posts.values() if mains & set(names))
+    # A week with more of them than it has results (W50: 55 against 24) is
+    # held to its most important ones, as a month is.
+    if period.cover_all and len(posts) <= period.max_results:
+        for names in posts.values():
+            if not mains & set(names):
+                one = names[0] if len(names) == 1 else f"one of {', '.join(names)}"
+                issues.append(f"{names[0]} is a research-level result: give it a result of its "
+                              f"own, with {one} as `main`")
     # A month has more research-level results than it has room for (2026-10:
     # 20 against 8): its results are research-level ones, the most important.
-    elif len(mains & set(research)) < min(period.max_results, len(research)):
-        want = min(period.max_results, len(research))
-        issues.append(f"{len(mains & set(research))} of the results have a research-level "
+    elif covered < min(period.max_results, len(posts)):
+        want = min(period.max_results, len(posts))
+        issues.append(f"{covered} of the results have a research-level "
                       f"theorem as `main`; {want} should: the {m.noun}'s results are its "
                       f"most important research-level ones")
     hl = sum(1 for r in results if r["highlight"])

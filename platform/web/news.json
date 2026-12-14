@@ -2,6 +2,20 @@
  "about": "Announcements for the News section of the home page, newest first. kind is launch (something new on the site or in the machine), proof (a result Lean accepted), daily (written by `aftd daily`: what the day's reading posed, proved and left open) or weekly (written by `aftd interpret --week --write`: points at that week's report in weekly/, which the build checks like a proof entry). A proof entry must name the declarations it announces, and the build refuses one that names anything Lean has not verified. body is plain text: a blank line starts a new paragraph, `backticks` set code. links are optional; an href without a scheme is relative to the site root.",
  "entries": [
   {
+   "date": "2026-12-14",
+   "kind": "weekly",
+   "week": "2026-W50",
+   "title": "Week of 7–13 Dec 2026: Planar Davenport constant settled, flow lifts established, and necklace bounds refuted",
+   "body": "This week, research confirmed the exact Davenport constant for large planar integer squares, proving that extremal zero-sum sequences require at most three points. Further results settled flow lifting on 5-edge-connected signed graphs, refuted planar necklace splitting bounds with an explicit 21-point counterexample, established exact Poisson minimax duality in prior-blind contention resolution, and determined exact girths for new families of Lazebnik-Ustimenko graphs while advancing the classification of well-covered Cartesian products.\n\nProved. Planar square Davenport constant equals 4m² minus least non-divisor prime for large radii\n\nProved. Five-edge-connected signed graphs admit nowhere-zero integer six-flows congruent modulo six\n\nPartial. Exact girth determined for mixed prime-power families of Lazebnik-Ustimenko graphs\n\nProved. Exact Poisson minimax identity and lattice splitting settled for prior-blind contention\n\nDisproved. 21-point planar configuration disproves two-line necklace splitting conjecture\n\nLean accepted 1139 new theorems this week, drawn from 129 papers and 24 topics. Of these, 144 are new here, 0 correct a published claim, 112 formalize a published result and 883 are helper lemmas. They make 55 research-level results, in 76 theorems -- they lead the report. 1232 statements posed this week are not yet proved. The reading covered 200 new papers. This report covers 24 results in 6 fields.",
+   "declarations": [],
+   "links": [
+    {
+     "label": "Read the weekly report (13 min)",
+     "href": "weekly/2026-W50/"
+    }
+   ]
+  },
+  {
    "date": "2026-12-13",
    "kind": "daily",
    "title": "Daily reading: 21 research-level, 233 proved, 61 open",

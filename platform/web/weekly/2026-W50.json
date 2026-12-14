@@ -1,0 +1,644 @@
+{
+ "week": "2026-W50",
+ "start": "2026-12-07",
+ "end": "2026-12-13",
+ "format": 3,
+ "period": "week",
+ "partial": false,
+ "language": "English",
+ "model": "gemini-3.8-flash",
+ "generated": "2026-12-14",
+ "title": "Planar Davenport constant settled, flow lifts established, and necklace bounds refuted",
+ "summary": "This week, research confirmed the exact Davenport constant for large planar integer squares, proving that extremal zero-sum sequences require at most three points. Further results settled flow lifting on 5-edge-connected signed graphs, refuted planar necklace splitting bounds with an explicit 21-point counterexample, established exact Poisson minimax duality in prior-blind contention resolution, and determined exact girths for new families of Lazebnik-Ustimenko graphs while advancing the classification of well-covered Cartesian products.",
+ "lead": {
+  "main": "davenport_constant_int_box_two_eventual_value_and_small_support",
+  "title": "Planar Grid Zero-Sum Loops Maximize on Just Three Points",
+  "story": "Imagine placing stepping stones on a square grid that extends a fixed distance in each direction from the center. You choose a sequence of grid points, with repetitions allowed, whose vector sum returns to the center, but such that no smaller non-empty sub-collection sums to zero. How long can such a minimal loop be?\n\nThis maximum length defines the Davenport constant of the square. For years, mathematicians asked whether long loops must visit many scattered locations across the grid, or whether the longest ones bounce between only a few sites. A published conjecture predicted that for large squares, the maximum length is four times the square of the radius minus the smallest prime not dividing that radius, achieved using at most three sites.\n\nThat conjecture is now completely proved. For all sufficiently large grid radii, the Davenport constant equals this predicted value, and every maximizing sequence is supported on at most three points. The proof eliminates the previous restriction to three-site sequences, confirming that no multi-point arrangement can ever outlast the optimal three-point loops."
+ },
+ "fields": [
+  {
+   "name": "Elementary Number Theory",
+   "context": "This week settled the planar Davenport constant for large radii, showed maximal zero-sum sequences use at most three points, and determined exact maximum lengths for sequences on four and five points.",
+   "results": [
+    {
+     "headline": "Planar square Davenport constant equals 4m² minus least non-divisor prime for large radii",
+     "plain": "For large square grids, the longest sequence of points summing to zero without any zero-sum sub-sequence uses at most three points.",
+     "before": "The value 4m²−q(m) was conjectured for the planar Davenport constant, but proved only for sequences on at most three sites.",
+     "answer": "For large m, the Davenport constant of [−m,m]² is exactly 4m²−q(m), and every maximizing sequence uses at most three sites.",
+     "why": "Settles Conjecture 1 of arXiv:2610.16562, showing multi-point sequences cannot exceed the three-site maximum.",
+     "idea": "Combines asymptotic area bounds with lattice geometry to force concentration on a primitive triangle.",
+     "outcome": "proved",
+     "source": "arXiv:2610.16562",
+     "main": "davenport_constant_int_box_two_eventual_value_and_small_support",
+     "declarations": [
+      "davenport_constant_int_box_two_eventual_value_and_small_support"
+     ],
+     "highlight": true,
+     "research": "For all sufficiently large radii m the planar square Davenport constant is exactly 4m² minus the smallest prime not dividing m, with every maximizing sequence supported on at most three sites, removing the support restriction in the known value theorem",
+     "tier": "top"
+    },
+    {
+     "headline": "Four-point minimal zero-sum sequences in square grids reach maximum length 4m²−q(m)−1",
+     "plain": "On a square grid, a zero-sum loop on four points reaches length at most one below the three-point record.",
+     "before": "The maximum length of minimal zero-sum sequences on four points was open.",
+     "answer": "For m ≥ 2, the greatest length of a minimal zero-sum sequence on four points of [−m,m]² is 4m²−q(m)−1.",
+     "why": "Proves four-point zero-sum sequences fall strictly below the three-point threshold.",
+     "idea": "",
+     "outcome": "proved",
+     "source": "arXiv:2610.16562",
+     "main": "davenport_box_four_support_exact",
+     "declarations": [
+      "davenport_box_four_support_exact"
+     ],
+     "highlight": false,
+     "research": "For every radius m ≥ 2, the greatest length of a minimal zero-sum multiset on exactly four points of the integer square is 4m²−q(m)−1, one less than the published three-point maximum, where q(m) is the least prime not dividing m",
+     "tier": "medium"
+    },
+    {
+     "headline": "Corner and opposite edge sets satisfy conjectured Davenport bound with unbounded support",
+     "plain": "Zero-sum loops on a corner and two opposite edges never exceed the conjectured bound.",
+     "before": "The bound 4m²−q(m) was known only for support size at most three.",
+     "answer": "For m ≥ 2, every minimal zero-sum sequence on a corner and two opposite edges has length at most 4m²−q(m).",
+     "why": "Extends the conjectured bound to configurations with unbounded support size.",
+     "idea": "",
+     "outcome": "proved",
+     "source": "arXiv:2610.16562",
+     "main": "davenport_box_corner_opposite_sides_extremal",
+     "declarations": [
+      "davenport_box_corner_opposite_sides_extremal"
+     ],
+     "highlight": false,
+     "research": "For every square radius at least two, the conjectured planar Davenport upper bound and equality classification hold on a corner and the interiors of its two opposite edges with unbounded support size, extending the published three-site theorem on this family",
+     "tier": "medium"
+    },
+    {
+     "headline": "Five-point minimal zero-sum sequences in square grids reach maximum length 4m²−q(m)−3",
+     "plain": "On a square grid, a zero-sum loop on five points has maximum length three below the three-point record.",
+     "before": "The exact maximum length for five-support minimal zero-sum sequences was unknown.",
+     "answer": "For m ≥ 2, the greatest length of a minimal zero-sum multiset in [−m,m]² on five vectors is 4m²−q(m)−3.",
+     "why": "Establishes an exact deficit of three from the conjectured maximum.",
+     "idea": "",
+     "outcome": "proved",
+     "source": "arXiv:2610.16562",
+     "main": "davenport_box_five_support_exact",
+     "declarations": [
+      "davenport_box_five_support_exact"
+     ],
+     "highlight": false,
+     "research": "For every square radius at least two, this gives the exact maximum length with exactly five distinct sites, three below the conjectured unrestricted value, extending the published three-site theorem",
+     "tier": "medium"
+    },
+    {
+     "headline": "Minimal zero-sum sequences concentrated on two sites reach maximum length 4m²−2m−1",
+     "plain": "When a zero-sum loop in a square grid concentrates almost all its points on just two locations, its maximum length is exactly 4m²−2m−1.",
+     "before": "Whether the two-site concentration threshold for planar square atoms was sharp with unrestricted support size was open.",
+     "answer": "At arbitrary support size, the largest square atom with fewer than m points outside two sites has length 4m²−2m−1, attained at three sites.",
+     "why": "Proves sharpness of the two-site concentration threshold and shows expansion into a primitive triangle.",
+     "idea": "",
+     "outcome": "proved",
+     "source": "arXiv:2610.16562",
+     "main": "square_atom_two_site_concentration_threshold_is_sharp",
+     "declarations": [
+      "square_atom_two_site_concentration_threshold_is_sharp",
+      "near_square_atom_concentrated_on_three_sites_expands_into_one_primitive_triangle",
+      "linear_outside_count_forces_primitive_expansion_and_three_removable_intervals"
+     ],
+     "highlight": false,
+     "research": "At arbitrary support size the largest square atom with fewer than m occurrences outside two occupied sites has length exactly 4m²−2m−1, with equality already at three sites",
+     "tier": "medium"
+    }
+   ]
+  },
+  {
+   "name": "Combinatorics for TCS",
+   "context": "Six structural obstruction theorems advanced the classification of well-covered Cartesian products, and Recamán walk equality cases were fully classified.",
+   "results": [
+    {
+     "headline": "Minimal counterexamples to well-covered powers conjecture have computable alphabet bounds",
+     "plain": "Testing whether powers of grid-like graphs have equal-sized maximal independent sets reduces to checking finite alphabet sizes.",
+     "before": "Conjecture 5.6 claimed well-covered powers are characterized by recursive alphabet inequalities, but required infinite search.",
+     "answer": "Every counterexample with at most t factors implies a counterexample with all alphabet sizes bounded by a computable function of t.",
+     "why": "Reduces the well-covered powers conjecture in each dimension to a finite test.",
+     "idea": "",
+     "outcome": "partial",
+     "source": "arXiv:2611.03956",
+     "main": "op1056_bounded_counterexample_of_wcp_failure",
+     "declarations": [
+      "op1056_bounded_counterexample_of_wcp_failure"
+     ],
+     "highlight": false,
+     "research": "Every counterexample with at most a fixed number of factors has a counterexample of no greater length with all alphabet sizes below an explicit computable bound, giving a finite test of the conjecture through each dimension",
+     "tier": "medium"
+    },
+    {
+     "headline": "Repeated minimum alphabet sizes obstruct well-covered powers of Cartesian products",
+     "plain": "If the smallest clique size appears too many times, some graph power fails the equal maximal independent set property.",
+     "before": "The effect of repeating the minimum alphabet on well-covered powers was uncharacterized.",
+     "answer": "Having more than q factors of minimum size q ≥ 2 forces non-well-covered powers, except for four binary factors.",
+     "why": "Provides an obstruction ruling out well-covered powers under high multiplicity.",
+     "idea": "",
+     "outcome": "partial",
+     "source": "arXiv:2611.03956",
+     "main": "op1056_repeated_minimum_obstruction",
+     "declarations": [
+      "op1056_repeated_minimum_obstruction"
+     ],
+     "highlight": false,
+     "research": "Except for four occurrences of a binary minimum, more than q copies of the minimum alphabet q force a non-well-covered power regardless of the sizes and number of the larger alphabets",
+     "tier": "medium"
+    },
+    {
+     "headline": "Prime power gap between prefix and tail prevents well-covered powers",
+     "plain": "A single finite field order between coordinates prevents all powers from having equal maximal independent sets.",
+     "before": "Whether prefix deficiency followed by recursive tail coordinates always prevents well-covered powers was open.",
+     "answer": "A single prime power order between the largest information alphabet and the failed alphabet forces non-well-coveredness through recursive tails.",
+     "why": "Supplies an algebraic obstruction technique using error-correcting codes across product graphs.",
+     "idea": "",
+     "outcome": "partial",
+     "source": "arXiv:2611.03956",
+     "main": "op1056_prime_power_prefix_through_recursive_tail",
+     "declarations": [
+      "op1056_prime_power_prefix_through_recursive_tail",
+      "op1056_exponentially_bounded_counterexample_prefix",
+      "op1056_polynomial_bounded_alphabet_density",
+      "op1056_recursive_last_pair_square_rectangle_criterion"
+     ],
+     "highlight": false,
+     "research": "A single field order between the largest information alphabet and the failed alphabet, at least two above the number of information positions, forces a non-well-covered power through every recursively growing suffix. This includes repeated equal prime-power alphabets for which distinct fitting coprime moduli are impossible",
+     "tier": "medium"
+    },
+    {
+     "headline": "Recamán walk equality cases classified by concatenations of three sharp blocks",
+     "plain": "Unit-step walks with small backward drops achieve as many witnessed upward steps as downward steps only via three elementary patterns.",
+     "before": "Walks attaining equality in the witness-descent inequality remained unclassified.",
+     "answer": "A sign word achieves equality between shallow witnessed rises and descents if and only if it concatenates a single rise, −+++, and −−++++−+++.",
+     "why": "Completely classifies equality cases for the witness-descent inequality at drawdown at most two.",
+     "idea": "",
+     "outcome": "proved",
+     "source": "arXiv:2612.03291",
+     "main": "recaman_shallow_saturation_iff_sharp_blocks",
+     "declarations": [
+      "recaman_shallow_saturation_iff_sharp_blocks"
+     ],
+     "highlight": false,
+     "research": "The two sharp blocks and a single rise concatenate arbitrarily with equality. Exactly those words use every descent for a shallow witness, giving a classification of all equality cases at chronological drawdown at most two",
+     "tier": "medium"
+    },
+    {
+     "headline": "Penultimate alphabet inequality failure with one recursive lift rules out well-covered powers",
+     "plain": "When the second-to-last alphabet size is too small, some power of the product graph fails the well-covered property.",
+     "before": "Conjecture 5.6 was unproved for general dimensions with one recursive lift.",
+     "answer": "If the recursive inequality fails at the penultimate position and holds at the final position, some power is not well-covered.",
+     "why": "Proves necessity of the recursive bound in all dimensions with one recursive lift.",
+     "idea": "",
+     "outcome": "partial",
+     "source": "arXiv:2611.03956",
+     "main": "op1056_penultimate_failure_one_lift_obstruction",
+     "declarations": [
+      "op1056_penultimate_failure_one_lift_obstruction"
+     ],
+     "highlight": false,
+     "research": "In every dimension a failure of the recursive alphabet inequality at the penultimate coordinate rules out all-powers well-coveredness whenever the last coordinate satisfies the inequality. The case of one recursive lift has no bound on the information dimension or alphabet sizes",
+     "tier": "medium"
+    },
+    {
+     "headline": "Antepenultimate alphabet failure with two recursive lifts prevents well-covered powers",
+     "plain": "Failing the recursive condition at the third-to-last factor prevents all powers from being well-covered.",
+     "before": "The recursive bound conjecture for well-covered powers was open for two recursive lifts.",
+     "answer": "A failed recursive inequality at the third-to-last coordinate followed by two recursive lifts yields a non-well-covered power.",
+     "why": "Extends the obstruction to two recursive lifts without alphabet bounds.",
+     "idea": "",
+     "outcome": "partial",
+     "source": "arXiv:2611.03956",
+     "main": "op1056_antepenultimate_failure_two_lifts_obstruction",
+     "declarations": [
+      "op1056_antepenultimate_failure_two_lifts_obstruction",
+      "op_1056_wcp_cartesian_product_complete_graphs_recursive_bound"
+     ],
+     "highlight": false,
+     "research": "A failed recursive alphabet inequality followed by exactly two legal successor coordinates prevents well-coveredness of all positive powers, in every dimension and without an alphabet bound",
+     "tier": "medium"
+    },
+    {
+     "headline": "Witnessed rises in unit-step integer walks bounded by four thirds of descents",
+     "plain": "In any sequence of unit steps, upward steps with an earlier matching area are at most four thirds the downward steps.",
+     "before": "The witness-descent ratio was known to be at most three halves.",
+     "answer": "For every finite unit-step integer walk, three times the number of witnessed rises is at most four times the descents.",
+     "why": "Improves the universal upper bound on the witness-descent ratio to 4/3.",
+     "idea": "",
+     "outcome": "partial",
+     "source": "arXiv:2612.03291",
+     "main": "recaman_witness_descent_four_thirds",
+     "declarations": [
+      "recaman_witness_descent_four_thirds"
+     ],
+     "highlight": false,
+     "research": "For every finite unit-step walk, the number of witnessed rises is at most four thirds of the number of descents, improving the published factor two and the independent factor three halves by a six-height excursion certificate averaged over all translates",
+     "tier": "medium"
+    }
+   ]
+  },
+  {
+   "name": "Graph Theory & Graph Algorithms",
+   "context": "This week resolved congruent six-flow lifting on 5-edge-connected signed graphs, established exact girths for Lazebnik-Ustimenko graphs, ruled out Weyl bound attainment on cycles, and proved linear path-cycle intersections.",
+   "results": [
+    {
+     "headline": "Five-edge-connected signed graphs admit nowhere-zero integer six-flows congruent modulo six",
+     "plain": "Every signed network that stays connected after deleting four edges can turn a balanced modular circulation into a valid non-zero integer circulation.",
+     "before": "Whether every five-edge-connected signed graph with a balanced modulo six flow admits a congruent integer six-flow was OP-3190.",
+     "answer": "Every finite 5-edge-connected signed multigraph with a balanced nowhere-zero modulo 6 flow admits a congruent nowhere-zero integer flow below 6.",
+     "why": "Settles OP-3190 by showing 5-edge-connectivity is the exact threshold for congruent six-flow lifting.",
+     "idea": "Finds a binary edge vector correcting divergences by six, then subtracts six times this vector.",
+     "outcome": "proved",
+     "source": "arXiv:2612.06685",
+     "main": "five_edge_connected_balanced_mod_six_flow_congruent_six_flow_lift",
+     "declarations": [
+      "five_edge_connected_balanced_mod_six_flow_congruent_six_flow_lift"
+     ],
+     "highlight": true,
+     "research": "settles OP-3190 (five edge connected balanced mod six congruent six lift)",
+     "tier": "medium"
+    },
+    {
+     "headline": "Adding edges to cycles cannot attain the Weyl interlacing bound when coprime",
+     "plain": "Adding shortcuts to a loop of nodes cannot raise its algebraic connectivity to the maximum when the loop size is coprime to a parameter.",
+     "before": "Attainment of the Weyl interlacing bound on cycle graphs was characterized only for p = 2 and p = 3.",
+     "answer": "For p ≥ 4, adding p edges to a cycle graph of length n cannot achieve the Weyl interlacing bound if n is coprime to ⌊p/2⌋ + 1.",
+     "why": "Excludes attainment of the algebraic connectivity bound across an infinite family of cycles.",
+     "idea": "",
+     "outcome": "partial",
+     "source": "arXiv:2612.13631",
+     "main": "op3393_interlacing_bound_not_attained_of_coprime",
+     "declarations": [
+      "op3393_interlacing_bound_not_attained_of_coprime"
+     ],
+     "highlight": false,
+     "research": "The source settles attainment of the Weyl interlacing bound only for p = 3 (attained, n = 6m) and p = 2 (not attained, 4 | n); this excludes attainment for every p >= 4 and every n coprime to floor(p/2)+1, for all edge sets",
+     "tier": "medium"
+    },
+    {
+     "headline": "Exact girth determined for mixed prime-power families of Lazebnik-Ustimenko graphs",
+     "plain": "The shortest loop length in high-dimensional bipartite algebraic graphs is now determined for new infinite families of dimensions and finite fields.",
+     "before": "The girth conjecture for Lazebnik-Ustimenko graphs was open for mixed prime-power half-lengths.",
+     "answer": "For odd fields with q > 5 and d = 2, or characteristic p ≥ 13 and d = 3, the girth is exactly 2(p^r + d p^s).",
+     "why": "Resolves previously open dimensions, including ternary extensions in dimensions 17 and 18, and dimensions 27 and 28.",
+     "idea": "Constructs matrix transfer words whose polynomial trace differences have high-order zeros at zero.",
+     "outcome": "partial",
+     "source": "arXiv:2612.15984",
+     "main": "lu_girth_mixed_prime_powers",
+     "declarations": [
+      "lu_girth_mixed_prime_powers",
+      "lu_girth_dimensions_27_28",
+      "lu_girth_large_fields",
+      "lu_girth_norm_one_divisors"
+     ],
+     "highlight": true,
+     "research": "Independent powers in the half-length p^r + d p^s give exact girth for d = 2 over odd fields of order greater than five and d = 3 in characteristic at least 13, covering in particular the remaining ternary extensions in dimensions 17 and 18 by taking r = 2 and s = 0",
+     "tier": "medium"
+    },
+    {
+     "headline": "Fixed-endpoint longest path and longest cycle share at least order k^(3/5) vertices",
+     "plain": "A longest path between two chosen nodes and a longest loop always share many nodes, growing at least as the three-fifths power.",
+     "before": "Intersection bounds between longest cycles and paths longest only between prescribed endpoints were open.",
+     "answer": "In every k-connected graph, any longest path between prescribed endpoints with at least k vertices shares at least order k^(3/5) vertices with any longest cycle.",
+     "why": "Extends path-cycle intersection bounds to paths longest only between fixed endpoints.",
+     "idea": "",
+     "outcome": "partial",
+     "source": "arXiv:2612.14683",
+     "main": "op3440_fixed_path_cycle_three_fifths",
+     "declarations": [
+      "op3440_fixed_path_cycle_three_fifths"
+     ],
+     "highlight": false,
+     "research": "For every k ≥ 2 the mixed intersection has an explicit lower bound of order k^(3/5), even when the path is longest only for prescribed endpoints and has at least k vertices, extending the bounded-connectivity setting of arXiv:2612.14683",
+     "tier": "medium"
+    },
+    {
+     "headline": "Two longest paths for prescribed endpoints share at least k/400 vertices",
+     "plain": "Any two paths longest between their own pair of endpoints share a number of nodes proportional to network connectivity.",
+     "before": "Whether paths with arbitrary prescribed endpoints must intersect linearly in connectivity k was open.",
+     "answer": "In any k-connected simple graph with k ≥ 2, any two paths longest between their own distinct endpoints meet in at least k/400 vertices.",
+     "why": "Establishes the first linear intersection guarantee for paths with arbitrary prescribed endpoints.",
+     "idea": "",
+     "outcome": "partial",
+     "source": "arXiv:2612.14683",
+     "main": "op3440_two_fixed_paths_linear_intersection",
+     "declarations": [
+      "op3440_two_fixed_paths_linear_intersection",
+      "op3440_fixed_path_cycle_two_thirds"
+     ],
+     "highlight": false,
+     "research": "Two arbitrary nontrivial paths longest for their own prescribed endpoints share at least k/400 vertices in a k-connected graph, giving a linear bound in particular for the mixed longest path and longest cycle question of arXiv:2612.14683 for every k ≥ 2",
+     "tier": "medium"
+    },
+    {
+     "headline": "Mixed path-cycle intersection conjecture holds for graphs of order o(k^(3/2))",
+     "plain": "In networks not too large compared to connectivity, a longest path and a longest loop always share at least k nodes.",
+     "before": "The conjecture that longest paths and cycles share at least k vertices was verified only for linear orders n < 7(k−2).",
+     "answer": "Longest paths and cycles share at least k vertices in k-connected graphs whenever n = o(k^(3/2)).",
+     "why": "Proves the mixed intersection conjecture in a superlinear regime of graph orders.",
+     "idea": "",
+     "outcome": "partial",
+     "source": "arXiv:2612.14683",
+     "main": "op3440_mixed_intersection_superlinear_order",
+     "declarations": [
+      "op3440_mixed_intersection_superlinear_order"
+     ],
+     "highlight": false,
+     "research": "The full mixed k-vertex bound holds in a superlinear range of graph orders, in particular whenever n=o(k^(3/2)) and k is sufficiently large, using two endpoint rotations and an exchange through a shared landing",
+     "tier": "medium"
+    },
+    {
+     "headline": "Mixed path-cycle intersection conjecture holds for graphs of order o(k²)",
+     "plain": "In networks of size growing slower than the square of connectivity, a longest path and a longest loop share at least k nodes.",
+     "before": "The full mixed path-cycle intersection conjecture was open for superlinear graph orders.",
+     "answer": "For all sufficiently large k, any longest path and cycle in a k-connected graph share at least k vertices whenever n = o(k²).",
+     "why": "Pushes the order range for the full k-vertex intersection bound up to quadratic order.",
+     "idea": "",
+     "outcome": "partial",
+     "source": "arXiv:2612.14683",
+     "main": "op3440_mixed_intersection_quadratic_order",
+     "declarations": [
+      "op3440_mixed_intersection_quadratic_order"
+     ],
+     "highlight": false,
+     "research": "For all sufficiently large k the full mixed intersection conjecture holds for n=o(k²), by maximizing the length of an exterior path with two endpoints adjacent to nearly all shared vertices",
+     "tier": "medium"
+    },
+    {
+     "headline": "Linear field size suffices for conjectured girth of Lazebnik-Ustimenko graphs",
+     "plain": "The shortest cycle length in bipartite algebraic graphs matches the conjecture whenever the field size is at least twenty times the parameter.",
+     "before": "Proving the girth conjecture for half-length n p^s previously required field size quadratic in n.",
+     "answer": "Counting admissible divisors gives the conjectured girth at half-length n p^s over every odd field of order q > 20n without divisibility restrictions on n.",
+     "why": "Replaces the quadratic field-size requirement by a linear one for all parameters n.",
+     "idea": "",
+     "outcome": "partial",
+     "source": "arXiv:2612.15984",
+     "main": "lu_girth_linear_fields",
+     "declarations": [
+      "lu_girth_linear_fields"
+     ],
+     "highlight": false,
+     "research": "Counting admissible divisors of all degrees gives the conjectured girth at half-length n p^s over every odd field of order q > 20n, replacing the quadratic field-size requirement by a linear one without any divisibility condition on n",
+     "tier": "medium"
+    },
+    {
+     "headline": "Repeated geometric splitting proves exact girth for smooth divisor powers",
+     "plain": "The girth conjecture holds for all half-lengths formed by powers of odd primes dividing one more or one less than the field size.",
+     "before": "The girth conjecture for D(k,q) was open for composite products involving multiple prime factors of q−1 and q+1.",
+     "answer": "Exact girth holds for half-lengths with arbitrary powers of odd primes dividing q−1, odd divisors of q+1, and characteristic powers.",
+     "why": "Broadens the known domain of the girth conjecture to infinite families of smooth cofactors.",
+     "idea": "",
+     "outcome": "partial",
+     "source": "arXiv:2612.15984",
+     "main": "lu_girth_smooth_parts",
+     "declarations": [
+      "lu_girth_smooth_parts",
+      "lu_girth_smooth_cofactor",
+      "lu_girth_reflected_powers"
+     ],
+     "highlight": false,
+     "research": "Repeated geometric splitting of palindromic weights proves exact girth with arbitrary powers of odd primes dividing q−1 in the half-length, including products with an odd divisor of q+1 and characteristic powers",
+     "tier": "medium"
+    }
+   ]
+  },
+  {
+   "name": "Online Algorithms",
+   "context": "Exact Poisson minimax duality was established for prior-blind contention resolution, settling an open problem.",
+   "results": [
+    {
+     "headline": "Exact Poisson minimax identity and lattice splitting settled for prior-blind contention",
+     "plain": "In online resource allocation without knowing prior probabilities, the worst-case loss exactly equals a one-dimensional Poisson moment optimization problem.",
+     "before": "Open problem OP-3532 asked for exact minimax duality between prior-blind contention resolution and finite Poisson moment problems.",
+     "answer": "For all independence orders t ≥ 2 and capacities k ≥ 1, the uniform contention shortfall equals the supremum of Poisson losses, with exact second-order lattice asymptotics.",
+     "why": "Settles open problem OP-3532, resolving the exact minimax identity and the second-order plateau limit.",
+     "idea": "Constructs an offline selector from finite Poisson certificates and uses Poisson minimax duality.",
+     "outcome": "proved",
+     "source": "arXiv:2612.01408",
+     "main": "prior_blind_exact_poisson_minimax_and_first_plateau_lattice_splitting",
+     "declarations": [
+      "prior_blind_exact_poisson_minimax_and_first_plateau_lattice_splitting"
+     ],
+     "highlight": true,
+     "research": "settles OP-3532 (prior blind exact poisson minimax and first plateau lattice splitting)",
+     "tier": "medium"
+    }
+   ]
+  },
+  {
+   "name": "Fair Division",
+   "context": "A 21-point geometric configuration refuted the two-line and k−1 line planar necklace splitting conjectures for three agents.",
+   "results": [
+    {
+     "headline": "21-point planar configuration disproves two-line necklace splitting conjecture",
+     "plain": "Fairly sharing colored points in the plane among three people sometimes requires three full cuts, refuting the two-line conjecture.",
+     "before": "Conjectures 2 and 3 of arXiv:2610.27956 proposed that any planar necklace could be fairly split among k agents using at most k−1 lines.",
+     "answer": "An explicit configuration of 3 red and 18 blue points in general position cannot be fairly shared among 3 agents using 2 straight lines, requiring 3 lines.",
+     "why": "Refutes both the two-line conjecture and the general k−1 line conjecture for planar necklace splitting.",
+     "idea": "Exhaustively checks all 78 valid line sign masks on the 21 points using certified Radon orientation identities to rule out fair allocations.",
+     "outcome": "disproved",
+     "source": "arXiv:2610.27956",
+     "main": "planar_necklace_radial_witness_no_two_cuts",
+     "declarations": [
+      "planar_necklace_radial_witness_no_two_cuts",
+      "not_planar_necklace_k_sub_one_cuts"
+     ],
+     "highlight": true,
+     "research": "A general-position configuration of three red and eighteen blue points requires three full lines for three agents, attaining the published upper bound and refuting both proposed two-line and k−1-line bounds",
+     "tier": "medium"
+    }
+   ]
+  },
+  {
+   "name": "NP-Completeness & Reductions",
+   "context": "A rational rotation construction established a gap transfer from the Kadison-Singer problem to distinct-vector and distinct-outer-product matrix frames.",
+   "results": [
+    {
+     "headline": "Rational rotation reduction transfers Kadison-Singer gap to distinct outer products",
+     "plain": "Rotating vectors by rational angles creates sets where all outer products are distinct while preserving balance properties.",
+     "before": "Hardness reductions to the Kadison-Singer problem produced instances with repeated vectors and identical rank-one matrices.",
+     "answer": "A single rational rotation turns any nonzero tight frame into a frame with distinct outer products, preserving norm bounds and discrepancy.",
+     "why": "Enables hardness reductions for the Kadison-Singer problem under the promise of distinct rank-one projectors.",
+     "idea": "",
+     "outcome": "partial",
+     "source": "arXiv:2611.27740",
+     "main": "ks2_encoded_distinct_gap_transfer",
+     "declarations": [
+      "ks2_encoded_distinct_gap_transfer"
+     ],
+     "highlight": false,
+     "research": "A single rational rotation construction turns every nonzero tight input frame into a frame with distinct outer products, preserving norm bounds and matched-sign discrepancies, with at most 8/K² additive loss against arbitrary signings independently of the number of vectors and dimension. This transfers every strict discrepancy gap from repeated real vectors to distinct rank-one terms",
+     "tier": "medium"
+    }
+   ]
+  }
+ ],
+ "outlook": [
+  "Does every flow-admissible signed graph admit a nowhere-zero 7-flow, improving the known 8-flow theorem?",
+  "Is every minimal zero-sum multiset in the integer square of radius m bounded in length by 4m² for all radii m ≥ 2?",
+  "Can every Hamiltonian cycle reconfiguration in Ore graphs be achieved using only 3-switches?",
+  "Does every finite simple planar graph have iterated pathwidth at most 6?",
+  "Do weakly stable matchings always exist in cyclic three-sided matching games of size 6?"
+ ],
+ "glossary": [
+  {
+   "term": "OP",
+   "meaning": "open problem: a conjectured mathematical statement tracked in the knowledgebase"
+  },
+  {
+   "term": "TCS",
+   "meaning": "TCS: theoretical computer science, a category of topics in mathematics and computing"
+  }
+ ],
+ "stats": {
+  "original": 144,
+  "erratum": 0,
+  "literature": 112,
+  "lemma": 883,
+  "theorems": 1139,
+  "research": 55,
+  "research_theorems": 76,
+  "sources": 129,
+  "topics": 24,
+  "announcements": 0,
+  "open": 1232,
+  "papers_read": 200
+ },
+ "issues": [],
+ "rounds": 5,
+ "zh": {
+  "title": "平面达文波特常数确定、流提升建立与项链分割界被否定",
+  "summary": "本周，研究确认了大型平面整数正方形的精确达文波特常数，证明极值零和序列至多只需三个点。其他成果解决了5-边连通符号图上的流提升，用一个具体的21点反例否定了平面项链分割界，在无先验竞争消解中建立了精确的泊松极小化极大对偶性，并确定了若干新Lazebnik-Ustimenko图族的精确围长，同时推进了良覆盖笛卡尔积图的分类。",
+  "lead": {
+   "title": "平面网格零和回路仅需三点即可达最大长度",
+   "story": "想象在从中心向各个方向延伸固定距离的正方形网格上放置踏脚石。你选取一列网格点（允许重复），它们的向量和回到中心，但没有任何更小的非空子集和为零。这样一个极小回路最长能有多长？\n\n这个最大长度定义了该正方形的达文波特常数。多年来，数学家们一直在探讨：长回路是必须造访网格中许多分散的位置，还是说最长的回路只在少数几个点之间跳跃？此前发表的一个猜想预测，对于大型正方形，其最大长度为半径平方的4倍减去不整除该半径的最小素数，并且至多使用三个点即可达到。\n\n该猜想现在已被完全证明。对于所有足够大的网格半径，达文波特常数均等于这一预测值，且每个达到极大长度的序列都至多分布在三个点上。该证明消除了以往仅针对三点序列的限制，证实了任何多点排布的长度都绝不可能超过最优的三点回路。"
+  },
+  "results": [
+   {
+    "headline": "大半径平面正方形达文波特常数等于4m²减去最小非整除素数",
+    "plain": "对于大型正方形网格，不含任何零和子序列的极长零和点序列至多只使用三个点。"
+   },
+   {
+    "headline": "正方形网格中四点极小零和序列的最大长度达到4m²−q(m)−1",
+    "plain": "在正方形网格上，四点构成的零和回路最大长度比三点记录少1。"
+   },
+   {
+    "headline": "角点及两对边集合在无界支撑下满足达文波特猜想界",
+    "plain": "位于一个角点和两条对边上的零和回路长度绝不会超过猜想界。"
+   },
+   {
+    "headline": "正方形网格中五点极小零和序列的最大长度达到4m²−q(m)−3",
+    "plain": "在正方形网格上，五点零和回路的最大长度比三点记录少3。"
+   },
+   {
+    "headline": "主要集中在两个位置的极小零和序列最大长度达到4m²−2m−1",
+    "plain": "当正方形网格中的零和回路将几乎所有点集中在两处时，其最大长度恰为4m²−2m−1。"
+   },
+   {
+    "headline": "良覆盖图幂猜想的极小反例具有可计算的字母表界",
+    "plain": "检验网格状图的幂是否拥有等大的极大独立集，可归结为检查有限大小的字母表。"
+   },
+   {
+    "headline": "最小字母表大小重复出现阻碍笛卡尔积的良覆盖幂",
+    "plain": "如果最小团的大小出现过多，某些图幂将不再具备极大独立集等大的性质。"
+   },
+   {
+    "headline": "前缀与尾部之间的素数幂间隙阻止形成良覆盖幂",
+    "plain": "坐标之间存在单个有限域阶数，会阻止所有图幂都拥有等大的极大独立集。"
+   },
+   {
+    "headline": "Recamán游走等号成立情形由三个紧致块的级联分类",
+    "plain": "具有小幅度后退的单位步游走，仅能通过三种基本模式使有见证的上步数与下步数相等。"
+   },
+   {
+    "headline": "倒数第二字母表不等式失效伴随一次递归提升排除了良覆盖幂",
+    "plain": "当倒数第二个字母表过小时，乘积图的某个幂将失去良覆盖性质。"
+   },
+   {
+    "headline": "倒数第三字母表条件失效伴随两次递归提升阻碍良覆盖幂",
+    "plain": "在倒数第三个因子处不满足递归条件，会阻止所有图幂都成为良覆盖图。"
+   },
+   {
+    "headline": "单位步整数游走中的有见证上升步数不超过下降步数的4/3",
+    "plain": "在任意单位步序列中，具有先前匹配面积的上升步数至多是下降步数的4/3倍。"
+   },
+   {
+    "headline": "5-边连通符号图存在模6同余的处处非零整数6-流",
+    "plain": "任意删去四条边后仍连通的符号网络，均可将平衡模循环转化为合法的非零整数循环。"
+   },
+   {
+    "headline": "互素时向圈图加边无法达到外尔交错界",
+    "plain": "当节点圈长度与参数互素时，向圈中添加快捷边无法将其代数连通度提升至最大。"
+   },
+   {
+    "headline": "混合素数幂Lazebnik-Ustimenko图族的精确围长确定",
+    "plain": "高维二部代数图中的最短回路长度，现已在若干新的维数与有限域无限族中确定。"
+   },
+   {
+    "headline": "固定端点最长路与最长圈至少共享k^(3/5)阶个顶点",
+    "plain": "两个选定节点间的最长路与最长圈总是共享许多节点，其数量至少以3/5次幂增长。"
+   },
+   {
+    "headline": "指定端点的两条最长路至少共享k/400个顶点",
+    "plain": "分别在各自端点对之间为最长的任意两条路径，其共享节点数与网络连通度成正比。"
+   },
+   {
+    "headline": "阶数为o(k^(3/2))的图满足混合路圈相交猜想",
+    "plain": "在规模相比连通度不算太大的网络中，一条最长路与一条最长圈总是至少共享k个节点。"
+   },
+   {
+    "headline": "阶数为o(k²)的图满足混合路圈相交猜想",
+    "plain": "在规模增长慢于连通度平方的网络中，一条最长路与一条最长圈至少共享k个节点。"
+   },
+   {
+    "headline": "线性域大小足以达到Lazebnik-Ustimenko图的猜想围长",
+    "plain": "只要有限域的大小至少为参数的20倍，二部代数图中的最短圈长就符合猜想值。"
+   },
+   {
+    "headline": "重复几何拆分证明光滑除数幂情形的精确围长",
+    "plain": "对于由整除域大小加1或减1的奇素数幂构成的所有半长，围长猜想均成立。"
+   },
+   {
+    "headline": "无先验竞争消解的精确泊松极小化极大等式与格分割获解",
+    "plain": "在未知先验概率的在线资源分配中，最坏情况损失恰好等于一维泊松矩优化问题。"
+   },
+   {
+    "headline": "21点平面构型否定两直线项链分割猜想",
+    "plain": "在平面上向三人公平分配着色点有时需要完整切三刀，从而推翻了两直线猜想。"
+   },
+   {
+    "headline": "有理旋转归约将Kadison-Singer间隙转移至不同外积",
+    "plain": "将向量旋转有理角度可在保持平衡性质的同时，构造出所有外积均互不相同的集合。"
+   }
+  ],
+  "outlook": [
+   "是否每个容流符号图都存在处处非零7-流，从而改进已知的8-流定理？",
+   "对所有半径m ≥ 2，半径为m的整数正方形中每个极小零和多重集的长度是否均以4m²为界？",
+   "Ore图中的每个哈密顿圈重构是否都能仅通过3-交换实现？",
+   "每个有限简单平面图的迭代路径宽度是否都至多为6？",
+   "大小为6的循环三方匹配博弈中是否总是存在弱稳定匹配？"
+  ],
+  "glossary": []
+ },
+ "zh_issues": [],
+ "numbers": "Lean accepted 1139 new theorems this week, drawn from 129 papers and 24 topics. Of these, 144 are new here, 0 correct a published claim, 112 formalize a published result and 883 are helper lemmas. They make 55 research-level results, in 76 theorems -- they lead the report. 1232 statements posed this week are not yet proved. The reading covered 200 new papers. This report covers 24 results in 6 fields.",
+ "disclaimer": "Written by a model (gemini-3.8-flash) from the week's Lean-verified results. Every declaration named here was checked by Lean; this summary is a reading aid and is not itself machine-checked.",
+ "minutes": 13,
+ "short_minutes": 2,
+ "outcomes": {
+  "proved": "Proved",
+  "disproved": "Disproved",
+  "partial": "Partial",
+  "new": "New result",
+  "formalized": "Formalized"
+ },
+ "zh_disclaimer": "本文由模型（gemini-3.8-flash）根据本期经 Lean 验证的结果撰写，并从英文版翻译而来。文中提到的每个定理都经过 Lean 检查；本摘要只是阅读辅助，本身未经机器检查。",
+ "zh_outcomes": {
+  "proved": "证明",
+  "disproved": "否定",
+  "partial": "部分结果",
+  "new": "新结果",
+  "formalized": "形式化验证"
+ }
+}

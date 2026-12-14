@@ -268,6 +268,25 @@ def main() -> int:
     check("a month does not want every research-level result a card of its own",
           not any("give it a result of its own" in x for x in bad), str(bad))
     m.period = "week"
+    import dataclasses
+    saved = list(m.theorems)
+    efx_t = next(t for t in m.theorems if t.name == "efx_counterexample")
+    m.theorems = [dataclasses.replace(t, post="2026-10-01-op-1") if t is efx_t else t
+                  for t in m.theorems]
+    m.theorems.append(dataclasses.replace(m.theorems[[t.name for t in m.theorems].index(
+        "efx_counterexample")], name="efx_sibling"))
+    bad = issues()
+    check("a blog post's theorems are one research-level result: one of them as main covers it",
+          not any("give it a result of its own" in x for x in bad), str(bad))
+    check("the prompt lists a post's theorems on one line",
+          "- efx_counterexample, efx_sibling (medium tier)" in weekly.render_material(m, "English"))
+    m.theorems = saved + [dataclasses.replace(efx_t, name=f"r{i}", post=f"p{i}")
+                          for i in range(weekly.PERIODS["week"].max_results + 1)]
+    bad = issues()
+    check("a week with more research-level results than results does not ask for each one",
+          not any("give it a result of its own" in x for x in bad)
+          and any("should" in x for x in bad), str(bad))
+    m.theorems = saved
     check("a month is short: fewer results and words than a week",
           weekly.PERIODS["month"].max_results < weekly.PERIODS["week"].max_results
           and weekly.PERIODS["month"].max_words < weekly.PERIODS["week"].max_words)
