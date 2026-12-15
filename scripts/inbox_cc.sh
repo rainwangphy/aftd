@@ -114,10 +114,11 @@ from aftd.kb.inbox import codex_model; c = Config.load(); print(codex_model(Stor
   [[ -n "$MODEL" ]] || MODEL="$("$AFTD_PYTHON" -c "from aftd.config import Config; print(Config.load().codex_model)" 2>/dev/null)"
   EFFORT="$("$AFTD_PYTHON" -c "from aftd.config import Config; print(Config.load().codex_effort)" 2>/dev/null)"
   export AFTD_MODEL="$MODEL"  # recorded with each item it closes (`aftd inbox stats`)
-  # Lean's generated IR can live in an external cache through this symlink.
+  # Lean's build output (ir, lib) can live in an external cache through
+  # symlinks, side by side there: the session may write that whole folder.
   LEAN_IR_DIR="${PWD}/lean/.lake/build/ir"
   LEAN_WRITE=()
-  [[ -d "$LEAN_IR_DIR" ]] && LEAN_WRITE=(--add-dir "${LEAN_IR_DIR:A}")
+  [[ -d "$LEAN_IR_DIR" ]] && LEAN_WRITE=(--add-dir "${LEAN_IR_DIR:A:h}")
   # Its sandbox with the network on: the session merges and pushes (aftd.gitsync).
   # `--search`: live web search, for the literature (the user, 2026-10-26).
   # No login shell: that rebuilds PATH from /etc/profile and loses elan's lake.
