@@ -532,10 +532,15 @@ class Store:
                 f"({','.join('?' * len(domains))}))"
             )
             args += list(domains)
-        q += " ORDER BY created_at"
-        if limit:
-            q += f" LIMIT {int(limit)}"
-        return [Node.from_row(r) for r in self.conn.execute(q, args)]
+        if limit and int(limit) > 0:
+            q += f" ORDER BY created_at LIMIT {int(limit)}"
+            return [Node.from_row(r) for r in self.conn.execute(q, args)]
+        # Sorting full proof rows in SQLite can exhaust the temporary disk
+        # during replay and dependency discovery. We already need the whole
+        # list here, so sort its references in place.
+        nodes = [Node.from_row(r) for r in self.conn.execute(q, args)]
+        nodes.sort(key=lambda node: node.created_at)
+        return nodes
 
     def search(
         self, query: str, limit: int = 25, include_failed: bool = False
