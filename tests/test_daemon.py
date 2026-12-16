@@ -188,9 +188,11 @@ def main() -> int:
     check("the publish runs in a process of its own: publish, weekly, explain",
           len(calls) == 1 and calls[0][:2] == ["setsid", "-f"]
           and all(f"--step {s}" in calls[0][-1] for s in ("publish", "weekly", "explain")), str(calls))
-    check("... and then starts the frontier's inbox, which it held off",
-          calls[0][-1].rstrip().endswith("setsid -f zsh scripts/inbox_cc.sh </dev/null >>logs/daily.cron.log 2>&1")
-          and calls[0][-1].index("--step explain") < calls[0][-1].index("inbox_cc.sh"), str(calls))
+    job = calls[0][-1]
+    check("... and starts the frontier's inbox after the release, before the explanations",
+          "setsid -f zsh scripts/inbox_cc.sh </dev/null >>logs/daily.cron.log 2>&1; " in job
+          and job.index("--step weekly") < job.index("inbox_cc.sh") < job.index("--step explain"), job)
+    check("the job is valid shell", sp.run(["bash", "-n", "-c", job]).returncode == 0, job)
 
     at = lambda hm: dt.datetime(2026, 10, 22, *map(int, hm.split(":"))).timestamp()  # noqa: E731
     cfg.read_at = ["10:30", "12:30"]

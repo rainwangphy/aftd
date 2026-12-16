@@ -903,17 +903,16 @@ class Daemon:
         the next day's, not lost between the two."""
         self.start_next_day()
         env = self._job_env(day)
-        # publish, weekly, then explain (an hour or two on a day with many
-        # proofs), one after another, on the daemon's cores and priority.
-        job = "".join(
-            f'echo "=== $(date \'+%Y-%m-%d %H:%M:%S\') step {step} (daemon)"; '
-            f'zsh scripts/daily.sh --step {step}; echo "driver: step {step} exited $?"; '
-            for step in ("publish", "weekly", "explain"))
-        # Then the frontier's sessions, which inbox_cc.sh holds off while these
-        # run: at its half past they were still running on 27 October, and the
-        # inbox waited until 22:30 with the explanations done at 21:32.
-        job += ('echo "=== $(date \'+%Y-%m-%d %H:%M:%S\') the frontier\'s inbox, after the release"; '
-                "setsid -f zsh scripts/inbox_cc.sh </dev/null >>logs/daily.cron.log 2>&1")
+        # publish, weekly, then explain (hours, on a day with many proofs), one
+        # after another, on the daemon's cores and priority. The frontier's
+        # sessions, which inbox_cc.sh holds off during the first two, start
+        # before the explanations: those hold nobody off.
+        step = lambda s: (f'echo "=== $(date \'+%Y-%m-%d %H:%M:%S\') step {s} (daemon)"; '  # noqa: E731
+                          f'zsh scripts/daily.sh --step {s}; echo "driver: step {s} exited $?"; ')
+        job = (step("publish") + step("weekly")
+               + 'echo "=== $(date \'+%Y-%m-%d %H:%M:%S\') the frontier\'s inbox, after the release"; '
+               "setsid -f zsh scripts/inbox_cc.sh </dev/null >>logs/daily.cron.log 2>&1; "
+               + step("explain"))
         with open(self.cfg.log_dir / "daily.log", "a") as out:
             subprocess.call(["setsid", "-f", "zsh", "-c", job], cwd=self.cfg.root, env=env,
                             stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT)

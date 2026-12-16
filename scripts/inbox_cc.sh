@@ -28,9 +28,10 @@ export AFTD_DAY="$(date +%Y-%m-%d)"
 # The release commits and pushes; a session's merge must not run beside it.
 # Anchored: a process that only mentions the step (a shell waiting on it,
 # say) held every session off on 22 October.
-# One held for hours is a hung step, not a release: say so in the day's log
-# (23 November: a hung explain held every session off for two days, unseen).
-if HOLD=("${(@f)$(pgrep -f "^zsh scripts/daily\.sh --step (publish|weekly|explain)")}") && (( ${#HOLD} )) && [[ -n "${HOLD[1]}" ]]; then
+# The explain step holds nobody off (it did until 17 December, some six hours
+# a night with Codex idle), only the site publish at its end (publish.py).
+# One held for hours is a hung step, not a release: say so in the day's log.
+if HOLD=("${(@f)$(pgrep -f "^(zsh scripts/daily\.sh --step (publish|weekly)|[^ ]*python[0-9.]* [^ ]*scripts/publish\.py)")}") && (( ${#HOLD} )) && [[ -n "${HOLD[1]}" ]]; then
   for p in $HOLD; do
     s=$(ps -o etimes= -p $p 2>/dev/null); s=${s// /}
     (( ${s:-0} > 4 * 3600 )) && print "$(date '+%F %T') inbox: held off by a step running $(( s / 3600 ))h (pid $p: $(ps -o args= -p $p))" >> "logs/inbox-cc-$AFTD_DAY.log"

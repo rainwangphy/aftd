@@ -193,8 +193,7 @@ class Config:
     explain_build_timeout: int = 1200
     # The explain step stops taking theorems after this many hours; the rest
     # wait for the next day's step. `scripts/daily.sh` kills the step outright
-    # two hours past it: on 23 November one hung for two days, and while it ran
-    # every Claude Code and Codex session sat out (scripts/inbox_cc.sh).
+    # two hours past it: on 23 November one hung for two days.
     explain_hours: float = 8.0
     # Earlier days' theorems still unexplained (an explain step stopped
     # midway) are taken up again for this many days.

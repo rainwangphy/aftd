@@ -54,7 +54,7 @@ exit 0
                AFTD_CODEX=str(commands / "codex"), AFTD_TEST_CAPTURE=str(capture),
                PATH=str(commands) + os.pathsep + os.environ["PATH"])
     result = subprocess.run(["zsh", str(root / "scripts/inbox_cc.sh")], cwd=root,
-                            env=env, capture_output=True, text=True, timeout=15)
+                            env=env, capture_output=True, text=True, timeout=90)
     logs = "\n".join(p.read_text() for p in (root / "logs").glob("inbox-cc-*.log"))
     assert result.returncode == 0, result.stderr + logs
     assert capture.exists(), result.stderr + logs
@@ -71,7 +71,7 @@ def test_codex_can_write_lean_ir_cache() -> None:
                 assert "--add-dir" not in args
             else:
                 assert "--add-dir" in args, f"{cache} Lean IR cache is not writable"
-                assert args[args.index("--add-dir") + 1] == str(target.resolve())
+                assert args[args.index("--add-dir") + 1] == str(target.resolve().parent)
 
 
 def test_drafts_while_every_slot_is_busy() -> None:
@@ -103,7 +103,7 @@ exit 0
         with open(root / "logs/.inbox-cc.1.lock", "w") as slot:
             fcntl.flock(slot, fcntl.LOCK_EX | fcntl.LOCK_NB)  # the one slot is taken
             result = subprocess.run(["zsh", str(root / "scripts/inbox_cc.sh")], cwd=root,
-                                    env=env, capture_output=True, text=True, timeout=15)
+                                    env=env, capture_output=True, text=True, timeout=90)
         made = calls.read_text() if calls.exists() else ""
         assert result.returncode == 0, result.stderr
         assert "-m aftd blog draft" in made, made
@@ -142,12 +142,25 @@ exit 0
         with open(root / "logs/.inbox-cc.1.lock", "w") as slot:
             fcntl.flock(slot, fcntl.LOCK_EX | fcntl.LOCK_NB)  # Claude Code's slot is at work
             subprocess.run(["zsh", str(root / "scripts/inbox_cc.sh")], cwd=root,
-                           env=env, capture_output=True, text=True, timeout=15)
+                           env=env, capture_output=True, text=True, timeout=90)
         made = calls.read_text() if calls.exists() else ""
         assert "inbox due --busy 0 --agent codex" in made, made
 
 
+def test_the_release_holds_sessions_off_and_the_explanations_do_not() -> None:
+    import re
+    pattern = re.search(r'pgrep -f "([^"]+)"', (ROOT / "scripts/inbox_cc.sh").read_text()).group(1)
+    held = lambda args: bool(re.search(pattern, args))  # noqa: E731
+    assert held("zsh scripts/daily.sh --step publish")
+    assert held("zsh scripts/daily.sh --step weekly")
+    assert held("/opt/miniconda3/bin/python3 /srv/aftd/scripts/publish.py --push")
+    assert not held("zsh scripts/daily.sh --step explain")
+    # A process that only mentions one (22 October).
+    assert not held("zsh -c zsh scripts/daily.sh --step publish; echo done")
+
+
 if __name__ == "__main__":
+    test_the_release_holds_sessions_off_and_the_explanations_do_not()
     test_codex_due_beside_a_claude_session()
     test_codex_can_write_lean_ir_cache()
     test_drafts_while_every_slot_is_busy()

@@ -75,7 +75,7 @@ step() {
     publish) print "driver: publishing"
       "$AFTD_PYTHON" -m aftd daily --phase publish --no-explain ;;
     # Killed (with its REPLs: the whole process group) two hours past
-    # `explain_hours`: a hung explain holds every inbox session off.
+    # `explain_hours`: a hung explain never reaches its publish.
     explain) print "driver: explaining"
       H="$("$AFTD_PYTHON" -c "from aftd.config import Config; print(int(Config.load().explain_hours * 60) + 120)" 2>/dev/null)"
       timeout -k 300 "${H:-600}m" "$AFTD_PYTHON" -m aftd daily --phase explain ;;
