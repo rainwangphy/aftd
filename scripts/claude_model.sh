@@ -22,7 +22,9 @@ if [[ "$1" == note ]]; then
   line="$(tail -n 60 "$2" 2>/dev/null | grep -oiE "hit your [A-Za-z]+ limit[^(]*" | tail -1)"
   [[ -n "$line" ]] || exit 0
   model="${${(L)line#hit your }%% *}"
-  [[ "$model" == usage ]] && exit 0   # the account's own limit, not one model's
+  # Any other word ("usage", "weekly", "session") is the account's own limit, not
+  # one model's: the caller waits an hour ("weekly" passed for a model on 2026-12-15).
+  [[ "$model" == (fable|opus|sonnet|haiku) ]] || exit 0
   when="$(print -r -- "$line" | sed -nE 's/.*resets ([^,(]*),? *([0-9:apm]*).*/\1 \2/p')"
   until=$(date -d "$when" +%s 2>/dev/null)
   [[ -n "$until" ]] && (( until < $(date +%s) )) && until=$(date -d "$when next year" +%s 2>/dev/null)
