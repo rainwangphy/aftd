@@ -156,6 +156,27 @@ def main() -> int:
     check("an earlier day's leftover is explained too",
           sorted(StubInterpreter.calls) == ["t0", "t1", "t2"], str(StubInterpreter.calls))
 
+    # One that `aftd interpret` explained after the list was made is left alone.
+    class Elsewhere(StubInterpreter):
+        def explain(self, node):
+            if node.name == "t0":
+                other = self.store.get(self.ids["t1"])
+                self.store.update(other.id, meta={**other.meta, "interpretation": {"summary": "elsewhere"}})
+            return super().explain(node)
+
+        def __init__(self, cfg, llm, store, **kw):
+            self.store, self.ids = store, {n.name: n.id for n in store.nodes()}
+
+    daily_mod.Interpreter = Elsewhere
+    try:
+        store, nodes, day = run(compiled=True, n_nodes=3, workers=1)
+    finally:
+        daily_mod.Interpreter = StubInterpreter
+    check("one explained elsewhere meanwhile is skipped",
+          sorted(StubInterpreter.calls) == ["t0", "t2"] and day.report.explained == ["t0", "t2"]
+          and store.get(nodes[1].id).meta["interpretation"]["summary"] == "elsewhere",
+          str(StubInterpreter.calls))
+
     print(f"\n{'ALL PASSED' if FAILS == 0 else f'{FAILS} FAILURE(S)'}")
     return 1 if FAILS else 0
 

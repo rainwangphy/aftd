@@ -874,9 +874,13 @@ class Daily:
 
     def explain_one(self, interp: Interpreter, store, n: Node) -> bool:
         """Explain `n` and keep the explanation, with Lean's goals at each tactic
-        for the site's proof stepper. False if the interpreter failed."""
+        for the site's proof stepper. False if the interpreter failed, or if
+        another process (`aftd interpret`) explained it since the list was made."""
+        n = store.get(n.id) or n
+        if n.meta.get("interpretation"):
+            return False
         try:
-            it = interp.explain(store.get(n.id) or n)
+            it = interp.explain(n)
         except Exception as e:
             self.log(f"  interpreter failed on {n.name}: {e}")
             return False
