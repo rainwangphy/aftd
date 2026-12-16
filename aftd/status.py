@@ -154,34 +154,42 @@ def _frontier_track(cfg: Config, start: float, now: float) -> list[list]:
     waiting in its hours and off outside them, in five-minute steps."""
     from .kb.inbox import agent_hours, in_hours
 
-    # A session begun before the day (a run lasts at most a few hours) still
-    # runs into it: read from `back` before `start`.
-    back = start - 6 * 3600
-    live = []  # +1 at a session's start, -1 at its exit
+    # Each session from its start line to its exit line, paired by slot: on 16
+    # December the exit of one begun ten hours before, its start out of the
+    # window read, was counted against another still running. Without an exit
+    # line (killed) it ends where the slot's next begins, or at its time limit.
+    cap = {"Claude Code": cfg.cc_session_minutes, "Codex": cfg.codex_session_minutes}
+    cap = {k: (v + 20) * 60 for k, v in cap.items()}  # inbox_cc.sh: 15 min over, 5 to kill
+    marks = []
     for k in range(-1, 2):
         date = time.strftime("%Y-%m-%d", time.localtime(start + 86400 * k))
         try:
             text = (cfg.log_dir / f"inbox-cc-{date}.log").read_text(errors="replace")
         except OSError:
             continue
-        for m in re.finditer(r"^=== (\S+ \S+) (?:Claude Code|Codex) (session \d+ exited|session|exited)",
-                             text, re.M):
-            t = time.mktime(time.strptime(m.group(1), "%Y-%m-%d %H:%M:%S"))
-            if back <= t <= now:
-                live.append((t, -1 if m.group(2).endswith("exited") else 1))
-    live.sort()
+        for m in re.finditer(r"^=== (\S+ \S+) (Claude Code|Codex) session (\d+)( exited)?", text, re.M):
+            at = time.mktime(time.strptime(m.group(1), "%Y-%m-%d %H:%M:%S"))
+            if at <= now:
+                marks.append((at, not m.group(4), m.group(2), m.group(3)))
+    marks.sort()  # an exit before a start of the same second
+    runs: list[list[float]] = []
+    open_: dict[str, list[float]] = {}
+    for at, begins, agent, slot in marks:
+        if run := open_.pop(slot, None):
+            run[1] = min(run[1], at)
+        if begins:
+            open_[slot] = [at, at + cap[agent]]
+            runs.append(open_[slot])
     segs: list[list] = []
-    t, i, n = start, 0, 0
-    while i < len(live) and live[i][0] < start:
-        n = max(0, n + live[i][1])
-        i += 1
+    t = start
     while t < now:
-        while i < len(live) and live[i][0] < t + 300:
-            n = max(0, n + live[i][1])
-            i += 1
-        state = "working" if n else ("waiting" if any(in_hours(agent_hours(cfg, a), t)
-                                                      for a in cfg.cc_agents) else "off")
-        a, b = (t - start) / 60, (min(t + 300, now) - start) / 60
+        end = min(t + 300, now)
+        if any(x <= end < y for x, y in runs):
+            state = "working"
+        else:
+            state = ("waiting" if any(in_hours(agent_hours(cfg, a), t) for a in cfg.cc_agents)
+                     else "off")
+        a, b = (t - start) / 60, (end - start) / 60
         if segs and segs[-1][2] == state:
             segs[-1][1] = round(b, 1)
         else:

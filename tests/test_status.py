@@ -15,7 +15,7 @@ from aftd.config import Config  # noqa: E402
 from aftd.daily import Daily  # noqa: E402
 from aftd.kb import Store  # noqa: E402
 from aftd.kb import day as kbday  # noqa: E402
-from aftd.status import _research_tiers, _runs  # noqa: E402
+from aftd.status import _frontier_track, _research_tiers, _runs  # noqa: E402
 
 DAY = "2026-10-27"
 
@@ -170,9 +170,39 @@ def test_a_queued_reading_ends_after_the_one_it_waited_for() -> None:
     assert got == [("20:30", 0, "21:58"), ("21:38", None, None)], got
 
 
+def test_a_codex_session_still_running_is_working() -> None:
+    # 16 December: session 3 of 04:19 ended at 14:24, while session 2 ran; its
+    # exit was counted against that one, and the page said waiting all evening.
+    ts = lambda x: time.mktime(time.strptime(x, "%Y-%m-%d %H:%M:%S"))  # noqa: E731
+    start = ts("2026-12-16 20:00:00")
+
+    def track(log: str, now: str) -> list[list]:
+        with tempfile.TemporaryDirectory(prefix="aftd-status-") as t:
+            cfg = Config()
+            cfg.log_dir = Path(t)
+            cfg.cc_agents, cfg.codex_hours = ["claude", "codex", "codex"], "always"
+            cfg.codex_session_minutes = 600
+            (cfg.log_dir / "inbox-cc-2026-12-16.log").write_text(log)
+            return _frontier_track(cfg, start, ts(now))
+
+    log = ("=== 2026-12-16 04:19:34 Codex session 2 (m): 7 urgent item(s), 0 session(s) running\n"
+           "=== 2026-12-16 04:19:47 Codex session 3 (m): 7 urgent item(s), 1 session(s) running\n"
+           "=== 2026-12-16 14:06:59 Codex session 2 exited 0\n"
+           "=== 2026-12-16 14:07:17 Codex session 2 (m): 7 urgent item(s), 1 session(s) running\n"
+           "=== 2026-12-16 14:24:34 Codex session 3 exited 0\n"
+           "=== 2026-12-16 19:46:02 Claude Code session 1: 1 urgent item(s), 0 session(s) running\n"
+           "=== 2026-12-16 20:06:23 Claude Code session 1 exited 0\n")
+    assert track(log, "2026-12-16 21:00:00") == [[0.0, 60.0, "working"]]
+    # Its exit ends it; one killed without an exit line ends at its time limit.
+    assert track(log + "=== 2026-12-16 20:30:00 Codex session 2 exited 0\n",
+                 "2026-12-16 21:00:00") == [[0.0, 25.0, "working"], [25.0, 60.0, "waiting"]]
+    assert track(log, "2026-12-17 02:00:00")[-1][2] == "waiting"
+
+
 if __name__ == "__main__":
     test_counts_as_the_news_entry()
     test_the_days_first_publish_is_marked_at_its_time()
     test_the_page_marks_the_point_at_its_minute()
     test_a_queued_reading_ends_after_the_one_it_waited_for()
+    test_a_codex_session_still_running_is_working()
     print("ALL PASSED")
