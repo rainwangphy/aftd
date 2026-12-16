@@ -31,7 +31,7 @@ def main() -> int:
     store = Store(tmp / "kb.sqlite3")
     removed: list[str] = []
     env = types.SimpleNamespace(
-        remove_node_file=removed.append, regenerate_root=lambda names: None
+        root=tmp, remove_node_file=removed.append, regenerate_root=lambda names: None
     )
     kb = KnowledgeBase(Config(), store, env)
 

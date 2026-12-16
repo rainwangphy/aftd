@@ -1,35 +1,31 @@
+# Python
 __pycache__/
 *.pyc
+.DS_Store
+
+# The system's own state, logs and local configuration
 state/
 logs/
-# export/ holds generated Markdown (`aftd export`, `aftd interpret --out`);
-# only the write-ups are tracked: PDFs, their LaTeX sources and the template.
-# export/*
-!export/papers/
-!export/source/
-!export/smu-diga.zip
 aftd.config.json
 
-# Lean build products and vendored packages
-lean/.lake/
-lean/AFTD/Scratch/
-
-# Credentials -- never commit. The key file itself is local-only; see README
-# for GEMINI_API_KEY / gemini_key_file.
+# Credentials: never commit (see docs/usage.md)
 api_keys/
 *.key
 .env
 
-# Generated artifacts
+# Lean build products, vendored packages, scratch files
+lean/.lake/
+lean/AFTD/Scratch/
+
+# Generated files; of export/ only the open problem list is tracked
 _site/
-# The snapshot and the issues are generated; the public repo holds the record.
+export/*
+!export/open-problems.md
 platform/web/data/
 dag.html
 board.html
 *.dot
+
+# The paper corpus is fetched, not distributed
 papers/*
 !papers/README.md
-
-
-.DS_Store
-
