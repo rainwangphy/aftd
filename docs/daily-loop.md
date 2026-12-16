@@ -115,7 +115,7 @@ python3 -m aftd problems papers            # which papers the scout read / scree
 python3 -m aftd problems set-status OP-4 dropped --note "trivial"
 python3 -m aftd problems link OP-4 some_node --role partial
 python3 -m aftd problems add --title ... --statement @q.txt --source arXiv:... --topic ...
-python3 -m aftd problems export            # -> export/open-problems.md (rewritten automatically after every scout)
+python3 -m aftd problems export            # -> docs/open-problems.md (rewritten automatically after every scout)
 ```
 
 **One reading has four steps.**
@@ -140,7 +140,7 @@ python3 -m aftd problems export            # -> export/open-problems.md (rewritt
    statement and a proof sketch. They go into the `paper_results` table (`PR-n`), not into the open
    problem list, and not onto the website's open problems page; the daily to-do (`logs/daily-<date>.md`) lists them in a separate section, and
    when formalizing they are attached via `aftd add`'s `paper_result: "PR-n"`, with the proof sketch automatically becoming the prover's `plan`.
-4. **Export** `export/open-problems.md`.
+4. **Export** `docs/open-problems.md`.
 
 **Two kinds of entries, checked differently:**
 

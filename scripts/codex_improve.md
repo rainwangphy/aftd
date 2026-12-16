@@ -13,7 +13,7 @@ proof, and the held-out test split must agree. You do not run the bench.
   JSON line per item: `stratum` (easy: proved at first try in production;
   hard: the prover failed, a stronger agent proved it later; op: only a
   stronger agent ever tried), `outcome`, `reason` (why it failed), `turns`,
-  and `proof` when it succeeded. `bench/prover-v1.json` has the statements.
+  and `proof` when it succeeded. `tests/bench/prover-v1.json` has the statements.
 - The live prover's record, `state/kb.sqlite3`, table `attempts` (read
   its schema first): `failure_class`, `approach`, `error_excerpt`,
   `lemmas_wanted`, `turns` for the agent `prover` over the last weeks.

@@ -41,8 +41,8 @@ def main() -> int:
     tmp = Path(tempfile.mkdtemp())
     cfg = Config()
     cfg.root = tmp
-    (tmp / "bench").mkdir()
-    (tmp / "bench" / "prover-v1.json").write_text(json.dumps(
+    (tmp / "tests" / "bench").mkdir(parents=True)
+    (tmp / "tests" / "bench" / "prover-v1.json").write_text(json.dumps(
         {"items": [{"name": "secret_bench_item_name", "split": "test"}]}))
 
     print("1. The policy the prover reads")

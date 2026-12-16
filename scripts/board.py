@@ -9,7 +9,7 @@ the end, an acknowledgement of whoever paid for the tokens that produced it.
 
     python3 scripts/board.py --out board.html
 
-Funding is read from `funding.json` (copy `funding.example.json`):
+Funding is read from `funding.json` (copy `scripts/funding.example.json`):
 
     {"currency": "USD",
      "grants": [{"funder": "Ada Lovelace", "amount_usd": 120,

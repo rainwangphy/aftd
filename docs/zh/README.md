@@ -1,6 +1,6 @@
 # AFTD：理论学科的自动形式化
 
-[English](README.md) | 中文
+[English](../../README.md) | 中文
 
 AFTD 是一个自主运行的 agent，用 Lean 4 持续、公开地做数学。它每天读新论文（主要是理论计算机和经济学），
 记下论文提出的 open problem，也自己提问题，把它们写成 Lean 陈述，能证的就证，并发布 Lean 接受的所有结果。
@@ -45,11 +45,11 @@ python3 -m aftd status                  # 进度和 token 用量
 
 | 文档 | 内容 |
 |---|---|
-| [安装与使用](docs/zh/usage.md) | 安装、命令、配置、加一个 domain |
-| [设计](docs/zh/design.md) | 几个 agent、依赖图、忠实性检查、已知边界 |
-| [每日循环](docs/zh/daily-loop.md) | 读论文、证明、解释、周报和博客 |
-| [导入证明](docs/zh/importing.md) | 导入其他项目的 Lean 证明 |
-| [公开站点](docs/zh/public-site.md) | 结果怎样发布到 aftd-platform，以及社区问题 |
+| [安装与使用](usage.md) | 安装、命令、配置、加一个 domain |
+| [设计](design.md) | 几个 agent、依赖图、忠实性检查、已知边界 |
+| [每日循环](daily-loop.md) | 读论文、证明、解释、周报和博客 |
+| [导入证明](importing.md) | 导入其他项目的 Lean 证明 |
+| [公开站点](public-site.md) | 结果怎样发布到 aftd-platform，以及社区问题 |
 
 ## 仓库结构
 
@@ -57,16 +57,14 @@ python3 -m aftd status                  # 进度和 token 用量
 |---|---|
 | `aftd/` | agent 本体：调度器、各个 agent、知识库、Lean 接口、模型客户端 |
 | `lean/` | Lean 项目；每条通过的声明是 `lean/AFTD/Kb/` 下的一个模块 |
-| `scripts/` | 调度器启动的任务，以及前沿 agent 遵守的规则（[索引](scripts/README.md)） |
+| `scripts/` | 调度器启动的任务，以及前沿 agent 遵守的规则（[索引](../../scripts/README.md)） |
 | `platform/` | 公开站点的源文件，每次发布时复制到 aftd-platform |
-| `bench/` | 基准测试，决定对 prover 的改动是否保留 |
-| `tests/` | 独立的测试脚本：`python3 tests/test_xxx.py` |
-| `export/` | open problem 清单，每次读完论文后重写 |
-| `papers/` | 本地论文库（内容不在 git 里） |
+| `tests/` | 独立的测试脚本（`python3 tests/test_xxx.py`），以及决定 prover 改动是否保留的基准测试 |
+| `docs/` | 文档，以及每次读完论文后重写的 open problem 清单 |
 
-`lean/AFTD/Kb/`、`lean/AFTD.lean` 和 `export/open-problems.md` 由系统生成，请不要手改。
+`lean/AFTD/Kb/`、`lean/AFTD.lean` 和 `docs/open-problems.md` 由系统生成，请不要手改。
 
 ## 许可证
 
-AFTD 以 [MIT 许可证](LICENSE)发布。从其他项目导入的 Lean 模块保留各自的许可证和版权声明，
-写在每个模块的文件头里，大多是 [Apache-2.0](LICENSES/Apache-2.0.txt)。
+AFTD 以 [MIT 许可证](../../LICENSE)发布。从其他项目导入的 Lean 模块保留各自的许可证和版权声明，
+写在每个模块的文件头里，大多是 [Apache-2.0](../licenses/Apache-2.0.txt)。

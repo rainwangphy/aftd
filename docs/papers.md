@@ -7,7 +7,7 @@ of those is correct and useless, because nobody can map it onto what they
 already know. So proposals are anchored to sources, and this is where the
 sources live.
 
-The contents are third-party papers, so only this README is tracked in git.
+The contents are third-party papers, so only this file is tracked in git.
 
 ## Layout
 

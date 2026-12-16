@@ -181,7 +181,7 @@ python3 -m aftd papers list
 ```
 
 It also runs with an empty corpus (degrading to only the reference list in the prompt), but much weaker.
-For details see [papers/README.md](../papers/README.md).
+For details see [papers.md](papers.md).
 
 In Manager triage, each provenance is reviewed separately: `literature` is checked against its source,
 `lemma` is checked for whether it really leads to the goal it claims, and `original` has no source to check,
@@ -360,7 +360,7 @@ tests/
   test_replay_order.py       the REPL replay log grows only at the tail
   test_used_nodes.py         dependency edges are read from the proof text (including dotted names)
   every test is a standalone script: `python3 tests/test_xxx.py`
-papers/            paper corpus (contents are not in git, see papers/README.md)
+papers/            paper corpus (contents are not in git, see docs/papers.md)
 ```
 
 ## Known limitations

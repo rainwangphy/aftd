@@ -5,7 +5,7 @@ It is the measuring stick for changing the agents themselves (a prompt, a
 model, a turn budget): a change is kept when it proves more of the same items,
 not when the daily counts look better -- those move with what gets proposed.
 
-  freeze   pick items from the live database into bench/<suite>.json
+  freeze   pick items from the live database into tests/bench/<suite>.json
   run      replay a split on a copy of the database, results in state/bench/<tag>/
   report   solved per stratum, and run against run on the items both tried
 
@@ -68,7 +68,7 @@ is rejected after Lean accepts it.
 
 def suite_path(cfg, suite: str) -> Path:
     p = Path(suite)
-    return p if p.suffix == ".json" and p.exists() else Path(cfg.root) / "bench" / f"{suite}.json"
+    return p if p.suffix == ".json" and p.exists() else Path(cfg.root) / "tests" / "bench" / f"{suite}.json"
 
 
 def run_dir(cfg, tag: str) -> Path:

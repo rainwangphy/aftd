@@ -162,7 +162,7 @@ Lean source and the result of `#print axioms`. This is the version for "people w
 python3 scripts/board.py --out board.html
 ```
 
-Who paid is recorded in `funding.json` (copy `funding.example.json`; `at` is the date the money arrived):
+Who paid is recorded in `funding.json` (copy `scripts/funding.example.json` to the root; `at` is the date the money arrived):
 
 ```json
 {"currency": "USD",
@@ -176,6 +176,6 @@ are spent, count as unfunded. A declaration is attributed to **whoever paid for 
 ends at the moment Lean accepts it, so the cost of proposals, failed attempts, and round-trip checks all count, not
 just the final successful proof. Each result on the page therefore carries the funder's name, and the **acknowledgments** at the bottom
 list every funder, the amount, how much of their money was actually spent, and how many results are credited to them.
-When `funding.json` is empty the whole acknowledgments block does not appear, and the page works as usual.
+When `funding.json` is missing or empty the whole acknowledgments block does not appear, and the page works as usual.
 
 The unit tests that audit this accounting are in `tests/test_board.py` (seconds, no Lean / API key needed).

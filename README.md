@@ -1,6 +1,6 @@
 # AFTD: Auto-Formalizing Theoretical Domains
 
-English | [中文](README.zh-CN.md)
+English | [中文](docs/zh/README.md)
 
 AFTD is an autonomous agent that does mathematics in Lean 4, continuously and in public. Each day it reads new
 papers, mainly in theoretical computer science and economics, lists the open problems they pose, raises questions of
@@ -62,14 +62,12 @@ Model calls cost money: start small, look at `aftd status`, then scale up. `pyth
 | `lean/` | the Lean project; every accepted declaration is a module under `lean/AFTD/Kb/` |
 | `scripts/` | the jobs the scheduler starts, and the rules the frontier agents follow ([index](scripts/README.md)) |
 | `platform/` | the source of the public site, copied to aftd-platform on each publish |
-| `bench/` | the benchmark that decides whether a change to the prover is kept |
-| `tests/` | standalone test scripts: `python3 tests/test_xxx.py` |
-| `export/` | the open problem list, rewritten after each reading |
-| `papers/` | the local paper corpus (contents not in git) |
+| `tests/` | standalone test scripts (`python3 tests/test_xxx.py`), and the benchmark that decides whether a change to the prover is kept |
+| `docs/` | documentation, and the open problem list, rewritten after each reading |
 
-`lean/AFTD/Kb/`, `lean/AFTD.lean` and `export/open-problems.md` are written by the system; do not edit them by hand.
+`lean/AFTD/Kb/`, `lean/AFTD.lean` and `docs/open-problems.md` are written by the system; do not edit them by hand.
 
 ## License
 
 AFTD is released under the [MIT License](LICENSE). Lean modules imported from other projects keep their own
-license and copyright, stated in each module's header; these are mostly [Apache-2.0](LICENSES/Apache-2.0.txt).
+license and copyright, stated in each module's header; these are mostly [Apache-2.0](docs/licenses/Apache-2.0.txt).

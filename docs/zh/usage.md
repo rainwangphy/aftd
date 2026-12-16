@@ -162,7 +162,7 @@ Lean 源码和 `#print axioms` 的结果。这是给"不会逐行读 Lean 的人
 python3 scripts/board.py --out board.html
 ```
 
-谁出的钱写在 `funding.json` 里（照着 `funding.example.json` 抄，`at` 是到账日期）：
+谁出的钱写在 `funding.json` 里（照着 `scripts/funding.example.json` 抄，放在根目录，`at` 是到账日期）：
 
 ```json
 {"currency": "USD",
@@ -176,6 +176,6 @@ python3 scripts/board.py --out board.html
 Lean 接受它的那一刻结束，所以提案、失败的尝试、往返验证的开销都算在里面，而不
 只是最后那次成功的证明。页面上每条结果因此会带上资助人的名字，底部的**致谢**
 列出每位资助人、金额、他们的钱实际付掉了多少、以及有多少条结果署了他们的名字。
-`funding.json` 为空时整个致谢区块不出现，页面照常可用。
+没有 `funding.json` 或它为空时整个致谢区块不出现，页面照常可用。
 
 核对这套账的单元测试在 `tests/test_board.py`（秒级，不需要 Lean / API key）。

@@ -3104,7 +3104,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("bench", help="the prover benchmark: freeze items, run a policy, report")
     p.add_argument("action", choices=["freeze", "run", "report"])
     p.add_argument("tags", nargs="*", help="report: the runs to compare (first two are paired)")
-    p.add_argument("--suite", default="prover-v1", help="bench/<suite>.json")
+    p.add_argument("--suite", default="prover-v1", help="tests/bench/<suite>.json")
     p.add_argument("--db", help="freeze: the database to pick from (default: this config's)")
     p.add_argument("--easy", type=int, default=40)
     p.add_argument("--hard", type=int, default=60)

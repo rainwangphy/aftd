@@ -274,7 +274,7 @@ class Config:
     # Regexes (case-insensitive) over title, abstract and comment: papers to skip.
     scout_avoid: list[str] = field(default_factory=list)
     # Where the list is exported after every reading. Empty string: not at all.
-    open_problems_md: Path | None = ROOT / "export" / "open-problems.md"
+    open_problems_md: Path | None = ROOT / "docs" / "open-problems.md"
     # How many open entries of its topic the Proposer is shown per call.
     open_problems_in_prompt: int = 6
     # How many recent paper results of its topic the Proposer is shown per call.

@@ -117,7 +117,7 @@ python3 -m aftd problems papers            # scout 读过 / 筛掉 / 跳过了�
 python3 -m aftd problems set-status OP-4 dropped --note "trivial"
 python3 -m aftd problems link OP-4 some_node --role partial
 python3 -m aftd problems add --title ... --statement @q.txt --source arXiv:... --topic ...
-python3 -m aftd problems export            # -> export/open-problems.md（每次 scout 后自动重写）
+python3 -m aftd problems export            # -> docs/open-problems.md（每次 scout 后自动重写）
 ```
 
 **一次阅读分四步。**
@@ -143,7 +143,7 @@ python3 -m aftd problems export            # -> export/open-problems.md（每次
    检查）、定理编号、自足的陈述和证明梗概。它们进 `paper_results` 表（`PR-n`），不进 open
    problem 清单，也不上网站的 open problems 页；每日待办（`logs/daily-<日期>.md`）里单列一节，
    形式化时用 `aftd add` 的 `paper_result: "PR-n"` 挂上，证明梗概自动成为 prover 的 `plan`。
-4. **导出** `export/open-problems.md`。
+4. **导出** `docs/open-problems.md`。
 
 **两种条目，检查方式不同：**
 

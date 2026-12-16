@@ -179,7 +179,7 @@ python3 -m aftd papers list
 ```
 
 语料库空着也能跑（退化成只用 prompt 里的 reference 清单），但弱很多。
-细节见 [papers/README.md](../../papers/README.md)。
+细节见 [papers.md](../papers.md)。
 
 Manager triage 时按 provenance 分别审：`literature` 对着 source 查，
 `lemma` 查它是不是真的通向它声称的目标，`original` 没有 source 可查，
@@ -358,7 +358,7 @@ tests/
   test_replay_order.py       REPL 重放日志只在尾部增长
   test_used_nodes.py         依赖边从证明文本读出（含点号名）
   每个测试都是独立脚本：`python3 tests/test_xxx.py`
-papers/            论文语料库（内容不入 git，见 papers/README.md）
+papers/            论文语料库（内容不入 git，见 docs/papers.md）
 ```
 
 ## 已知边界

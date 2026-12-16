@@ -17,15 +17,13 @@ api_keys/
 lean/.lake/
 lean/AFTD/Scratch/
 
-# Generated files; of export/ only the open problem list is tracked
+# Generated files
 _site/
-export/*
-!export/open-problems.md
+export/
 platform/web/data/
 dag.html
 board.html
 *.dot
 
-# The paper corpus is fetched, not distributed
-papers/*
-!papers/README.md
+# The paper corpus is fetched, not distributed (see docs/papers.md)
+/papers/
