@@ -17,6 +17,8 @@ from aftd.agents.interpreter import (
     TacticStep,
     check_grounding,
     coverage_lines,
+    is_placeholder,
+    line_ranges,
     interpretable,
     names_in,
     numbered,
@@ -162,7 +164,7 @@ def main() -> int:
     gap = Interpretation(name="x", summary="s", steps=[Step(3, 3, "a", "b")])
     issues = check_grounding(gap, src, cov)
     check("an unexplained tactic is caught",
-          any("line(s) 4, 5" in i for i in issues), str(issues))
+          any("line(s) 4–5" in i for i in issues), str(issues))
 
     lazy = Interpretation(name="x", summary="Test summary.", steps=[
         Step(s.start_line, s.end_line, "test", "test") for s in it.steps])
@@ -178,6 +180,25 @@ def main() -> int:
     check("a real summary that mentions testing is not",
           not any("placeholder" in i for i in check_grounding(Interpretation(
               name="x", summary="Testing every case shows the bound.", steps=it.steps), src, cov)))
+
+    trial = ["dummy summary", "Step 1", "explanation 2", "foo", "7", "...", "The rest of the proof.",
+             "dummy summary that is not a placeholder but explains the three-arm star",
+             "Test summary: the codes are lifted to homogeneous polynomials.",
+             "A real summary sketch to test coverage. The proof constructs gadget matroids.",
+             "This is a proof sketch to see what lines the checker accepts."]
+    check("trial text is caught, however it is worded",
+          all(is_placeholder(x) for x in trial), str([x for x in trial if not is_placeholder(x)]))
+    real = ["Contradiction.", "By computation.", "n = 2", "|A| ≤ k", "By induction on n.", "grid_step",
+            "The voters assigned to none (dummy voters) number n / (k + 1).",
+            "For a zero-test transition on either counter, the first step is forced.",
+            "We test the infimum against the trivial protocol.",
+            "It suffices to check the coverage condition for eight values of n.",
+            "The checker accepts the 23-triad decomposition, so every test step succeeds."]
+    check("real text is not", not any(is_placeholder(x) for x in real),
+          str([x for x in real if is_placeholder(x)]))
+    check("a claim may be a heading, an explanation may not",
+          not is_placeholder("Main theorem", prose=False) and is_placeholder("Main theorem."))
+    check("lines are listed as ranges", line_ranges({3, 4, 5, 9}) == "3–5, 9")
 
     order = Interpretation(name="x", summary="s", steps=[
         Step(4, 5, "a", "b"), Step(3, 3, "c", "d")])

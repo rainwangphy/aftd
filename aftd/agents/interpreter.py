@@ -602,10 +602,57 @@ def stored_trace(store: Store, node: Node) -> dict | None:
 
 # What a model leaves in a field when it tries the tool out: on 29 October 157
 # stored explanations (6%) read "test" or "Test summary." and passed every
-# other check, so they were kept and published.
-_PLACEHOLDER = re.compile(
-    r"\s*(test(ing)?( summary)?|todo|tbd|placeholder|rest of the proof|everything else"
-    r"|lorem ipsum.*|\.\.\.|…|n/?a)\s*[.!]?\s*$", re.I)
+# other check, so they were kept and published. By 16 December it wrote "dummy",
+# "step 1", "foo", and "dummy summary that is not a placeholder", so the rule is
+# no longer a list of phrases: a field is refused when every word in it is
+# filler, or when it talks about the submission instead of the proof.
+_FILLER = frozenset("""
+test tests testing tested dummy mock trial foo bar baz qux todo tbd placeholder
+placeholders lorem ipsum na step steps claim claims explanation explanations
+explain explains expl exp summary sketch overview text description rest remaining
+remainder everything else all whole entire full complete overall proof part line
+lines range ranges cover covers covering coverage a an the of for to in and is it
+this that here from with on by some one two three first second third next last final
+""".split())
+# "Main theorem" may head a step, but it explains nothing.
+_FILLER_PROSE = _FILLER | frozenset(
+    "main helper auxiliary lemma lemmas theorem argument".split())
+_PROBE = re.compile(
+    r"""\b(dummy|test|mock|fake|placeholder)\s+(proof\s+)?(summary|claim|explanation|sketch
+            |description|submission)\b | ^\W*(a\s+)?(dummy|test|mock)\s+(text|step)\b
+      | \bsummary\s+(dummy|test|placeholder)\b | \bsketch\s+(test|placeholder)\b
+      | \bnon-placeholder\b | \bplaceholder\s+check | \bnot\s[^.]{0,40}\bplaceholder\b
+      | \b(to|for)\s+(test|testing|check|checking)\s+(the\s+)?
+            ((start|end)\s+lines?|line\s+(coverage|ranges?|numbers?)
+            |step\s+(boundar|range)|(validator|checker)\s+(coverage|rules|range))
+      | \bto\s+test\s+coverage\b
+      | \bto\s+see\s+(what|which|if|next)\b.{0,30}\b(lines?|checker|validator|tactics)\b
+    """, re.I | re.X)
+
+
+def is_placeholder(text: str, *, prose: bool = True) -> bool:
+    """Whether a field holds trial text rather than mathematics. `prose` is for
+    a summary or an explanation; a claim may be as short as "Main theorem"."""
+    if _PROBE.search(text):
+        return True
+    # A formula or a Lean name is content, however short.
+    if not text.strip() or re.search(r"[^\w\s.,:;!?…()\[\]'\"–—/&#*`-]|\w_\w", text):
+        return False
+    words = [w for w in re.findall(r"[^\W\d_]+", text.lower()) if len(w) > 1 or w == "a"]
+    return bool(re.search(r"\w\w|\d|^\W+$", text)) and all(
+        w in (_FILLER_PROSE if prose else _FILLER) for w in words)
+
+
+def line_ranges(lines) -> str:
+    """{3, 4, 5, 9} as "3–5, 9"."""
+    out: list[list[int]] = []
+    for x in sorted(lines):
+        if out and x == out[-1][1] + 1:
+            out[-1][1] = x
+        else:
+            out.append([x, x])
+    return ", ".join(str(a) if a == b else f"{a}–{b}" for a, b in out)
+
 
 def check_grounding(
     it: Interpretation,
@@ -623,7 +670,7 @@ def check_grounding(
     n = source.count("\n") + 1
     if not it.summary.strip():
         issues.append("the proof sketch (`summary`) is empty")
-    elif _PLACEHOLDER.match(it.summary):
+    elif is_placeholder(it.summary):
         issues.append(f"the proof sketch (`summary`) is a placeholder ({it.summary.strip()!r}): "
                       "write the real argument")
     if not it.steps:
@@ -638,7 +685,7 @@ def check_grounding(
             )
         if not s.claim or not s.explanation:
             issues.append(f"step {i} is missing its claim or its explanation")
-        elif _PLACEHOLDER.match(s.claim) or _PLACEHOLDER.match(s.explanation):
+        elif is_placeholder(s.claim, prose=False) or is_placeholder(s.explanation):
             issues.append(f"step {i} is a placeholder: say what it shows and how")
         elif s.claim.strip() == s.explanation.strip():
             issues.append(f"step {i}'s explanation only repeats its claim: say how it is shown")
@@ -651,7 +698,7 @@ def check_grounding(
         covered.update(range(s.start_line, s.end_line + 1))
     missing = sorted(must_cover - covered)
     if missing:
-        shown = ", ".join(str(x) for x in missing[:20])
+        shown = line_ranges(missing)
         issues.append(
             f"no step explains line(s) {shown} -- every tactic of the proof has "
             f"to belong to some step"
@@ -688,6 +735,8 @@ class Interpreter(Agent):
     MAX_GOAL_CHARS = 1500
     MAX_TRACE_CHARS = 40000
     MAX_SIGNATURES = 60
+    # Submissions of trial text that are refused without using up a round.
+    MAX_TRIALS = 2
 
     def __init__(
         self,
@@ -713,6 +762,7 @@ class Interpreter(Agent):
         self._must_cover: set[int] = set()
         self._known: set[str] = set()
         self._submissions = 0
+        self._trials = 0
 
     def system_prompt(self) -> str:
         return INTERPRETER_SYSTEM
@@ -956,6 +1006,13 @@ class Interpreter(Agent):
             symbol_context(self.store, source),
             "```",
         ]
+        if self._must_cover:
+            parts += [
+                "",
+                "### The lines your steps must cover",
+                f"{line_ranges(self._must_cover)} (of 1–{source.count(chr(10)) + 1}). A step "
+                "may span several of them, and lines between them.",
+            ]
         return "\n".join(parts)
 
     # ------------------------------------------------------ terminal tool
@@ -982,10 +1039,16 @@ class Interpreter(Agent):
             f"interpret: {it.name}: submission {self._submissions} failed "
             f"{len(it.issues)} check(s)"
         )
-        if self._submissions >= max(1, self.cfg.interpreter_max_rounds):
+        # Trial text is refused without using up a round, a few times: the model
+        # is looking for the rules, and the real explanation comes after it.
+        trial = any("placeholder" in x for x in it.issues)
+        if trial and self._trials < self.MAX_TRIALS:
+            self._trials += 1
+            self._submissions -= 1
+        elif self._submissions >= max(1, self.cfg.interpreter_max_rounds):
             # Out of submissions: keep it, with its failures on display -- but
             # not placeholder text, which would be shown as the explanation.
-            if any("placeholder" in x for x in it.issues):
+            if trial:
                 it.summary, it.steps = "", []
             return ToolOutcome(
                 "Recorded with unresolved issues.", done=True, result=it
@@ -1018,6 +1081,7 @@ class Interpreter(Agent):
         self._known = set(sigs) | {c for t in (trace or []) for c in t.used}
         self._must_cover = coverage_lines(source, node, trace)
         self._submissions = 0
+        self._trials = 0
 
         run = self.run(
             self.prompt(node, source, trace, sigs),

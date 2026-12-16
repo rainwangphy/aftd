@@ -1547,7 +1547,9 @@ def cmd_interpret(args, cfg: Config) -> int:
             _p("")
             _p(doc)
         if fresh and args.write:
-            meta = dict(n.meta)
+            # Read again: a long run must not write back the meta it started from
+            # over what the lanes have changed since.
+            meta = dict((store.get(n.id) or n).meta)
             meta["interpretation"] = it.to_meta()
             store.update(n.id, meta=meta)
             # Lean's goal states at each tactic, for the site's proof stepper.

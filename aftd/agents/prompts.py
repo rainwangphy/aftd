@@ -756,7 +756,9 @@ leaves behind -- look it up rather than guess. Usually you will not need it.
 
 Finish by calling `submit_interpretation`. It checks your explanation
 mechanically and may refuse it; if it does, fix exactly what it names and
-submit again.
+submit again. The first submission that passes is published as it stands, so
+never submit trial text to find out what is checked: the lines your steps must
+cover are listed with the proof, and the rest is written above.
 """
 
 
