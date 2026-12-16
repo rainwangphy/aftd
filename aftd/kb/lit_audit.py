@@ -1,4 +1,4 @@
-"""The literature audit, counted from the records (docs/nmi-submission-plan.md,
+"""The literature audit, counted from the records (the paper's plan,
 route A; the user, 2026-10-22: no separate sample -- the daily reading of new
 papers is the sample, and the denominator is counted from what it left).
 
@@ -81,7 +81,7 @@ def report(store, day: str = "") -> str:
     k = counts(store)
     pr, lit, ops = k["paper_results"], k["literature_statements"], k["open_problems"]
     lines = [f"# Literature audit, from the records{' (' + day + ')' if day else ''}", "",
-             "Route A of docs/nmi-submission-plan.md: the daily reading of new papers is the "
+             "The daily reading of new papers is the "
              "sample. Mostly preprints, and the reader chooses what to extract, so each step "
              "below is a denominator for the next, not a random sample of the literature.", "",
              "## Papers", "",

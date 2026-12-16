@@ -1051,3 +1051,8 @@ papers/            论文语料库（内容不入 git，见 papers/README.md）
 * **成本是真实的。** 一次 prove 尝试最多 60 轮工具调用。先用 `--cost` / `-n` 小规模跑，
   用 `python3 -m aftd status` 看 token 消耗再放开。
 * 首次 `import Mathlib` 每个 worker 90 秒；`workers` 调大时启动会相应变慢。
+
+## 许可证
+
+AFTD 以 [MIT 许可证](LICENSE)发布。从其他项目导入的 Lean 模块保留各自的许可证和版权声明，
+写在每个模块的文件头里，大多是 [Apache-2.0](LICENSES/Apache-2.0.txt)。

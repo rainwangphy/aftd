@@ -1048,3 +1048,8 @@ papers/            paper corpus (contents are not in git, see papers/README.md)
 * **The cost is real.** One prove attempt takes at most 60 rounds of tool calls. Start with small runs using `--cost` / `-n`,
   look at the token consumption with `python3 -m aftd status`, and only then scale up.
 * The first `import Mathlib` takes 90 seconds per worker; startup slows correspondingly when `workers` is raised.
+
+## License
+
+AFTD is released under the [MIT License](LICENSE). Lean modules imported from other projects keep their own
+license and copyright, stated in each module's header; these are mostly [Apache-2.0](LICENSES/Apache-2.0.txt).
