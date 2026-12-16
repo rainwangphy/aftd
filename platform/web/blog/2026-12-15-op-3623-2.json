@@ -37,8 +37,8 @@
  "research": [
   "settles OP-3623 (ski and bidding sharp perron gap)"
  ],
- "tier": "top",
- "tier_why": "Aligning integer predecessor thresholds with later bids attains the sharp spectral bounds for both games, solving the central rate problem to leading order and establishing a factor of three in the number of levels required for the same deficit.",
+ "tier": "medium",
+ "tier_why": "Gives the leading constants of the deficits for multislope ski rental and online bidding, sharpening OP-3377's settlement of Conjecture 7.1 of arXiv:2612.13287 to leading order; the paper does not ask for the constants, and the bidding reading rests on a correspondence the paper states without proof. Same advance as OP-3377 made sharper, so medium. Re-rated from top by the 16 Dec audit.",
  "topic": "online_algorithms",
  "status": "approved",
  "reviewed_by": "Codex",

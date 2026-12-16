@@ -29,7 +29,7 @@
   },
   {
    "id": "arXiv:2612.15239",
-   "title": ""
+   "title": "Constant sums of powered distances on a circle and the Nikolov–Rafailov conjecture"
   }
  ],
  "problem": {
@@ -41,7 +41,7 @@
   "In dimension two the bound of p+1 off-center points and rigidity at equality hold at every order p ≥ 2, allowing repetitions and unrestricted radii and going beyond the finite range through 606 distinct points in arXiv:2612.15239"
  ],
  "tier": "top",
- "tier_why": "The common radius and moment identities force a regular polygon for every size, settling the central unrestricted planar conjecture of arXiv:2612.15239 beyond its 606-point range via a uniform positivity argument.",
+ "tier_why": "Proves Conjecture 4.3 of arXiv:2612.17520 in the plane for every power p >= 2: a constant power-distance potential on a circle needs at least p+1 points off the centre, and exactly p+1 force a p-design (a regular polygon); this is the Nikolov-Rafailov conjecture (2011), which arXiv:2612.15239 had proved only for n <= 606. The final step from the moment identities to a regular polygon is elementary and not in Lean.",
  "topic": "combinatorics",
  "status": "approved",
  "reviewed_by": "codex",

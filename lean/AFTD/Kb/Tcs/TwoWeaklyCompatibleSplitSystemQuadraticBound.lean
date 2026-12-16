@@ -15,7 +15,7 @@ import AFTD.Kb.Tcs.Rate
 
 Topic: combinatorics   Node: 724f92968577
 
-Provenance: formalization of a published result. Source: Pei Wu, A near-quadratic upper bound for 2-weakly compatible split systems, arXiv:2612.01710, section 6, first open problem following Theorem 1.
+Provenance: original. Related work: Pei Wu, A near-quadratic upper bound for 2-weakly compatible split systems, arXiv:2612.01710, section 6, first open problem following Theorem 1.
 
 There is an absolute natural constant C such that, for every n ≥ 0, any 2-weakly compatible system of unordered splits on n+1 labels has at most C times (n+1) squared members. Each split is represented uniquely by its side omitting the distinguished label 0, and the empty side is permitted.
 -/

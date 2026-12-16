@@ -9,7 +9,7 @@ import AFTD.Kb.Tcs.C
 
 Topic: online_algorithms   Node: 4285a442189d
 
-Provenance: formalization of a published result. Source: Tylor Meng, Multislope Ski Rental: The Deterministic Ratio Tends to 4, and How Fast, arXiv:2612.13287, Conjecture 7.1 (equivalent spectral formulation immediately following it), Definitions 6.1 and 6.4, Lemma 6.6 and Theorem 6.7. https://arxiv.org/pdf/2612.13287#page=25
+Provenance: original. Related work: Tylor Meng, Multislope Ski Rental: The Deterministic Ratio Tends to 4, and How Fast, arXiv:2612.13287, Conjecture 7.1 (equivalent spectral formulation immediately following it), Definitions 6.1 and 6.4, Lemma 6.6 and Theorem 6.7. https://arxiv.org/pdf/2612.13287#page=25
 
 There exists an absolute real c>0 such that the following holds for every integer m≥1. Take maps p,q from natural numbers to natural numbers, with p(0)=0, p(m)=m, p nondecreasing on 0 through m and p(j)<j for 1≤j<m. For 0≤i<m, q(i) is the least j in {1,...,m} with p(j)>i. Let d and A be real sequences indexed by the natural numbers, and let r be any positive real. Suppose A(0)=0, d(j)>0 for 1≤j≤m, r A(j)=(r+1) A(p(j))+d(j) for 1≤j<m, and r d(i+1)=A(i)+d(q(i)) for 0≤i<m. Then m²(3−r)³≥c. There are no restrictions on unused sequence entries.
 -/

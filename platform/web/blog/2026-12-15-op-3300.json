@@ -39,8 +39,8 @@
  "research": [
   "Determines the exact magnitude cap for lifting every compatible prescribed signed flow at every modulus q ≥ 3 and connectivity t ≥ 1, with a matching obstruction for every smaller cap"
  ],
- "tier": "top",
- "tier_why": "The weighted odd-cut criterion and parallel-copy construction give a sharp lifting theorem for every modulus and edge connectivity, with explicit obstructions even on bridgeless graphs, extending the previous general reduction bound and the separate six-flow results.",
+ "tier": "medium",
+ "tier_why": "A sharp, connectivity-dependent bound for lifting prescribed modular flows that generalises the q=6, t=3 lifting lemma of arXiv:2612.06685 (Appendix A) by the same Tutte-factor method, for a question AFTD posed itself; it settles no open question the sources state (the (k+2)-flow and Bouchet conjectures are untouched), and the extremal examples use parallel edges and loops. Re-rated from top by the 16 Dec audit.",
  "topic": "graphs",
  "status": "approved",
  "reviewed_by": "Codex",
