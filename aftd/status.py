@@ -369,7 +369,7 @@ def snapshot(cfg: Config, now: float | None = None) -> dict:
     else:
         cc_state, cc_doing = "off", f"Off until {cfg.cc_hours.partition('-')[0]}"
     lanes.append({"id": "frontier", "name": "Frontier agent",
-                  "role": f"{' / '.join(_FRONTIER.get(a, a) for a in cfg.cc_agents)}: what the lanes hand up, reviews, new questions.",
+                  "role": f"{' / '.join(_FRONTIER.get(a, a) for a in dict.fromkeys(cfg.cc_agents))}: what the lanes hand up, reviews, new questions.",
                   "state": cc_state, "doing": cc_doing, "last": None,
                   "track": _frontier_track(cfg, start, now)})
 
