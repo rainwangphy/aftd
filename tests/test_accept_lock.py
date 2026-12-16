@@ -197,3 +197,44 @@ def test_a_free_node_is_retired(kb, monkeypatch):
     node = stated(kb, "free_node")
     assert kb.reject(node, "duplicate of another node", verdict="")
     assert kb.store.get(node.id).status == "rejected"
+
+
+def orphan(kb, name="orphan_def"):
+    """A definition whose process died before its batch was built."""
+    return kb.store.add_node(name=name, kind="def", topic="algorithms",
+                             statement=f"def {name} : Nat", proof=":= 1", status="proposed")
+
+
+def test_a_definition_left_by_a_dead_process_is_built(kb, monkeypatch):
+    node = orphan(kb)
+    monkeypatch.setattr(kb, "_elaborate_candidate", lambda *_a, **_k: OK)
+    monkeypatch.setattr(kb.env, "write_node_file", lambda *_a: None)
+    monkeypatch.setattr(kb, "_build_batch", lambda mods, uses=None: (set(mods), ""))
+    kb.cfg.offline_gate = True
+    kb.defer_offline()
+    assert kb.resume_definition(node) is None
+    assert kb.queued(node.id) and kb.store.get(node.id).status == "proposed"
+    kb.flush_offline()
+    assert kb.store.get(node.id).status == "proved"
+    with open(lock_file(kb, node), "a") as fh:
+        fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)  # released
+
+
+def test_a_definition_another_process_is_building_is_left_alone(kb, monkeypatch):
+    node = orphan(kb)
+    monkeypatch.setattr(kb, "_elaborate_candidate", lambda *_a, **_k: OK)
+    monkeypatch.setattr(kb, "_offline_gate", lambda _n: pytest.fail("built while locked"))
+    lock_file(kb, node).parent.mkdir(parents=True, exist_ok=True)
+    with open(lock_file(kb, node), "a") as fh:
+        fcntl.flock(fh, fcntl.LOCK_EX)
+        assert "another process" in kb.resume_definition(node)
+    assert kb.store.get(node.id).status == "proposed"
+
+
+def test_a_resumed_definition_lean_refuses_is_not_built(kb, monkeypatch):
+    node = orphan(kb)
+    monkeypatch.setattr(kb, "_elaborate_candidate",
+                        lambda *_a, **_k: CheckResult(ok=False, verified=False))
+    monkeypatch.setattr(kb, "_offline_gate", lambda _n: pytest.fail("built unchecked"))
+    assert "not axiom-clean" in kb.resume_definition(node)
+    assert kb.store.get(node.id).status == "proposed"

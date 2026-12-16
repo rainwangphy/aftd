@@ -409,23 +409,7 @@ class KnowledgeBase:
                 return AddResult(False, reason=str(e))
         if status == "proved":
             self._record_used_nodes(node, node.source())
-            fresh = self.store.get(node.id) or node
-
-            def passed() -> None:
-                self.store.update(node.id, status="proved")
-                self.env.regenerate_root([n.name for n in self.store.nodes(status="proved")])
-
-            def failed(why: str) -> None:
-                if meta.get("lean_from"):
-                    # Someone else's definition that does not build here
-                    # leaves no trace, like an imported proof that does not
-                    # compile: its name is not retired, and a fixed import
-                    # can bring it in.
-                    self.store.remove_node(node.id)
-                else:
-                    self.store.update(node.id, status="rejected", last_error=why)
-
-            offline = self._gate(fresh, passed, failed)
+            offline = self._gate_definition(self.store.get(node.id) or node)
             if offline is not None:
                 return AddResult(False, reason=offline)
         self.store.log(
@@ -988,6 +972,58 @@ class KnowledgeBase:
         if not queued:
             release()
         return ok
+
+    def _gate_definition(self, node: Node) -> str | None:
+        """Build a definition's module, or queue it in a batch; the failure, or
+        None. It holds the node's lock until settled, so a `proposed` one whose
+        lock is free belongs to a process that died (`resume_definition`)."""
+        release = self._lock_node(node)
+        if release is None:
+            return f"another process is building {node.name}"
+        current = self.store.get(node.id)
+        if current is None or current.status != "proposed":
+            release()  # settled while we waited for the lock
+            return None if current is not None and current.status == "proved" else (
+                f"{node.name} was rejected meanwhile")
+
+        def passed() -> None:
+            try:
+                self.store.update(node.id, status="proved")
+                self.env.regenerate_root([n.name for n in self.store.nodes(status="proved")])
+            finally:
+                release()
+
+        def failed(why: str) -> None:
+            try:
+                if node.meta.get("lean_from"):
+                    # Someone else's definition that does not build here
+                    # leaves no trace, like an imported proof that does not
+                    # compile: its name is not retired, and a fixed import
+                    # can bring it in.
+                    self.store.remove_node(node.id)
+                else:
+                    self.store.update(node.id, status="rejected", last_error=why)
+            finally:
+                release()
+
+        try:
+            return self._gate(node, passed, failed)
+        except BaseException:
+            release()
+            raise
+
+    def resume_definition(self, node: Node) -> str | None:
+        """Check and build again a definition left `proposed` by a process that
+        died before its batch was built; the failure, or None. Adding it again
+        did nothing, and all that used it stayed blocked (2026-12-16, OP-3800)."""
+        if self.queued(node.id):
+            return None
+        source = node.source()
+        check = self._elaborate_candidate(source, check_axioms=[node.name])
+        if not check.verified:
+            return "definition is not axiom-clean:\n" + check.report()
+        self._record_used_nodes(node, source)
+        return self._gate_definition(self.store.get(node.id) or node)
 
     def _lock_node(self, node: Node) -> Callable[[], None] | None:
         """Take `node`'s accept lock (a file lock: shared with other

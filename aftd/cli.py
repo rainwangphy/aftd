@@ -903,6 +903,22 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
                             _p(f"added {name} [queued for the batch build]")
                             continue
                         _p(f"added {name} [{node.status}]")
+            if not fresh and node.kind in DEFINITION_KINDS and node.status == "proposed":
+                if any(it.get(k) and it[k].strip() != getattr(node, f).strip()
+                       for k, f in (("statement", "statement"), ("body", "proof"))):
+                    why = "a different definition of this name is stored, not built yet"
+                else:
+                    why = kb.resume_definition(node)
+                if why:
+                    _p(f"FAILED {name}: {why}")
+                    failures += 1
+                    continue
+                if kb.queued(node.id):
+                    waiting[node.id] = (name, it, fresh)
+                    _p(f"resumed {name} [queued for the batch build]")
+                    continue
+                node = store.get(node.id) or node
+                _p(f"resumed {name} [{node.status}]")
             if not fresh:
                 meta = dict(node.meta)
                 if args.daily and not meta.get("daily") and it.get("proof"):
