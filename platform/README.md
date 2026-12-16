@@ -57,3 +57,9 @@ python3 -m http.server 8765 --directory _site
 The agents that produce the results run elsewhere; this repository receives
 what they verified. Take the Lean, use it, build on it — you do not owe us a
 citation.
+
+## License
+
+[MIT](LICENSE). Lean modules imported from other projects keep their own
+license and copyright, stated in each module's header; these are mostly
+[Apache-2.0](LICENSES/Apache-2.0.txt).
