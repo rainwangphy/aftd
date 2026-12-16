@@ -131,8 +131,8 @@ from aftd.kb.inbox import codex_model; c = Config.load(); print(codex_model(Stor
 \`ps -p \$PID\` or its log, not \`kill -0\`.")
 else
   export AFTD_FRONTIER="Claude Code"
-  export AFTD_MODEL="$(zsh scripts/claude_model.sh)"
-  RUN=("$CLAUDE" -p "$PROMPT" --model "$(zsh scripts/claude_model.sh)"
+  export AFTD_MODEL="$(zsh scripts/claude_model.sh inbox)"
+  RUN=("$CLAUDE" -p "$PROMPT" --model "$AFTD_MODEL"
        --allowedTools "Bash" "Read" "Edit" "Write" "Glob" "Grep")
 fi
 OUT="logs/.inbox-cc.$SLOT.out"
@@ -182,6 +182,8 @@ left and print('=== put back, left taken:', ' '.join(left))" "$AFTD_FRONTIER" "$
       touch "logs/.inbox-cc.limited.$AGENT"
       print "=== $AFTD_FRONTIER's usage limit: none of its sessions for an hour"
     fi
+  elif [[ $AGENT == claude ]] && (( rc )) && [[ -n "$(zsh scripts/claude_model.sh crypto "$OUT")" ]]; then
+    print "=== Fable's safeguards refused the session as cryptography: the inbox sessions run on opus for a day"
   fi
 } >> "$LOG" 2>&1
 # Work still waiting starts the next session now, not at the next half hour
