@@ -259,6 +259,8 @@ class Inbox:
 
     def _takeable(self, urgent_only: bool, agent: str, cfg=None):
         items = [it for it in self.items("open") if takes(agent, it)]
+        off = _paused(self.store, cfg)
+        items = [it for it in items if not (it.kind == "deep" and it.ref in off)]
         if agent == "codex":
             items.sort(key=lambda it: (not it.urgent, it.kind != "deep"))
         session = os.environ.get("AFTD_SESSION_TAG", "")
@@ -305,6 +307,15 @@ class Inbox:
         record_handed_up(self.store, item_kind=it.kind, ref=it.ref,
                          outcome="resolved" if status == "done" else "open",
                          note=f"{status}: {note}", agent=it.taken_by or "Claude Code", item=it.id)
+
+    def assign(self, it: Item, agent: str) -> None:
+        """Only `agent` is handed the item from now on. For one the other
+        agent cannot work: Claude's safeguards refused IN-1977, on codes over
+        finite fields, as cryptography, and each session took it again
+        (16-17 December 2026)."""
+        with self.store.tx() as c:
+            c.execute("UPDATE inbox SET meta=json_set(meta, '$.only', ?) WHERE id=?", (agent, it.id))
+        self.store.log("inbox", "assigned", None, item=it.id, kind=it.kind, ref=it.ref, to=agent)
 
     def reopen(self, it: Item, note: str) -> None:
         """Back in the queue: one taken and not worked, or one returned that
@@ -437,10 +448,21 @@ def in_hours(spec: str, now: float | None = None) -> bool:
     return a <= cur < b if a <= b else (cur >= a or cur < b)
 
 
+def _paused(store, cfg) -> set[str]:
+    """The long campaigns waiting their turn (kb/campaign.py `paused`)."""
+    if cfg is None or not cfg.codex_campaign:
+        return set()
+    from .campaign import paused
+    return paused(store, cfg)
+
+
 def takes(agent: str, it: Item) -> bool:
-    """Whether `agent` may take the item: a `deep` item is Codex's alone, and
+    """Whether `agent` may take the item: one assigned (`Inbox.assign`) is
+    that agent's alone; a `deep` item is Codex's alone, and
     a question to review is not for Codex, which raises them (the proposing
     lane): no agent reviews its own questions."""
+    if it.meta.get("only") and it.meta["only"] != agent:
+        return False
     if it.kind == "deep":
         return agent == "codex"
     if it.kind == "publish":
@@ -564,8 +586,9 @@ def session_due(inbox: Inbox, cfg, now: float | None = None, busy: int = 0,
     more urgent items than sessions running, up to `cfg.cc_parallel`."""
     if not cfg.claude_code or busy >= cfg.cc_parallel:
         return ""
+    off = _paused(inbox.store, cfg)
     items = [it for it in inbox.items("open") if not resolution(inbox.store, it.kind, it.ref)
-             and takes(agent, it)]
+             and takes(agent, it) and not (it.kind == "deep" and it.ref in off)]
     # A deep item waits for Codex alone: it counts as urgent for Codex.
     urgent = [it for it in items if it.urgent or it.kind == "deep"]
     hours = agent_hours(cfg, agent)
@@ -677,11 +700,13 @@ CAMPAIGN_BLUEPRINT = (
 
 def campaign_fill(store, cfg, inbox: "Inbox") -> list[str]:
     """A deep item waiting for each statement of `cfg.codex_campaign` not yet
-    settled, ahead of the other deep items and outside their limits."""
+    settled, ahead of the other deep items and outside their limits; none
+    for a long campaign waiting its turn (kb/campaign.py `paused`)."""
     added = []
+    off = _paused(store, cfg)
     for name in cfg.codex_campaign or []:
         n = store.by_name(name)
-        if n is None or resolution(store, "deep", name):
+        if n is None or name in off or resolution(store, "deep", name):
             continue
         if inbox.pending("deep", name) is not None:
             continue

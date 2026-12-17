@@ -568,5 +568,72 @@ def test_inbox_actions_do_not_close_another_sessions_claim(tmp_path, monkeypatch
         assert inbox.get(item.id).status == "taken"
 
 
+def test_long_campaigns_take_turns_in_one_slot(tmp_path, monkeypatch):
+    from aftd.kb import campaign
+
+    cfg = Config()
+    cfg.root = tmp_path
+    cfg.codex_campaign = ["old_a", "old_b", "fresh"]
+    cfg.campaign_slots, cfg.campaign_autopick, cfg.campaign_autostart = 3, True, False
+    cfg.campaign_long_sessions, cfg.campaign_long_slots = 2, 1
+    monkeypatch.delenv("AFTD_SESSION_TAG", raising=False)
+    store = Store(tmp_path / "kb.sqlite3")
+    for name in cfg.codex_campaign:
+        store.add_node(name=name, kind="theorem", topic="graph_theory", informal=name,
+                       statement=f"theorem {name} : True", status="stated")
+    inbox = ib.Inbox(store)
+
+    def session(name):
+        it = inbox.add("deep", name, why="x", meta={"campaign": True})
+        with store.tx() as c:
+            c.execute("UPDATE inbox SET taken_at=? WHERE id=?", (time.time(), it.id))
+        inbox.close(inbox.get(it.id), "returned", "Bottleneck: moved")
+
+    session("old_a"), session("old_b")
+    assert campaign.paused(store, cfg) == set(), "one session: not long yet"
+    session("old_a"), session("old_b")
+    assert campaign.paused(store, cfg) == {"old_b"}
+    assert [c.name for c in campaign.worked(store, cfg)] == ["old_a", "fresh"]
+    assert "2 of 3" in campaign.pick_due(store, cfg), "the slot freed is for a new goal"
+    assert "paused" in campaign.report(store, cfg)
+    assert ib.campaign_fill(store, cfg, inbox) == ["old_a", "fresh"]
+
+    # An item queued before its campaign was paused stays, and nobody takes it.
+    waiting = inbox.add("deep", "old_b", why="x", meta={"campaign": True})
+    took = [inbox.next(by="Codex", agent="codex", cfg=cfg) for _ in range(3)]
+    assert {t.ref for t in took if t} == {"old_a", "fresh"} and took[-1] is None
+    assert ib.session_due(inbox, cfg, agent="codex") == ""
+    assert campaign.paused(store, cfg) == {"old_b"}, "the one at work goes on"
+
+    # Its session ended, the other one has the fewest: they take turns.
+    inbox.close(inbox.get(next(t.id for t in took if t and t.ref == "old_a")), "returned",
+                "Bottleneck: moved")
+    assert campaign.paused(store, cfg) == {"old_a"}
+    assert inbox.next(by="Codex", agent="codex", cfg=cfg).id == waiting.id
+    cfg.campaign_long_sessions = 0
+    assert campaign.paused(store, cfg) == set()
+
+
+def test_assigned_item_is_one_agents_alone(tmp_path, capsys):
+    from aftd import cli
+
+    cfg = Config()
+    cfg.db_path = tmp_path / "kb.sqlite3"
+    inbox = ib.Inbox(Store(cfg.db_path))
+    item = inbox.add("prove", "codes", why="refused")
+    args = lambda **k: types.SimpleNamespace(**{"action": "assign", "ident": item.tag,
+                                                "note": "", "agent": "codex", **k})
+    assert cli.cmd_inbox(args(), cfg) == 0
+    assert inbox.next(by="Claude Code", agent="claude") is None
+    assert inbox.next(by="Codex", agent="codex").id == item.id
+    assert inbox.release_left("Codex", 0) == [item.tag]
+    assert inbox.peek(agent="claude") is None, "put back, it is still Codex's"
+    assert cli.cmd_inbox(args(agent="claude"), cfg) == 0
+    assert inbox.peek(agent="claude").id == item.id
+    deep = inbox.add("deep", "d", why="x")
+    assert cli.cmd_inbox(args(ident=deep.tag, agent="claude"), cfg) == 1
+    capsys.readouterr()
+
+
 if __name__ == "__main__":
     sys.exit(main())

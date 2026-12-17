@@ -2057,11 +2057,11 @@ def cmd_campaign(args, cfg: Config) -> int:
         for name in started:
             print(f"started {name}")
         if not started:
-            from .kb.campaign import active
+            from .kb.campaign import worked
             print("nothing started: " + (
                 "campaign_autostart is off" if not cfg.campaign_autostart
                 else f"{cfg.campaign_slots} campaign(s) are worked (campaign_slots)"
-                if len(active(store, cfg)) >= cfg.campaign_slots
+                if len(worked(store, cfg)) >= cfg.campaign_slots
                 else "no pick left to start: the next pick session writes them"))
         return 0
     if args.action == "postmortem":
@@ -2076,7 +2076,8 @@ def cmd_inbox(args, cfg: Config) -> int:
     """Claude Code's inbox (aftd/kb/inbox.py): what the agents handed up, the
     blog posts to review and the day's research. `next` takes the first item;
     close it with `done`, `return` (with why) or `thread` (worked on in RT-n);
-    `release` puts back one taken and not worked, `reopen` one returned unworked."""
+    `release` puts back one taken and not worked, `reopen` one returned unworked;
+    `assign --agent` leaves an open one to that agent alone."""
     from .kb.inbox import Inbox, resolution
 
     store = Store(cfg.db_path)
@@ -2132,7 +2133,20 @@ def cmd_inbox(args, cfg: Config) -> int:
         _p(f"no item {args.ident}")
         return 1
     if args.action == "show":
-        _p(it.card() + f"\n  status: {it.status}")
+        _p(it.card() + f"\n  status: {it.status}"
+           + (f" (for {it.meta['only']} alone)" if it.meta.get("only") else ""))
+        return 0
+    if args.action == "assign":
+        from .kb.inbox import takes
+        if it.status != "open":
+            _p(f"{it.tag} is {it.status}: `assign` is for one open")
+            return 1
+        it.meta.pop("only", None)
+        if not takes(args.agent, it):
+            _p(f"{args.agent} does not take `{it.kind}` items")
+            return 1
+        inbox.assign(it, args.agent)
+        _p(f"{it.tag} is for {args.agent} alone now")
         return 0
     session = os.environ.get("AFTD_SESSION_TAG", "")
     holder = it.meta.get("holder", "")
@@ -3044,9 +3058,9 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("inbox", help="Claude Code's inbox: what the agents handed up")
     p.add_argument("action", nargs="?", default="list",
                    choices=["list", "next", "show", "done", "return", "thread", "release",
-                            "reopen", "due", "deepen", "stats"])
+                            "reopen", "assign", "due", "deepen", "stats"])
     p.add_argument("ident", nargs="?", default="",
-                   help="IN-n (show, done, return, thread, release, reopen)")
+                   help="IN-n (show, done, return, thread, release, reopen, assign)")
     p.add_argument("--note", default="",
                    help="done: what was done; return: why; thread: the RT-n it goes on in; "
                         "release, reopen: what the next session should know")
@@ -3054,7 +3068,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--busy", type=int, default=0, help="due: sessions already running")
     p.add_argument("--days", type=float, default=7, help="stats: how far back")
     p.add_argument("--agent", default=os.environ.get("AFTD_AGENT", "claude"),
-                   choices=["claude", "codex"], help="due, next: whose hours apply")
+                   choices=["claude", "codex"], help="due, next: whose hours apply; assign: to whom")
     p.add_argument("--by", default=os.environ.get("AFTD_FRONTIER", "Claude Code"),
                    help="next: who takes it")
     p.add_argument("-v", "--verbose", action="store_true")

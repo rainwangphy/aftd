@@ -358,6 +358,12 @@ class Config:
     # (kb/campaign.py `adopt`); a pick runs again once none is left.
     campaign_autostart: bool = False
     campaign_slots: int = 2
+    # At most `campaign_long_slots` of the slots go to campaigns that have run
+    # `campaign_long_sessions` sessions (0: no such limit); these take turns,
+    # and the others go to new goals (kb/campaign.py `paused`). On 2026-12-17
+    # three campaigns of 9 sessions each had held all three slots for two days.
+    campaign_long_sessions: int = 5
+    campaign_long_slots: int = 1
     # Breadth before depth (kb/screen.py; the user, 2026-11-18): each open
     # problem of interest >= `screen_min_interest` gets one cheap session
     # that computes its smallest open cases (`screen_turns` turns,

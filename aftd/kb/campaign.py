@@ -236,6 +236,37 @@ def active(store, cfg) -> list[Campaign]:
             if c.status and not c.settled and not given_up(c, cfg)]
 
 
+def paused(store, cfg, cs: list[Campaign] | None = None) -> set[str]:
+    """The campaigns waiting their turn: of those that have finished
+    `campaign_long_sessions` sessions and are still unsettled, all but
+    `campaign_long_slots`. A paused one keeps its blueprint and notes but
+    holds no slot, and no session takes its item. The one a session works now
+    goes on, then the one with the fewest sessions, so that they take turns.
+    One whose harvest session is due is ending, and never waits.
+
+    The stall rule does not do this: a session that proves the one step it
+    named counts as moved, however far the main statement is (2026-12-17: nine
+    sessions each, all "moved", while no new goal started for two days; two of
+    the four top results of 13-15 December took one session on a new goal)."""
+    if cfg.campaign_long_sessions <= 0:
+        return set()
+    long = [c for c in (active(store, cfg) if cs is None else cs)
+            if len(c.marks) >= cfg.campaign_long_sessions and not harvest_due(c, cfg)]
+    if len(long) <= cfg.campaign_long_slots:
+        return set()
+    at_work = {r[0] for r in store.conn.execute(
+        "SELECT ref FROM inbox WHERE kind='deep' AND status='taken'")}
+    long.sort(key=lambda c: (c.name not in at_work, len(c.marks)))  # ties: the slate's order
+    return {c.name for c in long[max(0, cfg.campaign_long_slots):] if c.name not in at_work}
+
+
+def worked(store, cfg) -> list[Campaign]:
+    """The campaigns holding a slot: active and not paused."""
+    cs = active(store, cfg)
+    off = paused(store, cfg, cs)
+    return [c for c in cs if c.name not in off]
+
+
 def postmortem_path(cfg, name: str) -> Path:
     return Path(cfg.root) / BLUEPRINT_DIR / f"{name}.postmortem.md"
 
@@ -422,7 +453,7 @@ def adopt(store, cfg, now: float | None = None) -> list[str]:
     goal and given a blueprint. Returns the names started."""
     if not getattr(cfg, "campaign_autostart", False):
         return []
-    room = cfg.campaign_slots - len(active(store, cfg))
+    room = cfg.campaign_slots - len(worked(store, cfg))
     if room <= 0:
         return []
     day = time.strftime("%Y-%m-%d", time.localtime(time.time() if now is None else now))
@@ -444,8 +475,8 @@ def pick_due(store, cfg, now: float | None = None) -> str:
     session wrote its candidates in the last `campaign_pick_days`."""
     if not getattr(cfg, "campaign_autopick", False):
         return ""
-    worked = len(active(store, cfg))
-    if worked >= cfg.campaign_slots:
+    n = len(worked(store, cfg))
+    if n >= cfg.campaign_slots:
         return ""
     if getattr(cfg, "campaign_autostart", False) and adoptable(store, cfg):
         return ""
@@ -453,7 +484,7 @@ def pick_due(store, cfg, now: float | None = None) -> str:
     d = Path(cfg.root) / BLUEPRINT_DIR
     recent = [f for f in d.glob("candidates-*.md")
               if now - f.stat().st_mtime < cfg.campaign_pick_days * 86400] if d.is_dir() else []
-    return "" if recent else (f"{worked} of {cfg.campaign_slots} campaign(s) worked: "
+    return "" if recent else (f"{n} of {cfg.campaign_slots} campaign(s) worked: "
                               "choose the next ones")
 
 
@@ -463,9 +494,11 @@ def report(store, cfg, now: float | None = None) -> str:
     if not cs:
         return "no campaign (`codex_campaign` is empty)"
     lines = []
+    off = paused(store, cfg)
     for c in cs:
         state = (f", refuted by {c.refuted_by}" if c.refuted_by
-                 else ", given up" if given_up(c, cfg) else ", harvesting" if harvest_due(c, cfg) else "")
+                 else ", given up" if given_up(c, cfg) else ", harvesting" if harvest_due(c, cfg)
+                 else ", paused: waits its turn" if c.name in off else "")
         lines.append(f"{c.name}  [{c.status or 'not in the KB'}{state}]")
         lines.append(f"  sessions: {c.sessions} ({c.hours:.0f} h)"
                      + (", bottleneck: " + " ".join(
