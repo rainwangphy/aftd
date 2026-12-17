@@ -68,7 +68,8 @@ no `stating start`/`done`, no list to choose from (your item is the one
 `next` gave), no deadline but the session's, no quota.
 
 - `review_post`: `scripts/daily_claude_blog.md`, for this one post. Codex
-  reviews them all; one it rates top comes to Claude Code, who decides.
+  reviews them; one it rates top comes to Claude Code, who decides, and so do
+  those it does not get to in time (at its usage limit, say).
 - `state`: `scripts/daily_claude_state.md`, for this one entry (its paper is in
   the item; `aftd problems show OP-n` or the paper results list has the rest).
   Decide who proves each statement you add, as that file says: one you keep

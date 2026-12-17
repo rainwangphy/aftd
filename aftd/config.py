@@ -338,6 +338,10 @@ class Config:
     # agrees (kb/inbox.py `takes`, cli.py `_top_check`); besides, what Codex may
     # not take: a failed publish, a question to review.
     claude_checks_only: bool = False
+    # What the day's release waits for does not wait for Codex (the user,
+    # 2026-12-17: "不能影响每天的更新"): with Codex at its usage limit, or a post
+    # unreviewed for this many hours whatever the reason, Claude Code reviews it.
+    claude_review_after_hours: float = 2.0
     codex_model: str = ""  # Codex's model and reasoning effort; "": its own config.toml
     # The model for a Codex session whose first item is a proof the agents are
     # stuck on (kb/inbox.py `stuck_proof`); "": `codex_model` for every session.

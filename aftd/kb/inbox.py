@@ -463,17 +463,33 @@ def _paused(store, cfg) -> set[str]:
     return paused(store, cfg)
 
 
+def codex_behind(it: Item, cfg, now: float | None = None) -> bool:
+    """Whether Codex will not do `it` in time: it is at its usage limit, or the
+    item has waited `cfg.claude_review_after_hours` (its sessions all on deep
+    items, or failing). The limit's mark (scripts/inbox_cc.sh) keeps Codex off
+    for an hour and is renewed by the next try: 90 minutes spans the gap."""
+    now = time.time() if now is None else now
+    if now - it.created_at >= cfg.claude_review_after_hours * 3600:
+        return True
+    try:
+        return now - (cfg.log_dir / ".inbox-cc.limited.codex").stat().st_mtime < 90 * 60
+    except OSError:
+        return False
+
+
 def takes(agent: str, it: Item, cfg=None) -> bool:
     """Whether `agent` may take the item: one assigned (`Inbox.assign`) is
     that agent's alone; a `deep` item is Codex's alone, and
     a question to review is not for Codex, which raises them (the proposing
     lane): no agent reviews its own questions. With `cfg.claude_checks_only`
-    Claude Code takes only what is assigned to it and what Codex may not take."""
+    Claude Code takes only what is assigned to it, what Codex may not take, and
+    the reviews Codex does not get to (`codex_behind`): the release waits for them."""
     if it.meta.get("only") and it.meta["only"] != agent:
         return False
     if agent == "claude" and cfg is not None and cfg.claude_checks_only \
             and it.meta.get("only") != "claude":
-        return it.kind in ("publish", "review_question")
+        return it.kind in ("publish", "review_question") or \
+            it.kind == "review_post" and codex_behind(it, cfg)
     if it.kind == "deep":
         return agent == "codex"
     if it.kind == "publish":

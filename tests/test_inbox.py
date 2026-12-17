@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import os
 import sys
 import tempfile
 import time
@@ -672,6 +673,29 @@ def test_claude_code_only_checks(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("AFTD_AGENT", "codex")
     args.tier = "medium"
     assert cli.cmd_blog(args, cfg) == 1 and "reached" in capsys.readouterr().out
+
+
+def test_claude_code_reviews_what_codex_does_not_get_to(tmp_path):
+    cfg = Config()
+    cfg.db_path, cfg.log_dir = tmp_path / "kb.sqlite3", tmp_path
+    cfg.claude_checks_only = True
+    store = Store(cfg.db_path)
+    inbox = ib.Inbox(store)
+    inbox.add("prove", "p", why="x")
+    post = inbox.add("review_post", "post", why="x", urgent=True)
+    due = lambda: ib.session_due(inbox, cfg, agent="claude")  # noqa: E731
+    assert due() == ""
+    mark = tmp_path / ".inbox-cc.limited.codex"
+    mark.touch()
+    assert "urgent" in due() and inbox.peek(agent="claude", cfg=cfg).id == post.id
+    old = time.time() - 2 * 3600
+    os.utime(mark, (old, old))
+    assert due() == "", "the limit is over"
+    with store.tx() as c:
+        c.execute("UPDATE inbox SET created_at=? WHERE id=?", (old, post.id))
+    assert "urgent" in due(), "two hours unreviewed, whatever the reason"
+    assert inbox.next(by="Claude Code", agent="claude", cfg=cfg).id == post.id
+    assert inbox.peek(agent="claude", cfg=cfg) is None, "the rest stays Codex's"
 
 
 def test_other_items_get_a_turn_behind_the_deep_queue(tmp_path):
