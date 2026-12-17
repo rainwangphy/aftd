@@ -568,13 +568,22 @@ class Store:
         """Add `src -> dst`. Refuses to create a cycle."""
         if src_id == dst_id:
             raise ValueError("self-dependency")
-        if dst_id in self.ancestors(src_id) or src_id == dst_id:
-            raise ValueError(f"edge {src_id}->{dst_id} would create a cycle")
-        with self.tx() as c:
-            c.execute(
-                "INSERT OR REPLACE INTO edges (src,dst,kind) VALUES (?,?,?)",
-                (src_id, dst_id, kind),
-            )
+        # A competing writer can outlast SQLite's busy handler. Retry the
+        # whole edge check after rollback, since the graph may have changed.
+        for attempt in range(3):
+            if dst_id in self.ancestors(src_id):
+                raise ValueError(f"edge {src_id}->{dst_id} would create a cycle")
+            try:
+                with self.tx() as c:
+                    c.execute(
+                        "INSERT OR REPLACE INTO edges (src,dst,kind) VALUES (?,?,?)",
+                        (src_id, dst_id, kind),
+                    )
+                return
+            except sqlite3.OperationalError as exc:
+                if attempt == 2 or getattr(exc, "sqlite_errorcode", 0) & 255 != sqlite3.SQLITE_BUSY:
+                    raise
+                time.sleep(0.1 * (attempt + 1))
 
     def direct_deps(self, node_id: str) -> list[Node]:
         rows = self.conn.execute(
