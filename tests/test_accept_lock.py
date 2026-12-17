@@ -231,6 +231,30 @@ def test_a_definition_another_process_is_building_is_left_alone(kb, monkeypatch)
     assert kb.store.get(node.id).status == "proposed"
 
 
+def test_interrupted_definition_can_be_resubmitted_but_failed_one_cannot(kb, monkeypatch):
+    node = orphan(kb)
+    monkeypatch.setattr(kb, "_elaborate_candidate", lambda *_a, **_k: OK)
+    monkeypatch.setattr(kb.env, "write_node_file", lambda *_a: None)
+    monkeypatch.setattr(kb, "_drop_module", lambda _name: None)
+    kb.cfg.offline_gate = True
+    kb.defer_offline()
+    stopped = "the run stopped before its batch was built"
+    assert kb.resume_definition(node) is None
+    kb.abandon_offline(stopped)
+    assert kb.store.get(node.id).status == "proposed"
+    # Older interrupted runs recorded the same diagnostic as a rejection.
+    kb.store.update(node.id, status="rejected", last_error=stopped)
+    old = kb.store.get(node.id)
+    assert kb.definition_pending(old)
+    assert kb.resume_definition(old) is None
+    assert kb.queued(node.id)
+    kb.abandon_offline("OFFLINE BUILD REJECTED: invalid module")
+    rejected = kb.store.get(node.id)
+    assert rejected.status == "rejected" and not kb.definition_pending(rejected)
+    assert kb.resume_definition(rejected)
+    assert not kb.queued(node.id)
+
+
 def test_a_resumed_definition_lean_refuses_is_not_built(kb, monkeypatch):
     node = orphan(kb)
     monkeypatch.setattr(kb, "_elaborate_candidate",

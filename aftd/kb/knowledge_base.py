@@ -982,6 +982,15 @@ class KnowledgeBase:
             release()
         return ok
 
+    INTERRUPTED_BATCH = "the run stopped before its batch was built"
+
+    @classmethod
+    def definition_pending(cls, node: Node) -> bool:
+        # Older interrupted batches marked even unbuilt definitions rejected.
+        return node.status == "proposed" or (
+            node.status == "rejected" and node.last_error == cls.INTERRUPTED_BATCH
+        )
+
     def _gate_definition(self, node: Node) -> str | None:
         """Build a definition's module, or queue it in a batch; the failure, or
         None. It holds the node's lock until settled, so a `proposed` one whose
@@ -990,14 +999,14 @@ class KnowledgeBase:
         if release is None:
             return f"another process is building {node.name}"
         current = self.store.get(node.id)
-        if current is None or current.status != "proposed":
+        if current is None or not self.definition_pending(current):
             release()  # settled while we waited for the lock
             return None if current is not None and current.status == "proved" else (
                 f"{node.name} was rejected meanwhile")
 
         def passed() -> None:
             try:
-                self.store.update(node.id, status="proved")
+                self.store.update(node.id, status="proved", last_error="")
                 self.env.regenerate_root([n.name for n in self.store.nodes(status="proved")])
             finally:
                 release()
@@ -1010,12 +1019,16 @@ class KnowledgeBase:
                     # compile: its name is not retired, and a fixed import
                     # can bring it in.
                     self.store.remove_node(node.id)
+                elif why == self.INTERRUPTED_BATCH:
+                    self.store.update(node.id, status="proposed", last_error=why)
                 else:
                     self.store.update(node.id, status="rejected", last_error=why)
             finally:
                 release()
 
         try:
+            if current.status == "rejected":
+                self.store.update(node.id, status="proposed")
             return self._gate(node, passed, failed)
         except BaseException:
             release()

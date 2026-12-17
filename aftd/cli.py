@@ -903,7 +903,7 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
                             _p(f"added {name} [queued for the batch build]")
                             continue
                         _p(f"added {name} [{node.status}]")
-            if not fresh and node.kind in DEFINITION_KINDS and node.status == "proposed":
+            if not fresh and node.kind in DEFINITION_KINDS and kb.definition_pending(node):
                 if any(it.get(k) and it[k].strip() != getattr(node, f).strip()
                        for k, f in (("statement", "statement"), ("body", "proof"))):
                     why = "a different definition of this name is stored, not built yet"
@@ -992,7 +992,7 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
         if waiting:
             # Stopped before their batch was built: nothing of them counts, and
             # memory is not told they failed, since they were never tried.
-            kb.abandon_offline("the run stopped before its batch was built",
+            kb.abandon_offline(kb.INTERRUPTED_BATCH,
                                after=lambda node, why: settle(node, why, record=False))
     _p(f"{len(items) - failures} of {len(items)} done")
     return 1 if failures else 0
