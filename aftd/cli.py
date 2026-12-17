@@ -2142,7 +2142,7 @@ def cmd_inbox(args, cfg: Config) -> int:
             _p(f"{it.tag} is {it.status}: `assign` is for one open")
             return 1
         it.meta.pop("only", None)
-        if not takes(args.agent, it):
+        if not takes(args.agent, it):  # by kind: an assigned one it takes whatever the config
             _p(f"{args.agent} does not take `{it.kind}` items")
             return 1
         inbox.assign(it, args.agent)
@@ -2270,6 +2270,33 @@ HOW_TO = {
 }
 
 
+def _top_check(cfg: Config, store, post, args) -> bool:
+    """Codex rating a result `top`, under `claude_checks_only`: the post is left
+    as it is and its review goes to Claude Code, who confirms the tier, lowers
+    it or drops the post. True when it was handed on."""
+    from .kb.inbox import Inbox
+
+    tier = (args.tier or (post.tier if args.action == "approve" else "")).strip().lower()
+    if not (cfg.claude_checks_only and "claude" in cfg.cc_agents and tier == "top"
+            and os.environ.get("AFTD_AGENT") == "codex" and post.status in ("draft", "approved")):
+        return False
+    if post.status == "approved" and post.tier == "top":
+        return False
+    inbox = Inbox(store)
+    why = "Codex rates it top; nothing is rated top before this check"
+    said = "Codex's reason: " + (args.tier_why or post.tier_why or "none given")
+    it = inbox.pending("review_post", post.slug)
+    if it is None:
+        it = inbox.add("review_post", post.slug, title=post.title, urgent=True, why=why,
+                       tried=said, from_agent="codex")
+    else:
+        inbox.reopen(it, said)
+    inbox.assign(it, "claude")
+    _p(f"{post.slug}: a top result is checked by Claude Code first; {it.tag} is with it now. "
+       "Your part is done: take the next item.")
+    return True
+
+
 def cmd_blog(args, cfg: Config) -> int:
     """The research blog's drafts: write them, read one, approve it onto the
     site or drop it with why (agents/blog.py); `publish` commits the approved
@@ -2317,6 +2344,8 @@ def cmd_blog(args, cfg: Config) -> int:
         for x in post.issues:
             _p(f"issue: {x}")
         _p(f"edit the prose in {blog.drafts_dir(cfg) / (post.slug + '.json')}")
+        return 0
+    if args.action in ("approve", "tier") and _top_check(cfg, store, post, args):
         return 0
     if args.action == "tier":
         try:

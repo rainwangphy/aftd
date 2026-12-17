@@ -64,6 +64,10 @@
   越出沙箱的操作交给 Codex 的自动审核（`--approve-for-me`）；`.codex/rules/frontier.rules`
   禁掉 force push、改历史、`rm -r`、`kill`、`sudo` 和发布步骤。
 
+打开 `claude_checks_only` 后，这些全由 Codex 做，Claude Code 只负责检查：Codex 评为 `top` 的结果，要经
+Claude Code 自己审过才以 top 发布；Codex 不能接的两类——网站发布失败、待审的问题——也归 Claude Code。
+`codex_deep_parallel` 限制同时在做的 deep 项，到了上限，Codex 的 session 先做其他项。
+
 一个 session 用 `aftd inbox next` 一项一项地取（紧急的先，其余按价值），做完 `done`，做不了
 `return` 写明原因（证明题回到 agents，14 天后连同 agents 放弃的一起重试）。代码坏了就修、跑测试、
 单独提交到 master。agent 做到额度上限，只让这个 agent 停一小时。它加进知识库的东西记为

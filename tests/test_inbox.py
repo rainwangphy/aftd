@@ -635,5 +635,56 @@ def test_assigned_item_is_one_agents_alone(tmp_path, capsys):
     capsys.readouterr()
 
 
+def test_claude_code_only_checks(tmp_path, monkeypatch, capsys):
+    from aftd import cli
+    from aftd.agents import blog
+
+    cfg = Config()
+    cfg.db_path = tmp_path / "kb.sqlite3"
+    cfg.cc_agents, cfg.claude_checks_only = ["claude", "codex"], True
+    store = Store(cfg.db_path)
+    inbox = ib.Inbox(store)
+    inbox.add("prove", "p", why="x")
+    review = inbox.add("review_post", "post", why="x", urgent=True)
+    assert inbox.peek(agent="claude", cfg=cfg) is None
+    assert ib.session_due(inbox, cfg, agent="claude") == ""
+    failed = inbox.add("publish", "publish-d", why="x", urgent=True)
+    assert inbox.peek(agent="claude", cfg=cfg).id == failed.id, "Codex may not publish"
+    inbox.close(failed, "done", "x")
+
+    # Codex rates it top: not approved, handed to Claude Code.
+    post = types.SimpleNamespace(slug="post", title="T", status="draft", tier="medium", tier_why="")
+    monkeypatch.setattr(blog, "load", lambda c, s: post)
+    monkeypatch.setattr(blog, "approve", lambda *a, **k: (_ for _ in ()).throw(ValueError("reached")))
+    args = types.SimpleNamespace(action="approve", slug="post", tier="top", tier_why="settles it",
+                                 by="Codex", why="")
+    monkeypatch.setenv("AFTD_AGENT", "codex")
+    assert inbox.next(by="Codex", agent="codex", cfg=cfg).id == review.id
+    assert cli.cmd_blog(args, cfg) == 0
+    it = inbox.get(review.id)
+    assert it.status == "open" and it.meta["only"] == "claude" and "settles it" in it.tried
+    assert inbox.peek(agent="codex", cfg=cfg).kind == "prove"
+    assert "urgent" in ib.session_due(inbox, cfg, agent="claude")
+    assert inbox.next(by="Claude Code", agent="claude", cfg=cfg).id == review.id
+    # Claude Code's own approval, and Codex's of a lower tier, go through.
+    monkeypatch.setenv("AFTD_AGENT", "claude")
+    assert cli.cmd_blog(args, cfg) == 1 and "reached" in capsys.readouterr().out
+    monkeypatch.setenv("AFTD_AGENT", "codex")
+    args.tier = "medium"
+    assert cli.cmd_blog(args, cfg) == 1 and "reached" in capsys.readouterr().out
+
+
+def test_other_items_get_a_turn_behind_the_deep_queue(tmp_path):
+    cfg = Config()
+    cfg.db_path = tmp_path / "kb.sqlite3"
+    cfg.codex_deep_parallel = 2
+    inbox = ib.Inbox(Store(cfg.db_path))
+    for r in ("d1", "d2", "d3"):
+        inbox.add("deep", r, why="x")
+    inbox.add("prove", "p", why="x")
+    kinds = [inbox.next(by="Codex", agent="codex", cfg=cfg).kind for _ in range(4)]
+    assert kinds == ["deep", "deep", "prove", "deep"]
+
+
 if __name__ == "__main__":
     sys.exit(main())

@@ -332,6 +332,12 @@ class Config:
     # runs `cc_agents[(k-1) % len]`, so ["claude", "codex"] with two slots has
     # one of each. An agent at its usage limit or not installed leaves its slots idle.
     cc_agents: list = field(default_factory=lambda: ["claude"])
+    # Codex does the frontier work and Claude Code only the checks that matter
+    # most (the user, 2026-12-17: "frontier agent全都用codex，cc只负责做最重要的
+    # 检查"): a result Codex would rate `top` is published only once Claude Code
+    # agrees (kb/inbox.py `takes`, cli.py `_top_check`); besides, what Codex may
+    # not take: a failed publish, a question to review.
+    claude_checks_only: bool = False
     codex_model: str = ""  # Codex's model and reasoning effort; "": its own config.toml
     # The model for a Codex session whose first item is a proof the agents are
     # stuck on (kb/inbox.py `stuck_proof`); "": `codex_model` for every session.
@@ -422,6 +428,10 @@ class Config:
     # `codex_deep_open` wait at once; a statement gets `codex_deep_sessions`
     # sessions at most, `codex_deep_retry_days` apart.
     codex_deep_open: int = 2
+    # With this many deep items at work, Codex's next session takes the other
+    # items first (stating, proving, threads), or they would never have a turn
+    # behind a deep queue that is always topped up. 0: deep items always first.
+    codex_deep_parallel: int = 0
     codex_deep_minutes: int = 180
     codex_deep_sessions: int = 3
     codex_deep_retry_days: float = 3.0

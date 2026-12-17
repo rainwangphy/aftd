@@ -63,6 +63,11 @@ at once, with the k-th slot using the k-th agent in `cc_agents`:
   with operations outside the sandbox handed to Codex's automatic review (`--approve-for-me`); `.codex/rules/frontier.rules`
   forbids force push, history rewriting, `rm -r`, `kill`, `sudo`, and the publish step.
 
+With `claude_checks_only`, Codex does all of this and Claude Code only checks: a result Codex rates `top` is
+published as such only after Claude Code's own review; a failed publish and a question to review, which Codex may
+not take, are also Claude Code's. `codex_deep_parallel` caps how many deep items are worked at once before a Codex
+session turns to the other items.
+
 A session takes items one by one with `aftd inbox next` (urgent first, the rest by value), marks them `done` when finished, and when it cannot do one it
 `return`s it with the reason (proof problems go back to the agents, and after 14 days are retried together with those the agents gave up on). If the code is broken, fix it, run the tests, and
 commit it separately to master. When an agent reaches its quota limit, only that agent is stopped for an hour. What it adds to the knowledge base is recorded as

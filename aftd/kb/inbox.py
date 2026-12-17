@@ -258,11 +258,12 @@ class Inbox:
         return next(iter(self._takeable(urgent_only, agent, cfg)), None)
 
     def _takeable(self, urgent_only: bool, agent: str, cfg=None):
-        items = [it for it in self.items("open") if takes(agent, it)]
+        items = [it for it in self.items("open") if takes(agent, it, cfg)]
         off = _paused(self.store, cfg)
         items = [it for it in items if not (it.kind == "deep" and it.ref in off)]
         if agent == "codex":
-            items.sort(key=lambda it: (not it.urgent, it.kind != "deep"))
+            deep_first = not self._deep_full(cfg)
+            items.sort(key=lambda it: (not it.urgent, (it.kind == "deep") != deep_first))
         session = os.environ.get("AFTD_SESSION_TAG", "")
         worked_campaigns = set()
         if agent == "codex" and session:
@@ -286,13 +287,19 @@ class Inbox:
             # A deep item counts as urgent for Codex, as in `session_due`: out
             # of its hours a session started for one must be able to take it.
             if urgent_only and not (it.urgent or (agent == "codex" and it.kind == "deep")):
-                return
+                continue
             if why := resolution(self.store, it.kind, it.ref):
                 self.close(it, "done", f"settled elsewhere: {why}")
                 continue
             if give_up(self.store, cfg, it, agent):
                 continue
             yield it
+
+    def _deep_full(self, cfg) -> bool:
+        """Whether `cfg.codex_deep_parallel` deep items are at work already."""
+        cap = cfg.codex_deep_parallel if cfg is not None else 0
+        return cap > 0 and self.conn.execute(
+            "SELECT count(*) FROM inbox WHERE kind='deep' AND status='taken'").fetchone()[0] >= cap
 
     def close(self, it: Item, status: str, note: str) -> None:
         """`done`, `returned` with why (back to the agents or left as it is),
@@ -456,13 +463,17 @@ def _paused(store, cfg) -> set[str]:
     return paused(store, cfg)
 
 
-def takes(agent: str, it: Item) -> bool:
+def takes(agent: str, it: Item, cfg=None) -> bool:
     """Whether `agent` may take the item: one assigned (`Inbox.assign`) is
     that agent's alone; a `deep` item is Codex's alone, and
     a question to review is not for Codex, which raises them (the proposing
-    lane): no agent reviews its own questions."""
+    lane): no agent reviews its own questions. With `cfg.claude_checks_only`
+    Claude Code takes only what is assigned to it and what Codex may not take."""
     if it.meta.get("only") and it.meta["only"] != agent:
         return False
+    if agent == "claude" and cfg is not None and cfg.claude_checks_only \
+            and it.meta.get("only") != "claude":
+        return it.kind in ("publish", "review_question")
     if it.kind == "deep":
         return agent == "codex"
     if it.kind == "publish":
@@ -562,7 +573,8 @@ def codex_model(store, cfg) -> str:
     `codex_campaign_model` when it is a campaign's."""
     if not (cfg.codex_campaign_model or cfg.codex_stuck_model and not cfg.codex_give_up_stuck):
         return cfg.codex_model
-    it = Inbox(store).peek(urgent_only=not in_hours(agent_hours(cfg, "codex")), agent="codex")
+    it = Inbox(store).peek(urgent_only=not in_hours(agent_hours(cfg, "codex")), agent="codex",
+                          cfg=cfg)
     if cfg.codex_campaign_model and it is not None and (it.meta or {}).get("campaign"):
         return cfg.codex_campaign_model
     if cfg.codex_stuck_model and not cfg.codex_give_up_stuck and stuck_proof(store, cfg, it):
@@ -588,7 +600,7 @@ def session_due(inbox: Inbox, cfg, now: float | None = None, busy: int = 0,
         return ""
     off = _paused(inbox.store, cfg)
     items = [it for it in inbox.items("open") if not resolution(inbox.store, it.kind, it.ref)
-             and takes(agent, it) and not (it.kind == "deep" and it.ref in off)]
+             and takes(agent, it, cfg) and not (it.kind == "deep" and it.ref in off)]
     # A deep item waits for Codex alone: it counts as urgent for Codex.
     urgent = [it for it in items if it.urgent or it.kind == "deep"]
     hours = agent_hours(cfg, agent)

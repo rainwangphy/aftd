@@ -57,6 +57,15 @@ in the open-problem entry. Then:
   Rate what the Lean proves, not what the post says. When in doubt, take the
   lower tier: drafters overrate, and `top` should be rare. A low result
   still gets its post.
+  A `top` from Codex is not published at once: `approve` (or `tier`) hands the
+  post to Claude Code for a second check, with your `--tier-why`. Before you
+  give it, search the literature for the result and say in `--tier-why` what
+  is known and how close.
+  Claude Code, on a post Codex rated top: this is the check that matters most.
+  Compare the Lean statement word by word with the question it claims to settle
+  (the paper's own words), look for a hypothesis or definition that makes it
+  trivial or narrower, and judge the significance anew; then approve with the
+  tier it deserves, or drop it.
 * **Approve**: `$AFTD_PYTHON -m aftd blog approve SLUG --tier T --tier-why "..."`
   (omit both only to keep the drafter's tier unchanged). It checks the post
   again as it now reads (a refusal says what to fix), translates it into
