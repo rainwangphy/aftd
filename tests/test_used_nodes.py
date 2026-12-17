@@ -202,10 +202,14 @@ def main() -> int:
     # A definition added in the same batch is not proved until the batch is
     # built, but the batch builds it first: what uses it must import it.
     queued_def = add2("batch_def", status="stated")
+    queued_def.meta["helpers"] = "lemma batch_support : True := trivial"
     kb2._queued = [Queued(queued_def, lambda: None, lambda why: None)]
     got = deps2("bq1", "theorem bq1 : batch_def = batch_def := rfl", {"batch_def"})
     check("a definition queued in the same batch is an edge", "batch_def" in got)
+    got = deps2("bq_helper", "theorem bq_helper : True := batch_support", {"batch_support"})
+    check("a queued helper imports its owner's module", got == {"batch_def"})
     kb2._queued = None
+    check("a withdrawn helper has no owner", kb2._helper_owner("batch_support") is None)
     got = deps2("bq2", "theorem bq2 : batch_def = batch_def := rfl", {"batch_def"})
     check("an unproved definition outside the batch is not", "batch_def" not in got)
 

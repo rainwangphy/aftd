@@ -11,6 +11,7 @@ import fcntl
 import re
 import time
 from dataclasses import dataclass, replace
+from functools import cached_property
 from typing import Callable, Sequence
 
 from ..config import Config
@@ -101,6 +102,10 @@ class Queued:
     node: Node  # as it will stand once built: its proof, its meta
     passed: Callable[[], None]
     failed: Callable[[str], None]
+
+    @cached_property
+    def helper_names(self) -> frozenset[str]:
+        return frozenset(declared_names((self.node.meta or {}).get("helpers") or ""))
 
 
 def doc_text(doc: str) -> str:
@@ -892,7 +897,11 @@ class KnowledgeBase:
                     index.setdefault(name, node.id)
             cached = self._helper_index = (stamp, index)
         owner = cached[1].get(const)
-        return self.store.get(owner) if owner else None
+        if owner:
+            return self.store.get(owner)
+        # The REPL also sees helpers of earlier modules awaiting this build.
+        # Keep these out of the proved index as the queue changes independently.
+        return next((q.node for q in self._queued or [] if const in q.helper_names), None)
 
     # -------------------------------------------------------------- proving
     def verify_proof(self, node: Node, proof: str, helpers: str = "") -> CheckResult:
