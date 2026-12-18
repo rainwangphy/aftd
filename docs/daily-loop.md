@@ -67,7 +67,9 @@ With `claude_checks_only`, Codex does all of this and Claude Code only checks: a
 published as such only after Claude Code's own review; a failed publish and a question to review, which Codex may
 not take, are also Claude Code's. So that the daily release never waits for Codex, Claude Code also reviews the posts
 when Codex is at its usage limit, or when one has waited `claude_review_after_hours` (2). `codex_deep_parallel` caps how many deep items are worked at once before a Codex
-session turns to the other items.
+session turns to the other items. Codex may run on several accounts: `codex_homes` lists CODEX_HOME folders, each logged in
+on its own, and a session runs on the first one not at its usage limit (`scripts/codex_account.sh`); Codex counts as
+at its limit only when every account is.
 
 A session takes items one by one with `aftd inbox next` (urgent first, the rest by value), marks them `done` when finished, and when it cannot do one it
 `return`s it with the reason (proof problems go back to the agents, and after 14 days are retried together with those the agents gave up on). If the code is broken, fix it, run the tests, and

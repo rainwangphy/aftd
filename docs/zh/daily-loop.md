@@ -66,7 +66,7 @@
 
 打开 `claude_checks_only` 后，这些全由 Codex 做，Claude Code 只负责检查：Codex 评为 `top` 的结果，要经
 Claude Code 自己审过才以 top 发布；Codex 不能接的两类——网站发布失败、待审的问题——也归 Claude Code。为了不耽误每天的发布，Codex 到了额度上限，或一篇博客等了
-`claude_review_after_hours`（2）小时还没人审，也由 Claude Code 接手。
+`claude_review_after_hours`（2）小时还没人审，也由 Claude Code 接手。Codex 可以用多个账号：`codex_homes` 列出若干 CODEX_HOME 目录，每个各自登录一个账号；会话用第一个没到额度上限的账号（`scripts/codex_account.sh`），只有所有账号都到上限时才算 Codex 到了上限。
 `codex_deep_parallel` 限制同时在做的 deep 项，到了上限，Codex 的 session 先做其他项。
 
 一个 session 用 `aftd inbox next` 一项一项地取（紧急的先，其余按价值），做完 `done`，做不了

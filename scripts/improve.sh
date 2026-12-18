@@ -35,6 +35,7 @@ A improve register dev "$BASE_DEV"
 
 CODEX="${AFTD_CODEX:-$(command -v codex)}"
 [[ -x "$CODEX" ]] || { say "no codex"; exit 1 }
+export CODEX_HOME="$(zsh scripts/codex_account.sh)"  # the first account not at its limit
 MODEL="$(conf codex_model)"; EFFORT="$(conf codex_effort)"
 say "candidate session (codex${MODEL:+ $MODEL}) on $BASE_DEV"
 AFTD_SESSION_TAG="improve-$AFTD_DAY" timeout --kill-after=5m 120m "$CODEX" exec --approve-for-me \

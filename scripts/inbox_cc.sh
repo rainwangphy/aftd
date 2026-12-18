@@ -109,6 +109,9 @@ fi
 PROMPT="$(cat scripts/claude_inbox.md)"
 if [[ $AGENT == codex ]]; then
   export AFTD_FRONTIER="Codex"
+  # The first Codex account not at its usage limit (scripts/codex_account.sh).
+  export CODEX_HOME="$(zsh scripts/codex_account.sh)"
+  ACCT="${${CODEX_HOME:t}#.}"
   # `codex_stuck_model` when its first item is a proof the agents are stuck on.
   MODEL="$("$AFTD_PYTHON" -c "from aftd.config import Config; from aftd.kb.store import Store
 from aftd.kb.inbox import codex_model; c = Config.load(); print(codex_model(Store(c.db_path), c))" 2>/dev/null)"
@@ -143,7 +146,7 @@ START=$(date +%s)
 TAG="inbox-cc-$SLOT-$START-$$"
 touch "logs/.inbox-cc.$SLOT.start"
 {
-  print "=== $(date '+%Y-%m-%d %H:%M:%S') $AFTD_FRONTIER session $SLOT${MODEL:+ ($MODEL)}: $WHY"
+  print "=== $(date '+%Y-%m-%d %H:%M:%S') $AFTD_FRONTIER session $SLOT${MODEL:+ ($MODEL${ACCT:+, $ACCT})}: $WHY"
   # Merge what was pushed elsewhere, only when no other session is at work here.
   (( BUSY == 0 )) && "$AFTD_PYTHON" -m aftd.gitsync
   # A slot still free: whether the backlog wants another session is checked
@@ -179,6 +182,9 @@ left and print('=== put back, left taken:', ' '.join(left))" "$AFTD_FRONTIER" "$
     if [[ -n "$hit" ]]; then
       # One model's limit: the next session runs on another (scripts/claude_model.sh).
       print "=== $AFTD_FRONTIER's $hit limit: its sessions run on $(zsh scripts/claude_model.sh) until it resets"
+    elif [[ $AGENT == codex ]]; then
+      # One account's limit: the next session runs on another, if one is left.
+      print "=== $(zsh scripts/codex_account.sh hit "$CODEX_HOME")"
     else
       touch "logs/.inbox-cc.limited.$AGENT"
       print "=== $AFTD_FRONTIER's usage limit: none of its sessions for an hour"

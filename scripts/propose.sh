@@ -31,6 +31,7 @@ PROMPT="$(cat scripts/codex_propose.md)"
 if [[ $AGENT == codex ]]; then
   CODEX="${AFTD_CODEX:-$(command -v codex)}"
   [[ -x "$CODEX" ]] || { print "propose: no codex"; exit 1 }
+  export CODEX_HOME="$(zsh scripts/codex_account.sh)"
   MODEL="$(conf codex_model)"; EFFORT="$(conf codex_effort)"
   RUN=("$CODEX" --search exec --approve-for-me -c sandbox_workspace_write.network_access=true
        -c allow_login_shell=false
@@ -55,14 +56,19 @@ OUT="logs/.propose.out"
   print "=== $(date '+%Y-%m-%d %H:%M:%S') proposing session exited $RC"
   # At its usage limit: the agent's other sessions wait an hour too (inbox_cc.sh).
   if tail -n 40 "$OUT" | grep -qi "hit your .*limit"; then
-    touch "logs/.inbox-cc.limited.$AGENT"
-    print "=== $AGENT's usage limit: none of its sessions for an hour"
+    if [[ $AGENT == codex ]]; then
+      print "=== $(zsh scripts/codex_account.sh hit "$CODEX_HOME")"
+    else
+      touch "logs/.inbox-cc.limited.$AGENT"
+      print "=== $AGENT's usage limit: none of its sessions for an hour"
+    fi
   fi
   # Failed within minutes (out of credits, at capacity): not one of the day's
   # sessions (aftd/daemon.py `propose_unstart`); the lane waits an hour, as at a limit.
   if (( RC != 0 && $(date +%s) - START < 600 )); then
     "$AFTD_PYTHON" -c "from aftd.daemon import propose_unstart; propose_unstart($START)" \
-      && touch "logs/.inbox-cc.limited.$AGENT"
+      && if [[ $AGENT == codex ]]; then zsh scripts/codex_account.sh hit "$CODEX_HOME" >/dev/null
+         else touch "logs/.inbox-cc.limited.$AGENT"; fi
     print "=== failed at once: does not count as one of the day's sessions; retry in an hour"
   fi
 } >> "$LOG" 2>&1

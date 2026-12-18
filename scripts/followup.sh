@@ -16,6 +16,7 @@ MINUTES="${FOLLOWUP_MINUTES:-150}"
 conf() { "$AFTD_PYTHON" -c "from aftd.config import Config; print(Config.load().$1)" 2>/dev/null }
 CODEX="${AFTD_CODEX:-$(command -v codex)}"
 [[ -x "$CODEX" ]] || { print "followup: no codex"; exit 1 }
+export CODEX_HOME="$(zsh scripts/codex_account.sh)"  # the first account not at its limit
 LOG="logs/followup-$AFTD_DAY.log"
 # Codex at its usage limit: try at the next hour, without spending a try.
 LIM=logs/.inbox-cc.limited.codex

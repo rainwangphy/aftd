@@ -19,6 +19,7 @@ MINUTES="${CAMPAIGN_PICK_MINUTES:-150}"
 conf() { "$AFTD_PYTHON" -c "from aftd.config import Config; print(Config.load().$1)" 2>/dev/null }
 CODEX="${AFTD_CODEX:-$(command -v codex)}"
 [[ -x "$CODEX" ]] || { print "campaign pick: no codex"; exit 1 }
+export CODEX_HOME="$(zsh scripts/codex_account.sh)"  # the first account not at its limit
 MODEL="$(conf codex_campaign_model)"; [[ -n "$MODEL" ]] || MODEL="$(conf codex_model)"; EFFORT="$(conf codex_effort)"
 LOG="logs/campaign-pick-$AFTD_DAY.log"
 # The post-mortems of the campaigns given up, for the session to start from.

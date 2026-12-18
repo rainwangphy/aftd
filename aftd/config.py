@@ -342,6 +342,10 @@ class Config:
     # 2026-12-17: "不能影响每天的更新"): with Codex at its usage limit, or a post
     # unreviewed for this many hours whatever the reason, Claude Code reviews it.
     claude_review_after_hours: float = 2.0
+    # Codex accounts: CODEX_HOME folders, each logged in on its own; a session
+    # runs on the first not at its usage limit (scripts/codex_account.sh).
+    # []: ~/.codex alone.
+    codex_homes: list = field(default_factory=list)
     codex_model: str = ""  # Codex's model and reasoning effort; "": its own config.toml
     # The model for a Codex session whose first item is a proof the agents are
     # stuck on (kb/inbox.py `stuck_proof`); "": `codex_model` for every session.
