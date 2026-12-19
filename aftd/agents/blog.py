@@ -92,6 +92,14 @@ _REVIEW_SCHEMA = {
 # A backticked name that looks like one of ours: snake_case, maybe qualified.
 _DECL = re.compile(r"`([A-Za-z][\w.']*_[\w.']*)`")
 _OLD_NAMES = re.compile(r"[Kk]nowledge[\s-]+[Bb]ase|Verified results|All results")
+_HEXAGON_PREFIX = re.compile(r"\bhexagon(?:math\.org/(?:pdf/)?|\s*:\s*|\s+)$", re.I)
+
+
+def _paper_numbers(text: str, *, arxiv_only: bool = True) -> set[str]:
+    """Hexagon uses the same numbers. Check them against the material too,
+    but never look up an arXiv title or link for a Hexagon citation."""
+    return {m[1] for m in _ARXIV.finditer(text)
+            if not arxiv_only or not _HEXAGON_PREFIX.search(text, 0, m.start())}
 
 
 def blog_spec(cfg: Config):
@@ -130,12 +138,12 @@ class Story:
     def names(self) -> set[str]:
         return {n.name for n in self.theorems + self.deps + self.earlier}
 
-    def arxiv_ids(self) -> set[str]:
+    def paper_numbers(self, *, arxiv_only: bool = True) -> set[str]:
         ids = set(self.titles)
         for n in self.theorems + self.earlier:
-            ids |= set(_ARXIV.findall(f"{n.informal} {n.meta.get('source') or ''}"))
+            ids |= _paper_numbers(f"{n.informal} {n.meta.get('source') or ''}", arxiv_only=arxiv_only)
         if self.problem is not None:
-            ids |= set(_ARXIV.findall(f"{self.problem.source} {self.problem.statement}"))
+            ids |= _paper_numbers(f"{self.problem.source} {self.problem.statement}", arxiv_only=arxiv_only)
         return ids
 
     def render(self) -> str:
@@ -253,7 +261,7 @@ def gather(store: Store, *, days: int = 7, now: float | None = None,
                 if d.status == "proved" and d.name not in have and len(st.deps) < 16:
                     st.deps.append(d)
                     have.add(d.name)
-        for aid in st.arxiv_ids():
+        for aid in st.paper_numbers():
             r = papers.get(aid)
             if r is not None:
                 st.titles[aid] = " ".join(str(r["title"]).split())
@@ -334,7 +342,7 @@ class Post:
         self.declarations = list(dict.fromkeys(
             [x for x in (self.main, *self.theorems) if x]
             + [x for x in cited if x in ok]))
-        ids = sorted(set(_ARXIV.findall(self.prose())) & set(self.arxiv))
+        ids = sorted(_paper_numbers(self.prose()) & set(self.arxiv))
         if self.problem.get("source", "").startswith("arXiv:"):
             src = self.problem["source"].removeprefix("arXiv:")
             ids = [src, *(i for i in ids if i != src)]
@@ -493,7 +501,7 @@ class BlogWriter(Agent):
             problem={"ref": p.ref, "title": p.title, "source": p.source} if p is not None else {},
             theorems=[n.name for n in story.theorems],
             research=[story.notes[n.name] for n in story.theorems],
-            allowed=sorted(story.names()), arxiv=sorted(story.arxiv_ids()),
+            allowed=sorted(story.names()), arxiv=sorted(story.paper_numbers(arxiv_only=False)),
             authors=sorted(story.authors), titles=dict(story.titles),
         )
         self._post, self._story = post, story

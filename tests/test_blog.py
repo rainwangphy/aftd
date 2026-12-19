@@ -55,6 +55,22 @@ GOOD = {
 }
 
 
+def test_hexagon_references():
+    citations = ("Hexagon 2612.04045v1, hexagon:2612.04045 and "
+                 "https://hexagonmath.org/pdf/2612.04045v1")
+    node = types.SimpleNamespace(informal=citations, meta={"source": "https://hexagonmath.org/2612.04045v1"})
+    story = blog.Story(key="OP-1", day="2026-12-19", theorems=[node], notes={})
+    assert story.paper_numbers() == set()
+    assert story.paper_numbers(arxiv_only=False) == {"2612.04045"}
+    post = blog.Post(slug="test", date=story.day, key=story.key, abstract=citations,
+                     arxiv=["2612.04045"], titles={"2612.04045": "Unrelated paper"})
+    post.finish()
+    assert post.references == []
+    post.abstract += " See also arXiv:2612.04045."
+    post.finish()
+    assert post.references == [{"id": "arXiv:2612.04045", "title": "Unrelated paper"}]
+
+
 def main() -> int:
     tmp = Path(tempfile.mkdtemp(prefix="aftd-blog-"))
     minima, min_words = blog.MINIMA, blog.MIN_WORDS
@@ -120,6 +136,7 @@ def main() -> int:
           and window_day(late - 2 * 3600, "20:00") == "2026-10-27")
 
     print("2. the writer's checks")
+    test_hexagon_references()
     bad = {**GOOD, "proof": "By `made_up_lemma`, as Ada Lovelace showed in arXiv:2601.99999, "
            "a breakthrough.", "main": "helper_one"}
     llm = ScriptedLLM([bad, GOOD])
