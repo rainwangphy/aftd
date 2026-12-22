@@ -3,6 +3,20 @@
  "entries": [
   {
    "date": "2026-12-21",
+   "kind": "weekly",
+   "week": "2026-W51",
+   "title": "Week of 14–20 Dec 2026: Cop bounds, spherical design rigidity, and data processing thresholds",
+   "body": "Work this week settled questions across graph pursuit, geometric potentials, and information theory. The path-free cop number conjecture was proved for all path lengths at least six: k minus three cops always capture the robber. Constant-power distance potentials were shown to obey the spherical design bound in all dimensions and orders, with tight designs at equality. Lean also accepted proofs of the exact critical order for Jeffreys-Rényi data processing on symmetric channels and of the Perron spectral gap limit for ski rental and online bidding.\n\nProved. Planar constant distance potentials need p+1 points, with rigidity at equality for every order\n\nProved. Constant even-power distance potentials obey the Fisher bound, with tight designs at equality\n\nProved. Connected graphs without k-vertex induced paths have cop number at most k minus three\n\nProved. Perron spectral gaps in ski rental and bidding converge to 64π²(log 2)²\n\nProved. Jeffreys-Rényi SDPI critical order determined for all q-ary symmetric channels\n\nLean accepted 1733 new theorems this week, drawn from 111 papers and 18 topics. Of these, 329 are new here, 0 correct a published claim, 93 formalize a published result and 1311 are helper lemmas. They make 145 research-level results, in 186 theorems -- they lead the report. 1406 statements posed this week are not yet proved. The reading covered 219 new papers. This report covers 24 results in 6 fields.",
+   "declarations": [],
+   "links": [
+    {
+     "label": "Read the weekly report (14 min)",
+     "href": "weekly/2026-W51/"
+    }
+   ]
+  },
+  {
+   "date": "2026-12-21",
    "kind": "daily",
    "title": "Daily reading: 32 research-level, 345 proved, 55 open",
    "research": {

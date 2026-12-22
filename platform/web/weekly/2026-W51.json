@@ -1,0 +1,647 @@
+{
+ "week": "2026-W51",
+ "start": "2026-12-14",
+ "end": "2026-12-20",
+ "format": 3,
+ "period": "week",
+ "partial": false,
+ "language": "English",
+ "model": "gemini-3.8-flash",
+ "generated": "2026-12-22",
+ "title": "Cop bounds, spherical design rigidity, and data processing thresholds",
+ "summary": "Work this week settled questions across graph pursuit, geometric potentials, and information theory. The path-free cop number conjecture was proved for all path lengths at least six: k minus three cops always capture the robber. Constant-power distance potentials were shown to obey the spherical design bound in all dimensions and orders, with tight designs at equality. Lean also accepted proofs of the exact critical order for Jeffreys-Rényi data processing on symmetric channels and of the Perron spectral gap limit for ski rental and online bidding.",
+ "lead": {
+  "main": "pk_free_k_minus_three_cop_bound_from_six",
+  "title": "Three cops catch any robber on connected graphs without induced six-vertex paths",
+  "story": "In pursuit games on networks, cops try to capture a robber moving along links. On connected networks, the needed team size depends on network structure. A classic hindrance for the robber is the absence of long paths, limiting evasive routes.\n\nA 2019 conjecture predicted that on any connected network avoiding induced paths of k vertices, k minus three cops always win. The case of five vertices was known to require two cops, but larger path lengths remained open.\n\nThe conjecture is now settled for every k at least six. Three cops suffice when six-vertex induced paths are forbidden, four cops suffice when seven-vertex induced paths are forbidden, and k minus three cops always suffice. In the proof, the cops guard all but a short gap of an induced cycle and then close in on the robber there."
+ },
+ "fields": [
+  {
+   "name": "Combinatorics for TCS",
+   "context": "Constant-power distance potentials force spherical design rigidity in every dimension and order, proving Conjecture 4.3 of arXiv:2612.17520. Planar configurations are classified, and angular polynomial criteria replace continuous radial tests.",
+   "results": [
+    {
+     "headline": "Planar constant distance potentials need p+1 points, with rigidity at equality for every order",
+     "plain": "In the plane, points with constant distance sums to a circle must number at least p+1, and exactly p+1 points must form a regular shape.",
+     "before": "Planar rigidity for constant distance potentials was verified only up to 606 points, leaving general counts open.",
+     "answer": "At every order p ≥ 2 in the plane, constant (2p)-th power distance potentials require at least p+1 off-center points, and a family of exactly p+1 points is rigid.",
+     "why": "Settles the planar case of the distance potential conjecture for all orders, allowing repetitions and unrestricted radii.",
+     "idea": "",
+     "outcome": "proved",
+     "source": "arXiv:2612.17520",
+     "main": "constant_distance_potential_planar_rigidity",
+     "declarations": [
+      "constant_distance_potential_planar_rigidity"
+     ],
+     "highlight": true,
+     "research": "In dimension two the bound of p+1 off-center points and rigidity at equality hold at every order p ≥ 2, allowing repetitions and unrestricted radii and going beyond the finite range through 606 distinct points in arXiv:2612.15239",
+     "tier": "top"
+    },
+    {
+     "headline": "Constant even-power distance potentials obey the Fisher bound, with tight designs at equality",
+     "plain": "Points whose distance power sums are constant along a sphere must be at least as many as the spherical design bound, and equality forces a symmetric design.",
+     "before": "Conjecture 4.3 of arXiv:2612.17520 predicted that constant (2p)-th power distance potentials force concentric tight spherical designs.",
+     "answer": "For all dimensions d ≥ 2 and orders p ≥ 2, points with constant spherical (2p)-th distance potential satisfy the Fisher bound, and equality forces a concentric tight design.",
+     "why": "Settles Conjecture 4.3 of arXiv:2612.17520 completely across all orders and dimensions.",
+     "idea": "",
+     "outcome": "proved",
+     "source": "arXiv:2612.17520",
+     "main": "constant_distance_potential_fisher_rigidity",
+     "declarations": [
+      "constant_distance_potential_fisher_rigidity"
+     ],
+     "highlight": true,
+     "research": "settles OP-3583 (Constant Power Distance Potentials Fisher Lower Bound and Tight Spherical Designs)",
+     "tier": "top"
+    },
+    {
+     "headline": "Eighth-power constant distance potentials need d(d+3)/2 points, with tight four-designs at equality",
+     "plain": "For eighth-power distance sums constant on a sphere, points must number at least d(d+3)/2, and equality forces a symmetric design.",
+     "before": "The distance potential conjecture was open at order p = 4, though orders p = 3 and 5 were known.",
+     "answer": "In dimension d ≥ 2, a constant eighth-power distance potential requires at least d(d+3)/2 noncentral points, and equality forces a concentric tight 4-design.",
+     "why": "Closes the p = 4 gap in Conjecture 4.3 of arXiv:2612.17520 via a test at maximum radius.",
+     "idea": "",
+     "outcome": "proved",
+     "source": "arXiv:2612.17520",
+     "main": "constant_distance_potential_eighth_power_rigidity",
+     "declarations": [
+      "constant_distance_potential_eighth_power_rigidity"
+     ],
+     "highlight": false,
+     "research": "For the eighth power in every dimension d ≥ 2, a single test at a point of maximum radius yields the lower bound d(d+3)/2 away from the center and forces a concentric tight spherical 4-design at equality, settling p = 4 of arXiv:2612.17520, Conjecture 4.3",
+     "tier": "medium"
+    },
+    {
+     "headline": "Fourteenth-power distance potential requires 240 noncentral points in dimension eight",
+     "plain": "In eight dimensions, fourteenth-power distance sums constant on a sphere require at least 240 noncentral points, and exactly 240 must form a symmetric design.",
+     "before": "Conjecture 4.3 of arXiv:2612.17520 was open at d = 8, p = 7 because the paired radial sign was unverified.",
+     "answer": "In Euclidean eight-space, a constant fourteenth-power distance sum requires at least 240 noncentral points, and a family of exactly 240 is a concentric tight 7-design.",
+     "why": "Proves positivity of the paired radial correction, settling the d = 8, p = 7 case of Conjecture 4.3.",
+     "idea": "",
+     "outcome": "proved",
+     "source": "arXiv:2612.17520",
+     "main": "constant_distance_potential_fourteenth_dimension_eight",
+     "declarations": [
+      "constant_distance_potential_fourteenth_dimension_eight"
+     ],
+     "highlight": false,
+     "research": "In dimension eight a constant fourteenth-power distance sum requires at least 240 noncentral indices and forces a concentric tight spherical 7-design at equality, settling d = 8, p = 7 of arXiv:2612.17520, Conjecture 4.3 via the paired sign inequality left open in Section 4.4",
+     "tier": "medium"
+    },
+    {
+     "headline": "Finite angular criterion guarantees positivity of paired radial corrections for distance potentials",
+     "plain": "A finite polynomial condition on angles ensures that distance potentials have positive radial corrections for unequal distances.",
+     "before": "Checking positivity of paired radial corrections required evaluating integrals across continuous radial configurations.",
+     "answer": "For every order p ≥ 2 and dimension d ≥ 2, nonnegativity against p+1 Newton polynomials implies strict positivity of the paired radial correction.",
+     "why": "Replaces continuous radial checks with a finite algebraic test on univariate angular polynomials.",
+     "idea": "",
+     "outcome": "proved",
+     "source": "arXiv:2612.17520",
+     "main": "op3583_paired_angular_criterion",
+     "declarations": [
+      "op3583_paired_angular_criterion"
+     ],
+     "highlight": false,
+     "research": "For every p ≥ 2 and d ≥ 2, nonnegative sums against the p+1 Newton basis polynomials at j(2p+d−2−j) imply strict positivity of the paired correction for unequal radii, giving a finite angular criterion for the radial recurrence in arXiv:2612.17520 via divided differences of its logarithmic derivatives",
+     "tier": "medium"
+    }
+   ]
+  },
+  {
+   "name": "Graph Theory & Graph Algorithms",
+   "context": "",
+   "results": [
+    {
+     "headline": "Connected graphs without k-vertex induced paths have cop number at most k minus three",
+     "plain": "On any connected network without an induced path on k vertices, k minus three cops can always catch the robber.",
+     "before": "The cop bound k minus three was proved only for k = 5 with two cops; the range k ≥ 6 was open.",
+     "answer": "On every finite connected graph with no induced path on k vertices, k minus three cops have a winning strategy for every integer k ≥ 6.",
+     "why": "Settles Conjecture 1.1 of arXiv:2610.36290 for all k ≥ 6 without additional assumptions.",
+     "idea": "",
+     "outcome": "proved",
+     "source": "arXiv:2610.36290",
+     "main": "pk_free_k_minus_three_cop_bound_from_six",
+     "declarations": [
+      "pk_free_k_minus_three_cop_bound_from_six"
+     ],
+     "highlight": true,
+     "research": "The k minus three cop bound holds without additional assumptions for every k at least six, settling the entire range left open by the published two-cop theorem for k equal to five",
+     "tier": "top"
+    },
+    {
+     "headline": "Integral endpoint scores yield sharp mixed path and cycle intersection bounds",
+     "plain": "A longest path and longest cycle must share many vertices, even when outside components miss many endpoints.",
+     "before": "Conjecture 1 of arXiv:2612.14683 asserted that a longest path and cycle in a k-connected graph share at least k vertices, proved only for k ≤ 7.",
+     "answer": "In any k-connected graph with k ≥ 2, an integral endpoint score on any exterior set yields a sharp mixed intersection test charging only the k largest losses.",
+     "why": "Allows a prescribed pair to miss an unbounded number of vertices, overcoming earlier multi-hub obstacles.",
+     "idea": "",
+     "outcome": "partial",
+     "source": "arXiv:2612.14683",
+     "main": "op3440_mixed_intersection_endpoint_scores",
+     "declarations": [
+      "op3440_mixed_intersection_endpoint_scores"
+     ],
+     "highlight": false,
+     "research": "An arbitrary integral endpoint score on any exterior set yields a sharp mixed intersection test that charges only the k largest losses, allowing a prescribed pair to miss an unbounded number of vertices as in two cliques sharing an edge",
+     "tier": "medium"
+    },
+    {
+     "headline": "Longest path and longest cycle share k vertices when exterior is acyclic",
+     "plain": "If the vertices outside a longest cycle contain no loops, any longest path must meet the cycle in at least k nodes.",
+     "before": "Conjecture 1 of arXiv:2612.14683 remained open for k ≥ 8 even under structural restrictions on the vertices outside the cycle.",
+     "answer": "In any k-connected graph with k ≥ 3, if vertices outside a longest cycle induce an acyclic subgraph, then any longest path meets the cycle in at least k vertices.",
+     "why": "Proves Conjecture 1 of arXiv:2612.14683 for all connectivities whenever the exterior forms a forest.",
+     "idea": "",
+     "outcome": "partial",
+     "source": "arXiv:2612.14683",
+     "main": "op3440_mixed_intersection_exterior_forest",
+     "declarations": [
+      "op3440_exterior_position_sets",
+      "op3440_mixed_intersection_exterior_forest"
+     ],
+     "highlight": false,
+     "research": "The sharp mixed intersection bound holds with a forest outside the longest cycle for every k≥3, using a strict circumference inequality with k−1 paths at one end of an arbitrary exterior path and k−2 at every other vertex",
+     "tier": "medium"
+    },
+    {
+     "headline": "Sharp path-cycle intersection holds when cycle remainder outside path is connected",
+     "plain": "A longest path and cycle meet in k vertices whenever the cycle points outside the path can all reach each other.",
+     "before": "The intersection conjecture for longest paths and cycles was open for general connectivity when components outside the path interact with the cycle.",
+     "answer": "In every k-connected graph with k ≥ 2, a longest path and longest cycle share at least k vertices if all cycle vertices outside the path are connected off the path.",
+     "why": "Settles Conjecture 1 of arXiv:2612.14683 at all connectivities for connected exterior cycle remainders.",
+     "idea": "",
+     "outcome": "partial",
+     "source": "arXiv:2612.14683",
+     "main": "op3440_mixed_intersection_connected_cycle_remainder",
+     "declarations": [
+      "op3440_mixed_intersection_connected_cycle_remainder"
+     ],
+     "highlight": false,
+     "research": "The sharp mixed intersection bound holds at every connectivity when all cycle vertices outside the longest path can reach one another off the path, by counting the cycle edges retained in a spanning forest of that component",
+     "tier": "medium"
+    },
+    {
+     "headline": "Sharp path-cycle intersection holds when path remainder outside cycle is connected",
+     "plain": "A longest path and cycle meet in k vertices whenever the path points outside the cycle can all reach each other.",
+     "before": "Conjecture 1 of arXiv:2612.14683 was established only through connectivity seven, with path-exterior connectivity unaddressed.",
+     "answer": "In every k-connected graph with k ≥ 2, a longest path and longest cycle share at least k vertices if all path vertices outside the cycle are connected off the cycle.",
+     "why": "Settles the path-exterior connected case of Conjecture 1 of arXiv:2612.14683 for all connectivities.",
+     "idea": "",
+     "outcome": "partial",
+     "source": "arXiv:2612.14683",
+     "main": "op3440_mixed_intersection_connected_path_remainder",
+     "declarations": [
+      "op3440_mixed_intersection_connected_path_remainder"
+     ],
+     "highlight": false,
+     "research": "The sharp mixed intersection bound holds at every connectivity when all path vertices outside the longest cycle can reach one another off the cycle, using a parity argument that turns one cycle comparison into two disjoint paths to the free ends",
+     "tier": "medium"
+    },
+    {
+     "headline": "Root fractions passing prefix splits converge geometrically over fixed finite fields",
+     "plain": "For algebraic graphs over fixed finite fields, the proportion of polynomial roots passing successive divisibility tests decays at a predictable geometric rate.",
+     "before": "Whether polynomial root split fractions in algebraic graph girth models obey an exact geometric decay law over fixed finite fields was open.",
+     "answer": "For fixed odd q ≥ 5 and prefix length r, the fraction of roots passing r splits converges in root-weighted mean absolute error to ((q-1)/q)^r as dimension grows.",
+     "why": "Establishes the asymptotic split distribution for polynomial girth witnesses in fixed finite fields.",
+     "idea": "",
+     "outcome": "proved",
+     "source": "arXiv:2612.15984",
+     "main": "lu_fixed_field_split_law",
+     "declarations": [
+      "lu_fixed_field_split_law"
+     ],
+     "highlight": false,
+     "research": "For fixed odd q≥5 and every fixed prefix length r, the fraction of roots passing the first r splits converges in root-weighted mean absolute error to (1−1/q)^r as n grows away from characteristic multiples, uniformly in nonzero determinant. Earlier growing-prefix results supplied individual witnesses",
+     "tier": "medium"
+    },
+    {
+     "headline": "Predicted split law holds within relative error one sixteenth up to logarithmic length",
+     "plain": "The geometric fraction of surviving polynomial roots remains accurate within a sixteenth for sequences of tests of logarithmic length.",
+     "before": "The geometric split prediction ((q-1)/q)^r was known only for fixed prefix lengths r, with uniform bounds over growing lengths unverified.",
+     "answer": "In every odd field of size q ≥ 5, the predicted root fraction ((q-1)/q)^r holds within relative error 1/16 in summed absolute discrepancy for test lengths r ≤ c log n.",
+     "why": "Extends the valid range of the geometric root model from constant lengths to logarithmic lengths.",
+     "idea": "",
+     "outcome": "proved",
+     "source": "arXiv:2612.15984",
+     "main": "lu_logarithmic_split_law",
+     "declarations": [
+      "lu_logarithmic_split_law"
+     ],
+     "highlight": false,
+     "research": "For the quadratic root model of D(k,q) in every odd field of order q at least five, the predicted fraction ((q−1)/q)^r of roots passing r successive tests now holds within relative error 1/16 in summed absolute discrepancy for all q^(4096r)≤n once n≥2^65536 is nonzero in the field, extending the fixed-prefix law to logarithmically many consecutive tests",
+     "tier": "medium"
+    },
+    {
+     "headline": "Logarithmic test length is optimal for split law relative accuracy",
+     "plain": "Beyond logarithmic test lengths, the predicted root fraction cannot stay accurate for individual polynomial denominators.",
+     "before": "It was open whether the geometric split law could hold with small relative error up to polynomial test lengths.",
+     "answer": "At fixed odd field size, the summed relative error over individual denominators is at least one half once the test length passes logarithmic order, for any integer counts.",
+     "why": "Shows that logarithmic length is optimal in order for this kind of relative accuracy.",
+     "idea": "",
+     "outcome": "proved",
+     "source": "arXiv:2612.15984",
+     "main": "lu_split_block_obstruction",
+     "declarations": [
+      "lu_split_block_obstruction"
+     ],
+     "highlight": false,
+     "research": "The logarithmic length of the split law is optimal in order at fixed odd field size for absolute errors summed over individual denominators or even polynomial-size groups, since for any integer counts the relative error is at least one half once the predicted fraction times the largest group size falls below an explicit inverse fifth-degree polynomial in the layer degree, provided the layer mass is positive",
+     "tier": "medium"
+    },
+    {
+     "headline": "Exact magnitude bounds characterize integer lifts of prescribed modular flows",
+     "plain": "Every compatible modular flow in a connected network lifts to an integer flow bounded by a threshold that depends sharply on connectivity.",
+     "before": "Conditions under which modular flows on bidirected multigraphs lift to bounded integer flows were known only for special moduli and connectivities.",
+     "answer": "For modulus q ≥ 3 and cut-connectivity t ≥ 1, every compatible modular flow lifts to an integer flow bounded by B if and only if B ≥ q-1 and t max(1, B+1-q) ≥ q-1.",
+     "why": "Gives the exact necessary and sufficient bound for bounded integer flow lifts on bidirected multigraphs.",
+     "idea": "",
+     "outcome": "proved",
+     "source": "arXiv:2612.06685",
+     "main": "prescribed_signed_flow_lift_sharp_bound_at_connectivity",
+     "declarations": [
+      "prescribed_signed_flow_lift_sharp_bound_at_connectivity"
+     ],
+     "highlight": false,
+     "research": "Determines the exact magnitude cap for lifting every compatible prescribed signed flow at every modulus q ≥ 3 and connectivity t ≥ 1, with a matching obstruction for every smaller cap",
+     "tier": "medium"
+    }
+   ]
+  },
+  {
+   "name": "Lagrangian & Hamiltonian Mechanics",
+   "context": "",
+   "results": [
+    {
+     "headline": "Linear gap budget suffices for low-contrast perfect mass-spring chains",
+     "plain": "One can build a mechanical cradle of masses and springs with nearly identical parts whose vibration frequencies have odd integer spacing.",
+     "before": "Constructing symmetric spring-mass chains with odd frequency gaps and contrast bounded by 1 + O(1/D) required gap budgets D growing with squared logarithmic factors in chain length.",
+     "answer": "For gap cap D ≥ 10¹³N, there exists a symmetric chain of N masses with odd frequency gaps at most D and both mass and spring ratios at most 1 + 20000/D.",
+     "why": "Removes both logarithmic factors from previous gap budgets, achieving chain lengths directly proportional to D.",
+     "idea": "",
+     "outcome": "proved",
+     "source": "arXiv:2008.01685",
+     "main": "perfect_cradle_linear_gap_budget",
+     "declarations": [
+      "perfect_cradle_linear_gap_budget"
+     ],
+     "highlight": false,
+     "research": "For D≥10¹³N there is a perfect odd-gap cradle with N masses and both component ratios ≤1+20000/D. A signed sine basis estimate removes both logarithms in the previous sufficient budget, reaching lengths proportional to D",
+     "tier": "medium"
+    },
+    {
+     "headline": "Sublinear gap caps achieve vanishing contrast excess in odd-gap spring chains",
+     "plain": "Spring chains with odd frequency gaps can have nearly uniform components even when the maximum gap is much smaller than the chain length.",
+     "before": "Achieving component ratios tending to one in odd-gap symmetric spring chains was known only when the gap cap D grew faster than the chain length N.",
+     "answer": "For odd D ≥ 256√N, there exists an exact odd-gap symmetric chain of N masses with maximum mass and spring ratios at most 1 + 416√N/D, which tends to one when D grows faster than √N.",
+     "why": "Enables vanishing contrast excess with gap caps much smaller than the chain length, as long as D grows faster than √N.",
+     "idea": "",
+     "outcome": "partial",
+     "source": "arXiv:2008.01685",
+     "main": "perfect_cradle_square_root_gap_budget",
+     "declarations": [
+      "perfect_cradle_square_root_gap_budget"
+     ],
+     "highlight": false,
+     "research": "For exact odd-gap free chains with N masses, a new all-length O(N/D²) log deficit estimate gives maximum mass and spring ratios at most 1 + 416√N/D for odd D ≥ 256√N, allowing vanishing contrast excess even for sublinear gap caps",
+     "tier": "medium"
+    },
+    {
+     "headline": "Vanishing component contrast extends to chain lengths cubic in gap cap",
+     "plain": "Odd-gap spring chains maintain nearly uniform components even when the number of masses grows almost as the cube of the gap bound.",
+     "before": "Vanishing excess in mass and spring ratios was previously restricted to chain lengths N satisfying N = o(D²).",
+     "answer": "For exact odd-gap symmetric chains with N masses, constructed chains achieve vanishing component contrast excess whenever N = o(D³), extending the earlier quadratic regime.",
+     "why": "Pushes the domain of near-uniform component design from quadratic to cubic length scaling.",
+     "idea": "",
+     "outcome": "partial",
+     "source": "arXiv:2008.01685",
+     "main": "perfect_cradle_window_gap_budget",
+     "declarations": [
+      "perfect_cradle_window_gap_budget"
+     ],
+     "highlight": false,
+     "research": "An estimate using the low-frequency phase errors gives vanishing excess of the largest component ratios for exact odd-gap chains whenever N = o(D³), extending the earlier regime N = o(D²)",
+     "tier": "medium"
+    },
+    {
+     "headline": "Total squared component dispersion grows linearly with chain length in odd-gap cradles",
+     "plain": "In any long chain of masses and springs with odd frequency gaps, the components cannot stay uniformly close to average throughout the chain.",
+     "before": "It was open whether the total squared deviation of masses and compliances from one could remain uniformly bounded independently of chain length.",
+     "answer": "For n ≥ 10⁷D springs, every odd-gap symmetric chain has total squared deviation from one at least (n+1)/(10²³ D⁴), and an explicit construction achieves matching linear dispersion order.",
+     "why": "Rules out length-independent component profiles and establishes sharp linear growth of cumulative dispersion.",
+     "idea": "",
+     "outcome": "proved",
+     "source": "arXiv:2008.01685",
+     "main": "perfect_cradle_long_chain_dispersion",
+     "declarations": [
+      "perfect_cradle_long_chain_dispersion",
+      "perfect_cradle_long_chain_dispersion_upper"
+     ],
+     "highlight": false,
+     "research": "For n ≥ 10⁷D springs, every perfect chain with odd gaps capped by D has total squared deviation of the square roots of masses and compliances from one after any separate rescaling at least (n+1)/(10²³ D⁴), ruling out length-independent total dispersion",
+     "tier": "medium"
+    },
+    {
+     "headline": "Multiplicative contrast bounds established for rounding symmetric chains to odd gaps",
+     "plain": "A smoothly spaced spring chain can be modified into an odd-gap chain while keeping component ratios under multiplicative control.",
+     "before": "Constructing exact odd-gap chains with bounded contrast required unconstrained frequency targets without quantitative stability under discretization.",
+     "answer": "A symmetric free chain with gaps in [G+4, D-4] can be rounded to odd gaps at most D with contrast bounded by (1 + 1280/G)^(24L+36) under explicit scale conditions.",
+     "why": "Provides a general transference principle from continuous spectral designs to discrete odd-gap spring chains.",
+     "idea": "",
+     "outcome": "partial",
+     "source": "arXiv:2008.01685",
+     "main": "perfect_cradle_reference_rounding",
+     "declarations": [
+      "perfect_cradle_exponential_gap_budget",
+      "perfect_cradle_reference_rounding"
+     ],
+     "highlight": false,
+     "research": "A symmetric free chain with gaps in [G+4,D−4] can be rounded to odd gaps at most D with a proved multiplicative bound (1+1280/G)^(24L+36) on the maximum mass and spring contrast, under explicit scale conditions on L. The proof rounds the two index parities separately and transfers moments on their common nodes",
+     "tier": "medium"
+    },
+    {
+     "headline": "Quadratic gap cap suffices for target contrast in odd-gap spring chains",
+     "plain": "Achieving small component contrast in symmetric spring chains requires a gap cap only quadratic in the precision parameter.",
+     "before": "Achieving target contrast 1 + 1/Q² in symmetric odd-gap chains previously required gap caps cubic in Q at logarithmic length order.",
+     "answer": "For symmetric free chains with odd integer gaps and target contrast 1 + 1/Q², the sufficient gap cap drops from cubic to quadratic in Q at logarithmic order in length.",
+     "why": "Sharpens the required gap bound from O(Q³) to O(Q²) for prescribed contrast tolerances.",
+     "idea": "",
+     "outcome": "partial",
+     "source": "arXiv:2008.01685",
+     "main": "perfect_cradle_logarithmic_gap_budget",
+     "declarations": [
+      "perfect_cradle_logarithmic_gap_budget"
+     ],
+     "highlight": false,
+     "research": "For a symmetric free chain with positive odd integer frequency gaps and target contrast 1+1/Q², the sufficient gap cap drops from cubic to quadratic in Q at the same logarithmic order in chain length, by controlling the spectral weight near the upper edge at each site",
+     "tier": "medium"
+    }
+   ]
+  },
+  {
+   "name": "Online Algorithms",
+   "context": "",
+   "results": [
+    {
+     "headline": "Perron spectral gaps in ski rental and bidding converge to 64π²(log 2)²",
+     "plain": "The best competitive ratio for buying skis or bidding online approaches its theoretical limit at a precisely computed mathematical rate.",
+     "before": "It was conjectured that normalized cubed spectral gaps 9n²(3 - max ρ)³ for ski rental and n²(4 - max ρ)³ for bidding both converge to 64π²(log 2)².",
+     "answer": "As n tends to infinity, both normalized cubed spectral gap sequences converge to exactly 64π²(log 2)², settling the asymptotic Perron gap conjecture.",
+     "why": "Determines the exact rate of convergence of deterministic competitive ratios to their limits in ski rental and bidding.",
+     "idea": "",
+     "outcome": "proved",
+     "source": "arXiv:2612.13287",
+     "main": "ski_bidding_sharp_perron_gap",
+     "declarations": [
+      "ski_bidding_sharp_perron_gap"
+     ],
+     "highlight": true,
+     "research": "settles OP-3623 (ski and bidding sharp perron gap)",
+     "tier": "medium"
+    },
+    {
+     "headline": "Normalized spectral gap lower bounds proved for ski rental and online bidding",
+     "plain": "The speed at which online algorithms approach optimal performance is bounded below by a universal mathematical constant.",
+     "before": "Whether any constant below 64π²(log 2)² provided a valid lower bound on the normalized cubed Perron gaps was open.",
+     "answer": "For every constant B strictly below 64π²(log 2)², both normalized cubed gaps 9n²(3 - max ρ)³ and n²(4 - max ρ)³ eventually exceed B.",
+     "why": "Establishes the lower-bound direction of the Perron gap conjecture for all predecessor transition tables.",
+     "idea": "",
+     "outcome": "partial",
+     "source": "arXiv:2612.13287",
+     "main": "ski_bidding_sharp_gap_lower",
+     "declarations": [
+      "ski_bidding_sharp_gap_lower"
+     ],
+     "highlight": false,
+     "research": "For both deterministic spectral maxima the normalized cubed gaps 9n²(3−max ρ(C))³ and n²(4−max ρ(B))³ eventually exceed every constant below 64π²(log 2)², giving the conjectured lower constants for all predecessor tables without a positivity assumption on eigenvectors",
+     "tier": "medium"
+    }
+   ]
+  },
+  {
+   "name": "Information Theory & Coding",
+   "context": "",
+   "results": [
+    {
+     "headline": "Jeffreys-Rényi SDPI critical order determined for all q-ary symmetric channels",
+     "plain": "Information loss under noise in symmetric communication channels matches the optimal rate exactly up to a calculable threshold power.",
+     "before": "Conjecture 1 in arXiv:2612.13851 conjectured that the Jeffreys-Rényi SDPI coefficient equals (v-u)²/(v+u) if and only if order ρ lies below a critical threshold ρ_c.",
+     "answer": "For every q ≥ 3 and positive transition probabilities v, u, the Jeffreys-Rényi SDPI coefficient equals (v-u)²/(v+u) if and only if ρ ≤ ρ_c.",
+     "why": "Settles Conjecture 1 of arXiv:2612.13851, providing an exact characterization of information contraction across symmetric channels.",
+     "idea": "",
+     "outcome": "proved",
+     "source": "arXiv:2612.13851",
+     "main": "op_3413_qary_symmetric_jeffreys_renyi_critical_order",
+     "declarations": [
+      "op_3413_qary_symmetric_jeffreys_renyi_critical_order"
+     ],
+     "highlight": true,
+     "research": "settles OP-3413 (Exact Critical Order for Jeffreys-Rényi SDPI of q-Ary Symmetric Channels)",
+     "tier": "medium"
+    }
+   ]
+  },
+  {
+   "name": "Approximation & Inapproximability",
+   "context": "",
+   "results": [
+    {
+     "headline": "Staircase level provides matching upper and lower bounds for WSEPT scheduling",
+     "plain": "A cost comparison for greedy scheduling is shown to be the best possible, by random workloads on which reversing the job order saves just as much.",
+     "before": "Only fractional comparisons were known for WSEPT with high variance, leaving the exact integral worst-case competitive ratio open.",
+     "answer": "For every 0 < q ≤ 1/2, the minimizing staircase level gives one ratio R = 1 + 1/(2qL_k) that bounds the integral greedy cost and is approached by random jobs against the reversed list.",
+     "why": "Matches the upper bound for integral greedy costs with random examples at the same constant.",
+     "idea": "",
+     "outcome": "proved",
+     "source": "arXiv:2611.30731",
+     "main": "wsept_high_variance_joint_sharpness",
+     "declarations": [
+      "wsept_high_variance_joint_sharpness"
+     ],
+     "highlight": false,
+     "research": "For every 0 < q ≤ 1/2 the same minimizing staircase level yields both a universal integral greedy comparison and matching independent three-wave examples against the feasible reverse list, going beyond the fractional comparison of arXiv:2611.30731",
+     "tier": "medium"
+    }
+   ]
+  }
+ ],
+ "outlook": [
+  "What is the exact maximum cardinality of one-anchor-free split systems on n labels in the quadratic bound framework?",
+  "Does every connected simple graph satisfy the burning number conjecture bounding the time needed to burn the graph by the square root of its order?",
+  "Can the three-cop capture strategy on graphs without induced six-vertex paths be extended to an output-polynomial pursuit algorithm?",
+  "Does the uniform contrast exponent one for symmetric odd-gap spring chains hold under non-mirror boundary conditions?",
+  "Can the Strong Data Processing Inequality critical order be determined for general asymmetric discrete memoryless channels?"
+ ],
+ "glossary": [
+  {
+   "term": "SDPI",
+   "meaning": "Strong Data Processing Inequality: a contraction coefficient measuring information divergence loss across a noisy channel."
+  },
+  {
+   "term": "TCS",
+   "meaning": "TCS: a mathematical field focused on discrete structures, algorithms, and computational complexity."
+  },
+  {
+   "term": "WSEPT",
+   "meaning": "WSEPT: a scheduling policy ordering stochastic jobs on machines under variance penalties."
+  }
+ ],
+ "stats": {
+  "original": 329,
+  "erratum": 0,
+  "literature": 93,
+  "lemma": 1311,
+  "theorems": 1733,
+  "research": 145,
+  "research_theorems": 186,
+  "sources": 111,
+  "topics": 18,
+  "announcements": 0,
+  "open": 1406,
+  "papers_read": 219
+ },
+ "issues": [],
+ "rounds": 5,
+ "zh": {
+  "title": "警察数界、球面设计刚性与数据处理阈值",
+  "summary": "本周的研究解决了图上追逐、几何位势与信息论中的若干问题。关于无诱导路径图上警察数的猜想在路径长度至少为 6 时得到证明：k 减 3 个警察总能抓住强盗。研究表明，常幂距离位势在所有维度和阶数下都满足球面设计界，且取等时必为紧球面设计。对称信道上杰弗里斯-雷尼数据处理的确切临界阶得以证明，滑雪板租赁与在线竞价的佩隆谱隙极限也已确定。",
+  "lead": {
+   "title": "不含 6 顶点诱导路径的连通图上 3 个警察总能抓获强盗",
+   "story": "在网络追逐博弈中，警察试图抓捕沿边移动的强盗。在连通网络上，所需的队伍规模取决于网络结构。强盗面临的一个经典阻碍是网络中不存在长路径，这限制了其逃跑路线。\n\n2019 年提出的一项猜想预测，在任何不含 k 顶点诱导路径的连通网络上，k 减 3 个警察总能获胜。此前已知 5 个顶点的情形需要 2 个警察，但对于更长的路径长度此前悬而未决。\n\n如今，该猜想对所有不小于 6 的 k 均已获证。当禁止 6 顶点诱导路径时，3 个警察便已足够；当禁止 7 顶点诱导路径时，4 个警察便已足够；而 k 减 3 个警察始终足够。证明中，警察守住一个诱导圈上除一小段缺口以外的位置，再在缺口处逼近并抓住强盗。"
+  },
+  "results": [
+   {
+    "headline": "平面常距离位势在任意阶均至少需要 p+1 个点，取等时具有刚性",
+    "plain": "在平面上，到圆周距离幂和为常数的点至少有 p+1 个；恰有 p+1 个点时，它们必构成规则形状。"
+   },
+   {
+    "headline": "常偶数次幂距离位势满足费希尔界，取等时必为紧球面设计",
+    "plain": "沿球面距离幂和为常数的点集，点数不少于球面设计界；恰好取等时，必形成对称设计。"
+   },
+   {
+    "headline": "八次幂常距离位势至少需要 d(d+3)/2 个点，取等时必为同心紧 4-设计",
+    "plain": "对于球面上八次幂距离和为常数的点集，点数至少为 d(d+3)/2；取等时必构成对称设计。"
+   },
+   {
+    "headline": "八维中十四次幂距离位势需要 240 个非中心点",
+    "plain": "在八维空间中，球面上十四次幂距离和为常数至少需要 240 个非中心点；恰有 240 个点时必构成对称设计。"
+   },
+   {
+    "headline": "有限角度判据保证距离位势配对径向修正的严格正性",
+    "plain": "角度上的有限多项式条件可确保距离位势在不同距离下具有正的径向修正。"
+   },
+   {
+    "headline": "不含 k 顶点诱导路径的连通图其警察数至多为 k 减 3",
+    "plain": "在任何不含 k 顶点诱导路径的连通网络上，k 减 3 个警察总能抓获强盗。"
+   },
+   {
+    "headline": "整值端点得分给出紧确的路径与环相交混合界",
+    "plain": "即便外部连通分支遗漏了许多端点，最长路径与最长环也必须共享许多顶点。"
+   },
+   {
+    "headline": "当外部无圈时最长路径与最长环至少共享 k 个顶点",
+    "plain": "若最长环外部的顶点不包含圈，则任何最长路径与该环必须至少相交于 k 个节点。"
+   },
+   {
+    "headline": "当环在路径外的剩余部分连通时紧确的路径-环相交界成立",
+    "plain": "只要路径外的环上顶点均能相互到达，最长路径与最长环便至少相交于 k 个顶点。"
+   },
+   {
+    "headline": "当路径在环外的剩余部分连通时紧确的路径-环相交界成立",
+    "plain": "只要环外的路径上顶点均能相互到达，最长路径与最长环便至少相交于 k 个顶点。"
+   },
+   {
+    "headline": "固定有限域上通过前缀分裂的根比例呈几何收敛",
+    "plain": "对于固定有限域上的代数图，通过连续整除性检验的多项式根的比例按可预测的几何速率衰减。"
+   },
+   {
+    "headline": "预测的分裂律在对数长度内相对误差保持在十六分之一以内",
+    "plain": "对于对数长度的测试序列，多项式存活根的几何比例精度保持在十六分之一以内。"
+   },
+   {
+    "headline": "对数测试长度对分裂律的相对精度是最优的",
+    "plain": "一旦检验长度超过对数阶，对单个多项式分母而言，预测的根比例便不可能保持准确。"
+   },
+   {
+    "headline": "精确幅度界刻画了指定模流的整数提升",
+    "plain": "连通网络中每个相容的模流都能提升为整数流，其边界阈值紧密依赖于连通度。"
+   },
+   {
+    "headline": "线性间距预算足以实现低对比度的完美质点-弹簧链",
+    "plain": "人们可以用几乎完全相同的部件构建质点与弹簧构成的机械摇篮，其振动频率具有奇整数间隔。"
+   },
+   {
+    "headline": "次线性间距上限在奇间距弹簧链中实现趋近于零的超额对比度",
+    "plain": "即使最大间距远小于链长，具有奇数频率间距的弹簧链仍可拥有近乎均匀的构件。"
+   },
+   {
+    "headline": "构件对比度趋于零的特性可延展至间距上限三次方阶的链长",
+    "plain": "即便质点数量增长接近间距界限的三次方，奇间距弹簧链仍能保持构件近乎均匀。"
+   },
+   {
+    "headline": "奇间距摇篮中构件总均方差随链长线性增长",
+    "plain": "在由质点和弹簧构成的具有奇频率间距的任意长链中，构件无法在整条链上一致接近平均值。"
+   },
+   {
+    "headline": "将对称链舍入至奇间距确立了乘性对比度界",
+    "plain": "平滑间距的弹簧链可以修改为奇间距链，同时保持构件比例受乘性控制。"
+   },
+   {
+    "headline": "二次间距上限足以达到奇间距弹簧链的目标对比度",
+    "plain": "在对称弹簧链中实现微小的构件对比度，只需关于精度参数二次方的间距上限。"
+   },
+   {
+    "headline": "滑雪板租赁与竞价中的佩隆谱隙收敛于 64π²(log 2)²",
+    "plain": "购买滑雪板或在线竞价的最佳竞争比以精确计算出的数学速率逼近其理论极限。"
+   },
+   {
+    "headline": "证明了滑雪板租赁与在线竞价的归一化谱隙下界",
+    "plain": "在线算法逼近最优性能的速率被一个普适数学常数从下方界定。"
+   },
+   {
+    "headline": "所有 q 元对称信道上的杰弗里斯-雷尼 SDPI 临界阶得以确定",
+    "plain": "对称通信信道中噪声下的信息损失在一个可计算的阈值幂次内与最优速率完全吻合。"
+   },
+   {
+    "headline": "阶梯水平为 WSEPT 调度提供匹配的上下界",
+    "plain": "贪心调度的一个代价比较被证明不可改进：存在随机工作负载，把作业顺序反转所节省的代价可任意接近该界。"
+   }
+  ],
+  "outlook": [
+   "在二次界框架下，n 个标签上的无单锚分裂系统的确切最大基数是多少？",
+   "是否每个连通简单图都满足将烧毁图所需时间限制在其阶数平方根以内的燃烧数猜想？",
+   "无 6 顶点诱导路径图上的 3 个警察抓捕策略能否推广为输出多项式时间的追逐算法？",
+   "对称奇间距弹簧链的一致对比度指数 1 在非镜像边界条件下是否依然成立？",
+   "能否确定一般非对称离散无记忆信道上的强数据处理不等式临界阶？"
+  ],
+  "glossary": [
+   {
+    "term": "SDPI",
+    "meaning": "SDPI：强数据处理不等式，衡量噪声信道中信息散度损失的收缩系数。"
+   },
+   {
+    "term": "WSEPT",
+    "meaning": "WSEPT：在方差惩罚下对机器上的随机作业进行排序的调度策略。"
+   }
+  ]
+ },
+ "zh_issues": [],
+ "numbers": "Lean accepted 1733 new theorems this week, drawn from 111 papers and 18 topics. Of these, 329 are new here, 0 correct a published claim, 93 formalize a published result and 1311 are helper lemmas. They make 145 research-level results, in 186 theorems -- they lead the report. 1406 statements posed this week are not yet proved. The reading covered 219 new papers. This report covers 24 results in 6 fields.",
+ "disclaimer": "Written by a model (gemini-3.8-flash) from the week's Lean-verified results. Every declaration named here was checked by Lean; this summary is a reading aid and is not itself machine-checked.",
+ "minutes": 14,
+ "short_minutes": 2,
+ "outcomes": {
+  "proved": "Proved",
+  "disproved": "Disproved",
+  "partial": "Partial",
+  "new": "New result",
+  "formalized": "Formalized"
+ },
+ "zh_disclaimer": "本文由模型（gemini-3.8-flash）根据本期经 Lean 验证的结果撰写，并从英文版翻译而来。文中提到的每个定理都经过 Lean 检查；本摘要只是阅读辅助，本身未经机器检查。",
+ "zh_outcomes": {
+  "proved": "证明",
+  "disproved": "否定",
+  "partial": "部分结果",
+  "new": "新结果",
+  "formalized": "形式化验证"
+ }
+}
