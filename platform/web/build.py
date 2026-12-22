@@ -488,6 +488,11 @@ def highlight_lean_lines(src: str) -> list[str]:
 # ------------------------------------------------------------------- layout
 NAME = "AFTD"
 FULL_NAME = "Auto-Formalizing Theoretical Domains"
+# The logo in one line, as on the project's profiles: static/icon.svg's check
+# (its viewBox cut to the stroke) and the name.
+LOGO = ('<span class="logo"><svg viewBox="7.2 8.2 17.6 15.6" aria-hidden="true">'
+        '<path d="M9 17l5 5 9-12" fill="none" stroke="currentColor" stroke-width="3.2" '
+        f'stroke-linecap="round" stroke-linejoin="round"/></svg>{NAME}</span>')
 NAV = [
     ("knowledgebase/", "Knowledgebase"),
     ("blog/", "Research Blogs"),
@@ -533,6 +538,7 @@ def page(
     alt = (f'\n<link rel="alternate" hreflang="{"en" if lang != "en" else "zh-CN"}" '
            f'href="{e(alternate)}">' if alternate else "")
     t = s.kb["totals"]
+    card = s.cfg.get("base_url", "").rstrip("/") + "/static/card.png"
     main = f'<main class="home">{body}</main>' if wide else f'<main class="wrap">{body}</main>'
     return f"""<!doctype html>
 <html lang="{lang}">
@@ -543,7 +549,13 @@ def page(
 <meta name="description" content="{e(description or s.cfg.get('description', ''))}">
 <meta property="og:title" content="{e(full)}">
 <meta property="og:description" content="{e(description or s.cfg.get('description', ''))}">
+<meta property="og:image" content="{e(card)}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{NAME}: {FULL_NAME}">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="{root}static/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="{root}static/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="{FONTS}">
@@ -554,8 +566,7 @@ def page(
 <header class="site">
   <div class="bar-in">
     <a class="brand" href="{root}index.html" aria-label="{NAME}, {FULL_NAME}: home">
-      <img src="{root}static/icon.svg" alt="" width="26" height="26">
-      <span class="brand-name">{NAME}</span>
+      {LOGO}
       <span class="brand-full">{FULL_NAME}</span>
     </a>
     <nav aria-label="Site">{links}
@@ -567,8 +578,7 @@ def page(
 <footer class="site">
   <div class="wrap foot-grid">
     <div class="foot-id">
-      <p class="foot-name"><img src="{root}static/icon.svg" alt="" width="22" height="22">
-      <strong>{NAME}</strong> &middot; {FULL_NAME}</p>
+      <p class="foot-name">{LOGO} {FULL_NAME}</p>
       <p class="foot-motto">Open proof to the community. Open verdict by the community.</p>
       <p>Every declaration is checked by Lean&nbsp;4; <code>lake build</code> rebuilds
       <a href="{e(s.blob("lean/AFTD"))}">all of them</a>.</p>
