@@ -3853,6 +3853,20 @@
   },
   {
    "date": "2026-12-07",
+   "kind": "weekly",
+   "week": "2026-W49",
+   "title": "Week of 30 Nov – 6 Dec 2026: Hypercube Geometric Collapsibility Settled, Exact Double-Star Ramsey Numbers, and Perfect Code Repair",
+   "body": "Geometric complexes on hypercubes collapse at exact powers of two across all scales, settling the collapsibility conjecture. Exact two-color Ramsey numbers for even-spine double stars are now fully determined. Single-edge repair of perfect codes on large graphs costs at most about two-thirds of the vertices, and a candidate converse condition for subtraction games is refuted. Further results constrain pursuit-evasion and edge density.\n\nProved. Hypercube Vietoris-Rips Complexes Collapse at Exact Powers of Two\n\nProved. Close-Skew Set-Pair Bound in Hamming Space Proved at Power of Two\n\nProved. Exact Two-Color Ramsey Numbers Proved for All Even-Spine Double Stars\n\nProved. Exact Maximum Edge Repair Cost of Perfect Codes Settled for Large Graphs\n\nDisproved. Converse Condition for Minimum Subtraction Sets Refuted by Counterexample\n\nLean accepted 1505 new theorems this week, drawn from 97 papers and 27 topics. Of these, 104 are new here, 0 correct a published claim, 99 formalize a published result and 1302 are helper lemmas. They make 64 research-level results, in 118 theorems -- they lead the report. 1010 statements posed this week are not yet proved. The reading covered 222 new papers. This report covers 24 results in 4 fields.",
+   "declarations": [],
+   "links": [
+    {
+     "label": "Read the weekly report (13 min)",
+     "href": "weekly/2026-W49/"
+    }
+   ]
+  },
+  {
+   "date": "2026-12-07",
    "kind": "daily",
    "title": "Daily reading: 9 research-level, 251 proved, 104 open",
    "research": {

@@ -1,0 +1,641 @@
+{
+ "week": "2026-W49",
+ "start": "2026-11-30",
+ "end": "2026-12-06",
+ "format": 3,
+ "period": "week",
+ "partial": false,
+ "language": "English",
+ "model": "gemini-3.8-flash",
+ "generated": "2026-12-22",
+ "title": "Hypercube Geometric Collapsibility Settled, Exact Double-Star Ramsey Numbers, and Perfect Code Repair",
+ "summary": "Geometric complexes on hypercubes collapse at exact powers of two across all scales, settling the collapsibility conjecture. Exact two-color Ramsey numbers for even-spine double stars are now fully determined. Single-edge repair of perfect codes on large graphs costs at most about two-thirds of the vertices, and a candidate converse condition for subtraction games is refuted. Further results constrain pursuit-evasion and edge density.",
+ "lead": {
+  "main": "shukla_hypercube_rips_collapsibility",
+  "title": "Hypercube Geometric Complexes Collapse at Powers of Two",
+  "story": "Imagine the corners of a multidimensional cube, where each corner is a sequence of zeros and ones. Connecting corners that differ in at most r coordinates and filling in mutual connections with solid faces produces a Vietoris-Rips complex.\n\nTopologists measure the geometric complexity of this shape by its collapsibility: the maximum face size needed to dismantle the complex to a point by repeatedly removing unshared boundaries. At connection distance three, earlier work showed the critical face size is eight, leaving larger distances open.\n\nThe question is now settled. For every scale r strictly less than the dimension, the exact face size required to collapse the complex is two to the power r."
+ },
+ "fields": [
+  {
+   "name": "Combinatorics for TCS",
+   "context": "The week settled collapsibility numbers for hypercube and Hamming product complexes, proved exact Ramsey numbers for even-spine double stars, and bounded close-skew pairs in Hamming space.",
+   "results": [
+    {
+     "headline": "Hypercube Vietoris-Rips Complexes Collapse at Exact Powers of Two",
+     "plain": "Connecting nearby corners of a high-dimensional cube produces shapes that collapse completely at pieces of size two to the distance.",
+     "before": "The collapsibility number was known to be eight at scale three, but powers of two remained unproved for larger scales.",
+     "answer": "For every scale r strictly less than the dimension n, the least collapsing face size is exactly two to the power r.",
+     "why": "Settles the hypercube collapsibility conjecture across all scales and dimensions.",
+     "idea": "",
+     "outcome": "proved",
+     "source": "arXiv:2611.20820",
+     "main": "shukla_hypercube_rips_collapsibility",
+     "declarations": [
+      "shukla_hypercube_rips_collapsibility",
+      "cube_rips_faces_collapsible_two_pow",
+      "cube_rips_faces_collapse_lower_bound"
+     ],
+     "highlight": true,
+     "research": "settles OP-1858 (Collapsibility Number of Hypercube Vietoris-Rips Complexes for Scale at Least Four)",
+     "tier": "top"
+    },
+    {
+     "headline": "Close-Skew Set-Pair Bound in Hamming Space Proved at Power of Two",
+     "plain": "Sequences of binary word pairs that are individually far apart but mutually close cannot exceed two raised to the radius.",
+     "before": "Conjecture 5.9 of arXiv:2611.20820 asserted that close-skew systems of radius r in binary Hamming space have size at most two to the r.",
+     "answer": "Every close-skew system of radius r in binary Hamming space of dimension strictly greater than r contains at most 2^r pairs.",
+     "why": "Settles Conjecture 5.9 of arXiv:2611.20820, providing the foundation for hypercube collapsibility.",
+     "idea": "",
+     "outcome": "proved",
+     "source": "arXiv:2611.20820",
+     "main": "op_1859_close_skew_bound",
+     "declarations": [
+      "op_1859_close_skew_bound",
+      "hamming_close_skew_bound_of_general_skew_bound"
+     ],
+     "highlight": true,
+     "research": "settles OP-1859 (Close-Skew Set-Pair Bound in Hamming Space)",
+     "tier": "medium"
+    },
+    {
+     "headline": "Exact Two-Color Ramsey Numbers Proved for All Even-Spine Double Stars",
+     "plain": "Two-coloring large complete networks always forces a copy of any given double-star tree with an even spine.",
+     "before": "Conjecture 1 of arXiv:2611.19632 asserted that the Ramsey number of an even-spine double star equals the maximum of two linear formulas.",
+     "answer": "For spines on 2p vertices with p at least two and leaves n at least m at least two, the Ramsey number equals max(2n+2p−1, n+2m+3p−1).",
+     "why": "Settles Conjecture 1 of arXiv:2611.19632, covering the open long-spine range where p exceeds m plus two.",
+     "idea": "",
+     "outcome": "proved",
+     "source": "arXiv:2611.19632",
+     "main": "even_linked_double_star_ramsey_conjecture",
+     "declarations": [
+      "even_linked_double_star_ramsey_conjecture",
+      "even_linked_double_star_four_input_reduction",
+      "even_linked_double_star_ramsey_number_ge"
+     ],
+     "highlight": true,
+     "research": "Establishes the conjectured exact two-color Ramsey number for every even-spine double star with n≥m≥2 and p≥2, including the unrestricted long-spine range p>m+2",
+     "tier": "medium"
+    },
+    {
+     "headline": "Ramsey Recurrence Bounded by Shorter Trees and Shifted Even Cycles",
+     "plain": "The network size needed for an even-spine double star is bounded by shorter trees and cycles.",
+     "before": "Two-color Ramsey bounds for even-linked double stars were restricted to cases where the spine was short.",
+     "answer": "For p ≥ 4 and 2 ≤ m ≤ n with m < p, and m ≥ 3 or n ≥ p−1, the Ramsey number is at most the larger of a shorter-spine double star's and n+2m+3+R(C,C), C a cycle on 2p−2 vertices.",
+     "why": "Provides the recurrence step for the open ratios of leaves to spine length in double-star Ramsey theory.",
+     "idea": "",
+     "outcome": "partial",
+     "source": "arXiv:2611.19632",
+     "main": "even_linked_double_star_ramsey_recurrence",
+     "declarations": [
+      "even_linked_double_star_ramsey_recurrence",
+      "even_linked_double_star_unrestricted_spine_recurrence"
+     ],
+     "highlight": false,
+     "research": "The general two-extra-leaf recurrence bounds the Ramsey number by the maximum of the shorter tree's Ramsey number and a shifted even-cycle Ramsey number, including the previously open arm ratios",
+     "tier": "medium"
+    },
+    {
+     "headline": "Close-Skew Bound Follows from General Skew Bound via System Doubling",
+     "plain": "A bound on close pairs of binary words follows directly from general word pairs by mirroring sequences.",
+     "before": "The close-skew bound in Hamming space was conjectured independently, with no implication known from ordinary skew bounds.",
+     "answer": "Any close-skew system of radius r in binary Hamming space has at most 2^r pairs, conditional on the ordinary skew bound.",
+     "why": "Closes the logical gap between the two skew problems.",
+     "idea": "",
+     "outcome": "partial",
+     "source": "arXiv:2611.20820",
+     "main": "hamming_close_skew_bound_of_general_skew_bound",
+     "declarations": [
+      "hamming_close_skew_bound_of_general_skew_bound"
+     ],
+     "highlight": false,
+     "research": "Derives the conjectured sharp close-skew bound in every dimension and radius, conditional on the published ordinary skew bound, by doubling the system with reversed swapped pairs; the source paper leaves that close-skew bound as Conjecture 5.9",
+     "tier": "medium"
+    },
+    {
+     "headline": "Even-Scale Hypercube Cech Complex Collapsibility Settled Exactly",
+     "plain": "At even distance thresholds, hypercube geometric nerve complexes collapse completely using pieces of size two to half the threshold plus one, minus one.",
+     "before": "Question 7.4 of arXiv:2212.05871 asked whether the collapsibility number of the Cech complex at scale 2k equals 2^(k+1)−1.",
+     "answer": "For every natural scale 2k and dimension n strictly greater than k, the least collapsing dimension is exactly 2^(k+1)−1.",
+     "why": "Settles the even clause of Question 7.4 of arXiv:2212.05871 for all dimensions and scales.",
+     "idea": "",
+     "outcome": "proved",
+     "source": "arXiv:2212.05871",
+     "main": "cube_even_cech_collapsibility",
+     "declarations": [
+      "cube_even_cech_collapsibility",
+      "cube_even_cech_collapsible_two_pow_sub_one",
+      "cube_even_cech_collapse_lower_bound"
+     ],
+     "highlight": false,
+     "research": "Settles the even clause of Question 7.4 for every scale and dimension in its range by passing from Hamming set pairs to common-center nerves",
+     "tier": "medium"
+    },
+    {
+     "headline": "Odd-Scale Hypercube Cech Collapsibility Refutes Published Question Value",
+     "plain": "At odd distance thresholds, dismantling cube complexes requires strictly larger pieces than suggested in earlier literature.",
+     "before": "Question 7.4 of arXiv:2212.05871 asked whether the collapsibility number at odd scale 2k+1 equals 3·2^k−1.",
+     "answer": "For every k at least five and n at least k+2, the Cech complex is not collapsible at 3·2^k−1.",
+     "why": "Refutes the odd clause of Question 7.4 in arXiv:2212.05871.",
+     "idea": "",
+     "outcome": "disproved",
+     "source": "arXiv:2212.05871",
+     "main": "cube_odd_cech_not_collapsible_question_value",
+     "declarations": [
+      "cube_odd_cech_not_collapsible_question_value",
+      "cube_odd_cech_collapse_lower_bound"
+     ],
+     "highlight": false,
+     "research": "Answers the odd-scale clause of Question 7.4 of arXiv:2212.05871 in the negative for every k ≥ 5 and every n ≥ k+2: the Čech complex N(I_n, 2k+1) is not (3·2^k − 1)-collapsible",
+     "tier": "medium"
+    },
+    {
+     "headline": "Two-Sided Bounds for Odd-Scale Hypercube Cech Collapsibility Established",
+     "plain": "The dismantling complexity of odd-distance cube complexes is trapped between tight bounds approaching ratio one.",
+     "before": "Following the refutation of the candidate value for odd-scale hypercube Cech collapsibility, correct bounds remained open.",
+     "answer": "For all n at least k+2, the least collapse parameter d satisfies 2^(k+2) − 2^(k+2−⌊log₂(k+3)⌋) − 1 ≤ d ≤ 2^(k+2) − 2.",
+     "why": "Proves the ratio of the collapsibility number to 2^(k+2) converges uniformly to one.",
+     "idea": "",
+     "outcome": "partial",
+     "source": "arXiv:2212.05871",
+     "main": "cube_odd_cech_collapsibility_bounds",
+     "declarations": [
+      "cube_odd_cech_collapsibility_bounds",
+      "cube_odd_cech_collapsible_two_pow_sub_two",
+      "cube_odd_cech_collapse_lower_bound"
+     ],
+     "highlight": false,
+     "research": "Proves two-sided bounds for odd-scale hypercube Čech collapsibility in every ambient dimension n≥k+2, establishing that its ratio to 2^(k+2) tends uniformly to one",
+     "tier": "medium"
+    },
+    {
+     "headline": "Vietoris-Rips Collapsibility on General Hamming Products Determined Exactly",
+     "plain": "Geometric complexes on grids with arbitrary alphabet sizes collapse at two raised to the distance, matching binary cubes.",
+     "before": "The collapsibility number of Vietoris-Rips complexes on Hamming products was known only for binary alphabets.",
+     "answer": "For alphabet sizes at least two and scale r strictly less than n, the least collapsibility number is exactly 2^r.",
+     "why": "Extends hypercube collapsibility to product spaces with arbitrary unequal alphabet sizes.",
+     "idea": "",
+     "outcome": "proved",
+     "source": "arXiv:1810.11802",
+     "main": "hamming_product_rips_least_collapse_parameter",
+     "declarations": [
+      "hamming_product_rips_least_collapse_parameter"
+     ],
+     "highlight": false,
+     "research": "Determines the exact collapsibility number 2^r for every scale 0≤r<n on Hamming products with arbitrary unequal alphabet sizes at least two, extending the binary result to heterogeneous products",
+     "tier": "medium"
+    },
+    {
+     "headline": "One-Step Inclusions in Hypercube Cech Filtrations Are Nullhomotopic",
+     "plain": "The geometric inclusion of a hypercube neighborhood complex into the next scale can be continuously contracted to a single point.",
+     "before": "Theorem 6.1 of arXiv:2212.05871 showed two-step inclusions are nullhomotopic, leaving one-step inclusions open as Question 7.5.",
+     "answer": "For every positive dimension n and scale r, the inclusion of the scale-r Cech complex into the scale-(r+1) complex is nullhomotopic.",
+     "why": "Answers Question 7.5 of arXiv:2212.05871 affirmatively, proving single-step contractibility.",
+     "idea": "",
+     "outcome": "proved",
+     "source": "arXiv:2212.05871",
+     "main": "cube_cech_successive_inclusion_nullhomotopic",
+     "declarations": [
+      "cube_cech_successive_inclusion_nullhomotopic",
+      "simplicial_contiguous_chain_nullhomotopic_nonempty"
+     ],
+     "highlight": false,
+     "research": "Proves that every one-step inclusion in the Čech filtration of every finite hypercube is nullhomotopic, answering Question 7.5 of arXiv:2212.05871, whose two-step inclusions were known",
+     "tier": "medium"
+    }
+   ]
+  },
+  {
+   "name": "Graph Theory & Graph Algorithms",
+   "context": "New bounds advanced pursuit-evasion on path-free graphs, proved that branch splicing strictly increases hitting times, determined maximum edge repair costs for perfect codes, and bounded cut-immune edge density.",
+   "results": [
+    {
+     "headline": "Two-Vertex Separators Allow k Minus Three Cops to Win on Path-Free Graphs",
+     "plain": "In any network without long induced paths, if removing two nodes disconnects the remaining nodes, officers can always catch the fugitive.",
+     "before": "It was open whether k minus three cops suffice on every connected graph without an induced k-vertex path.",
+     "answer": "For any k at least five, k minus three cops win on every connected graph without an induced k-vertex path having a two-vertex separator.",
+     "why": "Strengthens connectivity requirements for any counterexample to the cops and robbers conjecture on path-free graphs.",
+     "idea": "",
+     "outcome": "partial",
+     "source": "arXiv:2610.36290",
+     "main": "pk_free_cop_win_of_two_vertex_separator",
+     "declarations": [
+      "pk_free_cop_win_of_two_vertex_separator",
+      "pk_free_cop_win_of_vertex_without_neighborhood_diamond_core"
+     ],
+     "highlight": false,
+     "research": "Every connected graph without an induced k-vertex path that has a two-vertex separator admits capture with k minus three cops for k at least five, strengthening the published necessity of two-connectivity for a counterexample",
+     "tier": "medium"
+    },
+    {
+     "headline": "Single Node Missing Any Intermediate Cycle Length Guarantees Cop Win",
+     "plain": "If even one node in a network without long induced paths misses some intermediate induced cycle length, officers are guaranteed to capture the fugitive.",
+     "before": "It was open whether every node in a minimal counterexample must lie on induced cycles of all lengths up to k.",
+     "answer": "For k at least six, k minus three cops capture the robber on any connected graph without an induced k-vertex path if any vertex avoids some induced cycle length from four to k.",
+     "why": "Forces any possible counterexample to possess induced cycles of all intermediate lengths at each vertex.",
+     "idea": "",
+     "outcome": "partial",
+     "source": "arXiv:2610.36290",
+     "main": "pk_free_cop_win_of_vertex_missing_an_induced_cycle_length",
+     "declarations": [
+      "pk_free_cop_win_of_vertex_missing_an_induced_cycle_length",
+      "pk_free_cop_bound_iff_middle_hole_states"
+     ],
+     "highlight": false,
+     "research": "For k at least six, k minus three cops win if even one vertex misses any induced cycle length from four through k. In every counterexample all those lengths must occur at each vertex, strengthening the published existence of one vertex on cycles of every length and the global forbidden-cycle bound",
+     "tier": "medium"
+    },
+    {
+     "headline": "Exact Robber Degree for Two-Turn Evasion from Middle Hole Pinned",
+     "plain": "To survive two rounds when surrounded on a ring, the fugitive must have a specific high number of outside escape connections.",
+     "before": "A lower bound of k was known for robber degree to evade capture from the middle of three vacant sites on an induced k-cycle.",
+     "answer": "For every k at least six, the minimum robber degree permitting survival through the first two cop moves from the middle site is exactly 2k minus 6.",
+     "why": "Establishes a sharp two-move survival threshold on path-free graphs.",
+     "idea": "",
+     "outcome": "partial",
+     "source": "arXiv:2610.36290",
+     "main": "pk_free_middle_hole_exact_minimum_degree_for_two_move_evasion",
+     "declarations": [
+      "pk_free_middle_hole_exact_minimum_degree_for_two_move_evasion",
+      "pk_free_middle_hole_two_turn_degree_threshold_examples"
+     ],
+     "highlight": false,
+     "research": "For every k at least six, the minimum robber degree permitting survival through the first two cop moves, from the middle of three vacant sites of an induced k-cycle with one cop on each other site in a connected P_k-free graph, is exactly 2k minus 6",
+     "tier": "medium"
+    },
+    {
+     "headline": "Merging Branches at Tree Root Strictly Increases Hitting-Time Index",
+     "plain": "Merging two dangling branches of a large enough tree into a single tail strictly increases the total of its random-walk travel times.",
+     "before": "Pendant arm splicing was known to increase hitting-time index on trees only under balanced transmission hypotheses.",
+     "answer": "For arm lengths 1 ≤ a ≤ b and any attached tree core of order greater than b, merging the arms strictly increases the hitting-time index.",
+     "why": "Shows this straightening step works at any attachment vertex once the core is larger than the longer arm.",
+     "idea": "",
+     "outcome": "partial",
+     "source": "arXiv:2611.34295",
+     "main": "tree_hitting_time_index_pendant_arm_splice",
+     "declarations": [
+      "tree_hitting_time_index_pendant_arm_splice",
+      "path_graph_maximality_hitting_time_index"
+     ],
+     "highlight": false,
+     "research": "For two pendant paths of lengths 1 ≤ a ≤ b and any attached tree core of order greater than b, fusion strictly increases the hitting-time index, removing the special core-transmission hypothesis in the balanced cases of the November 29 merge theorem (https://doi.org/10.5281/zenodo.24574394)",
+     "tier": "medium"
+    },
+    {
+     "headline": "Supertoken Graph Diameter on Odd Cycles Proved Past Congestion Threshold",
+     "plain": "The maximum number of steps needed to rearrange distinguishable tokens on an odd ring is determined in the first congested density regime.",
+     "before": "Conjecture 4.5 of arXiv:2611.06275 predicted token graph diameters on odd cycles, verified only below the two-stack congestion threshold.",
+     "answer": "On every odd cycle of length 2m+1 with m at least three, at capacity s and token count 2s ≤ k ≤ 3s−3, the diameter is exactly km+1.",
+     "why": "Proves the diameter conjecture past the first congestion barrier.",
+     "idea": "",
+     "outcome": "partial",
+     "source": "arXiv:2611.06275",
+     "main": "supertoken_cycle_first_congestion_band",
+     "declarations": [
+      "supertoken_cycle_first_congestion_band",
+      "supertoken_cycle_first_band_jammed_walks"
+     ],
+     "highlight": false,
+     "research": "Proves Conjecture 4.5 throughout 2s ≤ k ≤ 3s−3 for every odd cycle of length at least seven, extending the paper’s first low-density exact range past the two-stack congestion threshold",
+     "tier": "medium"
+    },
+    {
+     "headline": "Antipodal Distance on Odd Cycles Equals Sum of Individual Shortest Paths",
+     "plain": "When an odd ring is nearly filled with tokens, moving everyone to opposite corners requires no detour moves.",
+     "before": "Token routing distances on odd cycles under high capacity and few vacancies were not known to match unconstrained shortest paths.",
+     "answer": "On every odd cycle of order 2m+1 at capacity s, antipodal configurations of k tokens have distance exactly km whenever there is at least one vacancy and at most s/2.",
+     "why": "Shows that congestion delays disappear in near-saturated antipodal configurations.",
+     "idea": "",
+     "outcome": "partial",
+     "source": "arXiv:2611.06275",
+     "main": "supertoken_cycle_near_saturation_antipodal_distance",
+     "declarations": [
+      "supertoken_cycle_near_saturation_antipodal_distance",
+      "supertoken_cycle_capacity_two_antipodal_upper_bound"
+     ],
+     "highlight": false,
+     "research": "Proves exact distance km for every pair of antipodal assignments on every odd cycle of order at least three whenever the positive number of vacancies is at most half the vertex capacity",
+     "tier": "medium"
+    },
+    {
+     "headline": "Conjectured Edge Bound Proved for Two-Immune Bipartite Graphs with Dominating Hub",
+     "plain": "Networks that resist having low-degree cuts and have a central hub connected to an entire side satisfy a conjectured sharp edge density.",
+     "before": "Question 1 of arXiv:2611.26556 conjectured that every 2-immune graph on n vertices has at least 15(n-1)/7 edges.",
+     "answer": "Every finite 2-immune bipartite simple graph on at least five vertices with a vertex adjacent to the entire opposite part satisfies 7|E| ≥ 15(|V|−1).",
+     "why": "Extends the sharp lower bound to bipartite instances with a dominating hub.",
+     "idea": "",
+     "outcome": "partial",
+     "source": "arXiv:2611.26556",
+     "main": "two_immune_bipartite_hub_sharp_edge_bound",
+     "declarations": [
+      "two_immune_bipartite_hub_sharp_edge_bound",
+      "two_immune_edge_bound_from_one_degree"
+     ],
+     "highlight": false,
+     "research": "The conjectured sharp lower bound holds for all 2-immune bipartite graphs with a vertex adjacent to the entire opposite part, extending the known equality construction to arbitrary degrees on both sides",
+     "tier": "medium"
+    },
+    {
+     "headline": "Full Forcing Certificates Prove Sharp Edge Density for Bounded-Degree Cuts",
+     "plain": "A step-by-step coloring process certifying a graph has no small cuts automatically guarantees high edge density.",
+     "before": "It was open whether complete propagation sequences for avoiding degree-d cuts always enforce conjectured edge densities.",
+     "answer": "Any graph with a full forcing certificate avoiding degree-d cuts has density at least (d+1)(2d+1)/(3d+1), giving 15/7 at d=2.",
+     "why": "Connects cut-propagation algorithms to extremal edge density bounds.",
+     "idea": "",
+     "outcome": "partial",
+     "source": "arXiv:2611.26556",
+     "main": "d_cut_full_forcing_certificate_immune_and_density",
+     "declarations": [
+      "d_cut_full_forcing_certificate_immune_and_density",
+      "two_immune_cubic_incidence_cap_six_classification"
+     ],
+     "highlight": false,
+     "research": "For graphs whose bounded-cut propagation reaches one class, each positive d has the sharp density coefficient (d+1)(2d+1)/(3d+1), giving the conjectured 15/7 at d=2 for complete certificates on arbitrary simple graphs",
+     "tier": "medium"
+    },
+    {
+     "headline": "Sharp Edge Bound Proved for Two-Immune Bipartite Graphs with Cubic Side",
+     "plain": "Resistant bipartite networks where every node on one side has exactly three connections satisfy the sharp fifteen-sevenths edge density.",
+     "before": "The 15/7 edge bound for 2-immune graphs was open for bipartite graphs with one part 3-regular and unrestricted opposite degrees.",
+     "answer": "Every finite 2-immune bipartite graph on at least five vertices with one part 3-regular satisfies 7|E| ≥ 15(|V|−1).",
+     "why": "Settles Question 1 of arXiv:2611.26556 for all bipartite graphs with one cubic part.",
+     "idea": "",
+     "outcome": "partial",
+     "source": "arXiv:2611.26556",
+     "main": "two_immune_bipartite_cubic_side_sharp_edge_bound",
+     "declarations": [
+      "two_immune_bipartite_cubic_side_sharp_edge_bound",
+      "two_immune_edge_bound_from_number_of_cubic_vertices"
+     ],
+     "highlight": false,
+     "research": "The sharp 15/7 edge bound holds for every bipartite graph with one cubic side and arbitrary degrees on the opposite side. Distinct reserved neighbors and a monotone fixed point construct a cut in every deficient incidence system, including ones without a hub or a complete forcing sequence",
+     "tier": "medium"
+    },
+    {
+     "headline": "Dominating Noncubic Vertex Forces Sharp Edge Density and Block Structure",
+     "plain": "In cut-resistant networks where one high-degree node connects to all other high-degree nodes, the sharp edge density holds and extremal structures are classified.",
+     "before": "The sharp edge bound for 2-immune graphs with a dominating noncubic vertex was unproved, and equality graphs were unclassified.",
+     "answer": "If a noncubic vertex is adjacent to all other noncubic vertices in a 2-immune graph with |V| ≥ 5, then 7|E| ≥ 15(|V|−1); equality decomposes satellites into complete bipartite blocks.",
+     "why": "Proves Question 1 of arXiv:2611.26556 under core dominance and classifies all equality graphs.",
+     "idea": "",
+     "outcome": "partial",
+     "source": "arXiv:2611.26556",
+     "main": "two_immune_sharp_bound_and_extremal_blocks_with_a_dominating_noncubic_vertex",
+     "declarations": [
+      "two_immune_sharp_bound_and_extremal_blocks_with_a_dominating_noncubic_vertex",
+      "two_immune_dominating_core_density_gap_without_seven_vertex_attachment"
+     ],
+     "highlight": false,
+     "research": "Question 1 of arXiv:2611.26556 holds at every order when a noncubic vertex is adjacent to all other noncubic vertices, and equality forces every noncubic satellite into a complete bipartite block with parts of sizes three and five attached at that vertex",
+     "tier": "medium"
+    },
+    {
+     "headline": "Exact Maximum Edge Repair Cost of Perfect Codes Settled for Large Graphs",
+     "plain": "Deleting an edge from a network with a perfect code requires changing at most about two-thirds of the nodes to restore a perfect code.",
+     "before": "Problem 55 of arXiv:2611.41121 determined the maximum single-edge repair cost of perfect codes only up to order seven, leaving larger orders open.",
+     "answer": "For every natural number n at least eight, the maximum single-edge repair cost of a perfect code in a connected graph of order n is exactly ⌊(2n+1)/3⌋.",
+     "why": "Resolves Problem 55 of arXiv:2611.41121, establishing the exact repair cost for all orders at least eight.",
+     "idea": "",
+     "outcome": "proved",
+     "source": "arXiv:2611.41121",
+     "main": "max_connected_perfect_code_repair_cost_eq_of_ge_eight",
+     "declarations": [
+      "max_connected_perfect_code_repair_cost_eq_of_ge_eight",
+      "max_connected_perfect_code_repair_cost_eight"
+     ],
+     "highlight": true,
+     "research": "settles OP-2848 (Maximum Connected Single-Edge Repair Cost of Perfect Codes for Order At Least Eight)",
+     "tier": "medium"
+    },
+    {
+     "headline": "Internal Antipodal Cycle Beads Strictly Transfer in Connected-Set Minimizers",
+     "plain": "In a chain-shaped network with one internal cycle, moving the cycle's extra nodes to the lighter end leaves fewer connected subsets.",
+     "before": "The extremal structure of graphs with a given number of cut vertices minimizing connected induced subgraphs was constrained, but internal cycles remained.",
+     "answer": "In a cut chain with at least two spine cut vertices and one internal antipodal cycle, moving its non-spine vertices to the end with smaller rooted excess strictly reduces connected induced sets.",
+     "why": "Excludes a single internal cycle bead of this kind from minimizers among such chains.",
+     "idea": "",
+     "outcome": "partial",
+     "source": "arXiv:2612.00029",
+     "main": "cut_chain_one_antipodal_bead_endpoint_transfer",
+     "declarations": [
+      "cut_chain_one_antipodal_bead_endpoint_transfer",
+      "cut_antipodal_end_bead_absorption_arbitrary_exterior"
+     ],
+     "highlight": false,
+     "research": "An internal antipodal cycle in an otherwise bridged path with two admissible end gadgets can be strictly eliminated at arbitrary distances from both ends",
+     "tier": "medium"
+    }
+   ]
+  },
+  {
+   "name": "Algorithm Design & Analysis",
+   "context": "Pinwheel covering schedule density thresholds were resolved, establishing the sharp density threshold for schedules with at most k distinct periods for all k at least two.",
+   "results": [
+    {
+     "headline": "Sharp Density Threshold for Pinwheel Covering with k Distinct Periods Settled",
+     "plain": "The minimum task density required to guarantee a valid covering schedule with any fixed number of distinct repeat times is determined by an exact formula.",
+     "before": "Conjecture 8.1 of arXiv:2612.00099 proposed that the pinwheel covering density threshold for k distinct periods equals a specific reciprocal sum.",
+     "answer": "For every k at least two, the pinwheel cover threshold for at most k distinct periods equals the sum over j from 0 to k-2 of 1/(2^j+1), plus 1/2^(k-1).",
+     "why": "Proves Conjecture 8.1 of arXiv:2612.00099, settling the density threshold for covering schedules across all numbers of distinct periods.",
+     "idea": "",
+     "outcome": "proved",
+     "source": "arXiv:2612.00099",
+     "main": "pinwheel_cover_threshold_distinct_periods",
+     "declarations": [
+      "pinwheel_cover_threshold_distinct_periods",
+      "pinwheel_six_noncore_failed_folds_have_schedulable_proper_subfamily"
+     ],
+     "highlight": false,
+     "research": "The exact sharp density for pinwheel covering with at most k distinct integer periods is established at every k at least two, resolving Conjecture 8.1",
+     "tier": "medium"
+    }
+   ]
+  },
+  {
+   "name": "Combinatorial Games",
+   "context": "In subtraction games, the conjectured converse of the sufficient condition for minimum move sets was disproved by a certified one-dimensional counterexample.",
+   "results": [
+    {
+     "headline": "Converse Condition for Minimum Subtraction Sets Refuted by Counterexample",
+     "plain": "A proposed necessary condition for a set of moves to be the smallest possible set producing given winning positions is shown to be false.",
+     "before": "Conjecture 4.2 of arXiv:2612.03786 asserted that whenever a subtraction game admits a minimum move set, its difference intersection with winning positions is only zero.",
+     "answer": "The conjecture is false: an explicit one-dimensional game with positions congruent to 0 or 1 modulo 5 admits minimum move set {2, 3}, yet the tested intersection strictly contains zero.",
+     "why": "Disproves Conjecture 4.2 of arXiv:2612.03786, showing the sufficient criterion for minimum subtraction move sets is not necessary.",
+     "idea": "",
+     "outcome": "disproved",
+     "source": "arXiv:2612.03786",
+     "main": "op_2930_minimum_subtraction_set_converse_false",
+     "declarations": [
+      "op_2930_minimum_subtraction_set_converse_false",
+      "subtraction_P_positions_eq_iff_compl"
+     ],
+     "highlight": true,
+     "research": "refutes OP-2930 (Converse of the Sufficient Condition for Minimum Subtraction Sets)",
+     "tier": "medium"
+    }
+   ]
+  }
+ ],
+ "outlook": [
+  "Online greedy binary search trees may achieve constant competitiveness against optimal offline trees on arbitrary access sequences (arXiv:2611.35169).",
+  "Determining the optimal approximation factor for one-pass semi-streaming monotone submodular matching on simple undirected graphs remains open (arXiv:2611.35129).",
+  "The rapid mixing of Glauber dynamics for four-colorings of rectangular grid graphs remains an unsettled open problem (arXiv:2611.35288).",
+  "The correlation of the Möbius function with infinite words of polynomially bounded factor complexity remains open (arXiv:2611.35538).",
+  "The asymptotic behavior of the coding gap for broadcast completion time in undirected networks remains to be determined (arXiv:2611.37489)."
+ ],
+ "glossary": [
+  {
+   "term": "TCS",
+   "meaning": "TCS: the area of combinatorics arising in theoretical computer science and discrete algorithms."
+  }
+ ],
+ "stats": {
+  "original": 104,
+  "erratum": 0,
+  "literature": 99,
+  "lemma": 1302,
+  "theorems": 1505,
+  "research": 64,
+  "research_theorems": 118,
+  "sources": 97,
+  "topics": 27,
+  "announcements": 0,
+  "open": 1010,
+  "papers_read": 222
+ },
+ "issues": [],
+ "rounds": 4,
+ "zh": {
+  "title": "超立方体几何崩塌性解决、双星图精确拉姆齐数与完全码修复",
+  "summary": "超立方体上的几何复形在所有尺度下均恰在二的幂处崩塌，解决了崩塌性猜想。偶数主脊双星图的精确双色拉姆齐数现已完全确定。大图上完全码的单边修复最多耗费约三分之二的顶点，且减法博弈的一个候选逆条件被否定。其余结果约束了追逃问题与边密度。",
+  "lead": {
+   "title": "超立方体几何复形在二的幂处崩塌",
+   "story": "想象一个多维立方体的各个顶点，其中每个顶点都是由零和一组成的序列。将相差至多 r 个坐标的顶点连接起来，并用实心面填充彼此相连的部分，就得到了维托里斯-里普斯复形。\n\n拓扑学家通过可崩塌性来衡量这种形状的几何复杂性：通过反复移除不共享的边界，将复形拆解为一个单点所需的最大面尺寸。在连接距离为三时，先前的研究表明临界面尺寸为八，而更大的距离仍悬而未决。\n\n该问题现已得到解决。对于严格小于维度的每个尺度 r，使复形崩塌所需的精确面尺寸就是二的 r 次方。"
+  },
+  "results": [
+   {
+    "headline": "超立方体维托里斯-里普斯复形恰在二的幂处崩塌",
+    "plain": "连接高维立方体的相邻顶点可产生在尺寸为二的距离次方处完全崩塌的形状。"
+   },
+   {
+    "headline": "汉明空间中紧偏集对界的二的幂次获证",
+    "plain": "自身相距较远但彼此相互接近的二进制字对序列，其数量不能超过二的半径次方。"
+   },
+   {
+    "headline": "所有偶数主脊双星图的精确双色拉姆齐数获证",
+    "plain": "对大型完全网络进行双色染色，总能强制出现给定偶数主脊双星树的副本。"
+   },
+   {
+    "headline": "拉姆齐递推由较短树和移位偶圈所界定",
+    "plain": "偶数主脊双星图所需的网络规模被更短的树和圈所界定。"
+   },
+   {
+    "headline": "紧偏界通过系统倍增由一般偏界导出",
+    "plain": "二进制字紧对的界可通过镜像序列直接由一般字对得出。"
+   },
+   {
+    "headline": "偶数尺度超立方体切赫复形崩塌性得到精确确定",
+    "plain": "在偶数距离阈值下，超立方体几何神经复形可利用尺寸为二的阈值一半加一次方减一的块完全崩塌。"
+   },
+   {
+    "headline": "奇数尺度超立方体切赫崩塌性否定已发表问题中的估计值",
+    "plain": "在奇数距离阈值下，拆解立方体复形所需的块严格大于早期文献所提出的尺寸。"
+   },
+   {
+    "headline": "奇数尺度超立方体切赫崩塌性确立双边界",
+    "plain": "奇数距离立方体复形的拆解复杂度被夹在比值趋近于一的紧密上下界之间。"
+   },
+   {
+    "headline": "一般汉明积上的维托里斯-里普斯崩塌性精确确定",
+    "plain": "具有任意字符集大小的网格上的几何复形在二的距离次方处崩塌，与二进制立方体相吻合。"
+   },
+   {
+    "headline": "超立方体切赫滤子中的一步包含是零伦的",
+    "plain": "超立方体邻域复形向下一尺度的几何包含可以连续收缩为一个单点。"
+   },
+   {
+    "headline": "二顶点割集使k减三名警察在无诱导路图上获胜",
+    "plain": "在任何无长诱导路径的网络中，若移除两个节点能使剩余节点断开，则警察总能抓住逃犯。"
+   },
+   {
+    "headline": "单个节点避开任一中间圈长即可保证警察获胜",
+    "plain": "若无长诱导路径的网络中有某个节点避开了某种中间长度的诱导圈，警察就必定能捕获逃犯。"
+   },
+   {
+    "headline": "逃犯从中洞两轮逃脱所需的精确度数被确定",
+    "plain": "要在环上被包围时存活两轮，逃犯必须拥有特定数量的大量外部逃跑连边。"
+   },
+   {
+    "headline": "在树根合并分支严格增加击中时间指数",
+    "plain": "在足够大的树上，把两条悬挂分支合并为一条单尾，会使随机游走击中时间的总指数严格变大。"
+   },
+   {
+    "headline": "奇圈上的超筹码图直径在跨过拥堵阈值后获证",
+    "plain": "在初始拥堵密度区间内，重新排列奇环上可区分筹码所需的最大步数被确定。"
+   },
+   {
+    "headline": "奇圈上的对径距离等于各个体最短路径之和",
+    "plain": "当奇环几乎被筹码填满时，将所有筹码移动到对径位置无需任何迂回走法。"
+   },
+   {
+    "headline": "具支配枢纽的二免疫二部图猜想边界获证",
+    "plain": "抵御低度割且拥有连接整个对侧的中心枢纽的网络，满足猜想的精确边密度。"
+   },
+   {
+    "headline": "全强迫证书证明有界度割下的精确边密度",
+    "plain": "证明图没有小割的逐步染色过程，能自动保证较高的边密度。"
+   },
+   {
+    "headline": "具三正则侧的二免疫二部图精确边界获证",
+    "plain": "单侧每个节点都恰有三个连接的抗割二部网络，满足七分之十五的精确边密度。"
+   },
+   {
+    "headline": "支配非三度顶点强制精确边密度与块结构",
+    "plain": "在度数高的节点与所有其他高阶节点相连的抗割网络中，精确边密度成立且极值结构得以分类。"
+   },
+   {
+    "headline": "大图上完全码的最大单边修复成本精确确定",
+    "plain": "从具有完全码的网络中删除一条边，最多只需更改约三分之二的节点即可恢复完全码。"
+   },
+   {
+    "headline": "连通集极小元中内部对径圈珠可严格转移",
+    "plain": "在含一个内部圈的链状网络中，把圈上多出的节点移到较轻的一端，会使连通子集的数量变少。"
+   },
+   {
+    "headline": "具k个不同周期的风车覆盖精确密度阈值确定",
+    "plain": "保证具有任意固定数量不同重复周期的有效覆盖调度所需的最小任务密度由精确公式确定。"
+   },
+   {
+    "headline": "极小减法集逆条件被反例否定",
+    "plain": "一项关于步数集成为产生给定必胜位置的最小可能集所提出的必要条件被证明是不成立的。"
+   }
+  ],
+  "outlook": [
+   "在线贪心二叉搜索树可能在任意访问序列上达到针对离线最优树的常数竞争比 (arXiv:2611.35169)。",
+   "在简单无向图上确定单遍半流式单调次模匹配的最优近似比仍未解决 (arXiv:2611.35129)。",
+   "矩形网格图四染色的格劳伯动力学是否快速混合仍是一个悬而未决的公开问题 (arXiv:2611.35288)。",
+   "莫比乌斯函数与具有多项式有界因子复杂度的无穷字之间的相关性仍未解决 (arXiv:2611.35538)。",
+   "无向网络中广播完成时间编码间隙的渐近行为仍有待确定 (arXiv:2611.37489)。"
+  ],
+  "glossary": []
+ },
+ "zh_issues": [],
+ "numbers": "Lean accepted 1505 new theorems this week, drawn from 97 papers and 27 topics. Of these, 104 are new here, 0 correct a published claim, 99 formalize a published result and 1302 are helper lemmas. They make 64 research-level results, in 118 theorems -- they lead the report. 1010 statements posed this week are not yet proved. The reading covered 222 new papers. This report covers 24 results in 4 fields.",
+ "disclaimer": "Written by a model (gemini-3.8-flash) from the week's Lean-verified results. Every declaration named here was checked by Lean; this summary is a reading aid and is not itself machine-checked.",
+ "minutes": 13,
+ "short_minutes": 2,
+ "outcomes": {
+  "proved": "Proved",
+  "disproved": "Disproved",
+  "partial": "Partial",
+  "new": "New result",
+  "formalized": "Formalized"
+ },
+ "zh_disclaimer": "本文由模型（gemini-3.8-flash）根据本期经 Lean 验证的结果撰写，并从英文版翻译而来。文中提到的每个定理都经过 Lean 检查；本摘要只是阅读辅助，本身未经机器检查。",
+ "zh_outcomes": {
+  "proved": "证明",
+  "disproved": "否定",
+  "partial": "部分结果",
+  "new": "新结果",
+  "formalized": "形式化验证"
+ }
+}
