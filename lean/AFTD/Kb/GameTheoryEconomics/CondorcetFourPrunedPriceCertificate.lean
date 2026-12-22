@@ -1,0 +1,110 @@
+import AFTD.Prelude
+
+/-!
+# condorcet_four_pruned_price_certificate
+
+Topic: social_choice   Node: e6604311ac63
+
+Provenance: helper lemma. OP-4157, IN-2563. Helper on the shared-branch route to the finite election problem at https://hexagonmath.org/pdf/2611.00898v1. The full proposed argument is in state/campaigns/condorcet_four_tools/pruned_gates.md.
+
+There are four integer price rows on the grid from 0 through 32 with loss row 31250 times the difference of 32 and the index, zero terminal prices and absolute successive differences at most 125000. Integer upper tables for the three levels of four attempts and the auxiliary eight attempts obey the displayed corrected interpolation inequalities and have total initial cost 519015 in millionths. The full argument still requires interpolation and probability estimates.
+-/
+
+set_option maxHeartbeats 9000000
+set_option maxRecDepth 7000
+namespace CondorcetPruned
+def P (l i : ℕ) : ℕ := (([
+  135971585506186428400550010171574765501911641717944941988364022350762102725810504250376243528114280030728907079961348414852579510636136239927959565907248467258497586149049722689679228929000000,
+  98791509086317114658334357556515898068269965922093913404089583313894555040845842356323301197117111216619352201281024563202381460760896139655036210214148691458979092743967171350799894439431695,
+  47875045556898561068282506372080810065163326631601389799777874788592327421219063711481984890182551802082169353694513739812614950742838841067243563245777478360018693860551558661556977058122833,
+  430927281441650423731639555701469411861234228479540570167389241182531926623405128812927879471731860934200568598484526808506404986956091691862286574759453866453434177218538875511439356882900367] : List ℕ).getD l 0 >>> (20*i)) % 1048576
+
+def W (l r a : ℕ) : ℕ := if r = 4 then 0 else (([
+  632519067951042137542551206364391489817748926510023228164342938082268939234864788363958668933207228333606696178828631380014450060746132998880477410768454403393321119267761453210721539235285651423232,
+  1025756187229399738308101593376585207117163290645210826821575387211665219955160999626336554870101360375246847072044228238498977866014453411614240216324103985712008038771551163031875410058589383950336,
+  1153034726874215226846582241477627478423169549117552619314418645109149761991928197785068251464308679916521528597767793012907415449801283478010101190190184647503281802105098545611497233250709686714368,
+  907748579528622205842249434362048862806549279355573320171669377478529181930353970449479653763037932119307211155295670424576226923321144292452203397823889023737975202963616531788903462557143040786432,
+  634412509350508959702657157196357766474292724895578651729025631236786026259392231723844266247366078931573265402297608770779417689772357185709021437278938036101166867356580666071114343699007932465152,
+  633969952445258374566107833852923039264106440572212363986668214847466970812860747214361207707838821710408965276713088236621111491054791884544501830211111624019591001797609581377140990020499198181376,
+  591128597870105679562677480383960152017185414641697717676864195352094924047810303853382827252521415632914293402836944096984919077702223494470482808706681182496553581780310759512481648497932202147840,
+  453438577572951087666864376370171027874166290642530972571833738499327926794432851020925327779542016562299862069958797113508897782698633258362147052653314551285516332325481296562282092438594974121984,
+  296435728119201491460033313582589410825683098648107279355618523238760124879981767924923625029177255053706548694960938639369021658759458853769589507258837279767233438252489232278069470835345550475264,
+  280517358097645441680503979997028349185112307534662411232096212742958623721379020834884873992069155960772247036150239138445055482176451532774795201117760416639190940357992438110815911311182521171968,
+  255054353484371518033432190048166974848405546136769466949019954229100306027848916413587344570300053458360513974787433681284311854366860940255124921961783571015535194961304670816636366966239883427840,
+  195797319997324697701919350414334168407867080149750784342360583963795636852160315158405524474313608523973507454181509372069625926293522798837352867356540553502982064092266898568179244890331533017088] : List ℕ).getD (4*l+r) 0 >>> (20*a)) % 1048576
+
+def V (j : ℕ) : ℕ := (257743364839972826768153657358010291708543876557963264 >>> (20*j)) % 1048576
+
+def step (l r a i : ℕ) : Prop :=
+          let D := 4*i*(P l i) + max (P l (i-1) - P l i) (P l i - P l (min 32 (i+1)))
+          let q := if l < 2 then P (l+1) i else 0
+          let h := if l = 0 then P 3 i else 0
+          let u := a*(32-i)/32
+          let v := a*(32-i)%32
+          12*32^2*W l r a + 32^2*(3*q+2*(3-r)*h) ≥
+            3*a*D+12*32*((32-v)*W l (r+1) u + v*W l (r+1) (min 32 (u+1)))
+instance (l r a i : ℕ) : Decidable (step l r a i) := by unfold step; infer_instance
+
+def pair (j i : ℕ) : Prop :=
+          let D := 4*i*(P 3 i) + max (P 3 (i-1) - P 3 i) (P 3 i - P 3 (min 32 (i+1)))
+          4*32*V (j+1) ≥ D + 4*(32-i)*V j
+instance (j i : ℕ) : Decidable (pair j i) := by unfold pair; infer_instance
+
+theorem checks : ((List.range 3).all fun l => (List.range 4).all fun r =>
+    (List.range 33).all fun a => (List.range 33).all fun i => decide (step l r a i)) = true := by
+  decide +kernel
+
+theorem pairChecks : ((List.range 8).all fun j =>
+    (List.range 33).all fun i => decide (pair j i)) = true := by
+  decide +kernel
+
+theorem priceChecks : ((List.range 4).all fun l => decide (P l 32 = 0) &&
+    (List.range 32).all fun i => decide (P l (i+1) ≤ P l i + 125000 ∧
+      P l i ≤ P l (i+1) + 125000)) = true := by
+  decide +kernel
+
+theorem baseChecks : ((List.range 33).all fun i =>
+    decide (P 0 i = (32-i)*31250)) = true := by
+  decide +kernel
+end CondorcetPruned
+
+open CondorcetPruned
+
+theorem condorcet_four_pruned_price_certificate :
+    ∃ (p : ℕ → ℕ → ℕ) (w : ℕ → ℕ → ℕ → ℕ) (v : ℕ → ℕ),
+      (∀ i : ℕ, i ≤ 32 → p 0 i = (32-i)*31250) ∧
+      (∀ l : ℕ, l < 4 → p l 32 = 0 ∧ ∀ i : ℕ, i < 32 →
+        p l (i+1) ≤ p l i + 125000 ∧ p l i ≤ p l (i+1) + 125000) ∧
+      (∀ l a : ℕ, w l 4 a = 0) ∧ v 0 = 0 ∧
+      w 0 0 32 + w 1 0 32 + w 2 0 32 + v 8 = 519015 ∧
+      (∀ l r a i : ℕ, l < 3 → r < 4 → a ≤ 32 → i ≤ 32 →
+          let D := 4*i*(p l i) + max (p l (i-1) - p l i) (p l i - p l (min 32 (i+1)))
+          let q := if l < 2 then p (l+1) i else 0
+          let h := if l = 0 then p 3 i else 0
+          let u := a*(32-i)/32
+          let v := a*(32-i)%32
+          12*32^2*w l r a + 32^2*(3*q+2*(3-r)*h) ≥
+            3*a*D+12*32*((32-v)*w l (r+1) u + v*w l (r+1) (min 32 (u+1)))) ∧
+      (∀ j i : ℕ, j < 8 → i ≤ 32 →
+          let D := 4*i*(p 3 i) + max (p 3 (i-1) - p 3 i) (p 3 i - p 3 (min 32 (i+1)))
+          4*32*v (j+1) ≥ D + 4*(32-i)*v j) := by
+  refine ⟨P,W,V,?_,?_,?_,?_,?_,?_,?_⟩
+  · intro i hi
+    exact of_decide_eq_true (List.all_eq_true.mp baseChecks i (List.mem_range.mpr (by omega)))
+  · intro l hl
+    have b := Bool.and_eq_true_iff.mp (List.all_eq_true.mp priceChecks l (List.mem_range.mpr hl))
+    refine ⟨of_decide_eq_true b.1,?_⟩
+    intro i hi
+    exact of_decide_eq_true (List.all_eq_true.mp b.2 i (List.mem_range.mpr hi))
+  · intro l a
+    simp [W]
+  · decide +kernel
+  · decide +kernel
+  · intro l r a i hl hr ha hi
+    have b := List.all_eq_true.mp checks l (List.mem_range.mpr hl)
+    have c := List.all_eq_true.mp b r (List.mem_range.mpr hr)
+    have d := List.all_eq_true.mp c a (List.mem_range.mpr (by omega))
+    exact of_decide_eq_true (List.all_eq_true.mp d i (List.mem_range.mpr (by omega)))
+  · intro j i hj hi
+    have b := List.all_eq_true.mp pairChecks j (List.mem_range.mpr hj)
+    exact of_decide_eq_true (List.all_eq_true.mp b i (List.mem_range.mpr (by omega)))

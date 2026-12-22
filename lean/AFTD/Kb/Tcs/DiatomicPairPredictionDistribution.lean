@@ -1,0 +1,206 @@
+import AFTD.Prelude
+import AFTD.Kb.Tcs.BinaryCommonDescendantDiscrepancy
+import AFTD.Kb.Tcs.SternHankelPairWeight
+import AFTD.Kb.Tcs.Bit
+import AFTD.Kb.Tcs.G
+
+/-!
+# diatomic_pair_prediction_distribution
+
+Topic: combinatorics   Node: 538bebd7b0a6
+
+Provenance: helper lemma. Helper for stern_shifted_hankel_pair_base_distribution, OP-3911. The shift-one determinants are from arXiv:2612.26228, Section 5.1. The predicted dynamics are from experiments 73230, 73231, 73236, and 73239.
+
+The concrete binary sequence DyadicPair.prediction, defined by the transition table of diatomic_pair_model with 1024 recurrent states and three transient states, has joint residue counts N w(a,b)/16 + O(N^(1−δ)) for some 0<δ≤1, uniformly over residues modulo 4. This statement concerns the finite model, whose identification with the normalized shift-one determinant pair for every positive index remains conjectural.
+-/
+
+namespace DyadicPair
+open BinaryBlocks Finset
+set_option maxHeartbeats 2600000
+set_option maxRecDepth 4096
+
+/-- An 11-bit permutation matching the two edge slots at each of the 1024
+stationary states to the two incoming slots at each such state. Slot zero
+occupies the least significant bits. -/
+def slots : ℕ := 0x12e16fef923eaa2adef9218da50f6f9ff69efac6faff74ab5c3cbfd8e26afe39fb5e2ff1783fb69c9ffbf9fe3be7e44b1c15b2bcfedaed1a2bfaffa835826ed5f933aee3ccb3bea2ccfa4e6bf9a2a267fd9fa10afea83bc7ae63f6b90fce66beffd3e72e67e2c6abd066d94a9bf87aee8fdf9f7f7c7d87291ddbcb3f990c3c7afcdbd95b38ea5769afa9f6b24422c5fba7b76ebddfbcfcaa69f3a987c99bba78e03cbed0cfb7e66fc09ec64e39d8f9ebcee3c73b0f067e7a99f0dd6f4fa2bb2233269d6c88d7542bc977ac45dcb0cda9e5368793e33e6a62f37b9aec772f8ddc3e25c2ba5702e8ab2f559b29bb92d6cdc95a3705656fbe15bcf81ef0e6efcf70269dd09877116b7dda4f0d6d807ed2767b41d81c829f2ca67806f66013d87acb5adf3d41bced43facba0ca0505951414543beace38ceb6babb163c37259bcc79670de51c2816f18d19bf064b2a3dac80f002e8294d0be7003bac22162bf98bc228a6f960017d360f6c82bcef8245089baef6e2ec60d636e164db05836634cd90d21a0ed312ab7c48adbb90cea323368c0cc826abe092ae8deec0c3bacc76ea71d3a8eb6a97ad2a4ae86a942a2b72ae99d23a234419f1b8c7c6c318c0a9f300a7b688c247a2fd1e0bed52a7798163ab066b94a9c2ee2b9ca29a106028c3294e1e2a8bfb8f2fce380d8a6e0ee2a9c898a604f5bca7e508df293a826f015e05280a3edde8f37646ad1f6e0902ca9f4b227cda05884114fa08005a6958d82d9f603660fcd927d02dd7ad8f5e3620ec5389da7460a9cd8227281253270a719c09c036b5d0d8d7216b5a28819a62942d3499a5fb5997cd61ab8636ac1882f05a9644f1a6056d1695f452564aad1927932cde11f370464764b51d12ccb00f328927ca04991622a8f40b015a250548921882786009a3722280e49603124c7848812821048081931200344722a91b8a84690801684e8361320c4120250400840601a040000626b74ca695b4dbc6daab7e2c3f349f1576bf6b0b5fbfc76c3e82f48272d201ca9888856a8ff19223411bff044ffb79bf5d46197e88ef5223f9e0a99d767f75d1fc83e78e0f26f9422044aa937321865591fe8a2b42eb83e1ce87a9bf48d6fbd7aafc3de2df9414716a7278b9c5ccece736af9cd8be2b7ab1152bdc7aaf6fb8ae5f82472fa3dcbe0f61e8e37b79f03dc6bd7a3bd954fbbbd0e32c2b8ee400d63af97e82e5f6e3ba1e9e21681178b39f9baf459ebe4f7abafde2ea792b9de42e6eb23a7ac0e83bca1fdb2e41b4c8cb5ae24a80fe81a53a4c76b830e25b0685e032f5a85d69c3713a2f4ce83d2a3a74e8e1d2abef40e7ad139cb40e607b1b2721df913e887110eaaa438aa5c9841e86a9dc91b11b01121e30777c2855f265574ef3c02b876e355db0d466a6c33310f32a6bbb7333eceecfb33b290aac26f8cb9bc3283e1ac166aa38aaa619062eb8aa3ae0a8ab7035052694141a4ea8e83a9171e84e798da985406834499fd1067ab0103c529ef5f99dd7c672af14b0d6304350c0730524ca0b6164c8aa5b97a94e58c913911e62b8a0ac84a6261218830aa5cc22966aae45aa390306cb8c132d150e302e29226e2809b09f2f65e4bd1782ecc4d8d09e5205d04a3822e4a1b7917083a04cb536da2edce8b37297a5a65e16811c2328a370404db8b036c8d413e81080cca9e8a907a82ad7a6e14a6a2523541468769bb512689528cd27264d301910cb53430d49a80602744e09a9122684465404e94094825a510949419e213ceacef3a33a62291b143388a690e2924247e10d1f04266810334332cc80df27b31c9ccc11a03e8d28c98cb2cc4e0da420340600b90381f40c07a362208d047b1c81dc700731aa1fc688790db21434c810ba1542c8518e2126304431310ec4605711014214c4a1d01280203e0000e85e83e1720e620c3a1600c40a41502104838c1a0a102606405811008220160800480ac06023000a36bef0fe7bc1f99dded7f23cdc52d5d149fb5fbefb9af32fffd87ebff37af7cc0e3fcf2ad931f7c77fbf9578b72e7cfe5afb764aafc11d726445ff2bdf4d4454e3db778c5dfec3af794eb5e49adf9367de2f5bf2cccddb331768f4c4db8376136dd74d9758f47c392b6ef08fcaba728c8cfc28b78acf0fc0b6bcfdd7dca353ddd69d81f590d75bdc7d6d71870e338a36e98bdb762d6d858daef2fe50a0d6b58fc4ea9f89aa5e220de9df0b64a22f83889e08a077656bdc55a770a93d1f8dd8621b3fd56d80757194d456ae9bd27a6748acfd1ab1f3ee7bc079df3617557043f1c493c4b81f0051fbf5476fc91b4d1c2efa2dfbc4b76f0dcbb87726e06ebb5a86d09a1942363e716d7b0db56c22af3fa7c4ca0eb3943a4e40e138b55c0f99f326674c8873a7253ca209326339e70cbb0d32e43307795c1d65646320d184829031f64047c64b1900ce3223113318c49c6112223e2ac210c884e0d21183301c0e3cfe64f34fdf57a0f555cd27f7e69edf5755c9ed6ffdb59ff037fe33c13cffb7a71f544451dd534f7e3a5ff9e95fe062fc5e75ea60d61334da56f6df479ffa6f748b9efdb594fe8ac5e7444fe21f3036eff6cbbddaec5e97ba536c5cf05f6766563497acdc852dfd34b5f485c5d4e05eec76fc4cb75072d540f554ff9e7bac05733c87a8f2de9969775b69e7266cd39993488bf98f0921fc6d9873b65dce596257e1c957867754efbce47559dd26af6aebba0bae6819ed344c8d5b32156992726161a36a4720c1f4f9c0f11701c4037513145c11ba53a13bbfc4e6fe263bd4986f40ab48c2a5222ad8876d50f11144843510d9d438afd012bd40195cf522d3f1b0cf42a93ca78ced9e13b35ace7d693993ceaf4f1aba534da9a934131cb74c52da5ae9627da512fcb14bd2c02868cc1da012449692913f30c91cc12423fc8f8fd23a4648aca921b24e468a113886620c3f86f0f61a8878562161487184801c0cc87c96fdd85713e845eecb48b98c7c735d0ffd5c4547969624faf09bcff853bdfd4ed7f3eaeb18c77adb065394bfbdedfeb37b50fd8ff46d37cdb45f2f93716abff1aadfc2e8fee9d77aa755e9bd9c36bdde87dbfaa96fe05179ac765654539e677fd99ddf6375fd7dd5f5b56dcf49b6cf48dce8c5d44aefb52b9ed1a0c29f65e6c08d255bb6c71fdc4697e80eaf9f3a9e7bbc56de736841cdb90716e1e74734516c966db0f19e6ad5da9b556a350da7d4169acfda5b3d692d1c3ff1f6811cd45db3cbda2c2b20f63c8358eb1562211d84cbfd872f760af5d432456c51b5a546568a57d3e9574e18959001734d9bcbb0cf24c31c8f05f226955194554431b50a9e70c22bc212eef94b9be186e7d86f19c49d24c3b46f0e51a0d3b2839ec90e5b2359eb04d7a95356a49779fe4fe7e6899f126678c151e51c66a40398894c8925122195652c9b1e326477c851d9944728331998ae2d6298b220c3e6190a984c2846f4ce4f6b9ffdc67c75f7b4526c247b98c3bbd6e7cf6872e6e86c5db1ebefd421497915fb5f13e912f9c5f67097c2f36f7567775595dc617a9df65c3fa9e947049370fa3d667cef911d4757b8f61a17667aeaf3bb9ed5c2d65e92e0763c5fe8f177a249560cb6dbd2d96f223459125806bc45f319e2de276546dc2e85f93a15e4b25cc3c9530aced9bb39668de78a1376544d594ce548720e0775dd9113d82dc75ff7157eaf9d8917f5745dd59a4d37737d05cd740179364cbf2d32dcb2aaf2baa9caaa8d4faa1538c7f1f31dc7b8d718513c29c35366119ed445326ff4bdbf52ea59bda94eeda51bb374ee7dd1b9b63520c1330530ed54c1b52526c4975ae274c5e9d1177564af0d1361a16a6d3f31f4f4c6c81301854b80a7a4c29692d212b9a468e4b32b52c4acd0da1097c9d25d271a067a8812692245703124a1b41744d9131f4748c11722d4584011588a44ac2f81b0b6050218021142083105b04604
+
+def slot (i : ℕ) : ℕ := (slots >>> (11*i)) % 2048
+
+def inverse (i : ℕ) : ℕ := (0x7da3ed782eef8bee5702de7c2ba4f91d87ccf50e81ce3bc731f93cc3b8709692cc7f8fe9ee3c65d8b20f51c0ffbe4fcbda3fb3e24dc1b63686c8f28d3568acaecd891e0331f53e8784ec0e98cbfd3d956e2ac768eb1ec3a8f5beaebdd7955ca907a0c8b0f5b4d41a657668cec8c71d4311e1b9f5f6a9d6d2a05d0a78690be1742e0fd19a3306596529a3446197f29471ea7df038e148289fbaa12ee3e548987154261c4386514a21c1a93700dfbc2d2dfc3d1f90ef7de764542995744df14e282ec3b85bd378b33485672c4584a039df39a3f4745408e178218b31647d6fa53fa7dd9fb36b9d7110820bfdd03b7b404d51622b4561b5b695c2b7db53686ecd9ae1d43a773fc3f07c74cd91b1aa56c2b6cc98e17ecd80fa154f77e9780eb12e45483c0760e81cb56db55e49d0ff15029c5315b2700d81a9f135c6ea1a47d068b6360688cd9714d693626ad476fce314414c198f6142d375855e2666b2abdb13584c4981ab3547e0d40a013e1b81692f25cbbb2c5a734c1e43082c05636a6cc2a8530a8149a5b49116225a5348febe9fcae8579e954b98eb7f0d182604af3bcff5ce7f78a93ca98c53f04c89812e6821447604867ccf33be759e33bf37e6dba77447e04673ae6d1ea3b25a2fcf212c4708d8d8841662be759c8d1ac0f095128bb7224c097f0760e5c232adf794efec835808b16b22a0640c0d682f19c0b139224c879067ccf73e609c630265f49f93e22224c4909e1220c4080dd120effdf635c6964a24da0324c778e6d6dab37c472fac59b5f4964bc573ec4690ea1b2ce59591b21556aa79ae3363cc71f2a133c045318e2f8ab14c8991114227d08961508840730163fe43c4883733a057d1e1bda7b461ec3bd83afe1cc37730c4186b0b1762e484106754c2279c658970a772ee384f0952b20c4168249b935414820a894f016025032045b0809d8b074de88d8230229a47c2780112002804000602a8c57006fab7bcf41e63fa3a57b2e21f03817a2d43ac750720de7a6b456a9c73c4728e41c43d6375e53c879cf11febfb58ab0c6d0d8780ef9ed3ba770ed9722b075eafce68ed3606b17c2a27bce93a9d8d738e68e919c1a8301dd8bdf0fcb45a0b2764e58c818e728e49d3a9b35c628cf1887fce4178aef30a60cc21823005f8be17a2f23dcc91762fa5ec4e89b1382695d29051ca304b0947c8e0bb8ef92dc5b3daef15825acf716a7d8dd0fe16816c231d0370114221ed88738a58c618adf9fdd78eecbf7fef686d0bb53424ca160718db0af15c6ceadcde1566cab2ef8cf5a9f3b5fa35e4f09dbabeaf3a273c3a873712e1c3886f0e01bbc8f8f9c337dbba713e0528ba1483b4519552a854c9b97a94550c9934cd59100191e93521fc183b1e970bc170e085b2b65642c857d2358cd01384b496049050d17a26a9d5126c4d36fedd9572a7e3ca14d0949732504a8939a2b4314a28da2342f83c9f84e7bacb2652624a6e4ce97e246f379c5eeb3959e9ed242445d490920a3f3726dd2023e396724228434788e99b3347a0ccb30e5fa3345ebfc9157c8d03d03e7def1d40a33530a593d23265ecb54ca977dcce19732c0740e32ade714027827036ca393e53ca524e11c770344608b9169efe3391d142260800b815028b8b64e43c756528d4ef84975cca2e5c7324a3f4120221ec079eb326570881d9a1f1a00690e21a430859a9a155a08508c11652484a8dc49634c618bb1543285d8b314e1b8ac8f11222043865014318433f5f8bdaf887fbc41b7726e27c3f274429b73123c66ac79813158110210127560445801003803b08e0f8c7185cba0f43c839de30e1c40318630a6122c5c0b7f40e8148281f2f0412c2d3591708595a03276065cf322640c1b12e238370672cc152e0408d2100c178266bcd52d201474004b9f73657c0f70ab648580303000a49c0ddb7b6603c05660c0163200e27a3731e01c3f87601c01e67cc60fc1dbc177bf67e6fc9f0be47b07e2396ee5bcf45e4afbda1b75648e18d5fe5f33e5776f71d92c557cebdd73a674aff3d27ca7463ba30799730f5fcbfab72caad552bf54e5a6637b1718e2fc56bbd75f81c49ef8a9e7dc02ead5da8b4ceca52e7f2a1faff5da574a7956e6a3d4738e6d674a23f8f6d46debcf696d0f19b1bf7ec5f5db12df502b013f947a8d0fe1f6e3ce79c137b63ea9a7b4e6674ccd41a7acd4c6de5a68fd9f119e195a88dfb812d136a6b0be177a0692f43ddf4ae8fd15a21a3a659552a2ac4a0bf527a5649c67ecf4eb9d5ced9d3d9672cdd9b1229e1be124b2e65aea59632864ec9b92e67ccd9011fa47c7dfe7f8f3ce4533652c4082dd0d8f8b89231de0f4d2821ef7de6bec6d8d51a2d7464f1bd5693c5ba411622a452ab932a6444c4924556690df0785589a75ad538a1a432f03c6ec5c2d9fb2e626c2b72ae4c8490797508a33c17bed0589e9031ae0d480863a6903b33e6581702601400fe1f5af95b8f75e72d65aab4d692dcd95fb5dbbf3fe5edbdafec760af55e3ad758aed5d2c456cb1d5a3adf59e9bd2ccf8f1e7b7efedd5ffddcbaf2d5b742a76a654af4dc80c48cde51c3bcd70c716ae7cc76ced5c13e9efdfa34c7da6f8be74bed152cdc9b89bdb791b6366d451adb5b61b8a83bf15029f512a75443676cca1942bb7cfbd79aeb596acea9aa2ea4fc9a5343cf6a4b91312ebcb76aed54af95d37e52433861add2cb64e93fa9a439368cfc5a53416809e52591ca373d279fb9668ccd9933065eb99229dcbb72564a6fe488e6994a984844628bc2684b45289ca093f56aacc15829c859031fd67ac91ca3846ec7b214d79211ce2ddada21b41198fb81d8c5182f5de98bf1775beb5c6f8d4ba91d1fe29f43c5190d1398db1910a20fa0e2dd918b0dd98b11a05f14626ee9882f34408710daa0d3f86b0ce40c7f8630be1842e8d90b37ae0d83506305608e4bc8f03e0588b10e09c11c0727c8d80ffe9f82e95d0fd1f13ef7b6f59ea8f68e3f21e3afa598b6f65fcb784f01de9debb55febf7b4766b9d611d4aebfbf5bfa2742bdd58b9d738796f24cc997aa5542abd55a9b52fe4d49bd57a2d9546f3fc7ed8542e2dc53ee706e21bf8ed899fa5bd3a8f4fddfbb7b4f67dd7ba69c526b2d48aff514fd5b29d1b6d5c6b5e83504e23b0eaf4fa9f13da784eef0dab9e0bbf0f21de91ce5ee73753ca770da1aca38aba1d36a6b4d4daba9669cd19973275eebbd43a7ecfd9d97f2f65f4bcd572eead4b6f6f2ce804b069ed345a8b3ad32b6534a4f9bf2f41e81d619fac7c9d49a92cd49a7f41d43a767867695deca43f6325792722cf99ab846629d92427348eb692337fe57fed951c6b7d5ee8af4b646cd31ee6e47a9873063cc77fa18f12fa5d04a08f1b634516a248c917c618bb0f61cff986bfc614b890fbd4612c21839d6b0f52a91ca180da891e23b42aa490a1b9a0de0708d82b032de5b6094109e903205408bc975bdf7bc7c6b9d639f5b3d672d2d9bf9de2bbf77cbb1619569bd7ae326b9570f05d23d4f37b21581cc8d1fe3cafbc71abf35aea3d37ee1bc295528dd5ba3ebee7f11b836f6dca3145af1d0fd81af96e957f49ae2754e8d6dad0fc87b79ad7d5eab1b6d392d9d83a2738dc8a73e05aaae14d8ff5a8ad3cc7e6da71fabf35ca99e994c29812e131a6112e257e3698ffff76e4cb52722bf7b6849b728ef14a27aaf4564a536ba947e1f99d4f9f6e5498e539cef6d15a91253f6f0be0b9ad9bb352624bdf3b335da9a72ee5b9d73a49983fd8595aed482c9992ae347ce0f926e0cc5ffd923776ecd1d9112da590660c5ffa259351d3a2f438e31bd938f5c758e2c15368bd1729e45aacd1437d63263ec74c898f8ad12a84448f67c3effc47bd911b3862ac5389e83d05c4988b0ce17bc377f0c61688910a1e43ad3b84d8881bdf98321342495d080d080783d072c6414e15a9b03604e7980a034044025573d600 >>> (11*i)) % 2048
+
+def check (f : ℕ → Bool) : ℕ → ℕ → Bool
+  | 0, i => f i
+  | d+1, i => check f d (i+i) && check f d (i+i+1)
+
+lemma check_ok (f : ℕ → Bool) (d i n : ℕ) (h : check f d i = true)
+    (e : n / 2^d = i) : f n = true := by
+  induction d generalizing i with
+  | zero =>
+    simp only [pow_zero,Nat.div_one] at e
+    subst i
+    exact h
+  | succ d ih =>
+    rw [pow_succ,← Nat.div_div_eq_div_mul] at e
+    rw [check,Bool.and_eq_true] at h
+    rcases show n / 2^d = i+i ∨ n / 2^d = i+i+1 by omega with u|u
+    · exact ih _ h.1 u
+    · exact ih _ h.2 u
+
+lemma inverse_cert : check (fun i => inverse (slot i) == i) 11 0 = true := by
+  decide +kernel
+
+lemma inv_slot (i : Fin 2048) : inverse (slot i.val) = i.val := by
+  exact eq_of_beq (check_ok (fun j => inverse (slot j) == j) 11 0 i.val inverse_cert (Nat.div_eq_of_lt i.isLt))
+
+noncomputable def perm : Fin 2048 ≃ Fin 2048 :=
+  Equiv.ofBijective (fun i => ⟨slot i.val, Nat.mod_lt _ (by decide)⟩)
+    (Finite.injective_iff_bijective.mp (by
+      intro i j e
+      apply Fin.ext
+      rw [←inv_slot i,←inv_slot j]
+      exact congrArg inverse (congrArg Fin.val e)))
+
+def raw (b s : ℕ) : ℕ :=
+  if s < 1024 then slot (b+2*s)/2
+  else if s = 1024 then if b=0 then 1025 else 512
+  else if s = 1025 then if b=0 then 768 else 256
+  else if b=0 then 1026 else 1024
+
+def step (b : ℕ) (s : Fin 1027) : Fin 1027 := ⟨raw b s.val % 1027,Nat.mod_lt _ (by decide)⟩
+
+/-- A 12-bit path to vertex 10 for every state, with the first bit read at the low end. -/
+def word (i : ℕ) := (0x63f63b63763663f62e62f62f63363763b62f62a62d63762f62f63762263b63663563b62b63263362962b63963963e63462362b62c62f62f63f62363763362763763f63763762563363f62f62563762f63462b63f63363f63b63b63b62d63b62362f63f62162762763763762562b62763563362f62f63563563762f62b63f63f62f62f63763b63f63363362f62f62f62c63f63f63362f62762762762563363763763f62363b62762c63f63f62c63762b62163f62f62f63762362763b63c62263762a63563f63763363563562263d62f63363363363563562b62362362b63563563763762d62362362363763762b63d63b62f62362762762f62f62f63563562e63f63762e63363b62b62362e62f62f63b63f63462f62563d63262563763563563b63363963962f62b62263763563562763263963963c62762962963762362362f62f62f63763f63562562562d62d63763f63762762763763762f62f63563563363f63f63363b62d62d63b63b62d63f63f62f62662663f63b63b63b63d63363363f63f62763762763762762262163b62363563462763363363f63763f62662663562362f62363963963963f63f63763662b63362d63762e63362c63763362e63762b63762f62f63f62f63f63f62163f63f63f63163363763362f63d63f62162f63f62f63762b62b63763763762f62f63763763b63f62263363762363463f63563963763262362363563563b62362363e63063962d62562563b62d63b63062f63962962362f63f63f63b63763d63162762762f62362362763762b63f62f62f63f62d62d62e63362d62b63362762763563163563563b62f62f62b63d63763b63b62762f62b63363362f62f62d62d62f62f62f63763f63f63f63f63362b62363663763563f63363563562562562f63262763d62262363763763362b63b62e62f62363363763762362363b62763f63f63363763f63f63762762763b63163b63b63363363b63b63763f63f63b62c62b63162f62763f63f62f62262362362762762562562362362162b63162362363562f63763763b63b63b62f63f63f63f63362962963763763f63f63762e62e63362362f62f63363363f62b62b63363363d63363762e62f63b63762562e62563f63f63763763362f62f62f62f62b63f63763762b62f63f62f63962a63663762963763f62f62762762763f62362363963562562b62762762363563763762562d62d62f62f63f62f62563763763763f62e63163563f63363b63b62762763763563e63e63363363d63763762a62f62f62f62e62362363362b63763763563f63b62a62d62d62f62f63f63f63b63b63762763963b63b62a63f63b63b63b62b62b62f62b62562862562362363363663363d62f63763763763763562363762863762e62e63b62e62563362e62e62f62f63f62862b63f62762763f63b62662d62d62f63163b62363563f63763763763963562863563563f63f63362f62f63362b62b62e63a63a63763962f63f63f63f63362f63d63f63f63b63b63563562f63f62563362f62d62d62763962763b62762762762762f62f63f63362162163f62562962963763f63b62f63563563b63b63763363f63f63f63763763763763563562662e63363362563363f63363f62b63362f62f63a63f62763f63362f62f62f62f62f63b63b62f62d62d62a62f63d63562962662162762762762763763763a63f62d62d63762a63962f63f63963763762f63562f62f63762163f62a62362363963962562563562362b63f62f63b63b62f63b63563562f63f62762762b62b63763562f63163163363962963f62a63b62962963f63563763763763d62362363763763762b63b62f63763362b63b63f63f62763763762663b62362362363363f62562b63b63f62363563b63f62f62f62f63f62e63763362b63563563362d62d63f63d63a62763363f62f63762f62f62f63363763f63b63b63763e63e62863762f63f63762b63763763763762562562f63f63f62862662962163363362f63f63f63963563563362f62f63b63b62762763a63a62f62963362562963f63f63562b62b62762762863362162163f62b62d62d63763d62f63963962663f63563563a63962762763f63b63b63763362562763562163f63f62863b63b63163163963b623633 >>> (12*i)) % 4096
+
+def walk : ℕ → ℕ → Fin 1027 → Fin 1027
+  | 0,_,s => s
+  | d+1,w,s => walk d (w/2) (step (w%2) s)
+
+lemma path_cert :
+    check (fun i => decide (i ≥ 1027) || (walk 12 (word i) (Fin.ofNat 1027 i)).val == 10)
+      11 0 = true := by
+  decide +kernel
+
+lemma walk_reaches (d w : ℕ) (s : Fin 1027) :
+    reaches (step 0) (step 1) d s (walk d w s) := by
+  induction d generalizing w s with
+  | zero => rfl
+  | succ d ih =>
+    rw [walk,reaches]
+    rcases show w%2=0 ∨ w%2=1 by omega with e|e
+    · rw [e]; exact Or.inl (ih _ _)
+    · rw [e]; exact Or.inr (ih _ _)
+
+lemma path (s : Fin 1027) : reaches (step 0) (step 1) 12 s 10 := by
+  have t := check_ok _ _ _ s.val path_cert (Nat.div_eq_of_lt (by have := s.isLt; norm_num; omega))
+  have h : ¬s.val ≥ 1027 := by omega
+  have u : Fin.ofNat 1027 s.val = s := by
+    apply Fin.ext
+    exact Nat.mod_eq_of_lt s.isLt
+  simp only [h,decide_false,Bool.false_or,u,beq_iff_eq] at t
+  have q : walk 12 (word s.val) s = 10 := Fin.ext t
+  exact q ▸ walk_reaches 12 (word s.val) s
+
+def rep (i : Fin 1024) : Fin 1027 := ⟨i.val,by omega⟩
+
+noncomputable def turn : Fin 1024 × Fin 2 ≃ Fin 1024 × Fin 2 :=
+  (finProdFinEquiv (m:=1024) (n:=2)).trans (perm.trans (finProdFinEquiv (m:=1024) (n:=2)).symm)
+
+lemma turn_step (i : Fin 1024) (b : Fin 2) :
+    step b.val (rep i) = rep (turn (i,b)).1 := by
+  apply Fin.ext
+  change raw b.val i.val % 1027 = slot (b.val + 2*i.val) / 2
+  rw [raw,if_pos i.isLt,Nat.mod_eq_of_lt]
+  have : slot (b.val + 2*i.val) < 2048 := Nat.mod_lt _ (by decide)
+  omega
+
+lemma stationary : invariant (step 0) (step 1) rep := by
+  intro g
+  have h := turn.sum_comp (fun i => g (rep i.1))
+  rw [Fintype.sum_prod_type,Fintype.sum_prod_type] at h
+  simp only [Fin.sum_univ_two,←turn_step,Fin.val_zero,Fin.val_one] at h
+  rw [h,sum_add_distrib,two_mul]
+
+end DyadicPair
+
+namespace DyadicPair
+open BinaryBlocks Finset
+set_option maxHeartbeats 2400000
+
+def atIndex : ℕ → Fin 1027
+  | 0 => 1026
+  | n+1 => step ((n+1)%2) (atIndex ((n+1)/2))
+termination_by n => n
+decreasing_by omega
+
+lemma digits : follows (step 0) (step 1) atIndex := by
+  have formula (k : ℕ) (hk : 0<k) : atIndex k = step (k%2) (atIndex (k/2)) := by
+    obtain ⟨k,rfl⟩ := Nat.exists_eq_succ_of_ne_zero hk.ne'
+    rw [atIndex]
+  constructor
+  · intro n
+    by_cases h : n=0
+    · subst n; rw [Nat.mul_zero,atIndex]; rfl
+    rw [formula _ (by omega),show 2*n%2=0 by omega,show 2*n/2=n by omega]
+  · intro n
+    rw [formula _ (by omega),show (2*n+1)%2=1 by omega,show (2*n+1)/2=n by omega]
+
+def tag (i : ℕ) : ℤ × ℤ :=
+  if i=0 then (1,1) else if i=1 then (3,1) else if i=2 then (1,3)
+  else if i=3 then (3,3) else if i<6 then (2,0) else if i<8 then (0,2) else (0,0)
+
+def label (s : Fin 1027) := tag (if s.val < 1024 then s.val/128
+    else if s.val=1024 then 6 else if s.val=1025 then 0 else 8)
+
+def prediction (k : ℕ) := label (atIndex k)
+
+lemma label_ok (i : Fin 8) (j : Fin 128) :
+    label (rep (finProdFinEquiv (i,j))) = tag i.val := by
+  unfold label
+  rw [if_pos (show (rep (finProdFinEquiv (i,j))).val < 1024 from
+    (finProdFinEquiv (i,j)).isLt)]
+  change tag ((j.val + 128*i.val)/128) = tag _
+  rw [Nat.add_mul_div_left _ _ (by decide),Nat.div_eq_of_lt j.isLt,zero_add]
+
+lemma mass (a b : ℤ) (ha : 0≤a) (ha' : a<4) (hb : 0≤b) (hb' : b<4) :
+    (∑ i : Fin 8, if tag i.val = (a,b) then (1:ℝ) else 0) * 2 =
+      (sternHankelPairWeight a b : ℝ) := by
+  simp only [Fin.sum_univ_succ, Fin.sum_univ_zero, Fin.val_zero, Fin.val_succ]
+  interval_cases a <;> interval_cases b <;> norm_num [tag,sternHankelPairWeight]
+
+noncomputable def score (a b : ℤ) (s : Fin 1027) : ℝ :=
+  (if label s = (a,b) then 1 else 0) - (sternHankelPairWeight a b : ℝ)/16
+
+lemma zero (a b : ℤ) (ha : 0≤a) (ha' : a<4) (hb : 0≤b) (hb' : b<4) :
+    ∑ i, score a b (rep i) = 0 := by
+  rw [← (finProdFinEquiv (m:=8) (n:=128)).sum_comp (fun i => score a b (rep i)),
+      Fintype.sum_prod_type]
+  simp only [score,label_ok,sum_const,card_univ,Fintype.card_fin,nsmul_eq_mul,
+    ←mul_sum,sum_sub_distrib]
+  push_cast
+  linarith [mass a b ha ha' hb hb']
+
+lemma bounded (a b : ℤ) : spans (score a b) 1 := by
+  refine ⟨-((sternHankelPairWeight a b : ℝ)/16),fun s => ?_⟩
+  unfold score
+  split <;> constructor <;> linarith
+
+end DyadicPair
+
+open DyadicPair Finset in
+theorem diatomic_pair_prediction_distribution :
+    ∃ (C δ : ℝ), 0 < C ∧ 0 < δ ∧ δ ≤ 1 ∧
+      ∀ (N : ℕ), 1 ≤ N →
+        ∀ (a b : ℤ), 0 ≤ a → a < 4 → 0 ≤ b → b < 4 →
+          |((Finset.filter (fun k => prediction k = (a,b)) (Finset.Icc 1 N)).card : ℝ) -
+           (N : ℝ) * (sternHankelPairWeight a b : ℝ) / (4 : ℝ) ^ 2| ≤
+          C * (N : ℝ) ^ (1 - δ) := by
+  obtain ⟨C,δ,hC,hδ,lt,h⟩ := binary_common_descendant_discrepancy
+    (step 0) (step 1) atIndex digits rep stationary 12 (by decide) 10 path
+  refine ⟨C,δ,hC,hδ,lt,?_⟩
+  intro N hN a b ha ua hb ub
+  have e := h _ (bounded a b) (DyadicPair.zero a b ha ua hb ub) N hN
+  unfold prediction
+  simp only [score, sum_sub_distrib,sum_boole,sum_const,Nat.card_Icc,
+    Nat.add_sub_cancel,nsmul_eq_mul,←mul_div_assoc] at e
+  rw [show (4:ℝ)^2=16 by norm_num]
+  exact e
