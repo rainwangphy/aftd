@@ -66,6 +66,7 @@ escaped; nothing unreviewed is published beyond a count.
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import html
 import gzip
 import json
@@ -488,11 +489,6 @@ def highlight_lean_lines(src: str) -> list[str]:
 # ------------------------------------------------------------------- layout
 NAME = "AFTD"
 FULL_NAME = "Auto-Formalizing Theoretical Domains"
-# The logo in one line, as on the project's profiles: static/icon.svg's check
-# (its viewBox cut to the stroke) and the name.
-LOGO = ('<span class="logo"><svg viewBox="7.2 8.2 17.6 15.6" aria-hidden="true">'
-        '<path d="M9 17l5 5 9-12" fill="none" stroke="currentColor" stroke-width="3.2" '
-        f'stroke-linecap="round" stroke-linejoin="round"/></svg>{NAME}</span>')
 NAV = [
     ("knowledgebase/", "Knowledgebase"),
     ("blog/", "Research Blogs"),
@@ -566,7 +562,8 @@ def page(
 <header class="site">
   <div class="bar-in">
     <a class="brand" href="{root}index.html" aria-label="{NAME}, {FULL_NAME}: home">
-      {LOGO}
+      <img src="{root}static/icon.svg" alt="" width="26" height="26">
+      <span class="brand-name">{NAME}</span>
       <span class="brand-full">{FULL_NAME}</span>
     </a>
     <nav aria-label="Site">{links}
@@ -578,7 +575,8 @@ def page(
 <footer class="site">
   <div class="wrap foot-grid">
     <div class="foot-id">
-      <p class="foot-name">{LOGO} {FULL_NAME}</p>
+      <p class="foot-name"><img src="{root}static/icon.svg" alt="" width="22" height="22">
+      <strong>{NAME}</strong> &middot; {FULL_NAME}</p>
       <p class="foot-motto">Open proof to the community. Open verdict by the community.</p>
       <p>Every declaration is checked by Lean&nbsp;4; <code>lake build</code> rebuilds
       <a href="{e(s.blob("lean/AFTD"))}">all of them</a>.</p>
@@ -1042,6 +1040,76 @@ def proof_window(s: Site, items: list[dict], root: str) -> str:
     return f'<div class="pw">{tablist}{"".join(panels)}</div>'
 
 
+def research_timeline(s, root: str) -> str:
+    """How many research-level results each day brought, from the first day to
+    the last (the user, 2026-12-22), on the home page: one column a day, stacked
+    by tier, a star over a day with a top result. One post is one result, as the
+    News and the weekly report count them. A column links to its day's posts; the
+    numbers are in the table below the chart too, for a reader without a mouse."""
+    if not s.blog:
+        return ""
+    tiers = ("top", "medium", "low")
+    days: dict[str, dict] = {}
+    for p in s.blog:  # newest first, so a day's first post is the blog page's first
+        d = days.setdefault(p["date"], {"slug": p["slug"], **dict.fromkeys(tiers, 0), "n": 0})
+        d["n"] += 1
+        if p.get("tier") in tiers:
+            d[p["tier"]] += 1
+    first, last = (dt.date.fromisoformat(f(days)) for f in (min, max))
+    span = [first + dt.timedelta(i) for i in range((last - first).days + 1)]
+    peak = max(d["n"] for d in days.values())
+    step = next(k for k in (1, 2, 5, 10, 20, 50, 100, 200, 500, 1000) if peak <= 4 * k)
+    top = step * -(-peak // step)
+    week = sum(days[str(d)]["n"] for d in span[-7:] if str(d) in days)
+    when = lambda d: f"{d.day} {d:%b %Y}"  # noqa: E731
+    cols, months = [], []
+    for i, d in enumerate(span):
+        if i == 0 or d.day == 1:
+            months.append((i, f"{d:%b}" + (f" {d.year}" if i == 0 or d.month == 1 else "")))
+        x = days.get(str(d))
+        if not x:
+            cols.append('<li class="tl-day"></li>')
+            continue
+        segs = "".join(f'<i class="tl-{k}" style="flex-grow:{x[k]}"></i>' for k in tiers if x[k])
+        parts = ", ".join(f"{x[k]} {k} tier" for k in tiers if x[k])
+        mark = '<b class="tl-star" aria-hidden="true">\u2605</b>' if x["top"] else ""
+        num = f'<b class="tl-num" aria-hidden="true">{x["n"]}</b>' if x["n"] == peak else ""
+        cols.append(
+            f'<li class="tl-day"><a href="{root}blog/#{e(x["slug"])}" data-day="{when(d)}" '
+            f'data-n="{x["n"]}" {" ".join(f"data-{k}={chr(34)}{x[k]}{chr(34)}" for k in tiers)} '
+            f'aria-label="{when(d)}: {x["n"]} result{"s" if x["n"] != 1 else ""} ({parts})">'
+            f'<span class="tl-col" style="height:{100 * x["n"] / top:.2f}%">{num}{mark}{segs}</span>'
+            f'</a></li>')
+    # A month that starts within days of the axis's first label would sit on it.
+    ticks = "".join(f'<span style="left:{100 * i / len(span):.3f}%">{m}</span>'
+                    for k, (i, m) in enumerate(months)
+                    if k + 1 == len(months) or months[k + 1][0] - i > 8)
+    grid = "".join(f'<span style="bottom:{100 * v / top:.2f}%">{v}</span>'
+                   for v in range(0, top + 1, step))
+    rows = "".join(
+        f'<tr><th scope="row">{when(d)}</th><td>{x["n"]}</td>'
+        + "".join(f"<td>{x[k]}</td>" for k in tiers) + "</tr>"
+        for d in reversed(span) if (x := days.get(str(d))))
+    key = "".join(f'<span><i class="tl-{k}"></i>{k.capitalize()} tier</span>' for k in tiers)
+    return f"""<section class="tl-band" id="timeline"><div class="wrap">
+  <header class="tl-head">
+    <div><p class="eyebrow">Research-level results</p>
+    <h2>New results, day by day</h2></div>
+    <p class="tl-sum"><span><strong>{len(s.blog):,}</strong> since {when(first)}</span>
+    <span><strong>{week:,}</strong> in the last 7 days</span></p>
+  </header>
+  <div class="tl-plot"><div class="tl-grid" aria-hidden="true">{grid}</div>
+    <div class="tl-scroll"><div class="tl-in" style="--days:{len(span)}">
+      <ol class="tl-days">{"".join(cols)}</ol>
+      <div class="tl-months" aria-hidden="true">{ticks}</div></div></div>
+    <div class="tl-tip" hidden></div></div>
+  <div class="tl-foot"><p class="tl-key">{key}<span><b class="tl-star">\u2605</b>Day with a top-tier result</span></p>
+  <details class="tl-table"><summary>Show as a table</summary><div><table>
+  <thead><tr><th scope="col">Day</th><th scope="col">Total</th><th scope="col">Top</th><th scope="col">Medium</th><th scope="col">Low</th></tr></thead>
+  <tbody>{rows}</tbody></table></div></details></div>
+</div></section>"""
+
+
 def stat(value: str, label: str, sub: str = "") -> str:
     return (
         f'<div class="stat"><span class="stat-v">{value}</span>'
@@ -1147,6 +1215,7 @@ def render_home(s: Site) -> str:
   </div>
 </section>
 
+{research_timeline(s, root)}
 {top_band(s, root)}
 {news_section(s, root)}
 <section class="stats-band">

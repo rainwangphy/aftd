@@ -656,6 +656,21 @@ def main() -> int:
         check("the nav has the blog right after the knowledgebase, and no Discuss tab",
               re.search(r'knowledgebase/">Knowledgebase</a><a href="blog/">Research Blogs</a>', home)
               is not None and ">Discuss<" not in home)
+        check("the header has the check icon with the name beside it",
+              re.search(r'class="brand".*?static/icon.svg.*?class="brand-name">AFTD<', home, re.S)
+              is not None)
+        more = [{**post, "slug": f"2026-10-0{d}-op-{k}", "date": f"2026-10-0{d}", "tier": t}
+                for d, k, t in ((2, 1, "low"), (4, 2, "top"), (4, 3, "medium"))]
+        build(data, [], cfg, out, [], blog=more)
+        line = (out / "index.html").read_text().split('id="timeline"', 1)[-1].split("</section>", 1)[0]
+        check("the home page has a column for every day, empty ones too, one post one result",
+              line.count('class="tl-day"') == 3 and line.count("data-n=") == 2
+              and "4 Oct 2026: 2 results (1 top tier, 1 medium tier)" in line
+              and "<strong>3</strong> since 2 Oct 2026" in line)
+        check("a day's column links to its newest post on the blog page",
+              'href="blog/#2026-10-04-op-3"' in line)
+        build(data, [], cfg, out, [], blog=[])
+        check("no post, no timeline", 'id="timeline"' not in (out / "index.html").read_text())
         check("a post shows its main theorem's Lean statement and links the names",
               "BLOG-ABSTRACT" in page_ and 'href="../../d/answer_ten/"' in page_
               and "<li>first" in page_ and evil not in page_)

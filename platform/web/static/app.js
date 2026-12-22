@@ -544,3 +544,53 @@ window.addEventListener('DOMContentLoaded', () => {
     if (el.getBoundingClientRect().top < near) render(el); else io.observe(el);
   });
 });
+
+// The home page's timeline: the newest days in view, a readout for the day
+// under the pointer or in focus, and the arrow keys from day to day.
+(function timeline() {
+  const plot = document.querySelector('.tl-plot');
+  if (!plot) return;
+  const scroll = plot.querySelector('.tl-scroll');
+  const tip = plot.querySelector('.tl-tip');
+  const days = [...plot.querySelectorAll('.tl-day a')];
+  scroll.scrollLeft = scroll.scrollWidth;
+  function show(a) {
+    const n = +a.dataset.n;
+    const head = document.createElement('strong');
+    head.textContent = n + (n === 1 ? ' result' : ' results');
+    const when = document.createElement('div');
+    when.textContent = a.dataset.day;
+    tip.replaceChildren(head, when);
+    for (const k of ['top', 'medium', 'low']) {
+      if (!+a.dataset[k]) continue;
+      const row = document.createElement('span');
+      const key = document.createElement('i');
+      key.className = 'tl-' + k;
+      row.append(key, a.dataset[k] + ' ' + k + ' tier');
+      tip.append(row);
+    }
+    tip.hidden = false;
+    // Beside its column, on the left unless there is no room: above it, it would
+    // cover the totals.
+    const p = plot.getBoundingClientRect(), r = a.getBoundingClientRect();
+    const left = r.left - p.left - tip.offsetWidth - 10;
+    tip.style.left = (left >= 0 ? left : r.right - p.left + 10) + 'px';
+  }
+  const hide = () => { tip.hidden = true; };
+  days.forEach((a, i) => {
+    a.tabIndex = i === days.length - 1 ? 0 : -1;
+    a.addEventListener('pointerenter', () => show(a));
+    a.addEventListener('pointerleave', hide);
+    a.addEventListener('focus', () => show(a));
+    a.addEventListener('blur', hide);
+    a.addEventListener('keydown', ev => {
+      const j = {ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: days.length - 1}[ev.key];
+      if (j === undefined || !days[j]) return;
+      ev.preventDefault();
+      a.tabIndex = -1;
+      days[j].tabIndex = 0;
+      days[j].focus();
+    });
+  });
+  scroll.addEventListener('scroll', hide, {passive: true});
+})();
