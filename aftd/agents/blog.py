@@ -5,6 +5,7 @@
     aftd blog show SLUG                 # the draft, and the file to edit
     aftd blog approve SLUG [--by NAME]  # checked again, then on the site
     aftd blog drop SLUG --why TEXT
+    aftd blog tweets                    # the top results' tweets not yet posted
 
 The day's News gives a research-level result one line (kb/research.py says
 which results are). A reader who wants to know what was asked, what was known,
@@ -34,6 +35,12 @@ daily run, edits what is wrong in the file and approves or drops each; an
 approved post is written to `platform/web/blog/<slug>.json`, and the next
 publish puts it on the site. Without Claude Code (`claude_code: false`) a post
 that passed its checks is approved at once.
+
+*A tweet for every top result* (the user, 2026-12-22). Whoever rates a result
+top writes its tweet (`--tweet`); `check_tweet` holds it to X's length and to
+the blog's rules. Nothing here posts it: `aftd blog tweets` lists the ones
+waiting, each with a link that opens X with the text filled in, and
+`aftd blog tweeted SLUG` takes one off the list.
 """
 
 from __future__ import annotations
@@ -57,6 +64,9 @@ from .weekly import (_ARXIV, _CJK, _HYPE, _ZH_HYPE, _clean, _source_of, _words, 
 
 BLOG_DIR = Path("platform") / "web" / "blog"
 FORMAT = 2
+SITE = "https://rainwangphy.github.io/aftd-platform/"
+TWEET_MAX = 280
+TWEET_LINK = 23  # what X counts for a link, whatever its length
 SECTIONS = ("abstract", "introduction", "preliminaries", "result", "proof", "discussion")
 LIMITS = {"title": 22, "abstract": 250, "introduction": 900, "preliminaries": 900,
           "result": 700, "proof": 1800, "discussion": 700}
@@ -312,6 +322,8 @@ class Post:
     authors: list[str] = field(default_factory=list)
     titles: dict[str, str] = field(default_factory=dict)
     zh: dict[str, str] = field(default_factory=dict)  # the Chinese version, once approved
+    tweet: str = ""  # a top result's, without its link (`tweet_text` adds it)
+    tweeted: str = ""  # the day it was posted, or why it will not be
     format: int = FORMAT
 
     @property
@@ -331,7 +343,8 @@ class Post:
     def public(self) -> dict[str, Any]:
         """What the site gets: the post, not the checks' bookkeeping."""
         d = self.to_json()
-        for k in ("issues", "allowed", "arxiv", "authors", "titles", "note", "rounds"):
+        for k in ("issues", "allowed", "arxiv", "authors", "titles", "note", "rounds",
+                  "tweet", "tweeted"):
             d.pop(k)
         return d
 
@@ -412,6 +425,53 @@ def check_post(post: Post) -> list[str]:
         issues.append("claims of priority or importance (" + ", ".join(hype) + "): say "
                       "what was shown, not how notable it is")
     return issues
+
+
+def check_tweet(text: str) -> list[str]:
+    """What X or a reader would trip on; every failure at once."""
+    text = text.strip()
+    if not text:
+        return ["the tweet is empty"]
+    issues: list[str] = []
+    # X counts two for a character outside its Latin and punctuation ranges.
+    size = TWEET_LINK + 2 + sum(
+        1 if ord(c) <= 0x10FF or 0x2000 <= ord(c) <= 0x200D or 0x2010 <= ord(c) <= 0x201F
+        or 0x2032 <= ord(c) <= 0x2037 else 2 for c in text)
+    if size > TWEET_MAX:
+        issues.append(f"the tweet counts {size} on X with its link, at most {TWEET_MAX}")
+    if re.search(r"https?://|www\.", text):
+        issues.append("leave the link out: the post's own is added")
+    if re.search(r"[$\\`]|\w[_^]\{", text):
+        issues.append("X shows no LaTeX or code: write the formula in plain characters")
+    if re.search(r"(?<!\w)[@#]\w", text):
+        issues.append("no @mentions and no hashtags")
+    hype = sorted({x.lower() for x in _HYPE.findall(text)})
+    if hype:
+        issues.append("claims of priority or importance (" + ", ".join(hype) + ")")
+    return issues
+
+
+def tweet_text(post: Post) -> str:
+    return f"{post.tweet.strip()}\n\n{SITE}blog/{post.slug}/"
+
+
+def tweet_link(post: Post) -> str:
+    """Opens X with the tweet filled in; whoever is signed in there posts it."""
+    from urllib.parse import quote
+    return "https://x.com/intent/post?text=" + quote(tweet_text(post), safe="")
+
+
+def set_tweet(cfg: Config, post: Post, text: str) -> None:
+    if issues := check_tweet(text):
+        raise ValueError("; ".join(issues))
+    post.tweet = text.strip()
+    save_draft(cfg, post)
+
+
+def tweets_waiting(cfg: Config) -> list[Post]:
+    """The top results on the site (or going there tonight) not yet tweeted."""
+    return [p for p in all_posts(cfg)
+            if p.status == "approved" and p.tier == "top" and not p.tweeted]
 
 
 class BlogReviewer(Agent):

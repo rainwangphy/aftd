@@ -72,6 +72,14 @@ in the open-problem entry. Then:
   Chinese and checks the translation; the 20:00 publish puts both
   on the site. You need not read the Chinese. An approved post's tier is
   changed with `aftd blog tier SLUG --tier T --tier-why "..."`.
+* **Tweet**: every `top` result gets a tweet, and rating one top (`approve` or
+  `tier`) needs it: `--tweet "..."`. The user posts it; you never do. Write it for
+  a reader outside the field: one sentence on the question in everyday terms, one
+  on what is now proved, and what Lean checked when part of the argument is not in
+  Lean. Say the exact scope (for large n, in the plane, up to a constant), name the
+  source as arXiv:NNNN.NNNNN, and claim no more than the post. No link (the post's
+  is added), no LaTeX, no hashtags, no @names, no "breakthrough" or "first". It has
+  255 characters. `aftd blog tweet SLUG --tweet "..."` replaces one.
 * **Drop** a post that is not worth a reader's time -- the result is not
   research-level after all (the drop un-marks it), or another post covers it:
   `$AFTD_PYTHON -m aftd blog drop SLUG --why "..."`.

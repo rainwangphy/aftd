@@ -2332,10 +2332,33 @@ def cmd_blog(args, cfg: Config) -> int:
                   "Research blog: the reviewed posts\n")
         d.publish_site()
         return 0 if d.report.published == "ok" else 1
+    if args.action == "tweets":
+        waiting = blog.tweets_waiting(cfg)
+        for p in waiting:
+            _p(f"{p.slug}  {p.title}")
+            _p((blog.tweet_text(p) + "\n\npost it: " + blog.tweet_link(p)) if p.tweet else
+               f"    no tweet yet: aftd blog tweet {p.slug} --tweet \"...\"")
+            _p("")
+        _p(f"({len(waiting)} tweet(s) waiting; `aftd blog tweeted SLUG` once posted)")
+        return 0
     post = blog.load(cfg, args.slug)
     if post is None:
         _p(f"no post {args.slug}")
         return 1
+    tweet = getattr(args, "tweet", "")
+    if args.action == "tweeted":
+        post.tweeted = args.why.strip() or time.strftime("%Y-%m-%d")
+        blog.save_draft(cfg, post)
+        _p(f"{post.slug}: off the list of tweets ({post.tweeted})")
+        return 0
+    if args.action == "tweet":
+        try:
+            blog.set_tweet(cfg, post, tweet)
+        except ValueError as e:
+            _p(f"not kept: {e}")
+            return 1
+        _p(f"{post.slug}: tweet kept; `aftd blog tweets` lists it")
+        return 0
     if args.action == "show":
         _p(post.to_markdown())
         _p("research-level because: " + "; ".join(post.research))
@@ -2347,6 +2370,14 @@ def cmd_blog(args, cfg: Config) -> int:
         return 0
     if args.action in ("approve", "tier") and _top_check(cfg, store, post, args):
         return 0
+    # Every top result is tweeted (the user, 2026-12-22): its text comes with the rating.
+    if (args.action == "tier" or args.action == "approve" and post.status == "draft") \
+            and (args.tier or post.tier) == "top" and (tweet or not post.tweet):
+        if issues := blog.check_tweet(tweet):
+            _p("a top result needs its tweet, --tweet \"...\" (rules: "
+               "scripts/daily_claude_blog.md, or rate it lower): " + "; ".join(issues))
+            return 1
+        post.tweet = tweet.strip()
     if args.action == "tier":
         try:
             path = blog.set_tier(cfg, store, post, args.tier, args.tier_why)
@@ -3121,12 +3152,15 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("blog", help="the research blog's drafts: draft, list, show, approve, drop")
     p.add_argument("action", nargs="?", default="list",
-                   choices=["draft", "list", "show", "approve", "drop", "tier", "publish"])
+                   choices=["draft", "list", "show", "approve", "drop", "tier", "publish",
+                            "tweet", "tweets", "tweeted"])
     p.add_argument("slug", nargs="?", default="", help="the post (show, approve, drop)")
     p.add_argument("--days", type=int, default=None, help="draft: how far back (blog_days)")
     p.add_argument("--by", default=os.environ.get("AFTD_FRONTIER", "Claude Code"),
                    help="approve: the reviewer, as printed")
-    p.add_argument("--why", default="", help="drop: the reason")
+    p.add_argument("--why", default="", help="drop: the reason; tweeted: why it will not be posted")
+    p.add_argument("--tweet", default="", help="approve, tier (needed for top), tweet: the "
+                   "result's tweet, without the link")
     p.add_argument("--tier", default="", choices=["", "low", "medium", "top"],
                    help="approve (replaces the drafter's), tier: the result's weight")
     p.add_argument("--tier-why", default="", help="approve, tier: why this tier, in one sentence")

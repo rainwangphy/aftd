@@ -239,6 +239,23 @@ def main() -> int:
           json.loads(path.read_text())["tier"] == "medium"
           and store.by_name("op_one_answer").meta.get("tier") == "medium"
           and blog.load(cfg, post.slug).tier == "medium")
+    check("a tweet too long, with LaTeX, a link or hype is refused",
+          len(blog.check_tweet("$x$ breakthrough https://a.b " + "y" * 280)) == 4
+          and blog.check_tweet("") and blog.check_tweet("y" * 256)
+          and not blog.check_tweet("y" * 255))
+    from aftd.cli import cmd_blog
+    ask = dict(action="tier", slug=post.slug, tier="top", tier_why="Settles it.", why="")
+    refused = cmd_blog(types.SimpleNamespace(**ask, tweet=""), cfg)
+    check("a result is not rated top without its tweet",
+          refused == 1 and blog.load(cfg, post.slug).tier == "medium")
+    rated = cmd_blog(types.SimpleNamespace(**ask, tweet="All n are settled."), cfg)
+    waiting = blog.tweets_waiting(cfg)
+    check("rated top with its tweet: on the list, and not in the site's file",
+          rated == 0 and [w.slug for w in waiting] == [post.slug]
+          and f"/blog/{post.slug}/" in blog.tweet_text(waiting[0])
+          and "tweet" not in json.loads(path.read_text()))
+    cmd_blog(types.SimpleNamespace(action="tweeted", slug=post.slug, why="", tweet=""), cfg)
+    check("a posted tweet leaves the list", blog.tweets_waiting(cfg) == [])
     from aftd.kb.research import announced, problem_links
     links = problem_links(problems)
     check("announced as research-level once its post is approved, not before",

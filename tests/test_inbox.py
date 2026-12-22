@@ -654,7 +654,8 @@ def test_claude_code_only_checks(tmp_path, monkeypatch, capsys):
     inbox.close(failed, "done", "x")
 
     # Codex rates it top: not approved, handed to Claude Code.
-    post = types.SimpleNamespace(slug="post", title="T", status="draft", tier="medium", tier_why="")
+    post = types.SimpleNamespace(slug="post", title="T", status="draft", tier="medium", tier_why="",
+                                 tweet="")
     monkeypatch.setattr(blog, "load", lambda c, s: post)
     monkeypatch.setattr(blog, "approve", lambda *a, **k: (_ for _ in ()).throw(ValueError("reached")))
     args = types.SimpleNamespace(action="approve", slug="post", tier="top", tier_why="settles it",
@@ -668,7 +669,10 @@ def test_claude_code_only_checks(tmp_path, monkeypatch, capsys):
     assert "urgent" in ib.session_due(inbox, cfg, agent="claude")
     assert inbox.next(by="Claude Code", agent="claude", cfg=cfg).id == review.id
     # Claude Code's own approval, and Codex's of a lower tier, go through.
+    # A top one needs its tweet.
     monkeypatch.setenv("AFTD_AGENT", "claude")
+    assert cli.cmd_blog(args, cfg) == 1 and "needs its tweet" in capsys.readouterr().out
+    args.tweet = "All n are settled."
     assert cli.cmd_blog(args, cfg) == 1 and "reached" in capsys.readouterr().out
     monkeypatch.setenv("AFTD_AGENT", "codex")
     args.tier = "medium"

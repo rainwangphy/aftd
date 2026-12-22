@@ -314,11 +314,15 @@ python3 -m aftd interpret --week 2026-10-01 --out export/weekly.md --lang 简体
   （`scripts/daily_claude_blog.md`）：改 JSON 里的文字，`aftd blog approve` 重新检查后写到
   `platform/web/blog/`，20:00 发布时上线；不值得的 `aftd blog drop --why`。
   `claude_code: false` 时，通过检查的草稿直接批准。
+* **推文**：谁把结果评为 top，谁就写它的推文（`--tweet`）。AFTD 不自己发：
+  `aftd blog tweets` 列出还没发的，每条附一个打开 X 并填好文字的链接。
 
 ```bash
 python3 -m aftd blog list                # 待审的草稿
 python3 -m aftd blog show SLUG           # 一篇，Markdown，附要编辑的文件
 python3 -m aftd blog approve SLUG        # 再检查一遍，放到网站目录
 python3 -m aftd blog drop SLUG --why "…"
+python3 -m aftd blog tweets              # top 结果还没发的推文，附打开 X 的链接
+python3 -m aftd blog tweeted SLUG        # 发过了：从列表里去掉
 python3 -m aftd blog draft --days 7      # 手动起草（平时由 explain 步骤做）
 ```

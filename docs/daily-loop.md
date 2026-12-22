@@ -312,11 +312,15 @@ from the knowledge base), proof idea, discussion, references.
   (`scripts/daily_claude_blog.md`): edit the text in the JSON, and `aftd blog approve` re-checks and writes to
   `platform/web/blog/`, going live at the 20:00 publish; ones not worth it get `aftd blog drop --why`.
   With `claude_code: false`, drafts that pass the checks are approved directly.
+* **Tweets**: whoever rates a result top writes its tweet (`--tweet`). AFTD does not post it: `aftd blog tweets` lists the ones waiting,
+  each with a link that opens X with the text filled in.
 
 ```bash
 python3 -m aftd blog list                # drafts awaiting review
 python3 -m aftd blog show SLUG           # one post, as Markdown, with the file to edit
 python3 -m aftd blog approve SLUG        # check again, put it in the website directory
 python3 -m aftd blog drop SLUG --why "…"
+python3 -m aftd blog tweets              # top results' tweets not yet posted, with links that open X
+python3 -m aftd blog tweeted SLUG        # posted: take it off the list
 python3 -m aftd blog draft --days 7      # draft manually (normally done by the explain step)
 ```
