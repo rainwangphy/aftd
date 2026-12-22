@@ -220,6 +220,18 @@ def main() -> int:
     check("a queued node proved meanwhile is replayed once", ids.count(queued_def.id) == 1)
     kb2._queued = None
 
+    # A helper's bound names are no nodes; its notation still names some.
+    node = add2("u5h", kind="theorem", status="stated")
+    node.meta["helpers"] = (
+        "structure Helper where\n  F : Nat\n\n"
+        "theorem helper_a : True := by\n  let F : Nat := 0\n  trivial\n\n"
+        'local notation "ww" => weight')
+    answers = {}
+    kb2._record_used_nodes(node, "theorem u5h : True := helper_a")
+    got = {d.name for d in store2.direct_deps(node.id)}
+    check("a helper's `let F` and field `F` are no edge", "F" not in got)
+    check("what a helper's notation names is an edge", "weight" in got)
+
     answers = None  # Lean cannot say: the text decides, as before
     node = add2("u6", kind="theorem", status="stated")
     kb2._record_used_nodes(node, "theorem u6 (F : Nat) : weight F = weight F := rfl")

@@ -35,16 +35,30 @@ from .store import _DECL_KEYWORD, BODYLESS_KINDS, Node, Store, join_body
 _MODULE_DOC = re.compile(r"/-!.*?-/", re.S)
 
 _IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_'.]*[A-Za-z0-9_']|[A-Za-z_]")
-def context_prefix(node: Node) -> str:
+
+
+def _commands_only(text: str) -> str:
+    """`text` without its comments and the declarations in it that have a
+    name: `open`, `variable`, `notation` and unnamed instances stay. Lean
+    reports what a named one uses."""
+    text = re.sub(r"/-.*?-/", " ", text, flags=re.S)
+    text = re.sub(r"--[^\n]*", " ", text)
+    # A command starts in the first column; what it goes on with is indented.
+    chunks = re.split(r"(?m)^(?=[^\s|:)}\]])", text)
+    return "".join(c for c in chunks if not declared_names(c))
+
+
+def context_prefix(node: Node, *, commands_only: bool = False) -> str:
     """What a node's source has in front of its declaration: the helpers
     (notation, helper lemmas) and the `... in` commands of its statement
     (`open`, `variable`, `set_option`). After `open GS in`, `Preferences`
     there is `GS.Preferences`, so each name is also written out under each
-    opened namespace."""
+    opened namespace. `commands_only` leaves the helper declarations out."""
     stmt = node.statement or ""
     m = _DECL_KEYWORD.search(stmt)
     head = stmt[: m.start(1)] if m else ""
-    text = f"{(node.meta or {}).get('helpers') or ''}\n{head}"
+    helpers = (node.meta or {}).get("helpers") or ""
+    text = f"{_commands_only(helpers) if commands_only else helpers}\n{head}"
     # `variable {F : Type*} [Field F]` binds `F`; it names nothing, there or
     # after.
     bound = {x for g in _BINDER_NAMES.findall(text) for x in g.split()}
@@ -831,8 +845,10 @@ class KnowledgeBase:
         """Proved nodes the commands in front of the declaration name. After
         `open EconCSLib in`, or written `EconCSLib.StrategicGame`, the
         `StrategicGame` there is EconCSLib's, not a root-level one of the same
-        name."""
-        found = self._text_used(node, context_prefix(node))
+        name. Not what the helper declarations there name: Lean reports what
+        those use, and in the text a helper's `let F`, `intro M` or field `V`
+        read as our `F`, `M` and `V` (2026-12-22: the refutation of OP-19)."""
+        found = self._text_used(node, context_prefix(node, commands_only=True))
         names = {d.name for d in found.values()}
         # `X` that is only the tail of a longer name found here
         # (`EconCSLib.StrategicGame` written out, or under `open EconCSLib`).
