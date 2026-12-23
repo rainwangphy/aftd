@@ -8,7 +8,7 @@ Jobs the scheduler starts, rules the frontier agents follow, and tools run by ha
 |---|---|
 | `daily.sh`, `daily_read.sh`, `daily_cc.sh` | the daily cycle, whole or one step at a time |
 | `inbox_cc.sh` | a frontier agent works through its inbox |
-| `propose.sh` | a session that raises research questions |
+| `propose.sh` | a session that raises research questions (`propose_claude.sh` when Claude Code asks them) |
 | `campaign_pick.sh` | chooses the problems for the long proof campaigns |
 | `screen.sh` | quick pass over the open problems |
 | `followup.sh` | next questions from a proved result |
@@ -25,7 +25,7 @@ Jobs the scheduler starts, rules the frontier agents follow, and tools run by ha
 
 `claude_inbox.md` covers the inbox as a whole. `daily_claude_*.md` cover its kinds of work: stating, proving, posing
 questions, research threads and the blog. `codex_*.md` cover deep sessions, proposing, campaign choice, follow-ups and
-improving the prover.
+improving the prover. `claude_propose*.md` cover posing a question and checking it when Claude Code proposes.
 
 ## Run by hand
 

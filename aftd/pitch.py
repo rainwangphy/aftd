@@ -1,6 +1,9 @@
-"""Questions pitched by the proposing lane's sessions (Codex by default;
-scripts/codex_propose.md), through `aftd candidates pitch`.
+"""Questions pitched by the proposing lane's sessions (Codex by default,
+scripts/codex_propose.md, or Claude Code, scripts/propose_claude.sh), through
+`aftd candidates pitch`.
 
+With `question_blind_floor` set, two models first judge each pitch from its
+statement alone (blind_gate.py), and what they find contrived goes no further.
 The Referee scores each pitch, as it scores the Proposer's. One it passes
 joins the open-problem list at once (with `propose_review`, it waits for
 Claude Code's review instead), and is stated first of all the stating queue
@@ -122,6 +125,15 @@ def _context(topic: str, items: list[dict], store: Store, memory: Memory, cfg: C
     return "\n\n".join(parts)
 
 
+def areas_for(cfg: Config, day: str) -> list[str]:
+    """The topics a Claude Code session on `day` asks in: the next few in turn."""
+    from datetime import date
+
+    k, areas = cfg.propose_areas_per_session, cfg.propose_areas
+    start = date.fromisoformat(day).toordinal() * k
+    return list(dict.fromkeys(areas[(start + i) % len(areas)] for i in range(k))) if areas else []
+
+
 def today_counts(store: Store, by: str, since: float) -> tuple[int, int]:
     """(pitches scored, questions passed) by `by` since `since`."""
     import json
@@ -135,7 +147,8 @@ def today_counts(store: Store, by: str, since: float) -> tuple[int, int]:
 
 
 def pitch(cfg: Config, items: list[dict], *, by: str = "codex",
-          log: Callable[[str], None] = print, referee: Referee | None = None) -> int:
+          log: Callable[[str], None] = print, referee: Referee | None = None,
+          panel: list | None = None) -> int:
     """Score the pitches; record the ones that pass for review. Returns how many passed."""
     from .daemon import publish_time, window_day
     from .kb.inbox import Inbox
@@ -165,6 +178,8 @@ def pitch(cfg: Config, items: list[dict], *, by: str = "codex",
             continue
         pitched += 1
         good.append(it)
+    if good and cfg.question_blind_floor > 0:
+        good = _blind(cfg, store, memory, good, by, log, panel)
     if not good:
         return 0
     if referee is None:
@@ -179,6 +194,37 @@ def pitch(cfg: Config, items: list[dict], *, by: str = "codex",
         for it, r in zip(group, reviews):
             n_passed += _decide(cfg, store, memory, cands, inbox, it, r, by, log)
     return n_passed
+
+
+def _blind(cfg, store, memory, items, by, log, panel) -> list[dict]:
+    """The pitches the blind gate lets through; the others are recorded as dropped."""
+    from .blind_gate import blind
+
+    keep = []
+    for it, b in zip(items, blind(cfg, [it["question"] for it in items], log=log, panel=panel)):
+        if b["ok"] is None:
+            log(f"{it['name']}: not scored -- the blind gate's judges did not all answer; "
+                f"pitch it again later")
+            continue
+        it["_blind"] = b
+        says = f"naturalness {b['naturalness']}, reach {b['reach']}"
+        if b["ok"]:
+            log(f"{it['name']}: through the blind gate ({says})")
+            keep.append(it)
+            continue
+        log(f"NOT PASSED {it['name']}: blind gate, {says}, floor {cfg.question_blind_floor}"
+            f"\n  {b['objection']}")
+        try:
+            memory.record_attempt(
+                kind="question", outcome="below_floor", name=it["name"], agent="referee",
+                approach=f"blind gate ({says}): {b['objection']}", channel=by,
+                meta={"topic": it["topic"], "informal": it["question"],
+                      "pattern": it["pattern"], "source": it["source"], "blind": b})
+        except Exception as e:  # noqa: BLE001 -- the decision stands without its record
+            log(f"could not record {it['name']} in memory: {e}")
+        store.log(by, "pitch", None, name=it["name"], topic=it["topic"], source=it["source"],
+                  pattern=it["pattern"], outcome="blind_gate", blind=b)
+    return keep
 
 
 def _decide(cfg, store, memory, cands, inbox, it, r: Review, by, log) -> int:
@@ -197,6 +243,8 @@ def _decide(cfg, store, memory, cands, inbox, it, r: Review, by, log) -> int:
                                "evidence_ids", "cited", "plan", "statement", "baseline",
                                "axis", "delta") if it.get(k)}
     meta.update(by=by, review=r.to_meta(), decision_score=round(score, 3), hard=hard)
+    if it.get("_blind"):
+        meta["blind"] = it["_blind"]
     ref = ""
     if listed:
         c = cands.add(name=it["name"], topic=it["topic"], question=it["question"], meta=meta)

@@ -3,7 +3,8 @@
 # (Codex by default) raises new research questions by scripts/codex_propose.md
 # and pitches them through `aftd candidates pitch`. One at a time (the lock
 # logs/.propose.lock), for at most `propose_session_minutes`. Its output goes
-# to logs/propose-<day>.log.
+# to logs/propose-<day>.log. With `propose_agent` "claude" the session is
+# scripts/propose_claude.sh, with its own rules.
 #
 #   AFTD_PYTHON, AFTD_CLAUDE, AFTD_CODEX as in scripts/inbox_cc.sh
 #
@@ -41,9 +42,7 @@ if [[ $AGENT == codex ]]; then
 \`kill\` is refused in these sessions: poll a job you run in the background with
 \`ps -p \$PID\` or its log, not \`kill -0\`.")
 else
-  CLAUDE="${AFTD_CLAUDE:-$(command -v claude)}"
-  RUN=("$CLAUDE" -p "${PROMPT/#You are Codex/You are Claude Code}" --model "$(zsh scripts/claude_model.sh)"
-       --allowedTools "Bash" "Read" "Glob" "Grep" "WebSearch" "WebFetch" "Write")
+  RUN=(zsh scripts/propose_claude.sh)
 fi
 LOG="logs/propose-$AFTD_DAY.log"
 START=$(date +%s)

@@ -486,6 +486,14 @@ class Config:
     # next eighteen hours.
     propose_gap_minutes: int = 480
     propose_session_minutes: int = 90
+    # With `propose_agent` "claude" (scripts/propose_claude.sh): each session takes
+    # the next `propose_areas_per_session` of these topics in turn and asks at
+    # most one question in each.
+    propose_areas: list = field(default_factory=lambda: [
+        "graphs", "fair_division", "statistical_mechanics", "combinatorics",
+        "online_algorithms", "quantum", "social_choice", "approximation",
+        "learning", "information"])
+    propose_areas_per_session: int = 3
     propose_max_pitches: int = 30
     propose_max_candidates: int = 10
     # Whether Claude Code reviews what the Referee passes. Off (the user,
@@ -653,6 +661,11 @@ class Config:
     # On the 1..5 scale of the weighted geometric mean: 3 is "a natural
     # variation people in the topic would note, with a plausible route".
     question_min_score: float = 2.8
+    # A pitched question whose mean blind vote on naturalness or reach
+    # (blind_gate.py, 1..5, from the statement alone) is below this is dropped
+    # before the Referee. 0: no blind gate.
+    question_blind_floor: float = 0.0
+    question_blind_votes: int = 2  # votes per judging model
     # Referee calls per Proposer call: the first batch plus revisions.
     question_score_rounds: int = 3
     question_weights: dict = field(

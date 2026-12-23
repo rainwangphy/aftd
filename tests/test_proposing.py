@@ -198,6 +198,37 @@ def main() -> int:
     check("rated by the Referee's scores", op.tractability == 1 and op.interest == 4,
           f"{op.tractability} {op.interest}")
 
+    print("7. the blind gate, and Claude Code's areas")
+    cfg.question_blind_floor = 2.5
+    vote = lambda n, r: lambda q: {"naturalness": n, "reach": r, "headline": "h",  # noqa: E731
+                                   "strongest_objection": "ad hoc" if n < 3 else "none"}
+    calls = ref.calls
+    lines.clear()
+    n = pitch(cfg, [dict(base, name="contrived_question")], log=lines.append, referee=ref,
+              panel=[("a", vote(2, 4)), ("b", vote(2, 4))])
+    out = [tuple(r) for r in store.conn.execute(
+        "SELECT outcome FROM attempts WHERE name='contrived_question'")]
+    check("a contrived question stops before the Referee, and memory has it",
+          n == 0 and ref.calls == calls and out == [("below_floor",)] and "ad hoc" in lines[0],
+          f"{out} {lines}")
+    n = pitch(cfg, [dict(base, name="natural_question")], log=lines.append, referee=ref,
+              panel=[("a", vote(4, 3)), ("b", vote(3, 3))])
+    cand = next((x for x in Candidates(store).all(status=None) if x.name == "natural_question"), None)
+    check("a natural one goes on to the Referee, with its votes kept",
+          n == 1 and cand.meta["blind"]["naturalness"] == 3.5, "\n".join(lines))
+
+    def broken(q):
+        raise RuntimeError("down")
+    n = pitch(cfg, [dict(base, name="judge_is_down")], log=lambda m: None, referee=ref,
+              panel=[("a", vote(5, 5)), ("b", broken)])
+    check("a missing judge is not a pass, and the name stays free", n == 0
+          and not store.conn.execute("SELECT 1 FROM attempts WHERE name='judge_is_down'").fetchone())
+    cfg.question_blind_floor = 0.0
+    from aftd.pitch import areas_for
+    seen = [a for i in range(10) for a in areas_for(cfg, f"2026-12-{10 + i}")]
+    check("every area comes up equally often", len(seen) == 30
+          and {seen.count(a) for a in cfg.propose_areas} == {3}, str(seen))
+
     print("8. what became of the questions raised")
     from types import SimpleNamespace
     from aftd.kb import outcomes as oc
