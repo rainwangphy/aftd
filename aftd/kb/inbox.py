@@ -754,6 +754,7 @@ def campaign_fill(store, cfg, inbox: "Inbox") -> list[str]:
             "; there is none yet: write it first, from the notes and the knowledge base"
         inbox.add("deep", name, title=n.informal[:200], from_agent="daily",
                   priority=CAMPAIGN_WORTH - k, meta={"campaign": True, "session": k},
+                  urgent=name in cfg.campaign_keep,
                   why=f"{CAMPAIGN_WHY} Session {k + 1}."
                       + CAMPAIGN_BLUEPRINT.format(path=f"{BLUEPRINT_DIR}/{name}.md", missing=missing),
                   tried=(n.last_error or "")[:1000])

@@ -447,6 +447,10 @@ class Config:
     # statements named here always have a deep item waiting, first among the
     # deep ones and outside the limits above, until one is settled.
     codex_campaign: list[str] = field(default_factory=list)
+    # Campaigns the user wants worked until settled (2026-12-23): neither the
+    # stall rule, nor `campaign_max_sessions`, nor taking turns applies, and
+    # their items are urgent.
+    campaign_keep: list[str] = field(default_factory=list)
     codex_effort: str = ""
     # What the agents gave up on (a parked open problem, an entry no statement
     # survived for), Claude Code too when it was handed up, goes back to the

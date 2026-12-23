@@ -205,8 +205,9 @@ def stalled(c: Campaign, cfg) -> str:
     `codex_deep_sessions` with the last `campaign_stall_sessions` sessions
     leaving the bottleneck where it was, or at `campaign_max_sessions`. Not
     tied to `codex_give_up_stuck` (stuck plain proofs): turning that off on
-    2026-11-11 must not revive campaigns already harvested."""
-    if c.settled:
+    2026-11-11 must not revive campaigns already harvested. One in
+    `campaign_keep` never ends this way."""
+    if c.settled or c.name in cfg.campaign_keep:
         return ""
     if c.sessions >= cfg.campaign_max_sessions:
         return f"{c.sessions} sessions (campaign_max_sessions)"
@@ -242,7 +243,8 @@ def paused(store, cfg, cs: list[Campaign] | None = None) -> set[str]:
     `campaign_long_slots`. A paused one keeps its blueprint and notes but
     holds no slot, and no session takes its item. The one a session works now
     goes on, then the one with the fewest sessions, so that they take turns.
-    One whose harvest session is due is ending, and never waits.
+    One whose harvest session is due is ending, and never waits; one in
+    `campaign_keep` never waits either and is not counted.
 
     The stall rule does not do this: a session that proves the one step it
     named counts as moved, however far the main statement is (2026-12-17: nine
@@ -251,7 +253,8 @@ def paused(store, cfg, cs: list[Campaign] | None = None) -> set[str]:
     if cfg.campaign_long_sessions <= 0:
         return set()
     long = [c for c in (active(store, cfg) if cs is None else cs)
-            if len(c.marks) >= cfg.campaign_long_sessions and not harvest_due(c, cfg)]
+            if len(c.marks) >= cfg.campaign_long_sessions and not harvest_due(c, cfg)
+            and c.name not in cfg.campaign_keep]
     if len(long) <= cfg.campaign_long_slots:
         return set()
     at_work = {r[0] for r in store.conn.execute(

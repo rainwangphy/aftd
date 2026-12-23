@@ -615,6 +615,39 @@ def test_long_campaigns_take_turns_in_one_slot(tmp_path, monkeypatch):
     assert campaign.paused(store, cfg) == set()
 
 
+def test_kept_campaign_never_stalls_or_waits(tmp_path, monkeypatch):
+    from aftd.kb import campaign
+
+    cfg = Config()
+    cfg.root = tmp_path
+    cfg.codex_campaign = ["kept", "other"]
+    cfg.codex_deep_sessions, cfg.campaign_stall_sessions = 2, 2
+    cfg.campaign_max_sessions = 3
+    monkeypatch.delenv("AFTD_SESSION_TAG", raising=False)
+    store = Store(tmp_path / "kb.sqlite3")
+    for name in cfg.codex_campaign:
+        store.add_node(name=name, kind="theorem", topic="graph_theory", informal=name,
+                       statement=f"theorem {name} : True", status="stated")
+    inbox = ib.Inbox(store)
+    for name in cfg.codex_campaign * 3:
+        it = inbox.add("deep", name, why="x", meta={"campaign": True})
+        with store.tx() as c:
+            c.execute("UPDATE inbox SET taken_at=? WHERE id=?", (time.time(), it.id))
+        inbox.close(inbox.get(it.id), "returned", "Bottleneck: unchanged")
+    kept, other = campaign.campaigns(store, cfg)
+    assert campaign.harvest_due(kept, cfg) and campaign.harvest_due(other, cfg)
+
+    cfg.campaign_keep = ["kept"]
+    assert not campaign.stalled(kept, cfg) and not campaign.given_up(kept, cfg)
+    assert campaign.harvest_due(other, cfg)
+    cfg.campaign_long_sessions, cfg.campaign_long_slots = 1, 0
+    assert "kept" not in campaign.paused(store, cfg)
+    ib.campaign_fill(store, cfg, inbox)
+    item = inbox.pending("deep", "kept")
+    assert item.urgent and not item.meta.get("harvest"), "its next session, first in the queue"
+    assert inbox.pending("deep", "other").meta.get("harvest")
+
+
 def test_assigned_item_is_one_agents_alone(tmp_path, capsys):
     from aftd import cli
 
