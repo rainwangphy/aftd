@@ -544,12 +544,6 @@ def page(
            f'href="{e(alternate)}">' if alternate else "")
     t = s.kb["totals"]
     card = s.cfg.get("base_url", "").rstrip("/") + "/static/card.png"
-    paper = s.cfg.get("paper", "")
-    paper_icon = (
-        f'<a class="ico" href="{e(paper)}" title="Our paper on arXiv" '
-        f'aria-label="Our paper on arXiv">{PAPER_ICON}</a>' if paper else ""
-    )
-    paper_link = f'<a href="{e(paper)}">Paper</a>' if paper else ""
     main = f'<main class="home">{body}</main>' if wide else f'<main class="wrap">{body}</main>'
     return f"""<!doctype html>
 <html lang="{lang}">
@@ -582,7 +576,6 @@ def page(
       <span class="brand-full">{FULL_NAME}</span>
     </a>
     <nav aria-label="Site">{links}
-      {paper_icon}
       <a class="ext" href="{e(s.gh)}">GitHub</a>
     </nav>
   </div>
@@ -599,7 +592,6 @@ def page(
     </div>
     <nav class="foot-links" aria-label="More">
       <a href="{root}index.html#news">News</a>
-      {paper_link}
       <a href="{root}problems/#submit">Submit a problem</a>
       <a href="{e(s.new_verdict())}">Challenge a result</a>
       <a href="{e(s.discussions())}">Discussions</a>
@@ -1211,6 +1203,11 @@ def render_home(s: Site) -> str:
             f'{len(d["topics"])} topics</p></article>'
         )
 
+    paper = s.cfg.get("paper", "")
+    paper_btn = (
+        f'<a class="btn" href="{e(paper)}" title="Our paper on arXiv">{PAPER_ICON}Paper</a>'
+        if paper else ""
+    )
     body = f"""
 <section class="hero-band">
   <div class="wrap hero-grid">
@@ -1226,6 +1223,7 @@ def render_home(s: Site) -> str:
       <div class="cta">
         <a class="btn primary" href="problems/#submit">Submit a problem</a>
         <a class="btn" href="knowledgebase/">Browse the knowledgebase</a>
+        {paper_btn}
       </div>
     </div>
     <div class="hero-card">{proof_window(s, featured(s), root)}</div>
