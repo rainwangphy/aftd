@@ -257,7 +257,8 @@ def main() -> int:
          "links": [{"node": "answer_ten", "role": "partial"},
                    {"node": "machine_open", "role": "statement"}]},
     ]
-    cfg = {"repo": "o/r", "branch": "master", "base_url": "https://o.github.io/r/"}
+    cfg = {"repo": "o/r", "branch": "master", "base_url": "https://o.github.io/r/",
+           "paper": "https://arxiv.org/abs/1"}
     news = [
         {"date": "2026-09-30", "kind": "launch", "title": f"Old launch {evil}",
          "body": "First paragraph.\n\nSecond with `code`.",
@@ -381,6 +382,9 @@ def main() -> int:
         check("News is a section of the home page, not a tab",
               not any(">News<" in m for v in pages.values()
                       for m in re.findall(r'<nav aria-label="Site">(.*?)</nav>', v, re.S)))
+        check("every page's header links the paper",
+              all('href="https://arxiv.org/abs/1"' in m for v in pages.values()
+                  for m in re.findall(r'<nav aria-label="Site">(.*?)</nav>', v, re.S)))
         check("news is newest first", 0 < news.find("Answer ten is proved") < news.find("Old launch"))
         check("a proof announcement links the declaration", 'href="d/answer_ten/"' in news)
         check("paragraphs and code are kept",
