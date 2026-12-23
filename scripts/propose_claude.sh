@@ -53,7 +53,7 @@ wait
 FAILED=0
 for t in $AREAS; do
   d="$WORK/$t"; r="$(<$d/result)"
-  print "--- $t: $r"
+  print -- "--- $t: $r"
   for f in pose check; do [[ -f $d/$f.log ]] && tail -n 25 "$d/$f.log"; done
   [[ $r == failed* ]] && (( FAILED++ ))
   # One at a time: the day's caps are counted as each is scored.
