@@ -47,6 +47,8 @@ area() {
   print "to pitch" > "$d/result"
 }
 
+# What the scout has read since goes into the index of asked questions first.
+timeout 5m "$AFTD_PYTHON" -m aftd.asked_index add || print "propose: the index of asked questions was not updated"
 print "areas: $AREAS ($MODEL), in $WORK"
 for t in $AREAS; do area $t & done
 wait

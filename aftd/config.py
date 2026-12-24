@@ -670,6 +670,9 @@ class Config:
     # before the Referee. 0: no blind gate.
     question_blind_floor: float = 0.0
     question_blind_votes: int = 2  # votes per judging model
+    # The local index of what papers already ask (asked_index.py), looked up by
+    # the posing sessions of scripts/propose_claude.sh. "": none.
+    asked_index: str = ""
     # Referee calls per Proposer call: the first batch plus revisions.
     question_score_rounds: int = 3
     question_weights: dict = field(

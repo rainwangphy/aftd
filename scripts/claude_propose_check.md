@@ -4,14 +4,18 @@ you gain nothing by keeping it: your job is to find the reason to drop it. You
 do not prove anything and you change nothing outside your output file.
 
 1. **Already asked?** Open every paper named in `ladder` and `nearest_asked`,
-   and read its introduction, its remarks and its open-problem section. Then
+   and read its introduction, its remarks and its open-problem section. Run
+   `$AFTD_PYTHON -m aftd.asked_index find "<the question in one plain sentence>"`
+   in `@ROOT@`, in two wordings (passages of papers near it, leads to read). Then
    follow what cites them, and search the web in at least four wordings, other
    terminology included. If a paper poses the same question, or one whose
    answer settles this one at once, drop it.
 2. **Already answered?** The same search for a theorem, newest papers first.
 3. **Easy?** Spend real effort on a short proof or counterexample: the smallest
-   and degenerate cases, the standard tools of the area, a reduction to a known
-   theorem. Drop it if a paragraph settles it.
+   and degenerate cases, the known extremal example with one piece removed, the
+   standard tools of the area, a reduction to a known theorem. Drop it if a
+   paragraph settles it. Look up the step named in `obstacle`: drop the question
+   if the known proof does pass it, or if nothing but routine stands in the way.
 4. **True to its sources?** Compare each theorem in `ladder` with the paper.
    Drop the question if its gap rests on a misquotation. If only its wording is
    off (an undefined term, a missing hypothesis, a part that is already asked),
@@ -31,7 +35,7 @@ Write `@OUT@`: `[]` if you drop it, otherwise a JSON list with one object:
      "question": "the statement, mended where needed; no label, no expected answer",
      "source": "web",
      "pattern": "parameter_gap | hypothesis_necessity | transfer | bridge | quantitative | after_breakthrough",
-     "rationale": "who wants the answer, and why what is known does not give it",
+     "rationale": "who wants the answer, and the obstacle: where the closest known proof stops",
      "cited": "the papers and theorems it rests on",
      "plan": "how one would start",
      "no_computation": "why no computation bears on it, or what small cases showed",

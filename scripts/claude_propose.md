@@ -28,14 +28,32 @@ the asker's own construction or from a numerical pattern.
    not covered, a hypothesis used at one step only, an existence result with no
    algorithm, a natural parameter nobody varied, two rungs from different
    papers nobody combined. Ask the question the ladder makes unavoidable.
+   Kinds that carry weight, to be preferred:
+   - two known bounds do not meet: which is right, what is the order?
+   - a hypothesis a theorem uses, perhaps only at one step: is it needed?
+   - a statement people believe or conjecture, checked only in easy cases: does
+     it hold where it is most likely to fail?
+   - two notions, models or parameters treated as close: do they really differ?
+   A next case, an algorithmic version or a combination of two results is
+   usually routine: only with a real obstacle. Leave out the exact value of a
+   parameter on one more family, a theorem carried to a setting where nothing is
+   expected to change, a constant improved for its own sake.
+   Name the obstacle: the known proof that comes closest, the step at which it
+   stops, and why that is no mere technicality. Read that step in the paper. A
+   question for which you find no obstacle is routine or already answered: drop it.
 4. Try to kill it:
-   - Is it already asked or answered? Search the web in several wordings, and
-     run in `@ROOT@`: `$AFTD_PYTHON -m aftd memory search "<phrase>"` and
+   - Is it already asked or answered? In `@ROOT@` run first
+     `$AFTD_PYTHON -m aftd.asked_index find "<the question in one plain sentence>"`,
+     in two wordings: passages of papers near it, leads to read. Then search the
+     web in several wordings, newest papers included, and run
+     `$AFTD_PYTHON -m aftd memory search "<phrase>"` and
      `$AFTD_PYTHON -m aftd problems list` (use no other `aftd` command). A
      question some paper poses does not count; say how yours differs from the
      nearest one asked.
-   - Does it follow from a known theorem in a few lines, or fail in the
-     smallest or a degenerate case? A small computation is welcome to kill a
+   - Does it follow from a known theorem in a few lines? Read the precise
+     version as a hostile referee: does it fail for the smallest parameters, for
+     a degenerate object, for the known extremal example with one piece removed,
+     for one short path beside many long ones? A small computation is welcome to kill a
      question, never to fit an answer to it: at most 2 minutes and 4 cores.
    - Would both answers be news? What would each change in the area?
 5. State it. One plain sentence first, without formulas, at most 25 words. Then
@@ -58,6 +76,7 @@ Write `@OUT@`: a JSON list with one object, or `[]`:
      "ladder": [{"paper": "authors, title, arXiv id", "theorem": "number and statement",
                  "changed": "what is new against the step before"}],
      "gap": "what the ladder misses that this asks for",
+     "obstacle": "the closest known proof (paper, theorem), the step where it stops, and why",
      "who_cares": "which line of work, and what each answer would change",
      "nearest_asked": "the closest question posed, where, and the difference",
      "expected": "what you believe and why, or 'open either way'",
