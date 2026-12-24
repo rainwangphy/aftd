@@ -177,7 +177,11 @@ left = Inbox(Store(Config.load().db_path)).release_left(sys.argv[1], float(sys.a
 left and print('=== put back, left taken:', ' '.join(left))" "$AFTD_FRONTIER" "$START" "$TAG"
   # A session that hit the usage limit still exits 0: that agent waits an hour.
   # Its own output only: the other slot's session writes to the log too.
-  if tail -n 40 "$OUT" | grep -qi "hit your .*limit"; then
+  # A Codex workspace says instead "ERROR: Your workspace is out of credits" and
+  # exits 1: unseen, it started 200 sessions in 75 minutes and never went on to
+  # the next account (2026-12-24).
+  if tail -n 40 "$OUT" | grep -qi "hit your .*limit" \
+     || { [[ $AGENT == codex ]] && (( rc )) && tail -n 5 "$OUT" | grep -q "^ERROR: .*out of credits" }; then
     hit="$([[ $AGENT == claude ]] && zsh scripts/claude_model.sh note "$OUT")"
     if [[ -n "$hit" ]]; then
       # One model's limit: the next session runs on another (scripts/claude_model.sh).

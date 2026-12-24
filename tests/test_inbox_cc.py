@@ -147,6 +147,43 @@ exit 0
         assert "inbox due --busy 0 --agent codex" in made, made
 
 
+def test_out_of_credits_moves_to_the_next_account() -> None:
+    """ "Your workspace is out of credits" (exit 1) is that account's limit: the
+    next session runs on the other one (2026-12-24: 200 failed starts in 75 minutes)."""
+    with tempfile.TemporaryDirectory(prefix="aftd-inbox-launcher-") as tmp:
+        for end, moved in (("ERROR: Your workspace is out of credits. Add credits to continue.", True),
+                           ("ERROR: stream disconnected", False)):
+            case = Path(tmp) / str(moved)
+            root = case / "checkout"
+            (root / "scripts").mkdir(parents=True)
+            for f in ("inbox_cc.sh", "codex_account.sh"):
+                shutil.copy(ROOT / "scripts" / f, root / "scripts" / f)
+            (root / "scripts/claude_inbox.md").write_text("You are Claude Code.\n")
+            commands = case / "bin"
+            commands.mkdir()
+            executable(commands / "pgrep", "exit 1\n")
+            executable(commands / "aftd-python", f"""
+case "$*" in
+  *codex_homes*) printf '{case}/.codex-a\n{case}/.codex-b\n' ;;
+  *cc_parallel*) echo 1 ;;
+  *cc_agents*) echo codex ;;
+  *cc_session_minutes*) echo 1 ;;
+  *'inbox due'*) echo test item ;;
+esac
+exit 0
+""")
+            executable(commands / "codex", f"echo '{end}'\nexit 1\n")
+            env = dict(os.environ, AFTD_PYTHON=str(commands / "aftd-python"),
+                       AFTD_CODEX=str(commands / "codex"),
+                       PATH=str(commands) + os.pathsep + os.environ["PATH"])
+            subprocess.run(["zsh", str(root / "scripts/inbox_cc.sh")], cwd=root,
+                           env=env, capture_output=True, text=True, timeout=90)
+            log = "\n".join(f.read_text() for f in (root / "logs").glob("inbox-cc-*.log"))
+            assert "exited 1" in log, log
+            assert (root / "logs/.codex-limited.codex-a").exists() == moved, log
+            assert ("the next sessions run on codex-b" in log) == moved, log
+
+
 def test_the_release_holds_sessions_off_and_the_explanations_do_not() -> None:
     import re
     pattern = re.search(r'pgrep -f "([^"]+)"', (ROOT / "scripts/inbox_cc.sh").read_text()).group(1)
@@ -164,4 +201,5 @@ if __name__ == "__main__":
     test_codex_due_beside_a_claude_session()
     test_codex_can_write_lean_ir_cache()
     test_drafts_while_every_slot_is_busy()
+    test_out_of_credits_moves_to_the_next_account()
     print("ALL PASSED")
