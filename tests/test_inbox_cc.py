@@ -44,6 +44,7 @@ case "$*" in
   *cc_session_minutes*) printf '1\n' ;;
   *codex_model*) printf 'test-model\n' ;;
   *codex_effort*) printf 'high\n' ;;
+  *codex_service_tier*) printf 'fast\n' ;;
   *'inbox due'*) printf 'test item\n' ;;
 esac
 exit 0
@@ -67,6 +68,8 @@ def test_codex_can_write_lean_ir_cache() -> None:
             args, target = launch(Path(tmp) / cache, cache)
             assert args[:3] == ["--search", "exec", "--approve-for-me"]
             assert "sandbox_workspace_write.network_access=true" in args
+            assert 'model_reasoning_effort="high"' in args
+            assert 'service_tier="fast"' in args
             if target is None:
                 assert "--add-dir" not in args
             else:

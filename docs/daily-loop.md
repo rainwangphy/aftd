@@ -58,7 +58,7 @@ with what the agents tried and why it was handed up. `scripts/inbox_cc.sh` opens
 at once, with the k-th slot using the k-th agent in `cc_agents`:
 
 - **Claude Code** (`claude -p`) does everything in the inbox during `cc_hours` (11:30–19:30), and only urgent items at other times;
-- **Codex** (`codex exec`, model `codex_model`, effort `codex_effort`) has its own quota and works per `codex_hours`
+- **Codex** (`codex exec`, model `codex_model`, effort `codex_effort`, speed `codex_service_tier`) has its own quota and works per `codex_hours`
   (all day by default). It runs in Codex's workspace-write sandbox (network on, Lean's IR directory writable),
   with operations outside the sandbox handed to Codex's automatic review (`--approve-for-me`); `.codex/rules/frontier.rules`
   forbids force push, history rewriting, `rm -r`, `kill`, `sudo`, and the publish step.

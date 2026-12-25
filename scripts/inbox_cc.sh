@@ -14,7 +14,8 @@
 #   AFTD_PYTHON, AFTD_CLAUDE, AFTD_CLAUDE_MODEL as in scripts/daily.sh
 #   CLAUDE_CONFIG_DIR where Claude Code keeps its login, if not ~/.claude
 #   AFTD_CODEX        the Codex CLI, if not `codex` on PATH; its model and
-#                     effort are `codex_model`, `codex_effort` in the config
+#                     effort are `codex_model`, `codex_effort` in the config,
+#                     its speed `codex_service_tier`
 #                     (`codex_stuck_model` for a session on a stuck proof)
 #
 # Codex runs in its workspace-write sandbox, network on, with `--approve-for-me`: what
@@ -118,6 +119,7 @@ if [[ $AGENT == codex ]]; then
 from aftd.kb.inbox import codex_model; c = Config.load(); print(codex_model(Store(c.db_path), c))" 2>/dev/null)"
   [[ -n "$MODEL" ]] || MODEL="$("$AFTD_PYTHON" -c "from aftd.config import Config; print(Config.load().codex_model)" 2>/dev/null)"
   EFFORT="$("$AFTD_PYTHON" -c "from aftd.config import Config; print(Config.load().codex_effort)" 2>/dev/null)"
+  TIER="$("$AFTD_PYTHON" -c "from aftd.config import Config; print(Config.load().codex_service_tier)" 2>/dev/null)"
   export AFTD_MODEL="$MODEL"  # recorded with each item it closes (`aftd inbox stats`)
   # Lean's build output (ir, lib) can live in an external cache through
   # symlinks, side by side there: the session may write that whole folder.
@@ -129,7 +131,8 @@ from aftd.kb.inbox import codex_model; c = Config.load(); print(codex_model(Stor
   # No login shell: that rebuilds PATH from /etc/profile and loses elan's lake.
   RUN=("$CODEX" --search exec --approve-for-me "${LEAN_WRITE[@]}" -c sandbox_workspace_write.network_access=true
        -c allow_login_shell=false
-       ${EFFORT:+-c} ${EFFORT:+model_reasoning_effort=\"$EFFORT\"} ${MODEL:+-m} ${MODEL:+$MODEL}
+       ${EFFORT:+-c} ${EFFORT:+model_reasoning_effort=\"$EFFORT\"}
+       ${TIER:+-c} ${TIER:+service_tier=\"$TIER\"} ${MODEL:+-m} ${MODEL:+$MODEL}
        "${PROMPT/#You are Claude Code/You are Codex}
 
 \`kill\` is refused in these sessions: poll a job you run in the background with

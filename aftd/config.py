@@ -461,6 +461,10 @@ class Config:
     # their items are urgent.
     campaign_keep: list[str] = field(default_factory=list)
     codex_effort: str = ""
+    # The speed of Codex's inbox sessions (`service_tier`): "fast" is twice as
+    # fast and uses more of the quota (the user, 2026-12-26: use a week's quota
+    # up before it is reset). Empty: the CLI's own choice.
+    codex_service_tier: str = ""
     # What the agents gave up on (a parked open problem, an entry no statement
     # survived for), Claude Code too when it was handed up, goes back to the
     # agents every `retry_days`, `retry_per_day` a day, most valuable first.

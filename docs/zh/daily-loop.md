@@ -59,7 +59,7 @@
 个同时跑，第 k 个槽位用 `cc_agents` 里的第 k 个 agent：
 
 - **Claude Code**（`claude -p`）在 `cc_hours`（11:30–19:30）里做 inbox 的全部，其他时间只做紧急项；
-- **Codex**（`codex exec`，模型 `codex_model`、强度 `codex_effort`）有自己的额度，按 `codex_hours`
+- **Codex**（`codex exec`，模型 `codex_model`、强度 `codex_effort`、速度 `codex_service_tier`）有自己的额度，按 `codex_hours`
   （默认全天）做。它跑在 Codex 的 workspace-write 沙箱里（打开网络，Lean 的 IR 目录可写），
   越出沙箱的操作交给 Codex 的自动审核（`--approve-for-me`）；`.codex/rules/frontier.rules`
   禁掉 force push、改历史、`rm -r`、`kill`、`sudo` 和发布步骤。
