@@ -2,6 +2,136 @@
  "about": "Announcements for the News section of the home page, newest first. kind is launch (something new on the site or in the machine), proof (a result Lean accepted), daily (written by `aftd daily`: what the day's reading posed, proved and left open) or weekly (written by `aftd interpret --week --write`: points at that week's report in weekly/, which the build checks like a proof entry). A proof entry must name the declarations it announces, and the build refuses one that names anything Lean has not verified. body is plain text: a blank line starts a new paragraph, `backticks` set code. links are optional; an href without a scheme is relative to the site root.",
  "entries": [
   {
+   "date": "2026-12-25",
+   "kind": "daily",
+   "title": "Daily reading: 1 research-level, 64 proved, 34 open",
+   "research": {
+    "results": 1,
+    "theorems": 2
+   },
+   "body": "Research-level results today: 1 (2 theorems). (low tier) A bounded protocol gives exact complete two-interval envy-free division for two identical agents, one agent with declining relative interval prices and a completely unrestricted fourth agent, assuming strict cumulative increase for the common valuation and the ordered rival; (low tier) For four agents with an identical pair, bounded two-interval division reduces exactly to countable ordered fields where neither rival ranks an immediate neighbor of their common favorite second, using a boundary transfer and a choice of bonus after both marks. Each research-level result is one Research Blog post; theorems that bear on the same open problem or paper share it.\n\nThe Proposer read 44 new paper(s) and listed 42 open problem(s); 50 new question(s) of AFTD's own were adopted onto the list; 7 list entries were stated in Lean, as were 12 results the papers prove; the Proposer posed 46 more from what the knowledgebase already holds (68 new theorem statement(s) in all, each checked against its English in both directions). The Prover proved 64 theorem(s), 38 of them helper lemmas, which are not listed below; 34 of today's statements are not yet proved and stay in the knowledgebase, marked as such.\n\nResearch-level. `cake_four_decreasing_rival_query_bound` (https://www.cs.toronto.edu/~nisarg/publication.html): There exist a natural number T and a deterministic four-agent cake protocol p with at most T queries on every path. For every profile μ of atomless probability measures on the unit interval indexed by Fin 4, write V(i,x) for the real measure under μ i of the… — (low tier) A bounded protocol gives exact complete two-interval envy-free division for two identical agents, one agent with declining relative interval prices and a completely unrestricted fourth agent, assuming strict cumulative increase for the common valuation and the ordered rival\n\nResearch-level. `cake_four_separated_rivals_criterion` (https://www.cs.toronto.edu/~nisarg/publication.html): The existence of a uniformly bounded protocol for complete two-interval envy-free division of all four-agent profiles with the last two identical is equivalent to the following restricted assertion. On every countable linearly ordered field with four… — (low tier) For four agents with an identical pair, bounded two-interval division reduces exactly to countable ordered fields where neither rival ranks an immediate neighbor of their common favorite second, using a boundary transfer and a choice of bonus after both marks\n\nPartial result on OP-3911. `stern_diatomic_border_solutions` (arXiv:2612.26228): Write b for half the sum of three consecutive diatomic values. If the Hankel matrix K on b at shift h of order n is nonsingular, there are integer coefficient vectors p,w of length n+1, with final entries respectively nonzero and zero, such that p and w+xp…\n\nPartial result on OP-3911. `stern_diatomic_sixteen_rays` (arXiv:2612.26228): For any natural m let n=64(m+1). Form the integer sequence b by casting the natural floor of half the sum of three consecutive diatomic values starting at each index. Suppose that 512 does not divide the order n−2 determinant of b at shift four. Then for…\n\nPartial result on OP-3911. `dyadic_inverse_minor_slope` (arXiv:2612.26228): For two triples a,b,c and u,v,w in the ring modulo 1024 assume a is four modulo eight, b is zero modulo eight, u−a+2c is 32 modulo 64, v−b is 4c modulo 64 and w−c is 128 modulo 256. If 64 divides ac−b² then the difference (uw−v²)−(ac−b²) is 512.\n\nPartial result on OP-4105. `op_4105_smallest_envelope_value` (knowledgebase): For r = 3, t = 1, and n = 5 (with d = 4, so r ∤ d), the Hilton-Milner envelope equals 9.\n\nPartial result on OP-4106. `mms_binary_label_reserve` (arXiv:2612.31277): Given two rows each with two disjoint classes indexed by Booleans and a monotone self-dual predicate on each class, one fixed choice of a class in each row can be served together with some class of every possible third row of three disjoint classes with…\n\nPartial result on OP-4106. `mms_private_critical_tests` (arXiv:2612.31277): Fix types ι, β, α, τ with decidable equality. The types ι, β, τ are finite. Set k = card ι. Assume k+2 ≤ card τ, k ≤ card β, and 0 < card β. The fixed players x of type ι have finite sets C x and P x of goods of type α, predicates W x on finite sets, and…\n\nPartial result on OP-4106. `mms_private_split_reserve` (arXiv:2612.31277): Fix types ι, β, α, τ with decidable equality. The types ι, β, τ are finite. Set k = card ι. Assume k+2 ≤ card τ, k ≤ card β, and 0 < card β. The fixed players x of type ι have finite sets C x and P x of goods of type α, predicates W x on finite sets, and…\n\nPartial result on OP-4106. `mms_simultaneous_deletion_obstruction` (arXiv:2612.31277): For any finite set β of labels and any nonempty finite set τ of tests, both with decidable equality, take the ground set α = Option β × (β → τ). There exist a monotone self-dual winning rule W on the whole ground set, a winning set P, pairwise disjoint sets…\n\nFormalized. `involution_principle_pairing` (arXiv:2612.39290 Lemma 2.1 (Explicit bijections of Ramanujan congruences based on rank and crank)): Let α be a finite type. Let U : α → α be a fixed-point-free involution, let domV be a subset of α, and let V : α → α map domV to domV as a fixed-point-free involution on domV. Then: (1) for every x ∉ domV, there exists a unique y such that for some k : ℕ,…\n\nFormalized. `h_matrix_is_polystochastic` (arXiv:2612.38702 Section 1): For every dimension d ≥ 2, the real matrix H_3^d is polystochastic.\n\nFormalized. `hypercube_resolving_iff_detecting_sign_matrix` (arXiv:2612.39091 Lemma 2.1): Let n, q >= 1 be positive integers. An ordered set of landmarks S in ({0, 1}^n)^q resolves the binary hypercube Q_n if and only if the sign matrix W in {-1, 1}^{q x n} defined by W_{i, j} = 1 - 2 S_{i, j} is detecting (injective on {0, 1}^n). Furthermore, W…\n\nFormalized. `plurality_dictatorship_price_of_stability` (arXiv:2612.38211 Theorem 3.4): For the Plurality+Dictatorship mechanism plurality_dictatorship_mech on n ≥ 2 voters and m > 0 candidates in any metric space S with candidate locations y : Fin m → S and voter locations x : Fin n → S, there exists a pure Nash equilibrium s : Fin n → Fin m…\n\nFormalized. `dictatorship_price_of_anarchy` (arXiv:2612.38211 Theorem 3.2): For the Dictatorship voting mechanism dictatorship_mechanism d on n > 0 voters and m > 0 candidates in any metric space S with candidate locations y : Fin m → S and voter locations x : Fin n → S, pure Nash equilibria exist and every pure Nash equilibrium s :…\n\nFormalized. `poly_fibre_pair_sum_le_schur` (arXiv:2612.38702 Lemma 1(3)): For every nonnegative real (n+1)-dimensional matrix A of order 3 whose fibres in the last coordinate sum to 1, 4 * poly_fibre_pair_sum A ≤ (3 : ℝ) ^ n + 9 * poly_fibre_triple_sum A.\n\nFormalized. `f_k_3_card` (arXiv:2612.38727 Section 2): For every integer k ≥ 4, the hypergraph f_k_3 k hk has exactly 20 edges.\n\nFormalized. `f_k_3_is_k_uniform` (arXiv:2612.38727 Section 2): For every integer k ≥ 4, the hypergraph f_k_3 k hk is k-uniform: every edge has cardinality k.\n\nOpen. `directed_k_arc_connected_multisubgraph_lp_gap_tends_to_one` (knowledgebase): The sequence `directed_k_arc_connected_rho` tends to 1 along `Filter.atTop`, that is, `Filter.Tendsto directed_k_arc_connected_rho Filter.atTop (nhds 1)`.\n\nOpen. `directed_k_arc_connected_rho_ge_one` (knowledgebase): For every natural number `k : ℕ` with `1 ≤ k`, the integrality gap `directed_k_arc_connected_rho k` is at least 1.\n\nOpen. `directed_k_arc_connected_multisubgraph_lp_gap_rate` (knowledgebase): There exists a real constant `C : ℝ` such that for every natural number `k : ℕ` with `1 ≤ k`, `directed_k_arc_connected_rho k ≤ 1 + C / (k : ℝ)`.\n\nOpen. `max_permanent_polystochastic_order_three` (arXiv:2612.38702 Theorem 2): Let d ≥ 2 be an integer, and let A : (Fin d → Fin 3) → ℝ be a d-dimensional polystochastic matrix of order 3. Then multidim_permanent A ≤ 4 * 6^(d - 3) - (-3)^(d - 3), with equality if and only if A is a (0,1)-matrix (is_zero_one_matrix A), or equivalently,…\n\nOpen. `op_4443_five_row_mr_grid_char2_lower_bound_exponent` (arXiv:2612.39280): There exist $\\varepsilon > 0$, $C > 0$, and $N \\in \\mathbb{N}$ such that for all $n \\ge N$, the minimum field size $q_2(5, n, 1, 1, 1)$ of a characteristic-2 field admitting a maximally recoverable grid code for topology $T_{5 \\times n}(1, 1, 1)$ satisfies…\n\nOpen. `figure_eight_not_thrackleable_of_even_sum_le_22` (arXiv:2612.39642): Let p and q be even natural numbers with p ≥ 6, q ≥ 6, and p + q ≤ 22. Then the figure-eight graph figure_eight_graph p q is not thrackleable.",
+   "declarations": [
+    "stern_diatomic_border_solutions",
+    "stern_diatomic_sixteen_rays",
+    "dyadic_inverse_minor_slope",
+    "op_4105_smallest_envelope_value",
+    "mms_binary_label_reserve",
+    "condorcet_clock_shared_echo_price",
+    "condorcet_clock_power_floor",
+    "mms_private_critical_tests",
+    "condorcet_clock_retained_parameters",
+    "condorcet_clock_private_charge",
+    "condorcet_clock_shared_payment",
+    "condorcet_clock_shared_monotone",
+    "condorcet_clock_observation",
+    "f_minus_4_3_card",
+    "condorcet_clock_reciprocal",
+    "condorcet_clock_signal_prefix",
+    "condorcet_clock_private_cutoff",
+    "mms_private_split_reserve",
+    "mms_simultaneous_deletion_obstruction",
+    "condorcet_clock_retirement_distribution",
+    "mms_private_two_packings",
+    "condorcet_clock_retirement_moments",
+    "condorcet_clock_retirement_transfer",
+    "condorcet_clock_retirement_kernel",
+    "condorcet_clock_waiting_comparison",
+    "cake_four_decreasing_rival_query_bound",
+    "condorcet_clock_waiting_gain",
+    "condorcet_clock_waiting_suffix",
+    "condorcet_clock_retirement_continuous",
+    "condorcet_clock_tail_budget",
+    "cake_four_adjacent_runner_field",
+    "condorcet_clock_retirement_arc",
+    "cake_four_separated_rivals_criterion",
+    "condorcet_clock_retirement_chords",
+    "directed_k_arc_connected_rho_le_rho_one",
+    "involution_principle_unique_step",
+    "involution_principle_termination",
+    "involution_principle_reversal",
+    "involution_principle_endpoints_ne",
+    "involution_principle_pairing",
+    "multidim_matrix_equiv_refl",
+    "h_matrix_is_polystochastic",
+    "not_mr_grid_code_zero",
+    "mr_grid_code_column_subcode",
+    "hypercube_resolving_iff_detecting_sign_matrix",
+    "thrackle_conjecture_implies_figure_eight_twelve_twelve_not_thrackleable",
+    "is_hypercube_resolving_set_univ",
+    "plurality_dictatorship_price_of_stability",
+    "dictatorship_price_of_anarchy",
+    "bamboo_counterexample_rate_nonneg",
+    "bamboo_counterexample_rate_sum",
+    "poly_fibre_pair_sum_le_schur",
+    "f_k_3_card",
+    "f_k_3_is_k_uniform",
+    "ordinal_ef1_canonical_round_word_valid",
+    "partition_rank_indiscrete_four",
+    "partition_crank_indiscrete_four",
+    "sum_moment_congruence_of_equidistributed",
+    "differential_poset_rank_zero",
+    "differential_poset_one_second_rank_diff_two",
+    "k_factor_critical_obstruction_subsets_are_witnesses",
+    "polystochastic_sub_uniform_is_zero_sum",
+    "rainbow_indep_diagonal_one",
+    "legal_cop_move_refl"
+   ],
+   "links": [
+    {
+     "label": "arXiv:2612.39091",
+     "href": "https://arxiv.org/abs/2612.39091"
+    },
+    {
+     "label": "arXiv:2612.39642",
+     "href": "https://arxiv.org/abs/2612.39642"
+    },
+    {
+     "label": "arXiv:2612.39280",
+     "href": "https://arxiv.org/abs/2612.39280"
+    },
+    {
+     "label": "arXiv:2612.38967",
+     "href": "https://arxiv.org/abs/2612.38967"
+    },
+    {
+     "label": "arXiv:2612.38670",
+     "href": "https://arxiv.org/abs/2612.38670"
+    },
+    {
+     "label": "arXiv:2209.03286",
+     "href": "https://arxiv.org/abs/2209.03286"
+    },
+    {
+     "label": "arXiv:2612.40746",
+     "href": "https://arxiv.org/abs/2612.40746"
+    },
+    {
+     "label": "arXiv:2612.40887",
+     "href": "https://arxiv.org/abs/2612.40887"
+    },
+    {
+     "label": "arXiv:2612.41061",
+     "href": "https://arxiv.org/abs/2612.41061"
+    },
+    {
+     "label": "arXiv:2612.41127",
+     "href": "https://arxiv.org/abs/2612.41127"
+    },
+    {
+     "label": "arXiv:2612.41215",
+     "href": "https://arxiv.org/abs/2612.41215"
+    },
+    {
+     "label": "arXiv:2612.40597",
+     "href": "https://arxiv.org/abs/2612.40597"
+    },
+    {
+     "label": "Open problems",
+     "href": "problems/"
+    }
+   ]
+  },
+  {
    "date": "2026-12-24",
    "kind": "daily",
    "title": "Daily reading: 23 research-level, 215 proved, 69 open",
