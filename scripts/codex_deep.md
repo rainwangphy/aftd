@@ -1,4 +1,4 @@
-# A deep session on an open problem (Codex)
+# A deep session on an open problem (Codex, or Claude Code standing in)
 
 The item is the main statement of an open problem -- a paper's own open
 conjecture, or the case it leaves open -- or a partial case of one, parked
@@ -47,7 +47,7 @@ result already in the literature is not new, however it was found.
 ## A campaign item
 
 An item whose `why` says "a long campaign" is a statement chosen for a
-top-tier result: it waits for every Codex session while its bottleneck
+top-tier result: it waits for every deep session while its bottleneck
 moves. Aim for the general theorem -- a proof for every case, by a
 structural argument -- not for the next special case; special cases are
 worth stating only as evidence for the general route or as its lemmas.

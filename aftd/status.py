@@ -371,7 +371,7 @@ def snapshot(cfg: Config, now: float | None = None) -> dict:
     lanes.append({"id": "frontier", "name": "Frontier agent",
                   "role": ("Codex: what the lanes hand up, reviews, new questions. "
                            "Claude Code: checks the results rated top."
-                           if cfg.claude_checks_only else
+                           if cfg.claude_checks_only and not cfg.claude_deep else
                            f"{' / '.join(_FRONTIER.get(a, a) for a in dict.fromkeys(cfg.cc_agents))}: what the lanes hand up, reviews, new questions."),
                   "state": cc_state, "doing": cc_doing, "last": None,
                   "track": _frontier_track(cfg, start, now)})

@@ -79,8 +79,8 @@ no `stating start`/`done`, no list to choose from (your item is the one
   candidate is `aftd candidates list -v`.
 - `thread`: `scripts/daily_claude_threads.md`, one session on this thread.
 - `pose`: the posing part of `scripts/daily_claude_pose.md`.
-- `deep` (Codex's sessions only): `scripts/codex_deep.md`, hours on one open
-  problem's main statement.
+- `deep`: `scripts/codex_deep.md`, hours on one open problem's main statement.
+  Codex's work; Claude Code gets one only while it stands in for Codex.
 - `publish`: the site's publish failed; `tried` has its output, the rest is
   in `logs/daily.log`. Find what the public CI refused (`python3
   scripts/publish.py --no-commit` shows it; then `--push --force`, since that

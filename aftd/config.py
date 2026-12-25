@@ -338,6 +338,15 @@ class Config:
     # agrees (kb/inbox.py `takes`, cli.py `_top_check`); besides, what Codex may
     # not take: a failed publish, a question to review.
     claude_checks_only: bool = False
+    # Claude Code stands in for Codex (the user, 2026-12-25, both Codex accounts
+    # out of quota): it takes the deep items too, by Codex's rules, whatever
+    # `claude_checks_only` says. To switch: this, `cc_agents`, `cc_parallel` and
+    # `cc_session_minutes`.
+    claude_deep: bool = False
+    # The model and effort of its inbox sessions; "": scripts/claude_model.sh
+    # chooses, and the CLI's own setting.
+    claude_model: str = ""
+    claude_effort: str = ""
     # What the day's release waits for does not wait for Codex (the user,
     # 2026-12-17: "不能影响每天的更新"): with Codex at its usage limit, or a post
     # unreviewed for this many hours whatever the reason, Claude Code reviews it.

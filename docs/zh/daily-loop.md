@@ -69,6 +69,9 @@ Claude Code 自己审过才以 top 发布；Codex 不能接的两类——网站
 `claude_review_after_hours`（2）小时还没人审，也由 Claude Code 接手。Codex 可以用多个账号：`codex_homes` 列出若干 CODEX_HOME 目录，每个各自登录一个账号；会话用第一个没到额度上限的账号（`scripts/codex_account.sh`），只有所有账号都到上限时才算 Codex 到了上限。
 `codex_deep_parallel` 限制同时在做的 deep 项，到了上限，Codex 的 session 先做其他项。
 
+打开 `claude_deep` 后，由 Claude Code 顶替 Codex（比如两个账号都没额度时）：inbox 的全部都归它，包括 deep 项。
+`cc_agents` 和 `cc_parallel` 定同时开几个 session，`claude_model` 和 `claude_effort` 定模型和强度。
+
 一个 session 用 `aftd inbox next` 一项一项地取（紧急的先，其余按价值），做完 `done`，做不了
 `return` 写明原因（证明题回到 agents，14 天后连同 agents 放弃的一起重试）。代码坏了就修、跑测试、
 单独提交到 master。agent 做到额度上限，只让这个 agent 停一小时。它加进知识库的东西记为

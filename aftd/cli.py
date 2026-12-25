@@ -2110,9 +2110,9 @@ def cmd_inbox(args, cfg: Config) -> int:
         return 0 if why else 1
     if args.action == "next":
         # Out of the agent's hours a session is for the urgent items only.
-        from .kb.inbox import agent_hours, campaign_fill, in_hours
-        if args.agent == "codex":
-            # A campaign's next item, before Codex chooses: a session that closed
+        from .kb.inbox import agent_hours, campaign_fill, in_hours, works_deep
+        if works_deep(args.agent, cfg):
+            # A campaign's next item, before it chooses: a session that closed
             # one mid-way took a plain deep item instead (2026-11-18, IN-962).
             from .kb.campaign import adopt
             adopt(store, cfg)

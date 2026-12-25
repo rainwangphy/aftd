@@ -70,8 +70,9 @@ for k in $(seq 1 ${PARALLEL:-1}); do
   fi
 done
 (( ${#FREE} )) || exit 0
-# Codex's deep queue: the parked main statements of open problems, kept topped up.
-(( ${AGENTS[(Ie)codex]} )) && "$AFTD_PYTHON" -m aftd inbox deepen >> "$LOG" 2>&1
+# The deep queue: the parked main statements of open problems, kept topped up
+# (`deep_fill` does nothing when no agent here works it).
+"$AFTD_PYTHON" -m aftd inbox deepen >> "$LOG" 2>&1
 # The first free slot whose agent is due: each agent has its hours
 # (`cc_hours`, `codex_hours`), so out of Claude Code's a Codex slot may start.
 SLOT=""
@@ -135,9 +136,17 @@ from aftd.kb.inbox import codex_model; c = Config.load(); print(codex_model(Stor
 \`ps -p \$PID\` or its log, not \`kill -0\`.")
 else
   export AFTD_FRONTIER="Claude Code"
-  export AFTD_MODEL="$(zsh scripts/claude_model.sh inbox)"
-  RUN=("$CLAUDE" -p "$PROMPT" --model "$AFTD_MODEL"
-       --allowedTools "Bash" "Read" "Edit" "Write" "Glob" "Grep")
+  # `claude_model`, `claude_effort` when set, else the usual choice.
+  MODEL="$("$AFTD_PYTHON" -c "from aftd.config import Config; print(Config.load().claude_model)" 2>/dev/null)"
+  FIXED="$MODEL"
+  [[ -n "$MODEL" ]] || MODEL="$(zsh scripts/claude_model.sh inbox)"
+  EFFORT="$("$AFTD_PYTHON" -c "from aftd.config import Config; print(Config.load().claude_effort)" 2>/dev/null)"
+  export AFTD_MODEL="$MODEL"
+  RUN=("$CLAUDE" -p "$PROMPT
+
+The session ends when you end your turn, and what runs in the background is
+stopped: wait for a job you need (\`sleep\`, under 10 minutes a call)." --model "$MODEL" ${EFFORT:+--effort} ${EFFORT:+$EFFORT}
+       --allowedTools "Bash" "Read" "Edit" "Write" "Glob" "Grep" "WebSearch" "WebFetch")
 fi
 OUT="logs/.inbox-cc.$SLOT.out"
 START=$(date +%s)
@@ -183,7 +192,7 @@ left and print('=== put back, left taken:', ' '.join(left))" "$AFTD_FRONTIER" "$
   if tail -n 40 "$OUT" | grep -qi "hit your .*limit" \
      || { [[ $AGENT == codex ]] && (( rc )) && tail -n 5 "$OUT" | grep -q "^ERROR: .*out of credits" }; then
     hit="$([[ $AGENT == claude ]] && zsh scripts/claude_model.sh note "$OUT")"
-    if [[ -n "$hit" ]]; then
+    if [[ -n "$hit" && -z "$FIXED" ]]; then
       # One model's limit: the next session runs on another (scripts/claude_model.sh).
       print "=== $AFTD_FRONTIER's $hit limit: its sessions run on $(zsh scripts/claude_model.sh) until it resets"
     elif [[ $AGENT == codex ]]; then

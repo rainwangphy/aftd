@@ -184,6 +184,46 @@ exit 0
             assert ("the next sessions run on codex-b" in log) == moved, log
 
 
+def test_claude_code_on_a_set_model() -> None:
+    """`claude_model` and `claude_effort` reach the CLI, and that model's limit
+    is waited out: there is no other to go on to."""
+    with tempfile.TemporaryDirectory(prefix="aftd-inbox-launcher-") as tmp:
+        case = Path(tmp)
+        root = case / "checkout"
+        (root / "scripts").mkdir(parents=True)
+        for f in ("inbox_cc.sh", "claude_model.sh"):
+            shutil.copy(ROOT / "scripts" / f, root / "scripts" / f)
+        (root / "scripts/claude_inbox.md").write_text("You are Claude Code.\n")
+        commands = case / "bin"
+        commands.mkdir()
+        executable(commands / "pgrep", "exit 1\n")
+        executable(commands / "aftd-python", """
+case "$*" in
+  *cc_parallel*) echo 1 ;;
+  *cc_agents*) echo claude claude ;;
+  *cc_session_minutes*) echo 1 ;;
+  *claude_model*) echo claude-opus-5-6 ;;
+  *claude_effort*) echo high ;;
+  *'inbox due'*) echo test item ;;
+esac
+exit 0
+""")
+        capture = case / "args"
+        executable(commands / "claude", f"""printf '%s\\0' "$@" > '{capture}'
+echo "You've hit your Opus limit - resets Jan 1, 6am (Asia/Singapore)"
+""")
+        env = dict(os.environ, AFTD_PYTHON=str(commands / "aftd-python"),
+                   AFTD_CLAUDE=str(commands / "claude"),
+                   PATH=str(commands) + os.pathsep + os.environ["PATH"])
+        subprocess.run(["zsh", str(root / "scripts/inbox_cc.sh")], cwd=root,
+                       env=env, capture_output=True, text=True, timeout=90)
+        args = capture.read_text().split("\0")
+        assert args[args.index("--model") + 1] == "claude-opus-5-6", args
+        assert args[args.index("--effort") + 1] == "high", args
+        assert "WebSearch" in args
+        assert (root / "logs/.inbox-cc.limited.claude").exists()
+
+
 def test_the_release_holds_sessions_off_and_the_explanations_do_not() -> None:
     import re
     pattern = re.search(r'pgrep -f "([^"]+)"', (ROOT / "scripts/inbox_cc.sh").read_text()).group(1)
@@ -202,4 +242,5 @@ if __name__ == "__main__":
     test_codex_can_write_lean_ir_cache()
     test_drafts_while_every_slot_is_busy()
     test_out_of_credits_moves_to_the_next_account()
+    test_claude_code_on_a_set_model()
     print("ALL PASSED")

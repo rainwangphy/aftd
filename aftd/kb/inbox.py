@@ -218,8 +218,8 @@ class Inbox:
              cfg=None) -> Item | None:
         """Take the first open item (`urgent_only`: only an urgent one). One
         settled meanwhile some other way is closed on the way, not handed out.
-        A `deep` item is Codex's alone, and Codex takes one before any other
-        item but an urgent one. With `cfg.codex_give_up_stuck`, Codex is not
+        A `deep` item is for Codex (or its stand-in, `works_deep`), which takes
+        one before any other item but an urgent one. With `cfg.codex_give_up_stuck`, Codex is not
         handed a stuck proof (`give_up`)."""
         session = os.environ.get("AFTD_SESSION_TAG", "")
         for it in self._takeable(urgent_only, agent, cfg):
@@ -261,12 +261,16 @@ class Inbox:
         items = [it for it in self.items("open") if takes(agent, it, cfg)]
         off = _paused(self.store, cfg)
         items = [it for it in items if not (it.kind == "deep" and it.ref in off)]
-        if agent == "codex":
+        deep = works_deep(agent, cfg)
+        if deep:
             deep_first = not self._deep_full(cfg)
-            items.sort(key=lambda it: (not it.urgent, (it.kind == "deep") != deep_first))
+            # The stand-in has no other session for what the release waits for.
+            items.sort(key=lambda it: (not it.urgent,
+                                       agent == "codex" or it.kind not in ("publish", "review_post"),
+                                       (it.kind == "deep") != deep_first))
         session = os.environ.get("AFTD_SESSION_TAG", "")
         worked_campaigns = set()
-        if agent == "codex" and session:
+        if deep and session:
             rows = self.conn.execute(
                 "SELECT ref, meta FROM inbox WHERE kind='deep' AND status='returned'"
             ).fetchall()
@@ -284,9 +288,9 @@ class Inbox:
             # the session that just spent its deep-work allowance on it.
             if it.kind == "deep" and it.meta.get("campaign") and it.ref in worked_campaigns:
                 continue
-            # A deep item counts as urgent for Codex, as in `session_due`: out
+            # A deep item counts as urgent for who works them, as in `session_due`: out
             # of its hours a session started for one must be able to take it.
-            if urgent_only and not (it.urgent or (agent == "codex" and it.kind == "deep")):
+            if urgent_only and not (it.urgent or (deep and it.kind == "deep")):
                 continue
             if why := resolution(self.store, it.kind, it.ref):
                 self.close(it, "done", f"settled elsewhere: {why}")
@@ -477,21 +481,28 @@ def codex_behind(it: Item, cfg, now: float | None = None) -> bool:
         return False
 
 
+def works_deep(agent: str, cfg=None) -> bool:
+    """Whether `agent` works the deep items: Codex, and Claude Code while it
+    stands in for it (`cfg.claude_deep`)."""
+    return agent == "codex" or agent == "claude" and cfg is not None and cfg.claude_deep
+
+
 def takes(agent: str, it: Item, cfg=None) -> bool:
     """Whether `agent` may take the item: one assigned (`Inbox.assign`) is
-    that agent's alone; a `deep` item is Codex's alone, and
+    that agent's alone; a `deep` item is for who works them (`works_deep`), and
     a question to review is not for Codex, which raises them (the proposing
     lane): no agent reviews its own questions. With `cfg.claude_checks_only`
     Claude Code takes only what is assigned to it, what Codex may not take, and
-    the reviews Codex does not get to (`codex_behind`): the release waits for them."""
+    the reviews Codex does not get to (`codex_behind`): the release waits for
+    them. Not so while it stands in for Codex (`cfg.claude_deep`)."""
     if it.meta.get("only") and it.meta["only"] != agent:
         return False
     if agent == "claude" and cfg is not None and cfg.claude_checks_only \
-            and it.meta.get("only") != "claude":
+            and not cfg.claude_deep and it.meta.get("only") != "claude":
         return it.kind in ("publish", "review_question") or \
             it.kind == "review_post" and codex_behind(it, cfg)
     if it.kind == "deep":
-        return agent == "codex"
+        return works_deep(agent, cfg)
     if it.kind == "publish":
         return agent == "claude"
     return not (it.kind == "review_question" and agent == "codex")
@@ -617,7 +628,7 @@ def session_due(inbox: Inbox, cfg, now: float | None = None, busy: int = 0,
     off = _paused(inbox.store, cfg)
     items = [it for it in inbox.items("open") if not resolution(inbox.store, it.kind, it.ref)
              and takes(agent, it, cfg) and not (it.kind == "deep" and it.ref in off)]
-    # A deep item waits for Codex alone: it counts as urgent for Codex.
+    # A deep item counts as urgent for who works them.
     urgent = [it for it in items if it.urgent or it.kind == "deep"]
     hours = agent_hours(cfg, agent)
     if not in_hours(hours, now):
@@ -639,7 +650,7 @@ def deep_fill(store, cfg, now: float | None = None) -> list[str]:
     `cfg.codex_deep_retry_days` after its last deep session, and not after
     `cfg.codex_deep_sessions` of them: an item no session took does not count.
     Returns the names added."""
-    if not cfg.claude_code or "codex" not in (cfg.cc_agents or []):
+    if not cfg.claude_code or not any(works_deep(a, cfg) for a in cfg.cc_agents or []):
         return []
     from .open_problems import OpenProblems
     from .priority import goal_value

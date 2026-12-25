@@ -735,6 +735,26 @@ def test_claude_code_reviews_what_codex_does_not_get_to(tmp_path):
     assert inbox.peek(agent="claude", cfg=cfg) is None, "the rest stays Codex's"
 
 
+def test_claude_code_stands_in_for_codex(tmp_path):
+    cfg = Config()
+    cfg.db_path = tmp_path / "kb.sqlite3"
+    cfg.cc_agents, cfg.cc_parallel = ["claude", "claude"], 2
+    cfg.claude_checks_only, cfg.codex_deep_parallel, cfg.cc_hours = True, 3, "03:00-03:01"
+    inbox = ib.Inbox(Store(cfg.db_path))
+    noon = time.mktime((2026, 12, 25, 12, 0, 0, 0, 0, -1))
+    due = lambda busy: ib.session_due(inbox, cfg, noon, busy=busy, agent="claude")  # noqa: E731
+    for r in ("d1", "d2"):
+        inbox.add("deep", r, why="x", urgent=True)
+    inbox.add("prove", "p", why="x")
+    assert due(0) == "" and inbox.peek(agent="claude", cfg=cfg) is None
+    cfg.claude_deep = True
+    assert "urgent" in due(0) and "urgent" in due(1) and due(2) == ""
+    inbox.add("review_post", "post", why="x", urgent=True)
+    # What the release waits for first, then the deep items, then the rest.
+    kinds = [inbox.next(by="Claude Code", agent="claude", cfg=cfg).kind for _ in range(4)]
+    assert kinds == ["review_post", "deep", "deep", "prove"]
+
+
 def test_other_items_get_a_turn_behind_the_deep_queue(tmp_path):
     cfg = Config()
     cfg.db_path = tmp_path / "kb.sqlite3"

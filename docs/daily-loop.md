@@ -71,6 +71,9 @@ session turns to the other items. Codex may run on several accounts: `codex_home
 on its own, and a session runs on the first one not at its usage limit (`scripts/codex_account.sh`); Codex counts as
 at its limit only when every account is.
 
+With `claude_deep`, Claude Code stands in for Codex (both accounts out of quota, say): it does the whole inbox, the deep items
+included. `cc_agents` and `cc_parallel` set how many sessions, `claude_model` and `claude_effort` what they run on.
+
 A session takes items one by one with `aftd inbox next` (urgent first, the rest by value), marks them `done` when finished, and when it cannot do one it
 `return`s it with the reason (proof problems go back to the agents, and after 14 days are retried together with those the agents gave up on). If the code is broken, fix it, run the tests, and
 commit it separately to master. When an agent reaches its quota limit, only that agent is stopped for an hour. What it adds to the knowledge base is recorded as
