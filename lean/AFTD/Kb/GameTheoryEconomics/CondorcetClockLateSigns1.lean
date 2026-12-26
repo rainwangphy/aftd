@@ -1,0 +1,16 @@
+import AFTD.Prelude
+import AFTD.Kb.GameTheoryEconomics.CondorcetClockResidueSign
+
+/-!
+# condorcet_clock_late_signs_1
+
+Topic: social_choice   Node: 0b1dcf77eec8
+
+Provenance: helper lemma. Serves OP-4157 (IN-2762). See state/campaigns/condorcet_four_tools/clock_five.md, experiment 78024.
+
+Computed certificate for price list number 1 of the clock rule at late observation times (time parameter q in [0,.12), common survival between .58+.42q and 1, branch with the retention term). The three Boolean checks evaluate to true: the cleared ordered retirement inequality at the lower end and at the upper end of the common survival interval, for all ten positions of the common time and numbers of live private atoms, and the cleared terminal budget at all 35 sorted triples of moment vectors, both ends of the readiness interval and four intervals of the fast mass. Each check says that a polynomial in nonnegative variables has only nonnegative coefficients.
+-/
+
+theorem condorcet_clock_late_signs_1 : LateSign.ordOK 1 false = true ∧ LateSign.ordOK 1 true = true ∧ LateSign.termOK 1 = true := by
+  set_option maxRecDepth 100000 in
+  refine ⟨?_,?_,?_⟩ <;> decide +kernel
