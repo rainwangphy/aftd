@@ -455,6 +455,28 @@ def main() -> int:
     return 1 if FAILS else 0
 
 
+def test_concurrent_handoffs_share_one_item(tmp_path, monkeypatch):
+    path = tmp_path / "kb.sqlite3"
+    store = Store(path)
+    inbox = ib.Inbox(store)
+    other = ib.Inbox(Store(path))
+    tx = store.tx
+
+    # A second session wins the write just before the first starts its transaction.
+    def interleave():
+        monkeypatch.setattr(store, "tx", tx)
+        other.add("deep", "campaign", why="first writer")
+        return tx()
+
+    monkeypatch.setattr(store, "tx", interleave)
+    item = inbox.add("deep", "campaign", why="second writer")
+    assert item.why == "first writer"
+    assert [it.id for it in inbox.items()] == [item.id]
+    assert store.conn.execute("SELECT COUNT(*) FROM events WHERE kind='handed_up'").fetchone()[0] == 1
+    inbox.close(item, "returned", "try again")
+    assert other.add("deep", "campaign", why="next session").id != item.id
+
+
 def test_released_item_waits_for_another_session(tmp_path, monkeypatch):
     store = Store(tmp_path / "kb.sqlite3")
     inbox = ib.Inbox(store)

@@ -147,10 +147,14 @@ class Inbox:
             meta: dict[str, Any] | None = None) -> Item:
         """Hand `ref` up. Once: an item already waiting for it is returned as is."""
         assert kind in KINDS, kind
-        old = self.pending(kind, ref)
-        if old is not None:
-            return old
         with self.store.tx() as c:
+            # SQLite otherwise waits until INSERT to lock, so two sessions can
+            # both see an empty queue for the same campaign.
+            if not c.in_transaction:
+                c.execute("BEGIN IMMEDIATE")
+            old = self.pending(kind, ref)
+            if old is not None:
+                return old
             iid = c.execute(
                 "INSERT INTO inbox (kind,ref,title,why,tried,from_agent,urgent,priority,"
                 "created_at,meta) VALUES (?,?,?,?,?,?,?,?,?,?)",
