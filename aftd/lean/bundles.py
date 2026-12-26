@@ -18,11 +18,13 @@ What can go wrong is a bundle that no longer says what the knowledge base
 does. `chain.json` keeps, for each bundle, the id and source hash of every
 node in it, and for the chain the hash of what all of them were compiled
 against (toolchain, Mathlib, the prelude's .oleans, the options). A REPL uses
-the longest prefix of the chain that matches the replay log exactly and
-replays the rest, as it always could; the builder rebuilds from the first
-bundle that does not match. A bundle's module name is a hash of its content
-and its predecessor's, so a bundle file never changes once written, and a REPL
-starting while one is built reads either the old chain or the new.
+the longest prefix of the chain whose nodes all still occur with exactly
+the same sources in the replay log. Like ReplSession.sync, it replays any
+new entries in log order even when inserted before the old ones. A changed
+or removed node still invalidates its bundle and every later one. A bundle's
+module name is a hash of its content and its predecessor's, so a bundle file
+never changes once written. A REPL starting while one is built reads either
+the old chain or the new.
 
 Only nodes first proved `repl_bundle_min_age_h` ago go in: on the 30 days to
 2026-11-06 every change to a proved node's source came within 72 hours of its
@@ -148,33 +150,42 @@ class Bundles:
         tmp.write_text(json.dumps(chain))
         tmp.replace(self.chain_path)
 
+    def _matching_prefix(self, log: Sequence[tuple[str, str]], chain: dict,
+                         base: str | None = None) -> tuple[int, list[tuple[str, str]]]:
+        """Return the entries in compiled order. A new proof can move an old
+        node after it in topological order without changing any Lean source."""
+        if not chain["bundles"] or chain.get("base") != (base or self.base_key()):
+            return 0, []
+        sources = dict(log)
+        if len(sources) != len(log):
+            return 0, []
+        applied = []
+        for k, b in enumerate(chain["bundles"]):
+            if not self.module_file(b["module"], ".olean").exists():
+                return k, applied
+            batch = []
+            for node_id, digest in b["nodes"]:
+                src = sources.pop(node_id, None)
+                if src is None or source_hash(src) != digest:
+                    return k, applied
+                batch.append((node_id, src))
+            applied.extend(batch)
+        return len(chain["bundles"]), applied
+
     def valid_prefix(self, log: Sequence[tuple[str, str]], chain: dict | None = None,
                      base: str | None = None) -> tuple[int, int]:
-        """(bundles, log entries) of the longest prefix of the chain that says
-        exactly what the start of the replay log does."""
-        chain = chain if chain is not None else self.read_chain()
-        if not chain["bundles"] or chain.get("base") != (base or self.base_key()):
-            return 0, 0
-        k = pos = 0
-        for b in chain["bundles"]:
-            nodes = b["nodes"]
-            seg = log[pos:pos + len(nodes)]
-            if len(seg) != len(nodes) or any(
-                    i != n[0] or source_hash(s) != n[1] for (i, s), n in zip(seg, nodes)):
-                break
-            if not self.module_file(b["module"], ".olean").exists():
-                break
-            k, pos = k + 1, pos + len(nodes)
-        return k, pos
+        """Counts of matching bundles and the log entries they cover."""
+        k, entries = self._matching_prefix(log, chain if chain is not None else self.read_chain(), base)
+        return k, len(entries)
 
     def preload(self, log: Sequence[tuple[str, str]]) -> tuple[list[tuple[str, str]], list[str]]:
         """What a fresh REPL imports: (the log entries the bundles hold, the
         last bundle's module), or nothing."""
         chain = self.read_chain()
-        k, pos = self.valid_prefix(log, chain)
+        k, entries = self._matching_prefix(log, chain)
         if not k:
             return [], []
-        return list(log[:pos]), [chain["bundles"][k - 1]["module"]]
+        return entries, [chain["bundles"][k - 1]["module"]]
 
     # ---------------------------------------------------------------- build
     def build(self, nodes, first_proved: dict[str, float], *, now: float | None = None,
@@ -199,7 +210,9 @@ class Bundles:
                 if chain["bundles"]:
                     self.log("bundles: the toolchain, Mathlib or the prelude changed; rebuilding the chain")
                 chain = {"base": base, "bundles": []}
-            k, pos = self.valid_prefix(log, chain, base)
+            k, entries = self._matching_prefix(log, chain, base)
+            sealed = {i for i, _ in entries}
+            pending = [(i, src) for i, src in log if i not in sealed]
             if k < len(chain["bundles"]):
                 self.log(f"bundles: {chain['bundles'][k]['module']} no longer matches the knowledge base; "
                          f"rebuilding from it ({len(chain['bundles']) - k} bundles)")
@@ -207,18 +220,22 @@ class Bundles:
                 chain.pop("stuck", None)
                 self._write_chain(chain)
             min_age = cfg.repl_bundle_min_age_h * 3600
-            cut = pos
-            while cut < len(nodes) and now - first_proved.get(nodes[cut].id, nodes[cut].created_at) >= min_age:
+            cut = 0
+            for node in nodes:
+                if node.id in sealed:
+                    continue
+                if now - first_proved.get(node.id, node.created_at) < min_age:
+                    break
                 cut += 1
             stuck = chain.get("stuck")
-            if stuck and pos < len(log) and [log[pos][0], source_hash(log[pos][1])] == stuck["node"]:
+            if stuck and pending and [pending[0][0], source_hash(pending[0][1])] == stuck["node"]:
                 return f"stuck at {stuck['node'][0]}: {stuck['error'][:200]}"
-            if cut - pos < max(1, cfg.repl_bundle_min_batch):
+            if cut < max(1, cfg.repl_bundle_min_batch):
                 self._gc(chain)
-                return f"{k} bundles hold {pos} nodes; {cut - pos} waiting to seal"
+                return f"{k} bundles hold {len(entries)} nodes; {cut} waiting to seal"
             built = 0
             prev = chain["bundles"][-1]["module"] if chain["bundles"] else None
-            for g in group(log[pos:cut], cfg.repl_bundle_size):
+            for g in group(pending[:cut], cfg.repl_bundle_size):
                 if built >= max_bundles:
                     break
                 ok, entry, error, bad = self._compile(g, prev, base)

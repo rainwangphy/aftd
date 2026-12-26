@@ -190,3 +190,32 @@ def test_env_prefers_bundles_and_falls_back_to_modules(tmp_path, monkeypatch):
     assert env._preload_failed() is True  # bundles failed: try the modules
     assert env._preload() == ([("m", "y")], ["AFTD.Kb.M"])
     assert env._preload_failed() is False  # the modules failed: replay
+
+
+def test_moved_node_and_new_predecessor_leave_compiled_entries_intact(tmp_path, monkeypatch):
+    calls = []
+    b = make(tmp_path, monkeypatch, calls, repl_bundle_min_batch=1)
+    ns = nodes(7)
+    b.build(ns[:6], {}, now=1e9)
+    reordered = [ns[6], *ns[1:6], ns[0]]
+    log = log_of(reordered)
+    entries, mods = b.preload(log)
+    assert entries == log_of(ns[:6])
+    assert mods == [b.read_chain()["bundles"][-1]["module"]]
+    assert b.valid_prefix(log) == (2, 6)
+    calls.clear()
+    b.build(reordered, {"n6": 1e9}, now=1e9)
+    assert not calls
+    b.build(reordered, {}, now=1e9)
+    assert len(calls) == 1 and "-- node n6" in calls[0] and "-- node n0" not in calls[0]
+    assert b.preload(log)[0] == log_of(ns)
+
+
+def test_reordered_log_does_not_hide_a_changed_or_removed_node(tmp_path, monkeypatch):
+    b = make(tmp_path, monkeypatch, [])
+    ns = nodes(7)
+    b.build(ns[:6], {}, now=1e9)
+    ns[4].src = "theorem t4 : 1 = 1 := rfl"
+    assert b.preload(log_of([ns[6], *reversed(ns[:6])]))[0] == log_of(ns[:3])
+    assert b.preload(log_of([ns[6], ns[5], *ns[:4]]))[0] == log_of(ns[:3])
+    assert b.preload(log_of([*ns[:6], ns[0]])) == ([], [])
