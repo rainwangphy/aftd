@@ -618,29 +618,34 @@ TIER_TITLE = {"low": "Beyond the literature on one instance or one case",
               "top": "A result of major significance for its field"}
 
 
-def tier_badge(tier: str, why: str = "") -> str:
-    """A research-level result's weight (aftd/kb/research.py TIERS)."""
+def tier_badge(tier: str, why: str = "", count: int = 1) -> str:
+    """A research-level result's weight (aftd/kb/research.py TIERS); `count` is
+    how many results of that weight a merged post holds ("3 \u00d7 medium tier")."""
     if tier not in TIER_TITLE:
         return ""
-    return badge(("\u2605 " if tier == "top" else "") + f"{tier} tier", f"tier tier-{tier}",
+    many = f"{count} \u00d7 " if count > 1 else ""
+    return badge(("\u2605 " if tier == "top" else "") + f"{many}{tier} tier", f"tier tier-{tier}",
                  why or TIER_TITLE[tier])
 
 
-def top_posts(s) -> list[dict]:
-    """The posts rated top, newest first (s.blog is newest first)."""
-    return [p for p in s.blog if p.get("tier") == "top"]
+def noted_posts(s) -> list[dict]:
+    """The posts worth noting, newest first (s.blog is newest first): every top
+    one, and those marked `featured` -- written up to the standard of a paper."""
+    return [p for p in s.blog if p.get("tier") == "top" or p.get("featured")]
 
 
 def top_band(s, root: str) -> str:
-    """The top-tier results, set apart where people look first (the user,
-    2026-12-02: "更突出一些 方便人们查看"), on the home page only -- the blog
+    """The results worth noting, set apart where people look first (the user,
+    2026-12-02: "更突出一些 方便人们查看"; 2026-12-28: "主页上不要只写top tier
+    results，改成值得关注的结果"), on the home page only -- the blog
     highlights them where they stand: one card each with its question, the
     rater's sentence on why it matters, and the link to its post."""
-    tops = top_posts(s)
-    if not tops:
+    noted = noted_posts(s)
+    if not noted:
         return ""
     cards = "".join(
-        f'<article class="top-card"><p class="top-meta">{tier_badge("top")}'
+        f'<article class="top-card"><p class="top-meta">'
+        f'{tier_badge(p.get("tier", ""), count=p.get("tier_count") or 1)}'
         f'<span>{e(p["date"])}</span>'
         + (f'<span>{e(p["problem"].get("ref", ""))}</span>' if p.get("problem") else "")
         + (f'<span>{e(p["problem"].get("source", ""))}</span>'
@@ -648,13 +653,13 @@ def top_band(s, root: str) -> str:
         + f'</p><h3 class="math"><a href="{root}blog/{e(p["slug"])}/">{e(p["title"])}</a></h3>'
         + (f'<p class="top-why">{e(p["tier_why"])}</p>' if p.get("tier_why") else "")
         + f'<p class="top-go"><a href="{root}blog/{e(p["slug"])}/">Read the result &rarr;</a></p>'
-        f'</article>' for p in tops)
-    head = "Top-tier results"
+        f'</article>' for p in noted)
+    head = "Results worth noting"
     more = f'<a href="{root}blog/">All research blogs &rarr;</a>'
     return (f'<section class="top-band" id="top"><div class="wrap">'
-            f'<header class="shead"><h2>\u2605 {head}</h2>'
-            f'<span class="n">{len(tops)} result{"s" if len(tops) != 1 else ""} of major '
-            f'significance, proved in Lean</span>{more}</header>'
+            f'<header class="shead"><h2>{head}</h2>'
+            f'<span class="n">{len(noted)} post{"s" if len(noted) != 1 else ""}, proved in '
+            f'Lean</span>{more}</header>'
             f'<div class="top-grid">{cards}</div></div></section>')
 
 
@@ -2533,7 +2538,7 @@ def render_blog(s: Site) -> str:
     items = "".join(
         f'<article class="news-item{" is-top" if p.get("tier") == "top" else ""}" id="{e(p["slug"])}">'
         f'<p class="news-when">{badge("Research", "rp-week")}'
-        f'{tier_badge(p.get("tier", ""), p.get("tier_why", ""))}{blog_byline(p)}'
+        f'{tier_badge(p.get("tier", ""), p.get("tier_why", ""), p.get("tier_count") or 1)}{blog_byline(p)}'
         + (f'<a class="small" href="{root}blog/{e(p["slug"])}/zh/" lang="zh-CN">中文版</a>'
            if p.get("zh") else "")
         + f'</p><div class="news-main"><h3 class="math"><a href="{root}blog/{e(p["slug"])}/">{e(p["title"])}</a></h3>'
@@ -2608,7 +2613,7 @@ def render_post(s: Site, i: int, lang: str = "en") -> str:
   <p class="eyebrow"><a href="{root}blog/">Research Blogs</a></p>
   {('<p class="top-flag">\u2605 ' + ("顶级成果：对所属领域有重大意义" if zh else "Top-tier result: of major significance for its field") + '</p>') if p.get("tier") == "top" else ""}
   <h1 class="math">{e(text["title"])}</h1>
-  <p class="news-when">{tier_badge(p.get("tier", ""), p.get("tier_why", ""))}{blog_byline(p, lang)}{other}</p>
+  <p class="news-when">{tier_badge(p.get("tier", ""), p.get("tier_why", ""), p.get("tier_count") or 1)}{blog_byline(p, lang)}{other}</p>
 </header>
 <section class="post-abstract"><h2>{L["abstract"]}</h2><div class="prose math">{blog_paras(s, text["abstract"], root)}</div></section>
 {"".join(secs)}

@@ -306,6 +306,11 @@ class Post:
     research: list[str] = field(default_factory=list)  # the research notes
     tier: str = ""  # low | medium | top (kb/research.py TIERS): the drafter's, then the reviewer's
     tier_why: str = ""
+    # A post that merges several results: how many of them have its tier ("3 x
+    # medium", the user, 2026-12-28), and whether the home page shows it among
+    # the results worth noting (a top one always is).
+    tier_count: int = 1
+    featured: bool = False
     topic: str = ""
     status: str = "draft"  # draft | approved | dropped
     reviewed_by: str = ""

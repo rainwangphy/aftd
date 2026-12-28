@@ -671,6 +671,15 @@ def main() -> int:
               and "<strong>3</strong> since 2 Oct 2026" in line)
         check("a day's column links to its newest post on the blog page",
               'href="blog/#2026-10-04-op-3"' in line)
+        noted = [{**post, "slug": "2026-10-05-op-1", "tier": "medium", "tier_count": 3, "featured": True},
+                 {**post, "slug": "2026-10-05-op-2", "tier": "medium"},
+                 {**post, "slug": "2026-10-05-op-3", "tier": "top"}]
+        build(data, [], cfg, out, [], blog=noted)
+        band = (out / "index.html").read_text().split('id="top"', 1)[1].split("</section>", 1)[0]
+        check("the home page notes the top and the featured posts, no other",
+              "Results worth noting" in band and "3 \u00d7 medium tier" in band
+              and "2026-10-05-op-1" in band and "2026-10-05-op-3" in band
+              and "2026-10-05-op-2" not in band)
         build(data, [], cfg, out, [], blog=[])
         check("no post, no timeline", 'id="timeline"' not in (out / "index.html").read_text())
         check("a post shows its main theorem's Lean statement and links the names",
