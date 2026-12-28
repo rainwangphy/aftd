@@ -1,0 +1,716 @@
+{
+ "week": "2026-W52",
+ "start": "2026-12-21",
+ "end": "2026-12-27",
+ "format": 3,
+ "period": "week",
+ "partial": false,
+ "language": "English",
+ "model": "gemini-3.8-flash",
+ "generated": "2026-12-28",
+ "title": "Sunflower Optimality in Channel Capacity, Maximin Share Asymptotics, and Kadison-Singer Hardness",
+ "summary": "This week settled questions in coding theory, fair division, and computational complexity. The maximum capacity for color channels was proved to be achieved uniquely by uniform sunflower arrangements. For fair allocation, the asymptotic threshold for maximin shares with monotone valuations was determined, and subadditive guarantees reached one seventh. The algorithmic Kadison-Singer problem without duplicate vectors was shown computationally hard, while conjectures on graph powers and slow-coloring costs were refuted.",
+ "lead": {
+  "main": "coloring_profile_uniform_sunflower_optimal",
+  "title": "Uniform Sunflowers Maximize Information Capacity Over Color Channels",
+  "story": "When messages pass through an imperfect channel, symbols merge into shared colors, leaving a receiver with ambiguous traces. Reconstructing transmitted sequences depends on distinguishing as many output traces as possible. A central question in coding theory asks which arrangement of color groups maximizes this reconstructibility, achieving the largest channel capacity.\n\nA longstanding conjecture predicted that the optimal arrangement is always a sunflower: a configuration where every group shares the exact same core of symbols, while all other symbols remain strictly private.\n\nLean now formally verifies this optimality across all parameters. For any number of groups and sizes, uniform sunflowers with optimal integer core sizes uniquely maximize the growth rate of distinguishable traces, proving they form the most informative configurations for channel reconstruction."
+ },
+ "fields": [
+  {
+   "name": "Information Theory & Coding",
+   "context": "Settled the coloring channel capacity conjecture, proving uniform sunflowers are the unique capacity-maximizing configurations.",
+   "results": [
+    {
+     "headline": "Uniform Sunflowers Maximize Capacity in Multi-Channel Color Profiling",
+     "plain": "Grouping symbols into sunflower shapes maximizes the number of distinguishable outputs, making messages easiest to reconstruct across color channels.",
+     "before": "arXiv:2612.27023 conjectured that uniform sunflowers maximize channel capacity and trace counts, verified only for at least 2000000 channels.",
+     "answer": "For all t ≥ 2 and c ≥ 2, uniform sunflowers with optimal integer core sizes uniquely attain the maximum growth rate.",
+     "why": "Settles open problem OP-3937 across all parameter ranges, proving sunflowers maximize capacity.",
+     "idea": "Uses polynomial deletion recurrences and cavity bounds on hypergraph independence polynomials.",
+     "outcome": "proved",
+     "source": "arXiv:2612.27023",
+     "main": "coloring_profile_uniform_sunflower_optimal",
+     "declarations": [
+      "coloring_profile_uniform_sunflower_optimal",
+      "coloring_profile_uniform_sunflower_optimal_256",
+      "coloring_profile_integer_radius",
+      "coloring_profile_large_zero"
+     ],
+     "highlight": true,
+     "research": "settles OP-3937 (Optimality of Uniform Sunflowers for Coloring Profiles)",
+     "tier": "top"
+    }
+   ]
+  },
+  {
+   "name": "Combinatorics for TCS",
+   "context": "Determined tournament path limiting densities, refuted Cartesian power well-coveredness, bounded palindromic conjugates, and derived design rigidity.",
+   "results": [
+    {
+     "headline": "Alternating Transitive Subsets in Two-Colored Tournaments Have Limiting Density at Most 2^(1−m)",
+     "plain": "In two-colored tournaments, alternating paths cannot appear more densely than in random orderings.",
+     "before": "arXiv:2612.14000 Question 9.2(b) asked for the maximum limiting density of alternating transitive m-sets.",
+     "answer": "arXiv:2612.14000 Section 9.3 shows the limiting density is at most 2^(1−m) for all m ≥ 1; Lean now checks the proof.",
+     "why": "Confirms the carousel inducibility bound for all two-colored tournaments.",
+     "idea": "Binds counts using path schedules with synchronized local clocks.",
+     "outcome": "formalized",
+     "source": "arXiv:2612.14000",
+     "main": "op3412_alternating_transitive_limiting_density",
+     "declarations": [
+      "op3412_alternating_transitive_limiting_density",
+      "op3412_count_via_supports",
+      "op3412_density_of_count"
+     ],
+     "highlight": false,
+     "research": "For every positive m the maximum limiting density of alternating transitive m-sets in arbitrary two-coloured tournaments is at most 2^(1−m), matching the random colouring of a transitive tournament and answering arXiv:2612.14000 Question 9.2(b) for all sizes",
+     "tier": "top"
+    },
+    {
+     "headline": "Well-Covered Cartesian Powers Fail Factor Inheritance in Connected Graphs",
+     "plain": "Two graphs can yield well-covered product powers even when neither factor has well-covered powers.",
+     "before": "arXiv:2611.03956 Question 1.1 asked whether factors of well-covered Cartesian powers must have well-covered powers.",
+     "answer": "Connected graphs G and H exist whose product powers are well-covered, yet neither factor is.",
+     "why": "Refutes open problem OP-1058, disproving factor inheritance.",
+     "idea": "Combines a three-sun lift with a split graph of diameter two.",
+     "outcome": "disproved",
+     "source": "arXiv:2611.03956",
+     "main": "not_op_1058_cartesian_product_factor_has_wcp",
+     "declarations": [
+      "not_op_1058_cartesian_product_factor_has_wcp",
+      "op1058_counterexample_product",
+      "op1058_binary_split_bad"
+     ],
+     "highlight": true,
+     "research": "refutes OP-1058 (Factor Inheritance of the Well-Covered Powers Property in Cartesian Products)",
+     "tier": "medium"
+    },
+    {
+     "headline": "Non-Palindromic Words Cannot Have Five Conjugate Palindromes",
+     "plain": "A word asymmetric under an involution can have at most four symmetric circular shifts.",
+     "before": "arXiv:2612.29551 Section 7 asked whether five palindromic conjugates can occur for non-palindromes.",
+     "answer": "No word over any alphabet has five palindromic conjugates without being a palindrome itself.",
+     "why": "Refutes open problem OP-4089, establishing an upper bound of four.",
+     "idea": "Shows four square prefixes with palindromic suffixes force global palindromicity.",
+     "outcome": "disproved",
+     "source": "arXiv:2612.29551",
+     "main": "not_op_4089_sharpness_five_theta_palindrome_bound",
+     "declarations": [
+      "not_op_4089_sharpness_five_theta_palindrome_bound",
+      "theta_palindromic_conjugates_le_four",
+      "theta_four_square_prefixes"
+     ],
+     "highlight": false,
+     "research": "refutes OP-4089 (Sharpness of the Five Theta-Palindrome Upper Bound for Non-Theta-Palindromic Words)",
+     "tier": "medium"
+    },
+    {
+     "headline": "Prime Powers Admit Arbitrarily Many Disjoint Singer Difference Sets",
+     "plain": "In clock arithmetic, one can find arbitrarily large collections of non-overlapping symmetric difference patterns.",
+     "before": "arXiv:2612.23273 Question 3 asked whether cyclic groups admit r disjoint Singer difference sets.",
+     "answer": "arXiv:2612.23273 Question 3 is shown true: for every r ≥ 3, infinitely many prime powers q admit r disjoint Singer sets; Lean now checks the proof.",
+     "why": "Settles open problem OP-3750 in cyclic projective plane groups.",
+     "idea": "Constructs projective polynomial roots over tower field extensions in characteristic five.",
+     "outcome": "formalized",
+     "source": "arXiv:2612.23273",
+     "main": "op_3750_infinitely_many_disjoint_singer_difference_sets",
+     "declarations": [
+      "op_3750_infinitely_many_disjoint_singer_difference_sets",
+      "disjoint_singer_difference_sets_two",
+      "cyclic_five_disjoint_family"
+     ],
+     "highlight": false,
+     "research": "settles OP-3750 (Existence of Multiple Pairwise Disjoint Singer Difference Sets in Cyclic Groups)",
+     "tier": "medium"
+    },
+    {
+     "headline": "Nonnegative Low-Degree Polynomial Tests Enforce Constant Distance Potential Rigidity",
+     "plain": "Point arrangements with constant distance power sums must have equal radii under dual polynomial tests.",
+     "before": "arXiv:2612.17520 studied constant distance potentials for sixth and tenth powers, leaving general powers open.",
+     "answer": "For 2p-th distance powers, nonnegative zonal tests through degree p−1 force equal radii at equality.",
+     "why": "Extends spherical design duality to unequal radii, settling open problem OP-4040.",
+     "idea": "Constructs radial zonal certificates via hyperbolic differential equations.",
+     "outcome": "proved",
+     "source": "arXiv:2612.17520",
+     "main": "constant_distance_potentials_nonnegative_low_design_bound",
+     "declarations": [
+      "constant_distance_potentials_nonnegative_low_design_bound",
+      "op4040_radial_certificate_bound",
+      "op4040_mixed_certificate"
+     ],
+     "highlight": false,
+     "research": "For constant distance power sums at arbitrary positive radii, every nonnegative zonal design test with nonnegative coefficients in degrees 1 through p−1 and nonpositive tail above p gives its ordinary count and common-radius rigidity without a companion polynomial, even with unrestricted degree-p coefficient",
+     "tier": "medium"
+    },
+    {
+     "headline": "Spherical Design Linear Programs Admit Optimizers with Two Negative Modes",
+     "plain": "Formulas bounding point arrangements on spheres require only two negative adjustments beyond the target degree.",
+     "before": "Mode sign structures for spherical design linear programs below quadratic dimensions were uncharacterized.",
+     "answer": "For sufficiently large n and n²/2 ≤ d ≤ n²−2, optimizers have exactly two negative modes at 2n+3 and 2n+4.",
+     "why": "Characterizes optimal dual certificates in the subquadratic dimension regime, resolving open problem OP-4252.",
+     "idea": "Constructs an interior quadrature rule with an endpoint atom using Gegenbauer recurrence.",
+     "outcome": "proved",
+     "source": "arXiv:2612.00434",
+     "main": "spherical_design_lp_two_zero_rule",
+     "declarations": [
+      "spherical_design_lp_two_zero_rule",
+      "spherical_design_lp_two_mode_eventually",
+      "op4252_moment_branch"
+     ],
+     "highlight": false,
+     "research": "For n≥4 and n²/2≤d≤n²−2 a positive quadrature exists with an atom at 1 and at most n+1 interior nodes, exact through 2n and also at 2n+3 and 2n+4, with both intervening zonal moments strictly positive and no mass at −1",
+     "tier": "medium"
+    },
+    {
+     "headline": "Ternary Inflation Yields Orthogonal Arrays of Strength Three and Order 198",
+     "plain": "Tables of numbers with three-way independent columns now exist for grid sizes smaller than known before.",
+     "before": "The smallest known singly-even order for index-one arrays of strength 3 and degree 5 was 250.",
+     "answer": "Index-one arrays of strength 3 and degree 5 exist at orders 3^a(3q+1), including 198.",
+     "why": "Lowers the existence threshold for index-one orthogonal arrays, settling open problem OP-4505.",
+     "idea": "Combines finite field polynomials with hole rows separating triples over ternary alphabets.",
+     "outcome": "proved",
+     "source": "arXiv:2612.40199",
+     "main": "oa_three_five_ternary_family",
+     "declarations": [
+      "oa_three_five_ternary_family",
+      "oa_three_five_ternary_inflation",
+      "oa_three_five_ternary_hole_rows"
+     ],
+     "highlight": false,
+     "research": "A ternary construction gives index-one OA(3,5,3^a(3q+1)) for every a ≥ 2 and prime power q ≥ 5, including order 198 below the previous reported singly-even example of order 250",
+     "tier": "medium"
+    }
+   ]
+  },
+  {
+   "name": "Fair Division",
+   "context": "Determined maximin share asymptotics for monotone goods, raised subadditive shares to one seventh, and solved batch adjustments.",
+   "results": [
+    {
+     "headline": "Asymptotic Threshold for Monotone Maximin Share Allocations Equals n + log₂ n",
+     "plain": "The minimum items needed to guarantee everyone their fair share grows as population plus logarithm.",
+     "before": "arXiv:2610.06125 proved n + 0.93 log₂ n ≤ μ(n) ≤ n + log₂ n + O(log log n), leaving exact asymptotics open.",
+     "answer": "For monotone valuations over indivisible goods, the threshold satisfies μ(n) = n + log₂ n + o(log₂ n).",
+     "why": "Settles open problem OP-87, establishing the tight logarithmic surplus threshold.",
+     "idea": "Isolates rare bundles to construct matchings from winning hypergraph components.",
+     "outcome": "proved",
+     "source": "arXiv:2610.06125",
+     "main": "mms_threshold_monotone_asymptotic",
+     "declarations": [
+      "mms_threshold_monotone_asymptotic",
+      "mms_monotone_of_exponential_surplus",
+      "mms_disjoint_bundles_of_exponential_surplus"
+     ],
+     "highlight": true,
+     "research": "settles OP-87 (Tight asymptotic threshold for MMS allocations with monotone goods)",
+     "tier": "medium"
+    },
+    {
+     "headline": "Subadditive Valuation Profiles Admit Complete One-Seventh Maximin Share Allocations",
+     "plain": "When splitting items among people whose values do not increase upon combining, everyone receives one seventh.",
+     "before": "arXiv:2612.31277 proved a 1/8 guarantee for subadditive valuations, asking for the optimal fraction.",
+     "answer": "For agents with equal entitlements and monotone subadditive valuations, an allocation gives everyone at least 1/7 maximin share.",
+     "why": "Improves the constant-factor guarantee for subadditive fair division, progressing toward open problem OP-4106.",
+     "idea": "Uses a two-rank selection lemma on candidate bundles with Hall matchings.",
+     "outcome": "proved",
+     "source": "arXiv:2612.31277",
+     "main": "subadditive_one_seventh_mms",
+     "declarations": [
+      "subadditive_one_seventh_mms",
+      "half_bundle_lottery_bounded_degree",
+      "half_bundle_lottery_one_exception_sharp"
+     ],
+     "highlight": false,
+     "research": "For every number of agents with equal entitlements and monotone subadditive valuations on indivisible goods, a complete allocation gives everyone at least 1/7 of their maximin share, improving the general 1/8 guarantee of arXiv:2612.31277, Corollary 1.2",
+     "tier": "medium"
+    },
+    {
+     "headline": "Batch Recourse for Ordinal EF1 Follows Square-Root Scaling Law",
+     "plain": "Updating fair lotteries after several ranking changes requires item swaps proportional to square-root list length.",
+     "before": "arXiv:2612.18859 studied deterministic repairs, leaving minimax recourse for fair lotteries under batched edits open.",
+     "answer": "For h edits on 2k items, expected recourse divided by √(2k) converges to √(h − 1/2).",
+     "why": "Settles open problem OP-4259, providing matching asymptotic upper and lower bounds.",
+     "idea": "Uses group averaging for symmetry and matches restart lotteries against window block tests.",
+     "outcome": "proved",
+     "source": "arXiv:2612.18859",
+     "main": "ordinal_ef1_batch_recourse_sqrt_law",
+     "declarations": [
+      "ordinal_ef1_batch_recourse_sqrt_law",
+      "ordinal_ef1_batch_sharp_lower",
+      "ordinal_ef1_batch_sharp_upper"
+     ],
+     "highlight": false,
+     "research": "settles OP-4259 (ordinal ef1 lottery batch recourse sqrt law)",
+     "tier": "medium"
+    },
+    {
+     "headline": "Exact Epistemic Pairwise Maximin Share Allocations Exist for 2n+2 Goods Without Singletons",
+     "plain": "When people dislike small packages, an allotment perceived as fair exists for two items beyond double population.",
+     "before": "arXiv:2612.28336 Theorem 4.5 established exact EPMMS existence for 2n+1 goods when no agent accepts singletons.",
+     "answer": "When no agent accepts a bundle of size zero or one, exact EPMMS allocations exist for at most 2n+2 goods for every n.",
+     "why": "Advances open problem OP-3130, raising the exact bound without singletons to 2n+2 goods.",
+     "idea": "Rotates an extremal Hall obstruction while retaining an exceptional bundle.",
+     "outcome": "proved",
+     "source": "arXiv:2612.06515",
+     "main": "exact_epmms_two_extra_goods_no_singletons",
+     "declarations": [
+      "exact_epmms_two_extra_goods_no_singletons",
+      "epmms_hall_under_surplus_two",
+      "epmms_two_exceptions_marriage"
+     ],
+     "highlight": false,
+     "research": "A matching argument that retains one exceptional bundle raises the exact EPMMS bound when no agent accepts a singleton from 2n+1 goods in arXiv:2612.28336, Theorem 4.5, to 2n+2 goods for every n",
+     "tier": "medium"
+    },
+    {
+     "headline": "Real Two-Interval Envy-Free Cake Protocols Equivalent to Countable Ordered Field Solvability",
+     "plain": "Designing a fair cake-sharing rule using limited cuts is mathematically identical to solving it over abstract fields.",
+     "before": "Bounded query protocols for complete two-interval envy-free cake division lacked a general algebraic transfer principle.",
+     "answer": "Bounded deterministic protocols giving complete envy-free two-interval allocations on real cakes exist if and only if divisions exist over all countable ordered fields.",
+     "why": "Provides an algebraic decision framework for open problem OP-4191.",
+     "idea": "Uses nonstandard analysis to convert query trees into field automorphism configurations.",
+     "outcome": "proved",
+     "source": "arXiv:2405.14068",
+     "main": "cake_two_intervals_ordered_field_criterion",
+     "declarations": [
+      "cake_two_intervals_ordered_field_criterion",
+      "cake_countable_field_reduction"
+     ],
+     "highlight": false,
+     "research": "For every positive number of agents, bounded two-interval envy-free protocols on real cakes are equivalent to the existence of two-interval divisions for monotone surjective cumulative valuations over all ordered fields, with countable fields already sufficient",
+     "tier": "medium"
+    }
+   ]
+  },
+  {
+   "name": "Quantum Computation",
+   "context": "Bounded compression dimensions for flat observables, proved operator system coloring rigidity, and established Schur channel ensemble uniqueness.",
+   "results": [
+    {
+     "headline": "Observables in Flat Families Compress to Scalars Only on Subspaces of Dimension at Most √r",
+     "plain": "In quantum systems, measurements looking completely uniform across states cannot act as numbers on large subspaces.",
+     "before": "arXiv:2610.36076 Theorem 2 and operator system bounds permitted scalar compressions of dimension exceeding √r.",
+     "answer": "Subspaces on which all observables in a flat trace-orthonormal family compress to scalars have dimension at most √r.",
+     "why": "Settles open problem OP-4066, establishing a quadratic dimension threshold.",
+     "idea": "Constructs a traceless observable from compression coefficients and applies 2-design channel identities.",
+     "outcome": "proved",
+     "source": "arXiv:2610.36076",
+     "main": "flat_observable_scalar_compression_bound",
+     "declarations": [
+      "flat_observable_scalar_compression_bound",
+      "flat_observable_signed_power_bound",
+      "flat_observable_bound_of_tight_compression",
+      "flat_observable_signed_divisibility"
+     ],
+     "highlight": false,
+     "research": "Every subspace on which all observables in a flat family compress to scalars has dimension at most √r, even at parameters where the elementary estimate r/(cr+1) permits a larger integer",
+     "tier": "medium"
+    },
+    {
+     "headline": "Partitioning Flat Observable Spaces Into Projections Forces Ovoid Bound Equality",
+     "plain": "Splitting a quantum measurement space into simple pieces forces measurement counts to match an exact geometric limit.",
+     "before": "arXiv:2509.17782 studied operator system colorings by projections, requiring projections to belong to the operator system.",
+     "answer": "In dimension k², any decomposition of the identity into k projections with scalar compressions forces exact ovoid bound equality.",
+     "why": "Removes operator system membership assumptions, resolving open problem OP-4066 for minimal colorings.",
+     "idea": "Proves projections have equal dimension k and constructs traceless commutators.",
+     "outcome": "proved",
+     "source": "arXiv:2509.17782",
+     "main": "flat_observable_minimal_coloring",
+     "declarations": [
+      "flat_observable_minimal_coloring",
+      "flat_observable_two_codes"
+     ],
+     "highlight": false,
+     "research": "In dimension k², a decomposition of the identity into k projections with scalar compressions forces exact equality in the ovoid bound, without assuming that the projections belong to the operator system",
+     "tier": "medium"
+    },
+    {
+     "headline": "Anticommutators of Flat Observables Yield Transverse Responses Across All Dimensions",
+     "plain": "Perturbing balanced quantum measurements along natural matrix directions achieves the predicted response ratio in all dimensions.",
+     "before": "arXiv:2610.36076 analyzed flat transverse responses under Pauli restrictions and specific dimension assumptions.",
+     "answer": "For any flat family of trace-orthonormal traceless Hermitian matrices, every anticommutator direction is transverse and attains the response ratio.",
+     "why": "Proves the attainment direction of open problem OP-4076 without Pauli restrictions.",
+     "idea": "Leverages Jordan anticommutator trace identities and quantum channel polarization.",
+     "outcome": "proved",
+     "source": "arXiv:2610.36076",
+     "main": "flat_transverse_jordan_equality",
+     "declarations": [
+      "flat_transverse_jordan_equality",
+      "flat_transverse_sharp_attainment",
+      "flat_transverse_trace_identity"
+     ],
+     "highlight": false,
+     "research": "For any flat family of trace-orthonormal traceless Hermitian matrices, every allowed anticommutator direction is transverse, has explicit squared length and realizes the proposed response ratio, without the dimension or Pauli restrictions",
+     "tier": "medium"
+    },
+    {
+     "headline": "Schur Channels Admit Unique Uniform Phase Ensembles Across All Tensor Powers",
+     "plain": "Certain quantum channels built from matrix products have only one possible representation as an average of phase patterns.",
+     "before": "open problem OP-4043 asked whether quadratic correlation matrices have uniquely determined phase decompositions in all tensor powers.",
+     "answer": "arXiv:2003.14405 shows that for every r ≥ 4, an explicit rank-r correlation matrix has a unique uniform phase decomposition; Lean now checks the proof.",
+     "why": "Settles open problem OP-4043, establishing rigid phase ensemble uniqueness.",
+     "idea": "Constructs dual linear tests from chord frame features and applies tensor separation.",
+     "outcome": "formalized",
+     "source": "arXiv:2003.14405",
+     "main": "schur_channel_quadratic_unique_uniform_ensemble_all_tensor_powers",
+     "declarations": [
+      "schur_channel_quadratic_unique_uniform_ensemble_all_tensor_powers",
+      "schur_phase_binary_grid",
+      "schur_phase_tensor_transfer"
+     ],
+     "highlight": false,
+     "research": "settles OP-4043 (schur channel quadratic unique uniform ensemble all tensor powers)",
+     "tier": "medium"
+    }
+   ]
+  },
+  {
+   "name": "NP-Completeness & Reductions",
+   "context": "Proved NP-hardness for algorithmic Kadison-Singer with distinct vectors, and established a linear-time reduction for width-three neural network verification.",
+   "results": [
+    {
+     "headline": "Algorithmic Kadison-Singer Decision Problem Is NP-Hard With Pairwise Distinct Vectors",
+     "plain": "Partitioning sets of distinct geometric vectors into two well-balanced subsets is computationally intractable.",
+     "before": "arXiv:2611.27740 Theorem 1.2 proved NP-hardness of two-way Kadison-Singer using repeated vectors, asking whether distinct vectors suffice.",
+     "answer": "For every constant c in (0,1), the two-way Kadison-Singer decision problem with parameter c restricted to distinct vectors is NP-hard.",
+     "why": "Settles open problem OP-2182, ruling out polynomial-time algorithms without repeated vectors.",
+     "idea": "Compiles non-deterministic Turing machine tableaus into two-sparse anchor frames.",
+     "outcome": "proved",
+     "source": "arXiv:2611.27740",
+     "main": "op2182_ks2_distinct_np_hard",
+     "declarations": [
+      "op2182_ks2_distinct_np_hard",
+      "ks2_hard_of_tableau",
+      "ks2_sparse_tableau_compiler"
+     ],
+     "highlight": true,
+     "research": "settles OP-2182 (NP-Hardness of Algorithmic Kadison-Singer Without Repeated Vectors)",
+     "tier": "medium"
+    },
+    {
+     "headline": "Linear-Time Gap Reduction Establishes Hardness of Width-Three Neural Network Verification",
+     "plain": "Finding whether a simple neural network with only three neurons per layer ever outputs zero is computationally hard.",
+     "before": "arXiv:2610.06092 Theorem 5.8 gave a gap reduction from subset sum to zero-existence for width-four networks.",
+     "answer": "Binary subset sum reduces in linear time to width-three neural network zero verification on [0,1] with a zero-versus-one output gap.",
+     "why": "Settles open problem OP-75, lowering the minimal intractable network width on the unit interval from four to three.",
+     "idea": "Compiles binary sums into compact width-three iterated dynamical systems via stream transducers.",
+     "outcome": "proved",
+     "source": "arXiv:2610.06092",
+     "main": "op75_width3_linear_gap_reduction",
+     "declarations": [
+      "op75_width3_linear_gap_reduction",
+      "op75_subset_compiler_linear_time",
+      "op75_compact_network_gap"
+     ],
+     "highlight": false,
+     "research": "A linear-time finite stack machine reduces binary subset sum to width-three verification on the full unit interval with a zero-versus-one gap, strengthening the earlier instancewise equivalence and lowering the width of the interval gap construction in arXiv:2610.06092 from four to three",
+     "tier": "medium"
+    }
+   ]
+  },
+  {
+   "name": "Graph Theory & Graph Algorithms",
+   "context": "Characterized marked subdivision matrix completions, refuted graph burning with cube-root delays, and simplified token routing on cycles.",
+   "results": [
+    {
+     "headline": "Subdivision Zero Sets Invertibly Characterize Diagonal Completions of Marked Graphs",
+     "plain": "In certain network matrices, the positions where diagonal entries vanish uniquely determine the entire matrix.",
+     "before": "arXiv:2612.24884 studied graph operations preserving zero inverse diagonal completions, leaving injectivity on marked subdivisions open.",
+     "answer": "For full subdivisions of graphs of minimum degree at least 3 with a marked edge, completions are uniquely determined by subdivision zero sets.",
+     "why": "Settles open problem OP-4068, linking matrix inverse zero patterns to spanning two-tree partitions.",
+     "idea": "Applies edge induction to row relations of subdivision vertices, showing squared inverse determinant is non-zero.",
+     "outcome": "proved",
+     "source": "arXiv:2612.24884",
+     "main": "marked_subdivision_tree_injection",
+     "declarations": [
+      "marked_subdivision_tree_injection",
+      "marked_subdivision_inverse_square_det_ne_zero",
+      "marked_subdivision_zero_set_forces_two_trees",
+      "marked_subdivision_same_zeros_agree"
+     ],
+     "highlight": false,
+     "research": "For full subdivisions with a direct edge joining two original vertices and core minimum degree three, every zero inverse diagonal completion with arbitrary fixed real nonzero edge weights is uniquely determined by a subdivision zero set that must be the internal edges of two induced trees separating the marks",
+     "tier": "medium"
+    },
+    {
+     "headline": "Cube-Root Transmission Delays Defeat the Vertex-Weighted Graph Burning Conjecture",
+     "plain": "Broadcasting messages across networks with speed bumps can take strictly longer than the square root of the total network delay.",
+     "before": "arXiv:2612.24508 Question 5.2 asked whether graphs with uniform delay W satisfy burning number at most ⌈√(nW)⌉ when W³ ≤ 7n.",
+     "answer": "Setting W = 2q + 1 yields connected graphs with n = q²W satisfying W³ ≤ 7n whose burning number exceeds ⌈√(nW)⌉ for all q ≥ 2.",
+     "why": "Refutes the cube-root regime of Question 5.2 in open problem OP-3811.",
+     "idea": "Proves balls of radius q−1 contain at most two marked vertices.",
+     "outcome": "disproved",
+     "source": "arXiv:2612.24508",
+     "main": "op_3811_cube_root_delay_counterexamples",
+     "declarations": [
+      "op_3811_cube_root_delay_counterexamples",
+      "two_marks_per_ball_bound",
+      "burning_two_mark_obstruction_delay"
+     ],
+     "highlight": false,
+     "research": "The choice W = 2q + 1 gives counterexamples with W³ ≤ 7n for every q ≥ 2, answering the cube-root part of Question 5.2 left open after the paper’s examples at exponents strictly above one third",
+     "tier": "medium"
+    },
+    {
+     "headline": "Feasible Token Walks on Rooted Cycles Admit Greedy Dispatch of Equal Length",
+     "plain": "Moving distinct tokens around a ring graph with capacity limits never requires searching through winding detours when greedy moves work.",
+     "before": "arXiv:2611.06275 Conjecture 4.5 conjectured that reachability between multi-token configurations on rooted cycles can be achieved via greedy displacements.",
+     "answer": "Every feasible walk on a rooted cycle admits a greedy realization of the same length with signed displacement spread at most 2n−2.",
+     "why": "Settles open problem OP-1169, reducing token path searches on cycles to edge sequences.",
+     "idea": "Applies path exchange arguments to swap steps between tokens.",
+     "outcome": "proved",
+     "source": "arXiv:2611.06275",
+     "main": "supertoken_cycle_rooted_walk_iff_greedy",
+     "declarations": [
+      "supertoken_cycle_rooted_walk_iff_greedy",
+      "supertoken_cycle_signed_dispatch_greedy",
+      "supertoken_cycle_rooted_full_layer_unit_rotation"
+     ],
+     "highlight": false,
+     "research": "Every feasible rooted cycle walk admits a greedy realization of the same length with signed displacement spread at most 2n−2, reducing the search over token choices to a choice of lifts and an edge sequence",
+     "tier": "medium"
+    }
+   ]
+  },
+  {
+   "name": "Combinatorial Games",
+   "context": "Refuted the conjectured upper bound on slow-coloring costs for k-degenerate graphs using an explicit 36-vertex counterexample.",
+   "results": [
+    {
+     "headline": "Graph on 36 Vertices Refutes Conjectured Slow-Coloring Bound for 2-Degenerate Graphs",
+     "plain": "A two-player coloring game on a sparse network can force the painter to pay more than twice the number of vertices.",
+     "before": "arXiv:2612.07336 Question 7.1 asked whether every k-degenerate graph G has slow-color cost at most (k+2)|V(G)|/2, checked for small graphs.",
+     "answer": "A 2-degenerate graph on 36 vertices has slow-color cost at least 73, strictly exceeding twice its order.",
+     "why": "Refutes open problem OP-4562, disproving the linear degree bound on degenerate graphs.",
+     "idea": "Assembles three 12-vertex clique-block gadgets with root joins forcing surplus points.",
+     "outcome": "disproved",
+     "source": "arXiv:2612.07336",
+     "main": "sum_color_cost_degenerate_three_block_counterexample",
+     "declarations": [
+      "sum_color_cost_degenerate_three_block_counterexample",
+      "slow_color_degenerate_ratio_every_k",
+      "slow_color_two_degenerate_chain"
+     ],
+     "highlight": true,
+     "research": "refutes OP-4562 (Sharp sum-color cost bound for k-degenerate graphs)",
+     "tier": "medium"
+    }
+   ]
+  },
+  {
+   "name": "Quantum Mechanics",
+   "context": "Derived the exact bipartite negativity scaling limit for randomized multi-petal quantum flower states.",
+   "results": [
+    {
+     "headline": "Randomized Flower States Have Bipartite Negativity Scaling Limit exp(−λ/2)/2",
+     "plain": "In large flower-shaped quantum states, the measure of quantum entanglement along a central split follows an exact exponential decay curve.",
+     "before": "arXiv:2506.20075 Section 8 evaluated state overlaps for flower states, leaving the asymptotic scaling profile of bipartite negativity open.",
+     "answer": "For randomized flower states with gate success 1 − λ/m, the central-cut bipartite negativity converges to exp(−λ/2)/2 as petal count m tends to infinity.",
+     "why": "Resolves open problem OP-2949, providing the exact scaling limit for entanglement negativity.",
+     "idea": "Applies the squeeze theorem to sandwich bounds from the partially transposed density matrix.",
+     "outcome": "proved",
+     "source": "arXiv:2506.20075",
+     "main": "op_2949_ccz_flower_scaling_limit_negativity",
+     "declarations": [
+      "op_2949_ccz_flower_scaling_limit_negativity",
+      "ccz_flower_negativity_sandwich"
+     ],
+     "highlight": false,
+     "research": "For independently randomized CCZ flowers the central-cut mixed-state negativity at success probability 1−λ/m tends to exp(−λ/2)/2 for every fixed λ ≥ 0, giving the scaling profile for a different observable from the overlap of arXiv:2506.20075",
+     "tier": "medium"
+    }
+   ]
+  }
+ ],
+ "outlook": [
+  "Can k minus four cops always win against a robber on connected graphs that contain no induced path on k vertices?",
+  "Are all cage graphs of girth eight bipartite, settling the structural classification for extreme regular graphs?",
+  "What is the optimal competitive ratio for the weighted k-server problem when four servers operate on a metric space?",
+  "Does the strong chromatic index conjecture hold for graphs of every maximum degree between 4 and 1274?",
+  "Can the cubic asymmetry bound for balanced Boolean functions be verified for all odd majority functions?"
+ ],
+ "glossary": [
+  {
+   "term": "EF1",
+   "meaning": "Envy-free up to one item: any envy disappears once some single item is removed (a good from the envied bundle, or a chore from the envious agent's own)."
+  },
+  {
+   "term": "EPMMS",
+   "meaning": "Epistemic Pairwise Maximin Share: a relaxation of pairwise maximin share fairness where each agent evaluates bundles against an imagined partition."
+  },
+  {
+   "term": "NP",
+   "meaning": "NP: the complexity class of decision problems with polynomial-time verifiable certificates."
+  },
+  {
+   "term": "OP",
+   "meaning": "OP: an open problem tracked in the knowledgebase."
+  },
+  {
+   "term": "TCS",
+   "meaning": "TCS: theoretical computer science, the study of computation and algorithms."
+  }
+ ],
+ "stats": {
+  "original": 559,
+  "erratum": 0,
+  "literature": 90,
+  "lemma": 1862,
+  "theorems": 2511,
+  "research": 232,
+  "research_theorems": 304,
+  "sources": 156,
+  "topics": 21,
+  "announcements": 0,
+  "open": 1203,
+  "papers_read": 236
+ },
+ "issues": [],
+ "rounds": 5,
+ "zh": {
+  "title": "信道容量中的向日葵最优性、最大极小份额渐近性与卡迪森-辛格问题难度",
+  "summary": "本周解决了编码理论、公平分配与计算复杂性领域的问题。颜色信道的最大容量被证明唯独由均匀向日葵构型达到。在公平分配方面，单调估价下最大极小份额的渐近阈值得以确定，次可加保证达到了七分之一。无重复向量的算法卡迪森-辛格问题被证明在计算上是困难的，而关于图幂与慢着色代价的猜想被否定。",
+  "lead": {
+   "title": "均匀向日葵最大化颜色信道的信息容量",
+   "story": "当消息通过不完美信道传输时，符号会合并为共享颜色，给接收方留下模棱两可的痕迹。重构传输序列的关键在于尽可能区分更多的输出痕迹。编码理论中的一个核心问题是：何种颜色分组排列能最大化这种可重构性，从而达到最大的信道容量。\n\n长期以来的一个猜想预测，最优排列始终是一种向日葵构型：在这种构型中，每个组共享完全相同的符号核心，而所有其他符号均严格私有。\n\nLean 现在对所有参数下的这种最优性完成了形式化验证。对于任意组数和大小，具有最优整数核心尺寸的均匀向日葵唯独能最大化可区分痕迹的增长率，证明了它们构成了信道重构中信息量最大的构型。"
+  },
+  "results": [
+   {
+    "headline": "多信道颜色分析中均匀向日葵最大化容量",
+    "plain": "将符号分组为向日葵形状可以最大化可区分输出的数量，使跨颜色信道的消息最容易被重构。"
+   },
+   {
+    "headline": "双色竞赛图中交替传递子集的极限密度至多为 2^(1−m)",
+    "plain": "在双色竞赛图中，交替路径的出现密度不可能超过随机排序中的密度。"
+   },
+   {
+    "headline": "连通图中良好覆盖的笛卡尔幂不具有因子继承性",
+    "plain": "即使两个因子图的幂都不是良好覆盖的，它们也可以产生良好覆盖的乘积幂。"
+   },
+   {
+    "headline": "非回文词不可能拥有五个共轭回文",
+    "plain": "在对合变换下不对称的词至多只能有四个对称的循环移位。"
+   },
+   {
+    "headline": "素数幂容许任意多个不相交的辛格差集",
+    "plain": "在时钟算术中，人们可以找到任意大的互不重叠对称差分模式集合。"
+   },
+   {
+    "headline": "非负低次多项式检验迫使常距离势能具有刚性",
+    "plain": "在对偶多项式检验下，具有恒定距离幂和的点构型必须具有相等的半径。"
+   },
+   {
+    "headline": "球面设计线性规划容许具有两个负模式的最优解",
+    "plain": "用于约束球面上点排列的公式在目标次数之外仅需要两次负调整。"
+   },
+   {
+    "headline": "三进制膨胀给出强度为 3 且阶数为 198 的正交表",
+    "plain": "具有三向独立列的数表如今可存在于比以往已知更小的网格尺寸上。"
+   },
+   {
+    "headline": "单调最大极小份额分配的渐近阈值等于 n + log₂ n",
+    "plain": "保证每个人都能分到其公平份额所需的最少物品数随人数加上对数增长。"
+   },
+   {
+    "headline": "次可加估价分布容许完整的七分之一最大极小份额分配",
+    "plain": "在物品合并后估价不增加的人群中分配物品时，每个人都能分到七分之一。"
+   },
+   {
+    "headline": "序数 EF1 的批量调整遵循平方根标度律",
+    "plain": "在偏好位次发生数次变动后更新公平抽奖，所需的物品交换与列表长度的平方根成正比。"
+   },
+   {
+    "headline": "无单件包时 2n+2 件物品存在精确 EPMMS 分配",
+    "plain": "当人们不接受过小的物品包时，在物品数比两倍人数多两件时，总存在一种被视为公平的分配。"
+   },
+   {
+    "headline": "实数双区间无嫉妒分蛋糕协议等价于可数有序域上的可解性",
+    "plain": "使用有限次切割设计公平分蛋糕规则，在数学上等价于在抽象域上解决该问题。"
+   },
+   {
+    "headline": "平坦族中的可观测量仅在维数至多为 √r 的子空间上压缩为标量",
+    "plain": "在量子系统中，跨状态表现完全均匀的测量无法在大型子空间上表现为数值。"
+   },
+   {
+    "headline": "将平坦可观测量空间划分为投影迫使卵形界达到等号",
+    "plain": "将量子测量空间划分为简单碎片，会迫使测量计数刚好匹配精确的几何界限。"
+   },
+   {
+    "headline": "平坦观测量的反对易子在所有维度上均产生横截响应",
+    "plain": "沿自然矩阵方向微扰平衡量子测量，可在所有维度上均达到预期的响应比。"
+   },
+   {
+    "headline": "舒尔信道在所有张量幂下均容许唯一的均匀相位系综",
+    "plain": "由矩阵乘积构建的某些量子信道，仅有一种将其表示为相位模式均值的可能形式。"
+   },
+   {
+    "headline": "两两不同向量下的算法卡迪森-辛格判定问题是 NP-难的",
+    "plain": "将互不相同的几何向量集合划分为两个高度平衡的子集在计算上是难解的。"
+   },
+   {
+    "headline": "线性时间间隙归约确立宽度为 3 的神经网络验证的困难性",
+    "plain": "寻找每层仅有 3 个神经元的简单神经网络是否可能输出 0 在计算上是困难的。"
+   },
+   {
+    "headline": "细分零点集可逆地表征带标记图的对角完备化",
+    "plain": "在某些网络矩阵中，对角线元素为零的位置可以唯一确定整个矩阵。"
+   },
+   {
+    "headline": "立方根传输延迟否定了顶点加权图燃烧猜想",
+    "plain": "在设有减速带的网络中广播消息，耗时可能会严格长于网络总延迟的平方根。"
+   },
+   {
+    "headline": "带根环上的可行代币游走容许等长的贪心调度",
+    "plain": "在具有容量限制的环形图上移动不同代币时，贪心移动即可奏效，绝不需要绕弯路。"
+   },
+   {
+    "headline": "包含 36 个顶点的图否定了 2-退化图的慢着色界猜想",
+    "plain": "在稀疏网络上的双人着色博弈中，着色方可能被迫支付严格超过顶点数两倍的代价。"
+   },
+   {
+    "headline": "随机化花瓣态的双分负度具有尺度极限 exp(−λ/2)/2",
+    "plain": "在大型花状量子态中，沿中心划分的量子纠缠度量遵循一条精确的指数衰减曲线。"
+   }
+  ],
+  "outlook": [
+   "在不含 k 个顶点的诱导路径的连通图上，k 减 4 个警察是否总能击败强盗获胜？",
+   "所有围长为 8 的笼图是否都是二部图，从而解决极值正则图的结构分类问题？",
+   "当 4 个服务器在度量空间上运行时，加权 k-服务器问题的最优竞争比是多少？",
+   "对于最大度介于 4 和 1274 之间的图，强色指数猜想是否均成立？",
+   "平衡布尔函数的三次不对称性界能否对所有奇数多数函数得到验证？"
+  ],
+  "glossary": [
+   {
+    "term": "EF1",
+    "meaning": "最多差一件物品的无嫉妒：一旦移除某单件物品（从被嫉妒者的物品包中去掉一件好物品，或从嫉妒者自己的物品包中去掉一项苦差），任何嫉妒都会消除。"
+   },
+   {
+    "term": "EPMMS",
+    "meaning": "EPMMS：成对最大极小份额公平性的一种松弛形式，其中每个参与者依据想象中的划分来评估各个物品包。"
+   },
+   {
+    "term": "NP",
+    "meaning": "NP：具有多项式时间可验证证书的判定问题的复杂度类。"
+   }
+  ]
+ },
+ "zh_issues": [],
+ "numbers": "Lean accepted 2511 new theorems this week, drawn from 156 papers and 21 topics. Of these, 559 are new here, 0 correct a published claim, 90 formalize a published result and 1862 are helper lemmas. They make 232 research-level results, in 304 theorems -- they lead the report. 1203 statements posed this week are not yet proved. The reading covered 236 new papers. This report covers 24 results in 8 fields.",
+ "disclaimer": "Written by a model (gemini-3.8-flash) from the week's Lean-verified results. Every declaration named here was checked by Lean; this summary is a reading aid and is not itself machine-checked.",
+ "minutes": 13,
+ "short_minutes": 2,
+ "outcomes": {
+  "proved": "Proved",
+  "disproved": "Disproved",
+  "partial": "Partial",
+  "new": "New result",
+  "formalized": "Formalized"
+ },
+ "zh_disclaimer": "本文由模型（gemini-3.8-flash）根据本期经 Lean 验证的结果撰写，并从英文版翻译而来。文中提到的每个定理都经过 Lean 检查；本摘要只是阅读辅助，本身未经机器检查。",
+ "zh_outcomes": {
+  "proved": "证明",
+  "disproved": "否定",
+  "partial": "部分结果",
+  "new": "新结果",
+  "formalized": "形式化验证"
+ }
+}

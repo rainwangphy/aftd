@@ -3,6 +3,20 @@
  "entries": [
   {
    "date": "2026-12-28",
+   "kind": "weekly",
+   "week": "2026-W52",
+   "title": "Week of 21–27 Dec 2026: Sunflower Optimality in Channel Capacity, Maximin Share Asymptotics, and Kadison-Singer Hardness",
+   "body": "This week settled questions in coding theory, fair division, and computational complexity. The maximum capacity for color channels was proved to be achieved uniquely by uniform sunflower arrangements. For fair allocation, the asymptotic threshold for maximin shares with monotone valuations was determined, and subadditive guarantees reached one seventh. The algorithmic Kadison-Singer problem without duplicate vectors was shown computationally hard, while conjectures on graph powers and slow-coloring costs were refuted.\n\nProved. Uniform Sunflowers Maximize Capacity in Multi-Channel Color Profiling\n\nDisproved. Well-Covered Cartesian Powers Fail Factor Inheritance in Connected Graphs\n\nProved. Asymptotic Threshold for Monotone Maximin Share Allocations Equals n + log₂ n\n\nProved. Algorithmic Kadison-Singer Decision Problem Is NP-Hard With Pairwise Distinct Vectors\n\nDisproved. Graph on 36 Vertices Refutes Conjectured Slow-Coloring Bound for 2-Degenerate Graphs\n\nLean accepted 2511 new theorems this week, drawn from 156 papers and 21 topics. Of these, 559 are new here, 0 correct a published claim, 90 formalize a published result and 1862 are helper lemmas. They make 232 research-level results, in 304 theorems -- they lead the report. 1203 statements posed this week are not yet proved. The reading covered 236 new papers. This report covers 24 results in 8 fields.",
+   "declarations": [],
+   "links": [
+    {
+     "label": "Read the weekly report (13 min)",
+     "href": "weekly/2026-W52/"
+    }
+   ]
+  },
+  {
+   "date": "2026-12-28",
    "kind": "daily",
    "title": "Daily reading: 37 research-level, 505 proved, 69 open",
    "research": {
