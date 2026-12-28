@@ -156,6 +156,8 @@ def main() -> int:
     check("numbers are computed", st["theorems"] == 5 and st["sources"] == 2
           and st["open"] == 1 and st["papers_read"] == 1, str(st))
     prompt = weekly.render_material(m, "English")
+    check("every arXiv id the writer is shown may be cited",
+          weekly._arxiv(prompt) <= m.arxiv_ids(), str(weekly._arxiv(prompt) - m.arxiv_ids()))
     check("an erratum is research-level, and the prompt lists it first",
           st["research"] == 1 and "- efx_counterexample (medium tier): shows a published claim false "
           "(arXiv:2609.10493 Thm 7)" in prompt, str(st))

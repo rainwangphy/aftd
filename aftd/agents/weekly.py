@@ -408,7 +408,10 @@ class Material:
         return sorted({self.field_of(t) for t in self.theorems})
 
     def arxiv_ids(self) -> set[str]:
-        ids = set(self.titles)
+        """Every arXiv id the writer was given: the fields below, and whatever
+        else the material names (a list entry's "Compare arXiv:..." kept
+        18 of W52's ids out, and the report was refused for citing one)."""
+        ids = set(self.titles) | _arxiv(render_material(self, "en"))
         for t in self.theorems:
             ids |= _arxiv(t.source) | _arxiv(t.informal)
         for a in self.announcements + self.context:
