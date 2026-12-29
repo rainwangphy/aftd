@@ -40,6 +40,7 @@ decides which nodes the day is about.
 from __future__ import annotations
 
 import datetime as dt
+import fcntl
 import itertools
 import json
 import os
@@ -1418,10 +1419,20 @@ class Daily:
         if not self.cfg.research_blog:
             return
         try:
-            llm = getattr(getattr(self, "orch", None), "llm", None) or make_llm(
-                self.cfg, log=self.log)
-            posts = blog.draft_all(self.cfg, self.store, llm, log=self.log,
-                                   budget_ok=lambda: not self.over_budget())
+            # Share scripts/inbox_cc.sh's lock from story selection through save.
+            # A slower writer can otherwise overwrite an already reviewed post.
+            lock = self.root / "logs" / ".blog-draft.lock"
+            lock.parent.mkdir(parents=True, exist_ok=True)
+            with lock.open("a") as fh:
+                try:
+                    fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    self.log("daily: blog drafting already in progress")
+                    return
+                llm = getattr(getattr(self, "orch", None), "llm", None) or make_llm(
+                    self.cfg, log=self.log)
+                posts = blog.draft_all(self.cfg, self.store, llm, log=self.log,
+                                       budget_ok=lambda: not self.over_budget())
             self.blog_files = [self.root / blog.BLOG_DIR / f"{p.slug}.json"
                                for p in posts if p.status == "approved"]
         except Exception as e:

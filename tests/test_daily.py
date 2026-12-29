@@ -422,6 +422,41 @@ def main() -> int:
     return 1 if FAILS else 0
 
 
+def test_daily_and_inbox_share_blog_draft_lock(tmp_path, monkeypatch) -> None:
+    import fcntl
+    from aftd.agents import blog
+
+    cfg = Config()
+    cfg.root = tmp_path
+    cfg.research_blog = True
+    d = Daily(cfg)
+    d.orch = types.SimpleNamespace(llm=object())
+    d.store = object()
+    lock = tmp_path / "logs" / ".blog-draft.lock"
+    lock.parent.mkdir()
+    calls = []
+
+    def draft(*args, **kwargs):
+        with lock.open("a") as inbox:
+            try:
+                fcntl.flock(inbox, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                calls.append("locked")
+            else:
+                calls.append("unlocked")
+        return []
+
+    monkeypatch.setattr(blog, "draft_all", draft)
+    with lock.open("a") as inbox:
+        fcntl.flock(inbox, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        d.write_blog()
+    assert calls == []
+    d.write_blog()
+    assert calls == ["locked"]
+    with lock.open("a") as inbox:
+        fcntl.flock(inbox, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
 def test_blog_paths_commit_a_dropped_post() -> None:
     """A dropped post's file is deleted; the deletion is committed with the
     day, or a checkout brings the post back onto the site."""
