@@ -181,6 +181,9 @@ def tactic_imports(source: str) -> list[str]:
 class LeanEnv:
     """Owns the Lean project, the REPL pool, and the committed-declaration log."""
 
+    # Set by a caller working through entries: no check starts past it.
+    deadline: float | None = None
+
     def __init__(
         self,
         cfg: Config,
@@ -437,6 +440,12 @@ class LeanEnv:
         infotree: str | None = None,
     ) -> CheckResult:
         """Elaborate a snippet against the current knowledge-base environment."""
+        if self.deadline and time.time() >= self.deadline:
+            return CheckResult(
+                ok=False,
+                diagnostics=[Diagnostic("error", 0, 0, "not checked: this entry is over its "
+                                        "time limit (add_entry_minutes)")],
+            )
         self.ensure_ready()
         bad = banned_constructs(source)
         if bad:

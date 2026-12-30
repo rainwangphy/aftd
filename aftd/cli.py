@@ -771,12 +771,15 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
         rt = RoundTrip(cfg, make_llm(cfg, log=_p), store, log=_p, env=kb.env) if rt_mode != "off" else None
         day = os.environ.get("AFTD_DAY") or dt.date.today().isoformat()
         for it in items:
+            kb.env.deadline = None  # the build below is not the last entry's time
             if kb.n_queued >= batch:
                 _p(f"building {kb.n_queued} module(s) together")
                 kb.flush_offline(after=settle)
             name = it.get("name", "").strip()
             node = store.by_name(name)
             fresh = node is None
+            limit = getattr(cfg, "add_entry_minutes", 0) * 60
+            kb.env.deadline = time.time() + limit if limit > 0 else None
             if node is None:
                 problem = ops.get(it["open_problem"]) if it.get("open_problem") else None
                 if it.get("open_problem") and problem is None:
@@ -984,6 +987,7 @@ def _add_items(items: list[dict], args, cfg: Config) -> int:
                 why = "" if ok else (kb.last_rejection or kb.verify_proof(
                     node, it["proof"], it.get("helpers", "")).report())
                 finish_proof(name, it, node, fresh, ok, why)
+        kb.env.deadline = None
         if kb.n_queued:
             _p(f"building {kb.n_queued} module(s) together")
             kb.flush_offline(after=settle)

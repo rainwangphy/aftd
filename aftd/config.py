@@ -167,10 +167,17 @@ class Config:
     # each from the other. When a tactic settles it the answer is machine-checked
     # and the model is not consulted at all.
     roundtrip_lean_probe: bool = True
-    # Seconds per probe elaboration. Up to six run per statement, and a tactic
-    # that needs longer than this is not the quick machine-checked verdict the
-    # probe is for.
-    roundtrip_probe_timeout: int = 30
+    # A probe is cut short by Lean's own heartbeats, which fail the command and
+    # leave the REPL running. Up to six run per statement, and a tactic that
+    # needs more is not the quick machine-checked verdict the probe is for.
+    roundtrip_probe_heartbeats: int = 60000
+    # Wall-clock backstop for a probe. Passing it kills the REPL, and the next
+    # command pays the import and the replay again (minutes at load 200): at
+    # 30 s one `aftd add` of 14 entries ran 4 h 43 min (2026-12-29).
+    roundtrip_probe_timeout: int = 180
+    # Minutes of Lean checking one entry of `aftd add` may use (0 = no limit);
+    # later checks of that entry fail at once and the next entry starts.
+    add_entry_minutes: int = 60
     # How many times one declaration may fail the check and be resubmitted within
     # a single proposer call before it is dropped.
     roundtrip_max_rounds: int = 3

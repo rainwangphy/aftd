@@ -635,8 +635,14 @@ def main() -> int:
     )
     check(
         "probe elaborations run on a short leash",
-        env.kwargs.get("timeout") == probe_cfg.roundtrip_probe_timeout,
+        env.kwargs.get("timeout") == min(probe_cfg.check_timeout, probe_cfg.roundtrip_probe_timeout),
         str(env.kwargs),
+    )
+    check(
+        "a probe is bounded by heartbeats, which leave the REPL running",
+        all(s.startswith(f"set_option maxHeartbeats {probe_cfg.roundtrip_probe_heartbeats}\n")
+            for s in env.sources),
+        env.sources[0],
     )
 
     print("\n  a search tactic that also proves the goal unaided proves nothing")

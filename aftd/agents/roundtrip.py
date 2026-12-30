@@ -474,7 +474,7 @@ Formalize this statement in Lean 4, as a `{kind}` named `{name}`.
                 # A probe that has to think hard was never going to be the cheap
                 # machine-checked answer this tier exists to provide.
                 return self.env.elaborate(
-                    src,
+                    f"set_option maxHeartbeats {self.cfg.roundtrip_probe_heartbeats}\n{src}",
                     allow_sorry=True,
                     timeout=min(
                         self.cfg.check_timeout, self.cfg.roundtrip_probe_timeout

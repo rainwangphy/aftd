@@ -149,6 +149,11 @@ def name_anonymous_local_instances(source: str, owner: str) -> str:
     built modules can otherwise declare the same constant when imported
     together. Only change actual declarations, not comments or literals.
     """
+    # The mask only turns characters into spaces, so both words must be in the
+    # source itself. Masking all 30,000 proved nodes took 37 s before every
+    # Lean check (2026-12-30: the committed log is rebuilt for each one).
+    if "local" not in source or "instance" not in source:
+        return source
     code = _code_mask(source)
     pattern = re.compile(
         r"^[ \t]*(?:noncomputable[ \t]+)?local[ \t]+instance"
