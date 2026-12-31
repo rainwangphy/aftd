@@ -71,6 +71,27 @@ def test_hexagon_references():
     assert post.references == [{"id": "arXiv:2612.04045", "title": "Unrelated paper"}]
 
 
+def test_drop_duplicate_preserves_approved_result(tmp_path):
+    cfg = Config()
+    cfg.root = tmp_path
+    store = Store(tmp_path / "kb.sqlite3")
+    meta = {"blog": "duplicate", "blog_approved": 123, "tier": "medium", "tier_why": "All sizes."}
+    for name in ("shared", "separate"):
+        store.add_node(name=name, kind="theorem", topic="combinatorics",
+                       statement=f"theorem {name} : True", proof=":= trivial",
+                       status="proved", meta=meta if name == "shared" else {})
+    approved = blog.Post(slug="combined", date="2026-12-31", key="OP-1",
+                         theorems=["shared"], status="approved")
+    blog.save_draft(cfg, approved)
+    draft = replace(approved, slug="duplicate", theorems=["shared", "separate"], status="draft")
+    blog.save_draft(cfg, draft)
+    assert blog.drop(cfg, draft, "overlaps", store) == ["separate"]
+    assert store.by_name("shared").meta == {**meta, "blog": "combined"}
+    assert store.by_name("separate").meta["not_research"] == "overlaps"
+    assert blog.drop(cfg, approved, "withdrawn", store) == ["shared"]
+    assert "blog_approved" not in store.by_name("shared").meta
+
+
 def main() -> int:
     tmp = Path(tempfile.mkdtemp(prefix="aftd-blog-"))
     minima, min_words = blog.MINIMA, blog.MIN_WORDS

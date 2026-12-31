@@ -740,16 +740,25 @@ def drop(cfg: Config, post: Post, why: str, store: Store | None = None) -> list[
     """Drop the post, and with it the research-level mark of its theorems
     (`not_research`, kb/research.py): every research-level result has a post,
     so one not worth a post is not research-level. An approved post comes off
-    the site with it. Returns their names."""
+    the site with it. Keep results covered by another approved post.
+    Return only the names to unmark in the News."""
     was_approved = post.status == "approved"
     post.status, post.note = "dropped", why.strip()
     save_draft(cfg, post)
     if was_approved:
         (cfg.root / BLOG_DIR / f"{post.slug}.json").unlink(missing_ok=True)
+    if store is None:
+        return []
+    covered = {name: p.slug for p in all_posts(cfg) if p.status == "approved" for name in p.theorems}
     names = []
-    for name in post.theorems if store is not None else []:
+    for name in post.theorems:
         n = store.by_name(name)
         if n is not None:
+            if name in covered:
+                # A merged result can still link to the draft that first claimed it.
+                if n.meta.get("blog") == post.slug:
+                    store.update(n.id, meta={**n.meta, "blog": covered[name]})
+                continue
             meta = {**n.meta, "not_research": post.note}
             for k in ("blog_approved", "tier", "tier_why"):
                 meta.pop(k, None)
