@@ -3,6 +3,20 @@
  "entries": [
   {
    "date": "2026-12-31",
+   "kind": "monthly",
+   "month": "2026-12",
+   "title": "December 2026: December 2026: Pursuit-Evasion, Split Systems, and Number Theory",
+   "body": "This month resolved questions across graph theory, combinatorics, number theory, and optimization. Highlights include settling the pursuit-evasion conjecture for path-free graphs, establishing a quadratic bound for weakly compatible split systems, determining the planar square Davenport constant, and computing the multislope ski rental gap.\n\nProved. k minus three cops catch a robber on path-free graphs\n\nProved. Weakly compatible split systems obey a quadratic bound\n\nProved. Planar square Davenport constant equals four m squared minus least non-divisor prime\n\nProved. Multislope ski rental competitive ratio has an absolute cubic spectral gap\n\nLean accepted 8512 new theorems this month, drawn from 457 papers and 37 topics. Of these, 1469 are new here, 1 corrects a published claim, 451 formalize a published result and 6591 are helper lemmas. They make 629 research-level results, in 895 theorems -- they lead the report. 5297 statements posed this month are not yet proved. The reading covered 988 new papers. This report covers 8 results in 5 fields.",
+   "declarations": [],
+   "links": [
+    {
+     "label": "Read the monthly report (5 min)",
+     "href": "monthly/2026-12/"
+    }
+   ]
+  },
+  {
+   "date": "2026-12-31",
    "kind": "daily",
    "title": "Daily reading: 18 research-level, 306 proved, 56 open",
    "research": {

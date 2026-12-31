@@ -1,0 +1,292 @@
+{
+ "week": "2026-12",
+ "start": "2026-12-01",
+ "end": "2026-12-31",
+ "format": 3,
+ "period": "month",
+ "partial": false,
+ "language": "English",
+ "model": "gemini-3.8-flash",
+ "generated": "2026-12-31",
+ "title": "December 2026: Pursuit-Evasion, Split Systems, and Number Theory",
+ "summary": "This month resolved questions across graph theory, combinatorics, number theory, and optimization. Highlights include settling the pursuit-evasion conjecture for path-free graphs, establishing a quadratic bound for weakly compatible split systems, determining the planar square Davenport constant, and computing the multislope ski rental gap.",
+ "lead": {
+  "main": "pk_free_k_minus_three_cop_bound_from_six",
+  "title": "Cops Catch Robber on Networks Without Long Paths",
+  "story": "In cops and robbers, officers pursue a fugitive across a network. It was conjectured that when a connected graph lacks an induced path of k vertices, k minus three cops always win.\n\nA new proof establishes this bound for all k of at least six. Any evasive strategy forces cycle attachments that create forbidden paths, guaranteeing victory for k minus three cops unconditionally."
+ },
+ "fields": [
+  {
+   "name": "Graph Theory & Graph Algorithms",
+   "context": "The pursuit-evasion conjecture on path-free graphs is settled.",
+   "results": [
+    {
+     "headline": "k minus three cops catch a robber on path-free graphs",
+     "plain": "On networks without an unbranched path of k vertices, k minus three searchers corner a fugitive.",
+     "before": "The conjecture that k minus three cops suffice was open for all k at least six.",
+     "answer": "For every integer k of at least six, k minus three cops win on every connected graph lacking an induced k-vertex path.",
+     "why": "This proves the conjecture, completing the classification above five-vertex paths.",
+     "idea": "",
+     "outcome": "proved",
+     "source": "arXiv:2610.36290",
+     "main": "pk_free_k_minus_three_cop_bound_from_six",
+     "declarations": [
+      "pk_free_k_minus_three_cop_bound_from_six",
+      "p6_free_three_cop_bound",
+      "p7_free_four_cop_bound"
+     ],
+     "highlight": true,
+     "research": "The k minus three cop bound holds without additional assumptions for every k at least six, settling the entire range left open by the published two-cop theorem for k equal to five",
+     "tier": "top"
+    }
+   ]
+  },
+  {
+   "name": "Combinatorics for TCS",
+   "context": "Structural bounds for split systems, hypercube complexes, and spherical designs were settled.",
+   "results": [
+    {
+     "headline": "Weakly compatible split systems obey a quadratic bound",
+     "plain": "Collections of set bipartitions avoiding forbidden overlaps grow at most quadratically.",
+     "before": "The maximum size of 2-weakly compatible split systems was known only up to near-quadratic bounds.",
+     "answer": "The number of splits in any 2-weakly compatible system on n labels is at most a constant times n squared.",
+     "why": "This settles the open question on split systems by establishing the quadratic ceiling.",
+     "idea": "",
+     "outcome": "proved",
+     "source": "arXiv:2612.01710",
+     "main": "two_weakly_compatible_split_system_quadratic_bound",
+     "declarations": [
+      "two_weakly_compatible_split_system_quadratic_bound",
+      "two_weakly_compatible_split_system_logarithmic_bound"
+     ],
+     "highlight": true,
+     "research": "settles OP-2807 (Quadratic Upper Bound for 2-Weakly Compatible Split Systems)",
+     "tier": "top"
+    },
+    {
+     "headline": "Hypercube Vietoris-Rips complexes have exact collapsibility two to the r",
+     "plain": "Simplifying hypercube network complexes at scale r requires removing shapes of size two to the r.",
+     "before": "The collapsibility number of hypercube Vietoris-Rips complexes was open for scales r of at least four.",
+     "answer": "For all n and r with 1 ≤ r < n, the collapsibility number at scale r equals 2^r.",
+     "why": "This settles collapsibility across all scales, matching the skew lower bound.",
+     "idea": "",
+     "outcome": "proved",
+     "source": "arXiv:2611.20820",
+     "main": "shukla_hypercube_rips_collapsibility",
+     "declarations": [
+      "shukla_hypercube_rips_collapsibility",
+      "op_1859_close_skew_bound"
+     ],
+     "highlight": false,
+     "research": "settles OP-1858 (Collapsibility Number of Hypercube Vietoris-Rips Complexes for Scale at Least Four)",
+     "tier": "top"
+    },
+    {
+     "headline": "Constant distance potentials satisfy the Fisher bound and spherical design rigidity",
+     "plain": "Points with equal distance sums from a sphere form balanced geometric configurations.",
+     "before": "Whether constant even-power distance sums satisfy the Fisher lower bound was open.",
+     "answer": "Constant distance potentials require at least the Fisher number of points and force tight spherical designs at equality.",
+     "why": "This settles the conjecture on constant distance potentials across all dimensions and even powers.",
+     "idea": "",
+     "outcome": "proved",
+     "source": "arXiv:2612.17520",
+     "main": "constant_distance_potential_fisher_rigidity",
+     "declarations": [
+      "constant_distance_potential_fisher_rigidity",
+      "constant_distance_potential_eighth_power_rigidity",
+      "constant_distance_potential_twelfth_power_rigidity"
+     ],
+     "highlight": false,
+     "research": "settles OP-3583 (Constant Power Distance Potentials Fisher Lower Bound and Tight Spherical Designs)",
+     "tier": "top"
+    },
+    {
+     "headline": "Planar constant distance potentials require p plus one points and force rigidity",
+     "plain": "Points in the plane with equal distance sums from a circle must contain at least p plus one points.",
+     "before": "Rigidity of constant even-power distance sums in the plane was verified only for configurations of up to 606 points.",
+     "answer": "In dimension two, constant distance potentials of order p require at least p plus one points and force geometric rigidity at equality for all p.",
+     "why": "This extends planar rigidity to all orders and arbitrary point counts beyond the finite range in the literature.",
+     "idea": "",
+     "outcome": "proved",
+     "source": "arXiv:2612.17520",
+     "main": "constant_distance_potential_planar_rigidity",
+     "declarations": [
+      "constant_distance_potential_planar_rigidity",
+      "constant_distance_potential_of_angular_ladder"
+     ],
+     "highlight": false,
+     "research": "In dimension two the bound of p+1 off-center points and rigidity at equality hold at every order p ≥ 2, allowing repetitions and unrestricted radii and going beyond the finite range through 606 distinct points in arXiv:2612.15239",
+     "tier": "top"
+    }
+   ]
+  },
+  {
+   "name": "Elementary Number Theory",
+   "context": "The planar Davenport constant is determined for all large radii.",
+   "results": [
+    {
+     "headline": "Planar square Davenport constant equals four m squared minus least non-divisor prime",
+     "plain": "In a grid of whole numbers, the maximum length of a minimal zero-sum sequence of points follows an exact formula.",
+     "before": "The formula 4m² minus the smallest prime not dividing m required a three-point support hypothesis.",
+     "answer": "For all large radii m, the square Davenport constant is 4m² minus the least prime not dividing m, with maximizing sequences supported on at most three sites.",
+     "why": "This settles the conjecture for large radii without any support restriction.",
+     "idea": "",
+     "outcome": "proved",
+     "source": "arXiv:2610.16562",
+     "main": "davenport_constant_int_box_two_eventual_value_and_small_support",
+     "declarations": [
+      "davenport_constant_int_box_two_eventual_value_and_small_support",
+      "square_atom_unrestricted_asymptotic_upper_bound",
+      "davenport_box_four_support_exact"
+     ],
+     "highlight": true,
+     "research": "For all sufficiently large radii m the planar square Davenport constant is exactly 4m² minus the smallest prime not dividing m, with every maximizing sequence supported on at most three sites, removing the support restriction in the known value theorem",
+     "tier": "top"
+    }
+   ]
+  },
+  {
+   "name": "Online Algorithms",
+   "context": "Multislope ski rental has an exact cubic spectral gap.",
+   "results": [
+    {
+     "headline": "Multislope ski rental competitive ratio has an absolute cubic spectral gap",
+     "plain": "The penalty of deciding online in multislope ski rental shrinks at a cubic rate.",
+     "before": "The deficit between the deterministic competitive ratio and four was conjectured to satisfy a cubic bound.",
+     "answer": "There is a positive constant c such that for every m-slope table, m² times the cube of 3 minus the spectral radius is at least c.",
+     "why": "This settles the convergence rate conjecture for deterministic multislope ski rental.",
+     "idea": "",
+     "outcome": "proved",
+     "source": "arXiv:2612.13287",
+     "main": "multislope_ski_rental_cubic_perron_gap",
+     "declarations": [
+      "multislope_ski_rental_cubic_perron_gap",
+      "ski_bidding_sharp_perron_gap"
+     ],
+     "highlight": true,
+     "research": "settles OP-3377 (Deficit of deterministic competitive ratio in multislope ski rental)",
+     "tier": "top"
+    }
+   ]
+  },
+  {
+   "name": "Information Theory & Coding",
+   "context": "Sunflowers are proven optimal for coloring channel independence polynomials.",
+   "results": [
+    {
+     "headline": "Uniform sunflowers are uniquely optimal for coloring channel independence polynomials",
+     "plain": "Channel configurations sharing a common core minimize independence polynomial roots among all configurations.",
+     "before": "Uniform sunflowers were conjectured to attain the optimal zero-free threshold for all parameters.",
+     "answer": "For all channel counts and sizes at least two, the optimal independence radius is attained uniquely by uniform sunflowers.",
+     "why": "This settles the optimality conjecture in arXiv:2612.27023, characterizing extremal coloring channel profiles.",
+     "idea": "",
+     "outcome": "proved",
+     "source": "arXiv:2612.27023",
+     "main": "coloring_profile_uniform_sunflower_optimal",
+     "declarations": [
+      "coloring_profile_uniform_sunflower_optimal",
+      "coloring_profile_uniform_sunflower_optimal_256"
+     ],
+     "highlight": false,
+     "research": "settles OP-3937 (Optimality of Uniform Sunflowers for Coloring Profiles)",
+     "tier": "top"
+    }
+   ]
+  }
+ ],
+ "outlook": [
+  "Whether the minimum order of an abelian Cayley host for trees is bounded linearly by the number of vertices.",
+  "Whether every four-agent instance with two monotone valuation types admits an envy-free up to any good allocation.",
+  "Whether self-orthogonal maximum distance separable codes of length q plus one exist for odd composite prime powers q."
+ ],
+ "glossary": [
+  {
+   "term": "TCS",
+   "meaning": "TCS: theoretical computer science."
+  }
+ ],
+ "stats": {
+  "original": 1469,
+  "erratum": 1,
+  "literature": 451,
+  "lemma": 6591,
+  "theorems": 8512,
+  "research": 629,
+  "research_theorems": 895,
+  "sources": 457,
+  "topics": 37,
+  "announcements": 0,
+  "open": 5297,
+  "papers_read": 988
+ },
+ "issues": [],
+ "rounds": 5,
+ "zh": {
+  "title": "2026 年 12 月：追逃博弈、分裂系统与数论",
+  "summary": "本月解决了图论、组合学、数论与优化领域的多个问题。亮点包括解决无长路径图上的追逃猜想、确立弱相容分裂系统的二次界、确定平面正方形达文波特常数，以及计算多斜率滑雪租赁问题的差距。",
+  "lead": {
+   "title": "警察在无长路径网络上抓获强盗",
+   "story": "在警察与强盗博弈中，警官在网络上追捕逃犯。曾有猜想认为，当连通图缺少 k 个顶点的导出路径时，k 减三名警察总能获胜。\n\n一项新证明对所有至少为六的 k 确立了这一界。逃犯的任何逃避策略都会迫使产生形成禁用路径的环附着，从而无条件保证 k 减三名警察获胜。"
+  },
+  "results": [
+   {
+    "headline": "k 减三名警察在无长路径图上抓获强盗",
+    "plain": "在没有 k 个顶点的无分支路径的网络上，k 减三名搜捕人员定能困住逃犯。"
+   },
+   {
+    "headline": "弱相容分裂系统满足二次界",
+    "plain": "避免了禁用重叠的集合二划分族至多呈二次增长。"
+   },
+   {
+    "headline": "超立方体 Vietoris-Rips 复形的可折叠数恰为二的 r 次方",
+    "plain": "在尺度 r 上简化超立方体网络复形需要移除大小为二的 r 次方的形状。"
+   },
+   {
+    "headline": "常距离势满足费希尔界与球面设计刚性",
+    "plain": "到球面具有相等距离和的点构成平衡的几何构型。"
+   },
+   {
+    "headline": "平面常距离势需要 p 加一个点并导出刚性",
+    "plain": "平面上到圆周具有相等距离和的点集必须包含至少 p 加一个点。"
+   },
+   {
+    "headline": "平面正方形达文波特常数等于四倍 m 平方减去最小非整除素数",
+    "plain": "在整数网格中，极小零和点序列的最大长度服从一个精确公式。"
+   },
+   {
+    "headline": "多斜率滑雪租赁竞争比具有绝对三次谱隙",
+    "plain": "在多斜率滑雪租赁中在线决策的代价以三次速率缩小。"
+   },
+   {
+    "headline": "均匀向日葵在着色信道独立多项式中唯一最优",
+    "plain": "共享公共核心的信道构型在所有构型中使独立多项式的根最小。"
+   }
+  ],
+  "outlook": [
+   "树的阿贝尔凯莱宿主图的最小阶数是否关于顶点数呈线性有界。",
+   "具有两种单调估值类型的四智能体实例是否总存在至多差任一物品的无嫉妒分配。",
+   "对于奇复合素数幂 q，长度为 q 加一的自正交最大距离可分码是否存在。"
+  ],
+  "glossary": []
+ },
+ "zh_issues": [],
+ "numbers": "Lean accepted 8512 new theorems this month, drawn from 457 papers and 37 topics. Of these, 1469 are new here, 1 corrects a published claim, 451 formalize a published result and 6591 are helper lemmas. They make 629 research-level results, in 895 theorems -- they lead the report. 5297 statements posed this month are not yet proved. The reading covered 988 new papers. This report covers 8 results in 5 fields.",
+ "disclaimer": "Written by a model (gemini-3.8-flash) from the month's Lean-verified results. Every declaration named here was checked by Lean; this summary is a reading aid and is not itself machine-checked.",
+ "minutes": 5,
+ "short_minutes": 1,
+ "outcomes": {
+  "proved": "Proved",
+  "disproved": "Disproved",
+  "partial": "Partial",
+  "new": "New result",
+  "formalized": "Formalized"
+ },
+ "zh_disclaimer": "本文由模型（gemini-3.8-flash）根据本期经 Lean 验证的结果撰写，并从英文版翻译而来。文中提到的每个定理都经过 Lean 检查；本摘要只是阅读辅助，本身未经机器检查。",
+ "zh_outcomes": {
+  "proved": "证明",
+  "disproved": "否定",
+  "partial": "部分结果",
+  "new": "新结果",
+  "formalized": "形式化验证"
+ }
+}
