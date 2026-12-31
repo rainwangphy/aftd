@@ -13,7 +13,7 @@ import AFTD.Kb.GameTheoryEconomics.BundleOf
 
 Topic: fair_division   Node: 1e15f5a707df
 
-Provenance: original. Related work: OP-7, first conditions stage for n ≥ 5. Extends the old AFTD two-good permutation argument. Compare the universal boundary of https://hexagonmath.org/2612.11073v1 and the four-agent free observer result reported there in §1, reference 12. This statement allows arbitrary agent counts with two arrivals.
+Provenance: formalization of a published result. Source: GitHub note 'Four-agent EFX0: a weak-order bottom layer with one free observer' (github.com/Nara3544/efx-four-agents-ten-goods, bottom-layer/README.md, 15 December 2026 revision), section 'A direct proof for one or two new goods and any number of agents': the same statement for two new goods, any number of agents and one unrestricted agent, proved by hand there; reference 12 of https://hexagonmath.org/2612.11073v1. OP-7. The Lean proof here goes through an assignment lemma for matrices and is a formalization of that result.
 
 For any numbers m,n of old goods and agents, fix an exceptional agent e and nonnegative additive item values for m+2 goods. Suppose each agent other than e values each of the two last goods no more than any old good. For any EFX assignment of the first m goods, there are a permutation of the agents and recipients r,s of the two new goods, possibly equal, such that reassigning every old good by the inverse permutation of its old owner and giving the two new goods respectively to r and s yields a complete EFX allocation weakly improving every original utility. Agent e weakly prefers her resulting bundle to each of the bundles going to r and s even without deletion. EFX tests every deletion, including of a zero-valued good.
 -/
