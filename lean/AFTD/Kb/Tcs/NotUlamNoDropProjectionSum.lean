@@ -1,0 +1,242 @@
+import AFTD.Prelude
+import AFTD.Kb.Tcs.UlamDistanceWitness
+import AFTD.Kb.Tcs.UlamPivotCentral
+import AFTD.Kb.Tcs.UlamPivotFamily
+import AFTD.Kb.Tcs.UlamPivotFixed
+import AFTD.Kb.Tcs.UlamDesignConditioned
+
+/-!
+# not_ulam_no_drop_projection_sum
+
+Topic: combinatorics   Node: b9ff98260988
+
+Provenance: helper lemma. IN-3717, helper for ulam_anticode_conjecture. OP-4544, arXiv:2403.02276 Conjecture 1 and arXiv:2612.40620 §6 Problem 2. Intermediate between ulam_projection_assignment_cover and ulam_no_drop_projection_gain. After the obstruction to compression, count the maximum stable sets separately and sum their sizes. Experiments 97203, 97208, 97212, 97231, 97232, 97245, 97246 and 97259.
+
+Negation of the following universal claim. Let d>0 and d+2<n. In any inclusion-maximal anticode of diameter at most d where deletion of every symbol leaves a pair at distance d, the sum over all symbols x of the maximum number of distinct projected orders off x of pairwise distance at most d−1 exceeds the size of the original family. The selected rows for different x need not cover the family.
+-/
+
+namespace UPivot
+open UBound Finset
+
+private def slot (i : Z) : ℕ :=
+  ([0x23, 0x5, 0xa, 0x14, 0x2d,
+   0x28, 0xd, 0xf, 0x37, 0x17,
+   0x1e, 0x21, 0x11, 0x2b, 0x3a,
+   0x19, 0x0, 0x25, 0x1b, 0x1f,
+   0x16, 0x29, 0x2, 0x3, 0x35,
+   0x8, 0x1c, 0x26, 0x30, 0x12,
+   0x1, 0x6, 0x33, 0x1a, 0x2a,
+   0x20, 0x2e, 0x24, 0x39, 0xb,
+   0x15, 0x10, 0x9, 0x36, 0x4,
+   0x22, 0x31, 0x2f, 0x34, 0x38,
+   0xc, 0x13, 0x7, 0x1d, 0x27,
+   0x18, 0x2c, 0xe, 0x3b, 0x23,
+   0x5, 0x32, 0xa, 0x14, 0x2d,
+   0x28, 0xd, 0xf, 0x37, 0x17,
+   0x1e, 0x23, 0x5, 0x32, 0xa,
+   0x14, 0x2d, 0x3c, 0x69, 0x3c,
+   0x3c, 0x69, 0x69, 0x28, 0xd,
+   0xf, 0x37, 0x17, 0x1e, 0x46,
+   0x6e, 0x46, 0x46, 0x6e, 0x6e,
+   0x5a, 0x5f, 0x5a, 0x5a, 0x5f,
+   0x5f, 0x55, 0x6b, 0x55, 0x55,
+   0x6b, 0x6b, 0x5b, 0x5b, 0x5b,
+   0x3f, 0x71, 0x3f, 0x3f, 0x71,
+   0x71, 0x21, 0x11, 0x2b, 0x3a,
+   0x19, 0x0, 0x25, 0x1b, 0x1f,
+   0x29, 0x2, 0x21, 0x11, 0x2b,
+   0x3a, 0x0, 0x4b, 0x6f, 0x4b,
+   0x4b, 0x6f, 0x6f, 0x56, 0x4d,
+   0x56, 0x56, 0x4d, 0x4d, 0x6a,
+   0x49, 0x6a, 0x6a, 0x49, 0x49,
+   0x64, 0x41, 0x64, 0x64, 0x41,
+   0x41, 0x3e, 0x47, 0x3e, 0x3e,
+   0x47, 0x47, 0x25, 0x1b, 0x1f,
+   0x29, 0x2, 0x65, 0x3, 0x35,
+   0x8, 0x1c, 0x26, 0x30, 0x12,
+   0x1, 0x6, 0x33, 0x1a, 0x2a,
+   0x3, 0x35, 0x8, 0x1c, 0x26,
+   0x50, 0x50, 0x50, 0x6c, 0x72,
+   0x6c, 0x6c, 0x72, 0x72, 0x42,
+   0x12, 0x1, 0x6, 0x33, 0x1a,
+   0x62, 0x45, 0x45, 0x45, 0x60,
+   0x20, 0x2e, 0x24, 0x39, 0xb,
+   0x15, 0x10, 0x9, 0x36, 0x4,
+   0x22, 0x74, 0x4a, 0x74, 0x74,
+   0x4a, 0x4a, 0x77, 0x77, 0x77,
+   0x58, 0x58, 0x58, 0x5c, 0x67,
+   0x5c, 0x5c, 0x67, 0x67, 0x20,
+   0x2e, 0x24, 0x39, 0xb, 0x15,
+   0x44, 0x76, 0x44, 0x44, 0x76,
+   0x76, 0x10, 0x9, 0x36, 0x4,
+   0x22, 0x43, 0x43, 0x43, 0x2f,
+   0x34, 0x38, 0xc, 0x13, 0x7,
+   0x1d, 0x27, 0x18, 0x2c, 0xe,
+   0x3b, 0x75, 0x75, 0x75, 0x4e,
+   0x48, 0x4e, 0x4e, 0x48, 0x48,
+   0x2f, 0x34, 0x38, 0x13, 0x7,
+   0x53, 0x63, 0x63, 0x63, 0x40,
+   0x1d, 0x27, 0x18, 0x2c, 0xe,
+   0x61, 0x61, 0x61, 0x32, 0x57,
+   0x57, 0x57, 0x16, 0x19, 0x16,
+   0x73, 0x65, 0x65, 0x73, 0x73,
+   0x30, 0x68, 0x68, 0x68, 0x70,
+   0x42, 0x42, 0x70, 0x70, 0x2a,
+   0x51, 0x62, 0x62, 0x51, 0x51,
+   0x6d, 0x6d, 0x6d, 0x59, 0x60,
+   0x60, 0x59, 0x59, 0x31, 0x52,
+   0x52, 0x52, 0x54, 0x54, 0x54,
+   0x31, 0x5d, 0x5d, 0x5d, 0x4c,
+   0x4c, 0x4c, 0xc, 0x5e, 0x53,
+   0x53, 0x5e, 0x5e, 0x3d, 0x3d,
+   0x3d, 0x4f, 0x40, 0x40, 0x4f,
+   0x4f, 0x3b, 0x66, 0x66, 0x66] : List ℕ)[i.val]?.getD 0
+private def representative (i : Fin 120) : ℕ :=
+  ([0x10, 0x1e, 0x16, 0x17, 0x2c,
+   0x1, 0x1f, 0x34, 0x19, 0x2a,
+   0x2, 0x27, 0x32, 0x6, 0x39,
+   0x7, 0x29, 0xc, 0x1d, 0x33,
+   0x3, 0x28, 0x14, 0x9, 0x37,
+   0xf, 0x21, 0x12, 0x1a, 0x35,
+   0xa, 0x13, 0x23, 0xb, 0x2d,
+   0x0, 0x25, 0x11, 0x1b, 0x36,
+   0x5, 0x15, 0x22, 0xd, 0x38,
+   0x4, 0x24, 0x2f, 0x1c, 0x2e,
+   0x3d, 0x20, 0x30, 0x18, 0x2b,
+   0x8, 0x31, 0x26, 0xe, 0x3a,
+   0x4d, 0x15c, 0x9c, 0x6e, 0x11c,
+   0x97, 0xc2, 0xfb, 0xf0, 0xc9,
+   0x59, 0x9d, 0x10e, 0x91, 0xd9,
+   0x84, 0x153, 0x8b, 0x10d, 0x15f,
+   0xb9, 0x13b, 0x149, 0x118, 0x14c,
+   0x65, 0x8a, 0x126, 0xe1, 0x143,
+   0x5f, 0x6b, 0xe4, 0x150, 0x157,
+   0x60, 0xcc, 0x122, 0xc8, 0x119,
+   0x96, 0xa7, 0x165, 0xe5, 0x132,
+   0x4e, 0x90, 0x66, 0xbc, 0x140,
+   0x5a, 0x85, 0x135, 0x6f, 0xbd,
+   0x12c, 0xd8, 0x10a, 0xf1, 0xde] : List ℕ)[i.val]?.getD 0
+
+def place (i : Z) : Fin 120 := ⟨slot i % 120, by omega⟩
+def rep (s : Fin 120) : Z := ⟨representative s % 360, by omega⟩
+def nxt (s : Fin 120) : Fin 120 :=
+  ⟨(s.val/5)*5 + (s.val+1)%5, by omega⟩
+def part (s : Fin 120) : Fin 24 := ⟨s.val/5,by omega⟩
+
+private lemma match_place (i : Z) : Same (row i) (row (rep (place i))) (away 0) := by
+  have test : ∀ j : Z, ∀ p q : X, p ≠ 0 → q ≠ 0 →
+      (position j p < position j q ↔
+       position (rep (place j)) p < position (rep (place j)) q) := by decide +kernel
+  intro p hp q hq
+  exact test i p q (by simpa [away] using hp) (by simpa [away] using hq)
+
+private lemma no_step (s : Fin 120) :
+    ¬ triple (row (rep s)) (row (rep (nxt s))) 0 := by
+  have test : ∀ t : Fin 120, ∀ p q r : X, p ≠ 0 → q ≠ 0 → r ≠ 0 →
+      inc (position (rep t)) p q r → inc (position (rep (nxt t))) p q r ≠ true := by
+    decide +kernel
+  rintro ⟨p,q,r,hp,hq,hr,ab,bc,ab',bc'⟩
+  exact test s p q r hp hq hr (decide_eq_true ⟨ab,bc⟩) (decide_eq_true ⟨ab',bc'⟩)
+
+lemma cycle_bound (T : Finset (Fin 120)) (no : ∀ i ∈ T, nxt i ∉ T) : T.card ≤ 48 := by
+  have aux (i j k : Fin 120) (hi : i ∈ T) (hj : j ∈ T) (hk : k ∈ T)
+      (ij : i ≠ j) (ik : i ≠ k) (jk : j ≠ k) (a : part i = part j) (b : part i = part k) :
+      False := by
+    have adj (u v : Fin 120) (hu : u ∈ T) (hv : v ∈ T) : (nxt u).val ≠ v.val :=
+      fun he => no _ hu ((Fin.ext he : nxt u = v).symm ▸ hv)
+    have h1 := adj _ _ hi hj
+    have h2 := adj _ _ hi hk
+    have h3 := adj _ _ hj hk
+    have h4 := adj _ _ hj hi
+    have h5 := adj _ _ hk hi
+    have h6 := adj _ _ hk hj
+    replace a := congrArg Fin.val a
+    replace b := congrArg Fin.val b
+    simp only [nxt,part] at h1 h2 h3 h4 h5 h6 a b
+    omega
+  have per (x : Fin 24) : (T.filter fun i => part i = x).card ≤ 2 := by
+    by_contra! h
+    obtain ⟨i,hi,j,hj,k,hk,ij,ik,jk⟩ := two_lt_card.mp h
+    obtain ⟨ii,pi⟩ := mem_filter.mp hi
+    obtain ⟨jj,pj⟩ := mem_filter.mp hj
+    obtain ⟨kk,pk⟩ := mem_filter.mp hk
+    exact aux i j k ii jj kk ij ik jk (pi.trans pj.symm) (pi.trans pk.symm)
+  calc
+    T.card = ∑ x, (T.filter fun i => part i = x).card :=
+      card_eq_sum_card_fiberwise (t:=univ) (f:=part) (fun i _ => mem_univ _)
+    _ ≤ ∑ _ : Fin 24, 2 := sum_le_sum fun x _ => per x
+    _ = 48 := by simp
+
+lemma zero_cap (G : Fam 7) (good : Good G 0) : G.card ≤ 48 := by
+  have injp : Set.InjOn place ↑(traces G) := by
+    intro i hi j hj he
+    by_contra ne
+    have eq := match_place i
+    rw [he] at eq
+    exact (good.2 _ (memTr.mp hi) _ (memTr.mp hj) (inj.ne ne)).1
+      (eq.trans (match_place j).symm)
+  rw [← tr_card good.1,← card_image_of_injOn injp]
+  refine cycle_bound _ ?_
+  intro s hs ht
+  obtain ⟨i,hi,rfl⟩ := mem_image.mp hs
+  obtain ⟨j,hj,hj'⟩ := mem_image.mp ht
+  have ne : i ≠ j := by
+    rintro rfl
+    exact (by decide +kernel : ∀ s : Fin 120, s ≠ nxt s) _ hj'
+  obtain ⟨p,q,r,hp,hq,hr,h1,h2,h3,h4⟩ :=
+    (good.2 _ (memTr.mp hi) _ (memTr.mp hj) (inj.ne ne)).2
+  have f := match_place j
+  rw [hj'] at f
+  have pm : p ∈ away 0 := by simp [away,hp]
+  have qm : q ∈ away 0 := by simp [away,hq]
+  have rm : r ∈ away 0 := by simp [away,hr]
+  exact no_step (place i) ⟨p,q,r,hp,hq,hr,
+    (match_place i p pm q qm).mp h1,(match_place i q qm r rm).mp h2,
+    (f p pm q qm).mp h3,(f q qm r rm).mp h4⟩
+
+end UPivot
+
+namespace UPivot
+open Finset UBound
+
+lemma ordinary (G : Fam 7) (x : X) (hx : x ≠ 6) (good : Good G x) : G.card ≤ 48 := by
+  obtain ⟨H,hH,hc⟩ := move_zero G hx good
+  exact hc ▸ zero_cap H hH
+
+lemma nodrop (x : X) :
+    ∃ a ∈ F, ∃ e ∈ F, UBound.dist a e (away x) = 4 := by
+  let idx : X → Z := ![36, 90, 145, 55, 107, 37, 58]
+  have test : ∀ y : X, ∀ p q r : X, p ≠ y → q ≠ y → r ≠ y →
+      inc (position 0) p q r → inc (position (idx y)) p q r ≠ true := by unfold idx; decide +kernel
+  let i := idx x
+  have h := test x
+  refine ⟨row 0,member 0,row i,member i,?_⟩
+  apply le_antisymm ((dist_mono _ _ (subset_univ _)).trans
+    (dist_of_lcs (anti _ (member 0) _ (member i))))
+  by_contra! lt
+  obtain ⟨p,q,r,hp,hq,hr,u,v,w,z⟩ := triple_of lt
+  exact h p q r hp hq hr (decide_eq_true ⟨u,v⟩) (decide_eq_true ⟨w,z⟩)
+
+end UPivot
+
+open UBound Finset UPivot
+
+theorem not_ulam_no_drop_projection_sum :
+    ¬ (∀ (n d : ℕ) (hd : 0 < d) (hn : d+2 < n) (F : Fam n)
+    (anti : Anti F d) (maximal : ∀ i ∉ F, ¬ Anti (insert i F) d)
+    (nodrop : ∀ x : Fin n, ∃ i ∈ F, ∃ j ∈ F, UBound.dist i j (univ \ {x}) = d),
+    ∃ G : Fin n → Fam n, F.card < ∑ x, (G x).card ∧
+      ∀ x : Fin n, G x ⊆ F ∧ ∀ i ∈ G x, ∀ j ∈ G x, i ≠ j →
+        0 < UBound.dist i j (univ \ {x}) ∧ UBound.dist i j (univ \ {x}) < d) := by
+  intro h
+  obtain ⟨G,big,H⟩ := h 7 4 (by decide) (by decide) UPivot.F ulam_pivot_family.2.1 ulam_pivot_family.2.2 nodrop
+  have good (x : X) : Good (G x) x := good_of _ _ (H x).1 (H x).2
+  have le (x : X) : (G x).card ≤ 48 + if x = 6 then 24 else 0 := by
+    by_cases eq : x = 6
+    · subst x
+      simpa using ulam_pivot_central _ (good 6)
+    · simpa [eq] using ordinary _ x eq (good x)
+  have cap := Finset.sum_le_sum (s:=univ) fun x _ => le x
+  simp only [ulam_pivot_family.1] at big
+  simp [Finset.sum_add_distrib] at cap
+  exact big.not_ge cap
